@@ -62,17 +62,23 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
         {faqs.map((item, idx) => {
           const isOpen = openIdx === idx;
-          const isMedicalFaq = item.q.includes('medical advice');
+
+// MEDICAL SHIELD ICON:
+// This condition determines which FAQ displays the ShieldAlert icon.
+// Currently, none of the FAQ questions contains "medical advice",
+// so this condition will always be false.
+// Update the condition if you want to display the shield on a specific FAQ.
+const isMedicalFaq = item.q.includes('medical advice');
           return (
             <div
               key={idx}
-              className={`rounded-2xl border transition-all duration-300 transform overflow-hidden ${
+              className={`rounded-2xl border transition-colors duration-300 transform overflow-hidden ${
                 isOpen
-                  ? 'bg-white border-[#C59B4B] shadow-md scale-[1.01]'
-                  : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white hover:scale-[1.01]'
+                  ? 'bg-white border-[#C59B4B] shadow-md'
+                  : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white'
               }`}
             >
               <button
