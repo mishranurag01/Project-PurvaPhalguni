@@ -62,7 +62,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+      <div className="columns-1 md:columns-2 gap-4">
         {faqs.map((item, idx) => {
           const isOpen = openIdx === idx;
 
@@ -75,7 +75,7 @@ const isMedicalFaq = item.q.includes('medical advice');
           return (
             <div
               key={idx}
-              className={`rounded-2xl border transition-colors duration-300 transform overflow-hidden ${
+              className={`mb-4 break-inside-avoid rounded-2xl border transition-all duration-5000 ease-in-out overflow-hidden ${
                 isOpen
                   ? 'bg-white border-[#C59B4B] shadow-md'
                   : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white'

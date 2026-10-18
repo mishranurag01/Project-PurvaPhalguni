@@ -70,15 +70,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">
-      {/* Discreet Educational & Non-Medical Notice */}
-      <div className="bg-[#FAF3E3] border-b border-[#EBDAB5]/60 py-1.5 px-4 text-center text-[11px] text-[#7A5B20] font-sans flex items-center justify-center gap-2">
-        <ShieldCheck className="w-3.5 h-3.5 text-[#C59B4B] shrink-0" />
-        <span className="truncate max-w-4xl">
-          <strong>Reflective & Symbolic:</strong> Services provide contemplative astronomical insight and are strictly not medical diagnosis or treatment.
-        </span>
-      </div>
-
+    <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <div

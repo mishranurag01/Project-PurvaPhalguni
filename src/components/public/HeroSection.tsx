@@ -19,9 +19,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   reducedMotion = false
 }) => {
   return (
-    <section className="relative pt-20 pb-20 md:pt-28 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto overflow-hidden animate-fade-in-up">
+    <section className="relative pt-20 pb-20 md:pt-28 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-none mx-auto overflow-hidden animate-fade-in-up">
       {/* Background subtle orbital geometry */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] pointer-events-none opacity-25">
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1100px] h-[700px] pointer-events-none opacity-25">
         <svg className="w-full h-full text-[#C59B4B] animate-celestial-spin" viewBox="0 0 400 400" fill="none">
           <circle cx="200" cy="200" r="195" stroke="currentColor" strokeWidth="0.8" strokeDasharray="3 6" />
           <circle cx="200" cy="200" r="145" stroke="currentColor" strokeWidth="0.6" />
@@ -47,7 +47,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             className="text-3xl sm:text-4xl md:text-5xl font-light tracking-[0.18em] text-[#0F172A] mt-1 font-serif"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            PURVAPHALGUNI
+            PURVA PHALGUNI
           </h2>
         </div>
 
@@ -56,7 +56,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           "Where celestial patterns meet the language of health and human experience."
         */}
         <h1
-          className="text-3xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] tracking-tight leading-[1.14] max-w-3xl mx-auto mt-6"
+         className="text-3xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] tracking-tight leading-[1.14] w-full max-w-[1000px] aspect-[1000/136] mx-auto mt-6"
           style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
         >
           Where celestial patterns meet the language of health and human experience.
