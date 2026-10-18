@@ -327,6 +327,17 @@ export interface AuditLogEntry {
     | 'BULLETIN_PUBLISHED'
     | 'PASSWORD_CHANGED'
     | 'AUTH_MIGRATED'
+    | 'LOGOUT'
+    | 'CREATE_BOOKING'
+    | 'UPDATE_BOOKING_STATUS'
+    | 'UPDATE_PROFILE'
+    | 'ADD_PRACTITIONER_NOTE'
+    | 'SAVE_READING_SUMMARY'
+    | 'CONSENT_RECORDED'
+    | 'USER_STATUS_UPDATED'
+    | 'SETTINGS_UPDATED'
+    | 'SERVICE_CREATED'
+    | 'SERVICE_UPDATED'
     | 'REGISTER';
   details: string;
   ipAddress: string;

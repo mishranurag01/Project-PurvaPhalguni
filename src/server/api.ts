@@ -1,0 +1,1384 @@
+/**
+ * Backend API Routes for PurvaPhalguni
+ *
+ * Implements server-side authentication and authorization across all endpoints.
+ * Enforces fail-closed security, RBAC, ABAC (assignment & consent), and sanitized responses.
+ */
+
+import { Router, Request, Response } from 'express';
+import {
+  authenticateToken,
+  requireRole,
+  evaluateClientAccess,
+  sanitizeUserProfile,
+  extractToken
+} from './authMiddleware';
+import { ServerSessionStore } from './sessionStore';
+import { PracticeStore } from '../services/store';
+import { AstrologyCalculationProvider } from '../services/astrologyCalculationProvider';
+import { BookingSession, PractitionerNote, ReadingSummary, ServicePlan, WebsiteSettings } from '../types/practice';
+
+export const apiRouter = Router();
+
+// ============================================================================
+// 1. AUTHENTICATION & SESSION ENDPOINTS
+// ============================================================================
+
+/**
+ * POST /api/auth/login
+ * Unified sign-in for all user roles.
+ * Validates credentials via scrypt, creates a server session token, and sets HttpOnly cookie.
+ */
+apiRouter.post('/auth/login', async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body || {};
+    const cleanEmail = (email || '').toLowerCase().trim();
+    const cleanPassword = (password || '').trim();
+
+    if (!cleanEmail || !cleanPassword) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Email and password are required.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const authResult = await PracticeStore.authenticateUser(cleanEmail, cleanPassword);
+    if (!authResult.success || !authResult.user) {
+      // Safe generic failure response to prevent account enumeration
+      res.status(401).json({
+        success: false,
+        error: {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: authResult.error || 'Invalid email or password.'
+        },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const user = authResult.user;
+
+    // Issue cryptographically secure server session token
+    const session = ServerSessionStore.createSession(user);
+
+    // Set secure HttpOnly cookie
+    res.cookie('session_token', session.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ServerSessionStore.DEFAULT_TTL_MS,
+      path: '/'
+    });
+
+    PracticeStore.logAction(
+      user.id,
+      user.name,
+      user.role,
+      'LOGIN',
+      `Server session established for ${user.email} (${user.role}).`
+    );
+
+    res.status(200).json({
+      success: true,
+      data: {
+        token: session.token,
+        role: user.role,
+        user: sanitizeUserProfile(user),
+        expiresAt: session.expiresAt
+      },
+      message: 'Authentication successful.',
+      timestamp: Date.now()
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: error?.message || 'Authentication failed.' },
+      timestamp: Date.now()
+    });
+  }
+});
+
+/**
+ * POST /api/auth/register-client
+ * Self-registration for clients with scrypt hashing and immediate session establishment.
+ */
+apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
+  try {
+    const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention } =
+      req.body || {};
+
+    const regResult = await PracticeStore.registerClient({
+      name,
+      email,
+      password,
+      phone,
+      birthDate,
+      birthTime,
+      birthCity,
+      primaryIntention
+    });
+
+    if (!regResult.success || !regResult.user) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: regResult.error || 'Registration failed.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const newClient = regResult.user;
+    const session = ServerSessionStore.createSession(newClient);
+
+    res.cookie('session_token', session.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ServerSessionStore.DEFAULT_TTL_MS,
+      path: '/'
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        token: session.token,
+        role: 'client',
+        user: sanitizeUserProfile(newClient),
+        expiresAt: session.expiresAt
+      },
+      message: 'Client account registered successfully.',
+      timestamp: Date.now()
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: error?.message || 'Registration failed.' },
+      timestamp: Date.now()
+    });
+  }
+});
+
+/**
+ * GET /api/auth/me
+ * Derives current identity from validated server session token.
+ */
+apiRouter.get('/auth/me', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const user = req.authenticatedUser!;
+
+  res.status(200).json({
+    success: true,
+    data: {
+      userId: session.userId,
+      role: session.role,
+      user: sanitizeUserProfile(user),
+      expiresAt: session.expiresAt
+    },
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/auth/logout
+ * Invalidates the server session token and clears the authentication cookie.
+ */
+apiRouter.post('/auth/logout', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  ServerSessionStore.revokeSession(session.token);
+
+  res.clearCookie('session_token', { path: '/' });
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'LOGOUT',
+    `Server session invalidated for ${session.email}.`
+  );
+
+  res.status(200).json({
+    success: true,
+    data: null,
+    message: 'Session invalidated and logged out successfully.',
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 2. BOOKINGS ENDPOINTS (ROLE-SCOPED)
+// ============================================================================
+
+/**
+ * GET /api/bookings
+ * Scoped by server session:
+ * - Client: only bookings where clientId === session.userId
+ * - Affiliate: only bookings where affiliateId === session.userId
+ * - Admin: all platform bookings
+ */
+apiRouter.get('/bookings', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const allBookings = PracticeStore.getBookings();
+
+  let scopedBookings: BookingSession[] = [];
+  if (session.role === 'admin') {
+    scopedBookings = allBookings;
+  } else if (session.role === 'affiliate') {
+    scopedBookings = allBookings.filter((b) => b.affiliateId === session.userId);
+  } else if (session.role === 'client') {
+    scopedBookings = allBookings.filter((b) => b.clientId === session.userId);
+  }
+
+  res.status(200).json({
+    success: true,
+    data: scopedBookings,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * GET /api/bookings/:id
+ * Retrieves a single booking with strict ownership check.
+ */
+apiRouter.get('/bookings/:id', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const bookingId = req.params.id;
+  const booking = PracticeStore.getBookings().find((b) => b.id === bookingId);
+
+  if (!booking) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Booking session not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  // Ownership check
+  if (session.role === 'admin') {
+    // Admin allowed
+  } else if (session.role === 'client') {
+    if (booking.clientId !== session.userId) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PERMISSION_DENIED', message: 'Access denied: You can only view your own bookings.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+  } else if (session.role === 'affiliate') {
+    if (booking.affiliateId !== session.userId) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PERMISSION_DENIED', message: 'Access denied: You can only view bookings assigned to you.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+  } else {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Access denied.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    data: booking,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/bookings
+ * Creates a new booking.
+ * SECURITY: If created by an authenticated client, server derives clientId from session.userId,
+ * completely ignoring any forged clientId in req.body.
+ */
+apiRouter.post('/bookings', (req: Request, res: Response) => {
+  // Check if caller has an active session
+  const token = extractToken(req);
+  const session = token ? ServerSessionStore.getSession(token) : null;
+
+  const body = req.body || {};
+  if (!body.serviceId || !body.clientName || !body.clientEmail) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Service, client name, and email are required.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  // Enforce server-derived clientId for authenticated clients
+  const finalClientId = session && session.role === 'client' ? session.userId : body.clientId || `client-${Date.now()}`;
+
+  const newBooking: BookingSession = {
+    id: body.id || `booking-${Date.now()}`,
+    clientId: finalClientId,
+    clientName: body.clientName,
+    clientEmail: body.clientEmail,
+    affiliateId: body.affiliateId || 'user-affiliate-1',
+    affiliateName: body.affiliateName || 'Assigned Astrologer',
+    serviceId: body.serviceId,
+    serviceCode: body.serviceCode || 'M+A',
+    serviceName: body.serviceName || 'Consultation',
+    date: body.date || new Date().toISOString().split('T')[0],
+    timeSlot: body.timeSlot || body.time || '14:00 GMT',
+    status: 'confirmed',
+    paymentStatus: body.paymentStatus || 'paid',
+    amount: body.amount || 260,
+    clientIntention: body.clientIntention || body.notes || 'Consultation request',
+    birthDetailsSnapshot: body.birthDetailsSnapshot || {
+      date: '2000-01-01',
+      time: '12:00',
+      city: 'San Francisco, CA',
+      latitude: 37.7749,
+      longitude: -122.4194
+    },
+    consentSnapshot: body.consentSnapshot || {
+      agreedAt: new Date().toISOString(),
+      version: 'v2.4',
+      disclaimerAcknowledged: true
+    },
+    createdAt: new Date().toISOString()
+  };
+
+  const existing = PracticeStore.getBookings();
+  PracticeStore.saveBookings([newBooking, ...existing]);
+
+  PracticeStore.logAction(
+    finalClientId,
+    body.clientName,
+    session ? session.role : 'client',
+    'CREATE_BOOKING',
+    `Created booking ${newBooking.id} for service ${newBooking.serviceName}.`
+  );
+
+  res.status(201).json({
+    success: true,
+    data: newBooking,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * PATCH /api/bookings/:id/status
+ * Updates status of a booking.
+ * - Client: Can ONLY transition their own booking to 'cancelled'.
+ * - Affiliate: Can update status for assigned bookings.
+ * - Admin: Can update status for any booking.
+ */
+apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const bookingId = req.params.id;
+  const { status } = req.body || {};
+
+  const allBookings = PracticeStore.getBookings();
+  const booking = allBookings.find((b) => b.id === bookingId);
+
+  if (!booking) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Booking not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'client') {
+    if (booking.clientId !== session.userId) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PERMISSION_DENIED', message: 'Access denied: You can only modify your own bookings.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (status !== 'cancelled') {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PERMISSION_DENIED', message: 'Clients are only permitted to cancel bookings.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+  } else if (session.role === 'affiliate') {
+    if (booking.affiliateId !== session.userId) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PERMISSION_DENIED', message: 'Access denied: You can only update bookings assigned to you.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+  } else if (session.role !== 'admin') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Access denied.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const updatedBooking = { ...booking, status };
+  const updatedList = allBookings.map((b) => (b.id === bookingId ? updatedBooking : b));
+  PracticeStore.saveBookings(updatedList);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'UPDATE_BOOKING_STATUS',
+    `Updated booking ${bookingId} status to "${status}".`
+  );
+
+  res.status(200).json({
+    success: true,
+    data: updatedBooking,
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 3. CLIENT PROFILE & PRIVATE RECORD ACCESS
+// ============================================================================
+
+/**
+ * GET /api/clients/:id
+ * Retrieves client profile.
+ * - Client: only if session.userId === id.
+ * - Affiliate: only if assigned to this client.
+ * - Admin: allowed.
+ * Sanitizes credentials before response.
+ */
+apiRouter.get('/clients/:id', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: auth.statusCode === 404 ? 'RESOURCE_NOT_FOUND' : 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const client = PracticeStore.getUsers().find((u) => u.id === clientId && u.role === 'client')!;
+  res.status(200).json({
+    success: true,
+    data: sanitizeUserProfile(client),
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * PATCH /api/clients/:id
+ * Updates client profile.
+ * - Client: can update their own profile (cannot alter role, activeStatus, or assignedAffiliateId).
+ * - Admin: can update any client profile.
+ * - Affiliate: forbidden (403).
+ */
+apiRouter.patch('/clients/:id', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client' && session.userId !== clientId) {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Clients can only modify their own profile.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'affiliate') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Practitioners cannot directly modify client profile accounts.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const users = PracticeStore.getUsers();
+  const existingClient = users.find((u) => u.id === clientId && u.role === 'client');
+  if (!existingClient) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client profile not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const updates = { ...(req.body || {}) };
+
+  // Privilege escalation prevention: strip sensitive fields if caller is client
+  if (session.role === 'client') {
+    delete updates.role;
+    delete updates.activeStatus;
+    delete updates.assignedAffiliateId;
+    delete updates.passwordHash;
+    delete updates.passwordSalt;
+  }
+
+  const updatedClient = { ...existingClient, ...updates };
+  const updatedUsers = users.map((u) => (u.id === clientId ? updatedClient : u));
+  PracticeStore.saveUsers(updatedUsers);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'UPDATE_PROFILE',
+    `Updated profile for client ${updatedClient.name}.`
+  );
+
+  res.status(200).json({
+    success: true,
+    data: sanitizeUserProfile(updatedClient),
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 4. PRACTITIONER CLINICAL NOTES (STRICTLY CONFIDENTIAL)
+// ============================================================================
+
+/**
+ * GET /api/clients/:id/notes
+ * Retrieves practitioner private clinical reflections.
+ * CRITICAL RULE:
+ * - Clients are STRICTLY FORBIDDEN from accessing clinical practitioner notes (403).
+ * - Affiliates can only access notes for their assigned clients.
+ * - Admins can view notes.
+ */
+apiRouter.get('/clients/:id/notes', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client') {
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'Access denied: Practitioner clinical notes are confidential and cannot be accessed by clients.'
+      },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const notes = PracticeStore.getNotes().filter((n) => n.clientId === clientId);
+  res.status(200).json({
+    success: true,
+    data: notes,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/clients/:id/notes
+ * Creates a practitioner private note.
+ * - Client: 403 Forbidden.
+ * - Affiliate: only for assigned client.
+ * - Admin: allowed.
+ */
+apiRouter.post('/clients/:id/notes', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Clients cannot create practitioner notes.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const { note, tags, consultationId } = req.body || {};
+  if (!note || typeof note !== 'string') {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Note text is required.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const newNote: PractitionerNote = {
+    id: `note-${Date.now()}`,
+    clientId,
+    authorId: session.userId,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    text: note,
+    isPrivate: true,
+    category: (req.body?.category as any) || 'General'
+  };
+
+  const existingNotes = PracticeStore.getNotes();
+  PracticeStore.saveNotes([newNote, ...existingNotes]);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'ADD_PRACTITIONER_NOTE',
+    `Added confidential clinical note for client ${clientId}.`
+  );
+
+  res.status(201).json({
+    success: true,
+    data: newNote,
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 5. READING SUMMARIES
+// ============================================================================
+
+/**
+ * GET /api/clients/:id/summaries
+ * - Client: only summaries for themselves where isSharedWithClient === true.
+ * - Affiliate: only for assigned clients.
+ * - Admin: all.
+ */
+apiRouter.get('/clients/:id/summaries', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const allSummaries = PracticeStore.getSummaries().filter((s) => s.clientId === clientId);
+
+  // If client, filter only summaries marked as shared with client
+  const visibleSummaries =
+    session.role === 'client' ? allSummaries.filter((s) => s.isSharedWithClient) : allSummaries;
+
+  res.status(200).json({
+    success: true,
+    data: visibleSummaries,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/clients/:id/summaries
+ * Creates or updates reading summary.
+ * - Client: 403 Forbidden.
+ * - Affiliate: only for assigned client.
+ * - Admin: allowed.
+ */
+apiRouter.post('/clients/:id/summaries', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Clients cannot author reading summaries.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const body = req.body || {};
+  const newSummary: ReadingSummary = {
+    id: body.id || `sum-${Date.now()}`,
+    bookingId: body.bookingId || `book-${Date.now()}`,
+    clientId,
+    authorId: session.userId,
+    authorName: session.name,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    title: body.title || body.serviceName || 'Consultation Summary',
+    coreAstrologicalFocus: body.coreAstrologicalFocus || 'Sidereal Parashari Jyotish',
+    cartomancySpreads: body.cartomancySpreads || '',
+    reflectiveInsights: body.reflectiveInsights || body.remedialFocus || '',
+    suggestedContemplations: Array.isArray(body.suggestedContemplations)
+      ? body.suggestedContemplations
+      : Array.isArray(body.keyObservations)
+      ? body.keyObservations
+      : [],
+    isSharedWithClient: !!body.isSharedWithClient,
+    sharedAt: body.isSharedWithClient ? new Date().toISOString() : undefined
+  };
+
+  const existingSummaries = PracticeStore.getSummaries();
+  PracticeStore.saveSummaries([newSummary, ...existingSummaries.filter((s) => s.id !== newSummary.id)]);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'SAVE_READING_SUMMARY',
+    `Saved reading summary ${newSummary.id} for client ${clientId} (shared: ${newSummary.isSharedWithClient}).`
+  );
+
+  res.status(201).json({
+    success: true,
+    data: newSummary,
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 6. CONSENT MANAGEMENT
+// ============================================================================
+
+/**
+ * GET /api/clients/:id/consent
+ */
+apiRouter.get('/clients/:id/consent', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  const auth = evaluateClientAccess(session, clientId);
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const client = PracticeStore.getUsers().find((u) => u.id === clientId && u.role === 'client')!;
+  res.status(200).json({
+    success: true,
+    data: {
+      clientId,
+      consentGiven: !!client.consentGiven,
+      consentDate: client.consentDate || '',
+      consentVersion: client.consentVersion || 'v2.4',
+      withdrawn: !!client.consentWithdrawn
+    },
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/clients/:id/consent
+ * Record or update informed consent.
+ * - Client: only for own ID.
+ * - Admin: allowed.
+ */
+apiRouter.post('/clients/:id/consent', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client' && session.userId !== clientId) {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'You can only record consent for your own account.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'affiliate') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Practitioners cannot submit consent on behalf of clients.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const users = PracticeStore.getUsers();
+  const client = users.find((u) => u.id === clientId && u.role === 'client');
+  if (!client) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const version = req.body?.version || 'v2.4';
+  const updatedUsers = users.map((u) =>
+    u.id === clientId
+      ? {
+          ...u,
+          consentGiven: true,
+          consentDate: new Date().toISOString().split('T')[0],
+          consentVersion: version,
+          consentWithdrawn: false
+        }
+      : u
+  );
+  PracticeStore.saveUsers(updatedUsers);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'CONSENT_RECORDED',
+    `Client ${clientId} provided informed consent (${version}).`
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Informed consent recorded successfully.',
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/clients/:id/consent/withdraw
+ * Revokes informed consent.
+ * - Client: only for own ID.
+ * - Admin: allowed.
+ */
+apiRouter.post('/clients/:id/consent/withdraw', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const clientId = req.params.id;
+
+  if (session.role === 'client' && session.userId !== clientId) {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'You can only withdraw consent for your own account.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'affiliate') {
+    res.status(403).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Practitioners cannot withdraw consent on behalf of clients.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const users = PracticeStore.getUsers();
+  const client = users.find((u) => u.id === clientId && u.role === 'client');
+  if (!client) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const updatedUsers = users.map((u) =>
+    u.id === clientId ? { ...u, consentGiven: false, consentWithdrawn: true } : u
+  );
+  PracticeStore.saveUsers(updatedUsers);
+
+  PracticeStore.logAction(
+    session.userId,
+    session.name,
+    session.role,
+    'CONSENT_WITHDRAWN',
+    `Client ${clientId} withdrew informed consent.`
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Informed consent withdrawn.',
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 7. ASTROLOGICAL CHART CALCULATION
+// ============================================================================
+
+/**
+ * POST /api/charts/generate
+ * Generates sidereal chart & constitutional analysis.
+ * Authorization Rules:
+ * - Client: Can ONLY calculate for their own profile (clientId === session.userId).
+ * - Affiliate: Can ONLY calculate for assigned client AND requires informed consent.
+ * - Admin: Allowed.
+ */
+apiRouter.post('/charts/generate', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
+  const { clientId } = req.body || {};
+
+  if (!clientId || typeof clientId !== 'string') {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Client ID is required for chart calculation.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  // Evaluate access with consent check required
+  const auth = evaluateClientAccess(session, clientId, { requireConsent: true });
+  if (!auth.authorized) {
+    res.status(auth.statusCode).json({
+      success: false,
+      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const targetClient = PracticeStore.getUsers().find((u) => u.id === clientId && u.role === 'client')!;
+
+  const result = AstrologyCalculationProvider.calculateClientChart(targetClient, {
+    id: session.userId,
+    name: session.name,
+    role: session.role
+  });
+
+  if (!result.success) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'CALCULATION_ERROR', message: result.error || 'Chart calculation failed.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    data: result,
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 8. PRACTITIONER (AFFILIATE) EXCLUSIVE ENDPOINTS
+// ============================================================================
+
+/**
+ * GET /api/affiliate/clients
+ * Returns ONLY clients assigned to the requesting affiliate.
+ */
+apiRouter.get(
+  '/affiliate/clients',
+  authenticateToken,
+  requireRole('affiliate'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const users = PracticeStore.getUsers();
+    const assignedClients = users
+      .filter((u) => u.role === 'client' && u.assignedAffiliateId === session.userId)
+      .map(sanitizeUserProfile);
+
+    res.status(200).json({
+      success: true,
+      data: assignedClients,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * GET /api/affiliate/payouts
+ * Returns ONLY payouts belonging to the requesting affiliate.
+ */
+apiRouter.get(
+  '/affiliate/payouts',
+  authenticateToken,
+  requireRole('affiliate'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const allPayouts = PracticeStore.getPayouts();
+    const myPayouts = allPayouts.filter((p) => p.affiliateId === session.userId);
+
+    res.status(200).json({
+      success: true,
+      data: myPayouts,
+      timestamp: Date.now()
+    });
+  }
+);
+
+// ============================================================================
+// 9. ADMINISTRATIVE EXCLUSIVE ENDPOINTS (/api/admin/*)
+// ============================================================================
+
+/**
+ * GET /api/admin/audit-logs
+ * Restricted to administrators only.
+ */
+apiRouter.get(
+  '/admin/audit-logs',
+  authenticateToken,
+  requireRole('admin'),
+  (_req: Request, res: Response) => {
+    const logs = PracticeStore.getAuditLogs();
+    res.status(200).json({
+      success: true,
+      data: logs,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * GET /api/admin/payouts
+ * Restricted to administrators only. Returns all platform payouts.
+ */
+apiRouter.get(
+  '/admin/payouts',
+  authenticateToken,
+  requireRole('admin'),
+  (_req: Request, res: Response) => {
+    const payouts = PracticeStore.getPayouts();
+    res.status(200).json({
+      success: true,
+      data: payouts,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * GET /api/admin/users
+ * Restricted to administrators only. Returns all platform users.
+ */
+apiRouter.get(
+  '/admin/users',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const filterRole = req.query.role as any;
+    let users = PracticeStore.getUsers();
+    if (filterRole) {
+      users = users.filter((u) => u.role === filterRole);
+    }
+    res.status(200).json({
+      success: true,
+      data: users.map(sanitizeUserProfile),
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * PATCH /api/admin/users/:id/status
+ * Updates user activeStatus (e.g. active, suspended, deactivated).
+ */
+apiRouter.patch(
+  '/admin/users/:id/status',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const targetUserId = req.params.id;
+    const { activeStatus, deactivationReason } = req.body || {};
+
+    if (!['active', 'suspended', 'deactivated', 'pending'].includes(activeStatus)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid activeStatus value.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const users = PracticeStore.getUsers();
+    const user = users.find((u) => u.id === targetUserId);
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'RESOURCE_NOT_FOUND', message: 'User not found.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const updatedUsers = users.map((u) =>
+      u.id === targetUserId
+        ? {
+            ...u,
+            activeStatus,
+            deactivationReason: deactivationReason || u.deactivationReason,
+            deactivatedAt: activeStatus === 'deactivated' ? new Date().toISOString() : undefined
+          }
+        : u
+    );
+    PracticeStore.saveUsers(updatedUsers);
+
+    // If deactivated or suspended, revoke all active sessions for this user
+    if (activeStatus === 'deactivated' || activeStatus === 'suspended') {
+      ServerSessionStore.revokeAllUserSessions(targetUserId);
+    }
+
+    PracticeStore.logAction(
+      session.userId,
+      session.name,
+      'admin',
+      'USER_STATUS_UPDATED',
+      `Updated user ${targetUserId} status to ${activeStatus}.`
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `User status changed to ${activeStatus}.`,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * POST /api/admin/assign
+ * Assigns client to an affiliate practitioner.
+ */
+apiRouter.post(
+  '/admin/assign',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const { clientId, affiliateId } = req.body || {};
+
+    if (!clientId || !affiliateId) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Both clientId and affiliateId are required.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const users = PracticeStore.getUsers();
+    const client = users.find((u) => u.id === clientId && u.role === 'client');
+    const affiliate = users.find((u) => u.id === affiliateId && u.role === 'affiliate');
+
+    if (!client) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'RESOURCE_NOT_FOUND', message: 'Client not found.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    if (!affiliate) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'RESOURCE_NOT_FOUND', message: 'Affiliate practitioner not found.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const updatedUsers = users.map((u) =>
+      u.id === clientId ? { ...u, assignedAffiliateId: affiliateId } : u
+    );
+    PracticeStore.saveUsers(updatedUsers);
+
+    PracticeStore.logAction(
+      session.userId,
+      session.name,
+      'admin',
+      'CLIENT_ASSIGNED',
+      `Assigned client ${client.name} (${clientId}) to practitioner ${affiliate.name} (${affiliateId}).`
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `Client ${client.name} successfully assigned to ${affiliate.name}.`,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * GET /api/admin/settings
+ * Read practice settings. (Public read also available via /api/settings)
+ */
+apiRouter.get('/settings', (_req: Request, res: Response) => {
+  const settings = PracticeStore.getSettings();
+  res.status(200).json({
+    success: true,
+    data: settings,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * PUT /api/admin/settings
+ * Updates practice website settings.
+ */
+apiRouter.put(
+  '/admin/settings',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const updates = req.body || {};
+
+    const current = PracticeStore.getSettings();
+    const newSettings: WebsiteSettings = { ...current, ...updates };
+    PracticeStore.saveSettings(newSettings);
+
+    PracticeStore.logAction(
+      session.userId,
+      session.name,
+      'admin',
+      'SETTINGS_UPDATED',
+      'Admin updated practice website settings.'
+    );
+
+    res.status(200).json({
+      success: true,
+      data: newSettings,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * GET /api/services
+ * Publicly accessible list of active services.
+ */
+apiRouter.get('/services', (_req: Request, res: Response) => {
+  const services = PracticeStore.getServices();
+  res.status(200).json({
+    success: true,
+    data: services,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * POST /api/admin/services
+ * Creates a new service plan.
+ */
+apiRouter.post(
+  '/admin/services',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const body = req.body || {};
+
+    if (!body.name || !body.price || !body.durationMinutes) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Service name, price, and duration are required.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const newService: ServicePlan = {
+      id: body.id || `service-${Date.now()}`,
+      code: body.code || 'M+A',
+      name: body.name,
+      shortDesc: body.shortDesc || '',
+      fullDesc: body.fullDesc || '',
+      duration: `${body.durationMinutes} min`,
+      durationMinutes: Number(body.durationMinutes),
+      price: Number(body.price),
+      currency: body.currency || 'USD',
+      includes: Array.isArray(body.includes) ? body.includes : [],
+      preparationInstructions: body.preparationInstructions || '',
+      isActive: body.isActive !== undefined ? !!body.isActive : true
+    };
+
+    const currentServices = PracticeStore.getServices();
+    PracticeStore.saveServices([...currentServices, newService]);
+
+    PracticeStore.logAction(
+      session.userId,
+      session.name,
+      'admin',
+      'SERVICE_CREATED',
+      `Admin created service ${newService.name} ($${newService.price}).`
+    );
+
+    res.status(201).json({
+      success: true,
+      data: newService,
+      timestamp: Date.now()
+    });
+  }
+);
+
+/**
+ * PATCH /api/admin/services/:id
+ * Updates pricing, duration, or active toggle on an existing service.
+ */
+apiRouter.patch(
+  '/admin/services/:id',
+  authenticateToken,
+  requireRole('admin'),
+  (req: Request, res: Response) => {
+    const session = req.session!;
+    const serviceId = req.params.id;
+    const updates = req.body || {};
+
+    const updated = PracticeStore.updateService(serviceId, updates);
+    if (!updated) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'RESOURCE_NOT_FOUND', message: 'Service not found.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    PracticeStore.logAction(
+      session.userId,
+      session.name,
+      'admin',
+      'SERVICE_UPDATED',
+      `Admin updated service ${serviceId}.`
+    );
+
+    res.status(200).json({
+      success: true,
+      data: updated,
+      timestamp: Date.now()
+    });
+  }
+);

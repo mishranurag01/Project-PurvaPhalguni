@@ -51,16 +51,27 @@ Transitions session status (`confirmed`, `completed`, `cancelled`).
 
 ---
 
-### 2. Authentication Service (`authService.ts`)
+### 2. Authentication & Authorization Service (`src/server/api.ts` & `src/server/authMiddleware.ts`)
 
-#### `getCurrentSession(): Promise<AuthSession>`
-Returns the active authenticated principal, associated user profile, and permission tier.
+For full security rules, ABAC constraints, and database RLS policies, refer to [`docs/API_AUTHENTICATION_CONTRACT.md`](./API_AUTHENTICATION_CONTRACT.md).
 
-#### `signInAsRole(role: UserRole, specificUserId?: string): Promise<AuthSession>`
-Demonstration role switch for prototype evaluation.
+#### `POST /api/auth/login`
+Authenticates user with email and scrypt password hash; issues cryptographically secure 256-bit server session token and sets `HttpOnly` cookie.
 
-#### `signOut(): Promise<void>`
-Clears current active credentials and reverts the session to `public`.
+#### `POST /api/auth/register-client`
+Secure client self-registration; validates required fields, hashes password with scrypt (RFC 7914), and issues authenticated session.
+
+#### `GET /api/auth/me`
+Derives caller identity strictly from verified server session token (`Authorization: Bearer <token>` or cookie). Returns sanitized user profile.
+
+#### `POST /api/auth/logout`
+Revokes active server session token and invalidates credentials.
+
+#### `GET /api/bookings`
+Returns role-scoped bookings: client receives only own bookings; practitioner receives only assigned bookings; admin receives all platform bookings.
+
+#### `POST /api/charts/generate`
+Generates Vedic sidereal chart. Enforces that clients can only generate for their own profile, and practitioners can only generate for assigned clients who have active informed consent.
 
 ---
 

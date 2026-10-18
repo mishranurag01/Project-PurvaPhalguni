@@ -1,0 +1,251 @@
+/**
+ * Server Authorization & Authentication Middleware
+ *
+ * Enforces server-authoritative authentication and role-based access control.
+ * CRITICAL SECURITY PRINCIPLES:
+ * 1. Derives authenticated identity strictly from validated server session token.
+ * 2. Never trusts user ID, role, or permissions supplied by frontend headers or request body.
+ * 3. Restricts clients to their own records.
+ * 4. Restricts practitioners to assigned clients with valid consent.
+ * 5. Restricts admin endpoints exclusively to authorized administrators.
+ * 6. Returns standard 401 and 403 responses without exposing private records.
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { ServerSession, ServerSessionStore } from './sessionStore';
+import { UserRole, UserProfile } from '../types/practice';
+import { PracticeStore } from '../services/store';
+
+// Extend Express Request interface to include server session
+declare global {
+  namespace Express {
+    interface Request {
+      session?: ServerSession;
+      authenticatedUser?: UserProfile;
+    }
+  }
+}
+
+/**
+ * Parses cookies from Cookie header without requiring external cookie-parser dependency
+ */
+export function parseCookies(cookieHeader?: string): Record<string, string> {
+  const cookies: Record<string, string> = {};
+  if (!cookieHeader) return cookies;
+
+  const pairs = cookieHeader.split(';');
+  for (const pair of pairs) {
+    const [name, ...rest] = pair.trim().split('=');
+    if (name && rest.length > 0) {
+      cookies[name.trim()] = decodeURIComponent(rest.join('=').trim());
+    }
+  }
+  return cookies;
+}
+
+/**
+ * Extracts session token from Authorization header (Bearer <token>) or session_token cookie.
+ */
+export function extractToken(req: Request): string | null {
+  // 1. Check Authorization Bearer header
+  const authHeader = req.headers.authorization;
+  if (authHeader && typeof authHeader === 'string') {
+    const parts = authHeader.split(' ');
+    if (parts.length === 2 && parts[0].toLowerCase() === 'bearer') {
+      return parts[1].trim();
+    }
+  }
+
+  // 2. Check Cookie (HttpOnly cookie: session_token)
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies['session_token']) {
+    return cookies['session_token'];
+  }
+  if (cookies['auth_token']) {
+    return cookies['auth_token'];
+  }
+
+  return null;
+}
+
+/**
+ * Middleware: Enforces that the request has a valid, active server session.
+ * Fails with HTTP 401 if token is missing, expired, or invalid.
+ */
+export function authenticateToken(req: Request, res: Response, next: NextFunction): void {
+  const token = extractToken(req);
+
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      error: {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Authentication required. Missing session credentials.'
+      },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const session = ServerSessionStore.getSession(token);
+  if (!session) {
+    res.status(401).json({
+      success: false,
+      error: {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Invalid, revoked, or expired session token. Please sign in again.'
+      },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  // Double-check user in store to ensure account wasn't deactivated/suspended since token issuance
+  const user = PracticeStore.getUsers().find((u) => u.id === session.userId);
+  if (!user) {
+    ServerSessionStore.revokeSession(token);
+    res.status(401).json({
+      success: false,
+      error: {
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'User account not found or was removed.'
+      },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (user.activeStatus === 'deactivated' || user.activeStatus === 'suspended') {
+    ServerSessionStore.revokeSession(token);
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'ACCOUNT_RESTRICTED',
+        message: `Account is currently ${user.activeStatus}. Access denied.`
+      },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  // Attach verified server-authoritative session and user
+  req.session = session;
+  req.authenticatedUser = user;
+  next();
+}
+
+/**
+ * Middleware: Enforces that the authenticated user possesses one of the allowed roles.
+ * Must be preceded by authenticateToken.
+ * Returns HTTP 403 on role mismatch.
+ */
+export function requireRole(...allowedRoles: UserRole[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.session) {
+      res.status(401).json({
+        success: false,
+        error: {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Authentication required before role verification.'
+        },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    // Role is derived STRICTLY from req.session.role (validated by server)
+    if (!allowedRoles.includes(req.session.role)) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: 'PERMISSION_DENIED',
+          message: `Access denied: Role "${req.session.role}" lacks the required authorization tier.`
+        },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    next();
+  };
+}
+
+/**
+ * Authorization Rule: Evaluates whether the authenticated session is permitted to access a client's records.
+ *
+ * Rules:
+ * - Admin: Full practice access.
+ * - Client: Can ONLY access their own records (session.userId === clientId).
+ * - Affiliate: Can ONLY access clients assigned to them (client.assignedAffiliateId === session.userId).
+ *   If requireConsent is true, client must have given consent and not withdrawn it.
+ */
+export function evaluateClientAccess(
+  session: ServerSession,
+  targetClientId: string,
+  options: { requireConsent?: boolean } = {}
+): { authorized: boolean; statusCode: 200 | 403 | 404; error?: string } {
+  const users = PracticeStore.getUsers();
+  const targetClient = users.find((u) => u.id === targetClientId && u.role === 'client');
+
+  if (!targetClient) {
+    return {
+      authorized: false,
+      statusCode: 404,
+      error: 'Client record not found.'
+    };
+  }
+
+  // 1. Admin access
+  if (session.role === 'admin') {
+    return { authorized: true, statusCode: 200 };
+  }
+
+  // 2. Client access: strictly own records
+  if (session.role === 'client') {
+    if (session.userId !== targetClientId) {
+      return {
+        authorized: false,
+        statusCode: 403,
+        error: 'Access denied: You are not authorized to view records belonging to another client.'
+      };
+    }
+    return { authorized: true, statusCode: 200 };
+  }
+
+  // 3. Affiliate access: strictly assigned clients
+  if (session.role === 'affiliate') {
+    if (targetClient.assignedAffiliateId !== session.userId) {
+      return {
+        authorized: false,
+        statusCode: 403,
+        error: 'Access denied: You are not the assigned practitioner for this client.'
+      };
+    }
+
+    if (options.requireConsent) {
+      if (!targetClient.consentGiven || targetClient.consentWithdrawn) {
+        return {
+          authorized: false,
+          statusCode: 403,
+          error: 'Access denied: Informed consent has not been provided or was withdrawn by the client.'
+        };
+      }
+    }
+
+    return { authorized: true, statusCode: 200 };
+  }
+
+  return {
+    authorized: false,
+    statusCode: 403,
+    error: 'Access denied: Insufficient permission tier.'
+  };
+}
+
+/**
+ * Sanitizes user profile to ensure private secrets (passwords, salts, hashes) are NEVER leaked.
+ */
+export function sanitizeUserProfile(user: UserProfile): Omit<UserProfile, 'passwordHash' | 'passwordSalt'> {
+  const { passwordHash, passwordSalt, ...safeUser } = user;
+  return safeUser;
+}
