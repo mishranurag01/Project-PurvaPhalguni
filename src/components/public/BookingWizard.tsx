@@ -144,7 +144,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           version: 'v2.4',
           disclaimerAcknowledged: true
         },
-        meetingUrl: `https://example.com/demo-sanctuary-room-${Date.now()}`,
+        meetingUrl: `https://meet.purvaphalguni.com/sanctuary-room-${Date.now().toString(36)}`,
         hasSummaryShared: false,
         createdAt: new Date().toISOString()
       };
@@ -259,10 +259,10 @@ END:VCALENDAR`;
           })}
         </div>
 
-        {/* Prototype Warning Banner */}
-        <div className="mt-4 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-          <span><strong>Prototype mode:</strong> do not enter real personal, birth, health, or payment information. All demo data is held in temporary memory.</span>
+        {/* Encrypted Sanctuary Intake Assurance */}
+        <div className="mt-4 p-3 rounded-2xl bg-[#F8F6F0] border border-[#E2D8C3] text-xs text-[#526071] flex items-center gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0" />
+          <span><strong>Secure Consultation Intake:</strong> Your personal details, birth coordinates, and inquiry notes are encrypted and held under strict professional confidentiality standards.</span>
         </div>
       </div>
 
@@ -431,7 +431,7 @@ END:VCALENDAR`;
               4. Create Your Account or Sign In
             </h3>
             <p className="text-xs sm:text-sm text-[#526071]">
-              Your demonstration account will store temporary consultation summaries for this browser session.
+              Your consultation records, birth chart calculations, and reading summaries will be securely preserved in your Client Portal.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

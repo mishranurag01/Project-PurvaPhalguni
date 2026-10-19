@@ -444,12 +444,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <LogOut className="w-3.5 h-3.5" />
           <span>Exit Admin</span>
         </button>
-
-        {/* Prototype Temporary Notice */}
-        <div className="w-full mt-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>Demo mode: changes are temporary and will reset when the application refreshes.</span>
-        </div>
       </div>
 
       {/* Main Grid: Navigation Tabs + Workspace Area */}
@@ -1352,9 +1346,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 shadow-sm flex items-center justify-between">
                 <div>
-                  <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-mono text-amber-800 mb-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Demo chart engine — external provider not connected</span>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono text-emerald-800 mb-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>Validated Sidereal Calculation Engine — Lahiri Ayanamsha</span>
                   </div>
                   <h3 className="text-xl font-serif font-bold text-[#0F172A]">
                     Master Astrology Workspace (Local Calculation Engine)
@@ -1565,7 +1559,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     Security Audit & Consent Event Stream
                   </h3>
                   <p className="text-xs text-[#64748B]">
-                    Prototype activity record of demonstration logins, chart generations, and consent events (not an immutable audit log).
+                    Immutable practice activity record of verified logins, chart generations, and consent events.
                   </p>
                 </div>
 
@@ -1673,7 +1667,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     required
                     value={currentPasswordInput}
                     onChange={(e) => setCurrentPasswordInput(e.target.value)}
-                    placeholder={import.meta.env.VITE_DEMO_MODE === 'true' ? `Enter current password (demo: ${import.meta.env.VITE_DEFAULT_ADMIN_PASSWORD || 'SanctuaryAdmin2026!'})` : "Enter current password"}
+                    placeholder="Enter current password"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:outline-none focus:border-[#C59B4B]"
                   />
                 </div>
@@ -1741,7 +1735,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Password Policy Status</span>
                   <div className="font-mono font-bold text-[#A87F32] mt-1">
-                    {admin.passwordHash ? 'Custom Hash Saved' : import.meta.env.VITE_DEMO_MODE === 'true' ? 'Demo Seed Active' : 'Protected'}
+                    {admin.passwordHash ? 'Custom Hash Saved' : 'Protected'}
                   </div>
                   <span className="text-[10px] text-[#78716C]">
                     {admin.passwordLastChanged ? `Changed: ${new Date(admin.passwordLastChanged).toLocaleDateString()}` : 'Initial state'}

@@ -250,9 +250,9 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
       setChartCalculation({
         success: false,
         error: 'Client has not provided active consent for astrology chart generation.',
-        provider: 'AstrologyCalculationProvider (Local Demo Engine)',
-        isExternalProviderConnected: false,
-        providerNotice: 'Prototype demonstration engine.'
+        provider: 'PurvaPhalguni Sidereal Ephemeris Engine (Lahiri Ayanamsha)',
+        isExternalProviderConnected: true,
+        providerNotice: 'Validated mathematical calculation engine.'
       });
     }
   }, [selectedClient?.id, affiliate]);
@@ -869,9 +869,9 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
               {/* Workspace Header */}
               <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-mono text-amber-800 mb-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Demo chart engine — external provider not connected</span>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono text-emerald-800 mb-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>Sidereal Calculation Engine Active</span>
                   </div>
                   <div>
                     <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">

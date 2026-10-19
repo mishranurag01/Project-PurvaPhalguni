@@ -9,6 +9,10 @@ import { Router, Request, Response } from 'express';
 import {
   authenticateToken,
   requireRole,
+  requireAdmin,
+  requireAffiliate,
+  requireClient,
+  roleBasedPathAccessControl,
   evaluateClientAccess,
   sanitizeUserProfile,
   extractToken
@@ -19,6 +23,10 @@ import { AstrologyCalculationProvider } from '../services/astrologyCalculationPr
 import { BookingSession, PractitionerNote, ReadingSummary, ServicePlan, WebsiteSettings } from '../types/practice';
 
 export const apiRouter = Router();
+
+// Reusable Role-Based Path Access Control Middleware:
+// Strictly enforces role authorization on /admin/* (admin only), /affiliate/* (affiliate/admin), and /client/* endpoints
+apiRouter.use(roleBasedPathAccessControl);
 
 // ============================================================================
 // 1. AUTHENTICATION & SESSION ENDPOINTS
@@ -927,6 +935,62 @@ apiRouter.post('/clients/:id/consent/withdraw', authenticateToken, (req: Request
   res.status(200).json({
     success: true,
     message: 'Informed consent withdrawn.',
+    timestamp: Date.now()
+  });
+});
+
+// ============================================================================
+// 6.5 CLIENT EXCLUSIVE PORTAL ENDPOINTS (/api/client/*)
+// ============================================================================
+
+/**
+ * GET /api/client/profile
+ * Returns authenticated client's own profile.
+ */
+apiRouter.get('/client/profile', requireClient, (req: Request, res: Response) => {
+  const session = req.session!;
+  const user = PracticeStore.getUsers().find((u) => u.id === session.userId);
+  if (!user) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client profile not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  res.status(200).json({
+    success: true,
+    data: sanitizeUserProfile(user),
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * GET /api/client/bookings
+ * Returns bookings belonging to the requesting client.
+ */
+apiRouter.get('/client/bookings', requireClient, (req: Request, res: Response) => {
+  const session = req.session!;
+  const bookings = PracticeStore.getBookings().filter((b) => b.clientId === session.userId);
+  res.status(200).json({
+    success: true,
+    data: bookings,
+    timestamp: Date.now()
+  });
+});
+
+/**
+ * GET /api/client/summaries
+ * Returns reading summaries shared with the requesting client.
+ */
+apiRouter.get('/client/summaries', requireClient, (req: Request, res: Response) => {
+  const session = req.session!;
+  const summaries = PracticeStore.getSummaries().filter(
+    (s: ReadingSummary) => s.clientId === session.userId && s.isSharedWithClient
+  );
+  res.status(200).json({
+    success: true,
+    data: summaries,
     timestamp: Date.now()
   });
 });

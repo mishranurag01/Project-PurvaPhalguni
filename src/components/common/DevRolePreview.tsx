@@ -10,25 +10,48 @@ interface DevRolePreviewProps {
 
 export const DevRolePreview: React.FC<DevRolePreviewProps> = ({ currentRole, onRoleChange }) => {
   const isDemoMode = isDemoModeEnabled();
+  const [isDismissed, setIsDismissed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('purva_hide_dev_preview') === 'true';
+    }
+    return false;
+  });
   const [isExpanded, setIsExpanded] = useState(false);
 
-  if (!isDemoMode) {
+  if (!isDemoMode || isDismissed) {
     return null;
   }
+
+  const handleDismiss = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsDismissed(true);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('purva_hide_dev_preview', 'true');
+    }
+  };
 
   return (
     <aside aria-label="Development Role Preview" className="fixed bottom-4 right-4 z-50 font-sans select-none">
       {/* Collapsed Pill Button */}
       {!isExpanded ? (
-        <button
-          onClick={() => setIsExpanded(true)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F172A]/90 hover:bg-[#0F172A] text-[#FAF8F5] text-[11px] shadow-lg border border-[#C59B4B]/40 backdrop-blur-md transition-all hover:scale-105"
-          title="Development preview only — not authentication"
-        >
-          <Sliders className="w-3.5 h-3.5 text-[#C59B4B]" />
-          <span>Preview as: <strong className="capitalize text-[#C59B4B]">{currentRole}</strong></span>
-          <ChevronUp className="w-3 h-3 text-[#94A3B8]" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setIsExpanded(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F172A]/90 hover:bg-[#0F172A] text-[#FAF8F5] text-[11px] shadow-lg border border-[#C59B4B]/40 backdrop-blur-md transition-all hover:scale-105"
+            title="Preview practice portals"
+          >
+            <Sliders className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <span>Portal: <strong className="capitalize text-[#C59B4B]">{currentRole}</strong></span>
+            <ChevronUp className="w-3 h-3 text-[#94A3B8]" />
+          </button>
+          <button
+            onClick={handleDismiss}
+            className="p-1.5 rounded-full bg-[#0F172A]/80 hover:bg-[#0F172A] text-[#94A3B8] hover:text-white border border-[#334155] shadow-md transition-colors"
+            title="Hide preview switcher"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
       ) : (
         /* Expanded Floating Control Panel */
         <div className="w-72 bg-[#0F172A]/95 text-[#FAF8F5] rounded-2xl p-3.5 shadow-2xl border border-[#C59B4B]/50 backdrop-blur-lg animate-in fade-in slide-in-from-bottom-2 duration-200">

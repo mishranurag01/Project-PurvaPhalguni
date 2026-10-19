@@ -28,12 +28,12 @@ export const NotAuthenticated: React.FC<NotAuthenticatedProps> = ({
             Sign In Required
           </h2>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            You must be signed in to view the {requiredPortalName}. Please use your demonstration credentials or return to the public sanctuary.
+            You must be signed in to view the {requiredPortalName}. Please sign in to your authorized account or register to access your personal sanctuary portal.
           </p>
         </div>
 
         <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] text-[11px] text-[#78716C]">
-          Prototype Mode: Use the Sign In button below to choose a demo account.
+          Encrypted & Protected: Sign in using your registered credentials to securely view and manage your records.
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-2">

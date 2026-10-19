@@ -136,19 +136,27 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
 
 /**
  * Middleware: Enforces that the authenticated user possesses one of the allowed roles.
- * Must be preceded by authenticateToken.
- * Returns HTTP 403 on role mismatch.
+ * Must be preceded by authenticateToken, or runs authenticateToken automatically if not present.
+ * Returns HTTP 401 if unauthenticated, and HTTP 403 on role mismatch.
  */
 export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
+    // If authenticateToken has not run yet, run it first
     if (!req.session) {
-      res.status(401).json({
-        success: false,
-        error: {
-          code: 'AUTHENTICATION_REQUIRED',
-          message: 'Authentication required before role verification.'
-        },
-        timestamp: Date.now()
+      authenticateToken(req, res, () => {
+        if (!req.session) return;
+        if (!allowedRoles.includes(req.session.role)) {
+          res.status(403).json({
+            success: false,
+            error: {
+              code: 'PERMISSION_DENIED',
+              message: `Access denied: Role "${req.session.role}" lacks the required authorization tier.`
+            },
+            timestamp: Date.now()
+          });
+          return;
+        }
+        next();
       });
       return;
     }
@@ -169,6 +177,53 @@ export function requireRole(...allowedRoles: UserRole[]) {
     next();
   };
 }
+
+/**
+ * Reusable Express Middleware: Strictly enforces Administrator role for /api/admin/* endpoints.
+ */
+export const requireAdmin = requireRole('admin');
+
+/**
+ * Reusable Express Middleware: Strictly enforces Affiliate practitioner (or Administrator) role for /api/affiliate/* endpoints.
+ */
+export const requireAffiliate = requireRole('affiliate', 'admin');
+
+/**
+ * Reusable Express Middleware: Strictly enforces Client (or Administrator) role for /api/client/* endpoints.
+ */
+export const requireClient = requireRole('client', 'admin');
+
+/**
+ * Reusable Express Router Middleware:
+ * Inspects request URL path and automatically enforces strict role-based access for:
+ * - /api/admin/* (admin only)
+ * - /api/affiliate/* (affiliate & admin)
+ * - /api/client/* and /api/clients/* (client, affiliate, admin subject to boundary checks)
+ */
+export function roleBasedPathAccessControl(req: Request, res: Response, next: NextFunction): void {
+  const urlPath = (req.baseUrl + req.path).toLowerCase();
+
+  // 1. /api/admin/*: Exclusively administrators
+  if (urlPath.includes('/api/admin') || urlPath.startsWith('/admin')) {
+    requireAdmin(req, res, next);
+    return;
+  }
+
+  // 2. /api/affiliate/*: Strictly affiliates and administrators
+  if (urlPath.includes('/api/affiliate') || urlPath.startsWith('/affiliate')) {
+    requireAffiliate(req, res, next);
+    return;
+  }
+
+  // 3. /api/client/*: Strictly authenticated client/admin/affiliate
+  if (urlPath.includes('/api/client') || urlPath.startsWith('/client')) {
+    authenticateToken(req, res, next);
+    return;
+  }
+
+  next();
+}
+
 
 /**
  * Authorization Rule: Evaluates whether the authenticated session is permitted to access a client's records.

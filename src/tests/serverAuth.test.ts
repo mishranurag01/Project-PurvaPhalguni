@@ -474,4 +474,74 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       }
     });
   });
+
+  // ==========================================================================
+  // SUITE 7: Reusable Express Middleware & Role-Based Path Access (/api/admin/*, /api/affiliate/*, /api/client/*)
+  // ==========================================================================
+  describe('7. Reusable Express RBAC Middleware (/api/admin/*, /api/affiliate/*, /api/client/*)', () => {
+    it('unauthenticated request to /api/admin/* strictly returns 401', async () => {
+      const res = await apiRequest('/api/admin/audit-logs');
+      assert.strictEqual(res.status, 401);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.error.code, 'AUTHENTICATION_REQUIRED');
+    });
+
+    it('client role attempting access to /api/admin/* strictly returns 403', async () => {
+      const res = await apiRequest('/api/admin/audit-logs', { token: clientToken });
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.error.code, 'PERMISSION_DENIED');
+    });
+
+    it('affiliate role attempting access to /api/admin/* strictly returns 403', async () => {
+      const res = await apiRequest('/api/admin/audit-logs', { token: affiliateToken });
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.error.code, 'PERMISSION_DENIED');
+    });
+
+    it('admin role accessing /api/admin/* succeeds with 200', async () => {
+      const res = await apiRequest('/api/admin/audit-logs', { token: adminToken });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.json.success, true);
+      assert.ok(Array.isArray(res.json.data));
+    });
+
+    it('client role attempting access to /api/affiliate/* strictly returns 403', async () => {
+      const res = await apiRequest('/api/affiliate/clients', { token: clientToken });
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.error.code, 'PERMISSION_DENIED');
+    });
+
+    it('affiliate role accessing /api/affiliate/* succeeds with 200', async () => {
+      const res = await apiRequest('/api/affiliate/clients', { token: affiliateToken });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.json.success, true);
+      assert.ok(Array.isArray(res.json.data));
+    });
+
+    it('unauthenticated request to /api/client/* strictly returns 401', async () => {
+      const res = await apiRequest('/api/client/profile');
+      assert.strictEqual(res.status, 401);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.error.code, 'AUTHENTICATION_REQUIRED');
+    });
+
+    it('authenticated client accessing /api/client/profile succeeds with 200', async () => {
+      const res = await apiRequest('/api/client/profile', { token: clientToken });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.json.success, true);
+      assert.strictEqual(res.json.data.id, clientUser.id);
+      assert.strictEqual(res.json.data.role, 'client');
+    });
+
+    it('authenticated client accessing /api/client/bookings succeeds with 200', async () => {
+      const res = await apiRequest('/api/client/bookings', { token: clientToken });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.json.success, true);
+      assert.ok(Array.isArray(res.json.data));
+    });
+  });
 });
+
