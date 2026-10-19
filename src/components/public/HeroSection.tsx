@@ -19,7 +19,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   reducedMotion = false
 }) => {
   return (
-    <section className="relative pt-20 pb-20 md:pt-28 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-none mx-auto overflow-hidden animate-fade-in-up">
+    <section className="relative pt-20 pb-20 md:pt-28 md:pb-28 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto overflow-hidden animate-fade-in-up">
       {/* Background subtle orbital geometry */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1100px] h-[700px] pointer-events-none opacity-25">
         <svg className="w-full h-full text-[#C59B4B] animate-celestial-spin" viewBox="0 0 400 400" fill="none">
@@ -29,7 +29,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </svg>
       </div>
 
-      <div className="text-center max-w-4xl mx-auto relative z-10">
+      <div className="text-center max-w-5xl xl:max-w-6xl mx-auto relative z-10">
         {/* Eyebrow — Mandated by Directive: MEDICAL ASTROLOGY & CARTOMANCY */}
         <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 border border-[#E8E2D8] shadow-2xs text-[11px] font-mono tracking-[0.24em] text-[#7A5B20] mb-6 backdrop-blur-xs transition-transform duration-300 hover:scale-105">
           <Sparkles className="w-3 h-3 text-[#C59B4B]" />
@@ -56,7 +56,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           "Where celestial patterns meet the language of health and human experience."
         */}
         <h1
-         className="text-3xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] tracking-tight leading-[1.14] w-full max-w-[1000px] aspect-[1000/136] mx-auto mt-6"
+          className="text-3xl sm:text-5xl md:text-6xl lg:text-[4rem] font-serif font-light text-[#0F172A] tracking-tight leading-[1.12] w-full max-w-5xl mx-auto mt-6"
           style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
         >
           Where celestial patterns meet the language of health and human experience.
@@ -70,7 +70,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           - structured interpretation
           - reflective insight
         */}
-        <p className="mt-6 text-sm sm:text-base md:text-lg text-[#526071] max-w-2xl mx-auto font-sans leading-relaxed">
+        <p className="mt-6 text-sm sm:text-base md:text-lg text-[#526071] max-w-3xl mx-auto font-sans leading-relaxed">
           PURVAPHALGUNI unites sidereal astronomical precision, classical medical astrology, and hermetic cartomancy into a structured interpretive framework. Through high-fidelity ephemeris calculations and symbolic archetype synthesis, we offer reflective insight into constitutional vitality, somatic pacing, and circadian rhythm.
         </p>
 
@@ -108,7 +108,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           Clear distinction between medical knowledge and astrological/cartomantic interpretation.
           Explicit non-diagnostic language.
         */}
-        <div className="mt-14 p-5 sm:p-6 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] shadow-xs text-left max-w-2xl mx-auto flex items-start gap-4">
+        <div className="mt-14 p-5 sm:p-6 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] shadow-xs text-left max-w-3xl xl:max-w-4xl mx-auto flex items-start gap-4">
           <div className="w-9 h-9 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5] flex items-center justify-center shrink-0 text-[#C59B4B]">
             <ShieldAlert className="w-4.5 h-4.5" />
           </div>

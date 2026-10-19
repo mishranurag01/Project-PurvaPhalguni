@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
-import { Sparkles, Calendar, Lock, Menu, X, ArrowRight, ShieldCheck, Compass } from 'lucide-react';
+import { Sparkles, Calendar, Lock, Menu, X, ArrowRight, Compass } from 'lucide-react';
 
 interface PublicHeaderProps {
   settings: WebsiteSettings;
@@ -71,7 +71,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 h-20 flex items-center justify-between">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <div
           onClick={() => {

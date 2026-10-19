@@ -49,67 +49,111 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
   ];
 
   return (
-    <section id="faq" className="py-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto border-t border-[#E8E2D8]">
-      <div className="text-center max-w-2xl mx-auto mb-14">
+    <section id="faq" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
+      <div className="text-center max-w-3xl mx-auto mb-14">
         <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
           Transparency & Clarity
         </span>
-        <h2 className="text-3xl sm:text-4xl font-serif font-normal text-[#0F172A] mt-2">
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
           Frequently Asked Questions
         </h2>
-        <p className="text-sm text-[#526071] mt-3">
-        Consultation Methods & Ethics of Medical Astrology and Cartomancy 
+        <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
+          Consultation Methods & Ethics of Medical Astrology and Cartomancy
         </p>
       </div>
 
-      <div className="columns-1 md:columns-2 gap-4">
-        {faqs.map((item, idx) => {
-          const isOpen = openIdx === idx;
-
-// MEDICAL SHIELD ICON:
-// This condition determines which FAQ displays the ShieldAlert icon.
-// Currently, none of the FAQ questions contains "medical advice",
-// so this condition will always be false.
-// Update the condition if you want to display the shield on a specific FAQ.
-const isMedicalFaq = item.q.includes('medical advice');
-          return (
-            <div
-              key={idx}
-              className={`mb-4 break-inside-avoid rounded-2xl border transition-all duration-5000 ease-in-out overflow-hidden ${
-                isOpen
-                  ? 'bg-white border-[#C59B4B] shadow-md'
-                  : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white'
-              }`}
-            >
-              <button
-                onClick={() => setOpenIdx(isOpen ? null : idx)}
-                className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 cursor-pointer active:scale-[0.99] transition-transform"
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Column 1 */}
+        <div className="space-y-5">
+          {faqs.filter((_, idx) => idx % 2 === 0).map((item) => {
+            const originalIdx = faqs.indexOf(item);
+            const isOpen = openIdx === originalIdx;
+            const isMedicalFaq = item.q.toLowerCase().includes('diagnose') || item.q.toLowerCase().includes('medical advice');
+            return (
+              <div
+                key={originalIdx}
+                className={`rounded-2xl border transition-all duration-300 ease-in-out overflow-hidden ${
+                  isOpen
+                    ? 'bg-white border-[#C59B4B] shadow-md ring-1 ring-[#C59B4B]/30'
+                    : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  {isMedicalFaq ? (
-                    <ShieldAlert className="w-4 h-4 text-[#C59B4B] shrink-0" />
-                  ) : (
-                    <HelpCircle className="w-4 h-4 text-[#78716C] shrink-0" />
-                  )}
-                  <span className={`text-base font-serif font-semibold ${isMedicalFaq ? 'text-[#0F172A]' : 'text-[#0F172A]'}`}>
-                    {item.q}
-                  </span>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[#78716C] transition-transform duration-200 shrink-0 ${
-                    isOpen ? 'rotate-180 text-[#C59B4B]' : ''
-                  }`}
-                />
-              </button>
+                <button
+                  onClick={() => setOpenIdx(isOpen ? null : originalIdx)}
+                  className="w-full text-left p-5 sm:p-6 flex items-start justify-between gap-4 cursor-pointer active:scale-[0.99] transition-transform"
+                >
+                  <div className="flex items-start gap-3">
+                    {isMedicalFaq ? (
+                      <ShieldAlert className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                    ) : (
+                      <HelpCircle className="w-4.5 h-4.5 text-[#78716C] shrink-0 mt-0.5" />
+                    )}
+                    <span className="text-base sm:text-lg font-serif font-semibold text-[#0F172A] leading-snug">
+                      {item.q}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4.5 h-4.5 text-[#78716C] transition-transform duration-200 shrink-0 mt-1 ${
+                      isOpen ? 'rotate-180 text-[#C59B4B]' : ''
+                    }`}
+                  />
+                </button>
 
-              {isOpen && (
-                <div className="px-5 pb-5 sm:px-6 sm:pb-6 text-xs sm:text-sm text-[#526071] leading-relaxed border-t border-[#E8E2D8]/60 pt-4">
-                  {item.a}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                {isOpen && (
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 text-xs sm:text-sm text-[#526071] leading-relaxed border-t border-[#E8E2D8]/60 pt-4 bg-white">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Column 2 */}
+        <div className="space-y-5">
+          {faqs.filter((_, idx) => idx % 2 !== 0).map((item) => {
+            const originalIdx = faqs.indexOf(item);
+            const isOpen = openIdx === originalIdx;
+            const isMedicalFaq = item.q.toLowerCase().includes('diagnose') || item.q.toLowerCase().includes('medical advice');
+            return (
+              <div
+                key={originalIdx}
+                className={`rounded-2xl border transition-all duration-300 ease-in-out overflow-hidden ${
+                  isOpen
+                    ? 'bg-white border-[#C59B4B] shadow-md ring-1 ring-[#C59B4B]/30'
+                    : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-white'
+                }`}
+              >
+                <button
+                  onClick={() => setOpenIdx(isOpen ? null : originalIdx)}
+                  className="w-full text-left p-5 sm:p-6 flex items-start justify-between gap-4 cursor-pointer active:scale-[0.99] transition-transform"
+                >
+                  <div className="flex items-start gap-3">
+                    {isMedicalFaq ? (
+                      <ShieldAlert className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                    ) : (
+                      <HelpCircle className="w-4.5 h-4.5 text-[#78716C] shrink-0 mt-0.5" />
+                    )}
+                    <span className="text-base sm:text-lg font-serif font-semibold text-[#0F172A] leading-snug">
+                      {item.q}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4.5 h-4.5 text-[#78716C] transition-transform duration-200 shrink-0 mt-1 ${
+                      isOpen ? 'rotate-180 text-[#C59B4B]' : ''
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 text-xs sm:text-sm text-[#526071] leading-relaxed border-t border-[#E8E2D8]/60 pt-4 bg-white">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

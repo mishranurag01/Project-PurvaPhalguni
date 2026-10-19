@@ -15,15 +15,15 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   reducedMotion = false
 }) => {
   return (
-    <section id="services-section" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#E8E2D8]">
-      <div className="text-center max-w-2xl mx-auto mb-16">
+    <section id="services-section" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
+      <div className="text-center max-w-3xl mx-auto mb-16">
         <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
           Spiritual Consultations
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
           Services and Plans
         </h2>
-        <p className="text-sm sm:text-base text-[#526071] mt-3">
+        <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
           Reflective inquiry into constitutional vitality, planetary pacing, and intuitive archetypes.
         </p>
       </div>

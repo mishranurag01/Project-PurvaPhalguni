@@ -79,8 +79,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       {/* 
         SECTION 1: THE OBSERVATORY INSTRUMENT (#observatory)
       */}
-      <section id="observatory" className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-12">
+      <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <div className="text-center max-w-4xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <Orbit className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>SIDEREAL OBSERVATORY INSTRUMENTS</span>
@@ -125,9 +125,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="medical-astrology"
-        className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-[#E8E2D8] pt-20"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
       >
-        <div className="text-center max-w-3xl mx-auto mb-14">
+        <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <HeartPulse className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>CLASSICAL IATROMATHEMATICAL ARCHITECTURE</span>
@@ -285,9 +285,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="cartomancy"
-        className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-[#E8E2D8] pt-20"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
       >
-        <div className="text-center max-w-3xl mx-auto mb-14">
+        <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <Layers className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>HERMETIC DECANATE ARCANA</span>
@@ -306,7 +306,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         {/* Interactive Cartomancy Explorer */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Card Selection Deck */}
-          <div className="lg:col-span-4 space-y-3">
+          <div className="lg:col-span-4 xl:col-span-4 space-y-3">
             <span className="text-[11px] uppercase tracking-wider font-mono text-[#78716C] block mb-2">
               Select Somatic Spread Archetype:
             </span>
@@ -331,7 +331,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </div>
 
           {/* Right: Active Card Architectural Deep Dive */}
-          <div className="lg:col-span-8 bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs space-y-6">
+          <div className="lg:col-span-8 xl:col-span-8 bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs space-y-6">
             {(() => {
               const card = cartomancyDeck[activeCardIndex];
               return (
@@ -381,9 +381,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="insights"
-        className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-[#E8E2D8] pt-20"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
       >
-        <div className="text-center max-w-3xl mx-auto mb-14">
+        <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <BookOpen className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>OBSERVATORY FOLIO MONOGRAPHS</span>
@@ -464,56 +464,71 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="about-section"
-        className="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-[#E8E2D8] pt-20"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
       >
-        <div className="bg-[#FAF8F5] rounded-3xl border border-[#E8E2D8] p-8 sm:p-14 shadow-sm relative overflow-hidden">
-          <div className="max-w-3xl">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold block mb-2">
-              Observatory Ethics & Lineage
-            </span>
-            <h2
-              className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
-              style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-            >
-              About PURVAPHALGUNI
-            </h2>
-
-            <div className="mt-6 space-y-4 text-xs sm:text-sm text-[#526071] leading-relaxed">
-              <p>
-                Founded as an intellectual junction where ancient Indian astronomical mechanics meet modern contemplative cartomancy. We reject fatalistic omens, fear-driven superstition, and pseudo-medical diagnoses.
-              </p>
-              <p>
-                Our visual and technical identity honors the astronomical tradition of the <strong className="text-[#0F172A]">Parashari Shastras</strong> and the fixed sidereal zodiac. Purvaphalguni, governed by Bhaga (the deity of delight, dignity, and restorative fortune), serves as our emblem: true sovereignty begins with mindful stillness.
-              </p>
-            </div>
-
-            {/* Core Tenets */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8 pt-8 border-t border-[#E8E2D8]">
-              <div className="flex items-start gap-2.5 text-xs text-[#0F172A]">
-                <CheckCircle2 className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
-                <span>Strict Non-Diagnostic Ethical Pledge</span>
-              </div>
-              <div className="flex items-start gap-2.5 text-xs text-[#0F172A]">
-                <CheckCircle2 className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
-                <span>Lahiri Sidereal Precision Calculations</span>
-              </div>
-              <div className="flex items-start gap-2.5 text-xs text-[#0F172A]">
-                <CheckCircle2 className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
-                <span>Confidential Private Video Sanctuaries</span>
-              </div>
-            </div>
-
-            <div className="mt-10">
-              <MagneticButton
-                variant="primary"
-                onClick={onEnterObservatory}
-                reducedMotion={reducedMotion}
-                className="text-xs py-3 px-6 shadow-xs"
+        <div className="bg-[#FAF8F5] rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 xl:p-16 shadow-sm relative overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold block mb-2">
+                Observatory Ethics & Lineage
+              </span>
+              <h2
+                className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
+                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
               >
-                <Compass className="w-4 h-4 text-[#C59B4B]" />
-                <span>Enter the Observatory</span>
-                <ArrowRight className="w-4 h-4 text-[#C59B4B]" />
-              </MagneticButton>
+                About PURVAPHALGUNI
+              </h2>
+
+              <div className="space-y-4 text-xs sm:text-sm text-[#526071] leading-relaxed">
+                <p>
+                  Founded as an intellectual junction where ancient Indian astronomical mechanics meet modern contemplative cartomancy. We reject fatalistic omens, fear-driven superstition, and pseudo-medical diagnoses.
+                </p>
+                <p>
+                  Our visual and technical identity honors the astronomical tradition of the <strong className="text-[#0F172A]">Parashari Shastras</strong> and the fixed sidereal zodiac. Purvaphalguni, governed by Bhaga (the deity of delight, dignity, and restorative fortune), serves as our emblem: true sovereignty begins with mindful stillness.
+                </p>
+              </div>
+
+              <div className="pt-3">
+                <MagneticButton
+                  variant="primary"
+                  onClick={onEnterObservatory}
+                  reducedMotion={reducedMotion}
+                  className="text-xs py-3 px-6 shadow-xs"
+                >
+                  <Compass className="w-4 h-4 text-[#C59B4B]" />
+                  <span>Enter the Observatory</span>
+                  <ArrowRight className="w-4 h-4 text-[#C59B4B]" />
+                </MagneticButton>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 bg-white/85 backdrop-blur-xs rounded-2xl border border-[#E8E2D8] p-6 sm:p-8 space-y-5">
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#A87F32] font-semibold">
+                Practice Sovereignty & Tenets
+              </h4>
+              <div className="space-y-4">
+                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
+                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block text-[#0F172A]">Strict Non-Diagnostic Ethical Pledge</strong>
+                    <span className="text-xs text-[#526071]">Clear distinction between clinical medicine and symbolic reflection.</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
+                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block text-[#0F172A]">Lahiri Sidereal Precision Calculations</strong>
+                    <span className="text-xs text-[#526071]">Astronomical ephemeris mapped to the exact minute of birth.</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
+                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block text-[#0F172A]">Confidential Private Video Sanctuaries</strong>
+                    <span className="text-xs text-[#526071]">Unhurried consultations with zero commercial tracking or ad data.</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -17,23 +17,23 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   reducedMotion = false
 }) => {
   return (
-    <div className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="py-16 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto">
       {/* Page Header */}
-      <div className="text-center max-w-3xl mx-auto mb-16">
+      <div className="text-center max-w-4xl mx-auto mb-16">
         <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
           Curated Offerings
         </span>
-        <h1 className="text-4xl sm:text-5xl font-serif font-light text-[#0F172A] mt-2">
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] mt-2 leading-tight">
           Consultation Modalities & Pricing Plans
         </h1>
-        <p className="text-sm sm:text-base text-[#526071] mt-4 leading-relaxed">
+        <p className="text-sm sm:text-base md:text-lg text-[#526071] mt-4 leading-relaxed">
           Ground your creative, intellectual, and somatic rhythm through classical Parashari Jyotish and Hermetic Cartomancy. Every session is confidential, strictly non-diagnostic, and delivered with unhurried care.
         </p>
 
-        {/* Prominent Disclaimer */}
-        <div className="mt-8 p-4 rounded-2xl bg-white border border-[#E8E2D8] flex items-start gap-3 text-left">
+        {/* Preserved Prominent Disclaimer */}
+        <div className="mt-8 p-5 rounded-2xl bg-white border border-[#E8E2D8] flex items-start gap-3.5 text-left shadow-2xs">
           <ShieldAlert className="w-5 h-5 text-[#C59B4B] shrink-0 mt-0.5" />
-          <p className="text-xs text-[#526071] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#526071] leading-relaxed">
             <strong className="text-[#0F172A]">Practice Policy:</strong> {settings.requiredDisclaimer}
           </p>
         </div>

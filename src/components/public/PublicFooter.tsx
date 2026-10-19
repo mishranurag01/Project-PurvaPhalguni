@@ -17,7 +17,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
 
   return (
     <footer className="bg-[#0F172A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#1E293B]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-[#1E293B]">
           {/* Brand & Purpose Column */}
           <div className="md:col-span-2 space-y-4">
@@ -32,11 +32,11 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               Medical Astrology & Cartomancy
             </p>
 
-            <p className="text-xs text-[#94A3B8] max-w-md leading-relaxed">
+            <p className="text-xs text-[#94A3B8] max-w-xl leading-relaxed">
               Where celestial patterns meet the language of health and human experience. An intellectual observatory combining classical sidereal mechanics with hermetic symbolic cartomancy.
             </p>
 
-            <div className="p-3.5 rounded-xl bg-[#1E293B]/70 border border-[#334155] text-xs text-[#CBD5E1] space-y-1.5 max-w-md">
+            <div className="p-3.5 rounded-xl bg-[#1E293B]/70 border border-[#334155] text-xs text-[#CBD5E1] space-y-1.5 max-w-xl">
               <div className="flex items-center gap-2 text-[#C59B4B] font-semibold text-[11px] uppercase tracking-wider">
                 <HeartPulse className="w-4 h-4" />
                 <span>Mandatory Non-Medical Disclaimer</span>

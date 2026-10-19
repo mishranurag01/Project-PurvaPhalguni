@@ -36,20 +36,20 @@ export const HowItWorksSection: React.FC = () => {
   ];
 
   return (
-    <section id="how-it-works" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#E8E2D8]">
-      <div className="text-center max-w-2xl mx-auto mb-16">
+    <section id="how-it-works" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
+      <div className="text-center max-w-3xl mx-auto mb-16">
         <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
           Seamless Journey
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
           How It Works
         </h2>
-        <p className="text-sm sm:text-base text-[#526071] mt-3">
+        <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
           Five deliberate steps toward reflective clarity, ethical consent, and restorative pacing.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
         {steps.map((st, i) => {
           const Icon = st.icon;
           return (

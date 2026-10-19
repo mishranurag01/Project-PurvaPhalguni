@@ -107,9 +107,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
       </div>
 
       {/* Main Chart Canvas with subtle drawing animation */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* SVG Chart Graphic */}
-        <div className="lg:col-span-8 flex flex-col items-center justify-center relative">
+        <div className="lg:col-span-7 xl:col-span-8 flex flex-col items-center justify-center relative">
           {isCalculating && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-xs z-20 flex flex-col items-center justify-center rounded-xl">
               <RefreshCw className="w-8 h-8 text-[#C59B4B] animate-spin mb-2" />
@@ -117,7 +117,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </div>
           )}
 
-          <div className="w-full max-w-[440px] aspect-square relative select-none">
+          <div className="w-full max-w-[500px] xl:max-w-[540px] aspect-square relative select-none">
             {chartType === 'north' ? (
               /* North Indian Diamond Kundali */
               <svg
@@ -414,7 +414,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
 
         {/* Selected House Deep-Dive Card */}
-        <div className="lg:col-span-4 bg-[#FDFBF7] rounded-xl border border-[#E8E2D8] p-4 sm:p-5">
+        <div className="lg:col-span-5 xl:col-span-4 bg-[#FDFBF7] rounded-2xl border border-[#E8E2D8] p-5 sm:p-6 shadow-2xs">
           <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]/60">
             <div>
               <span className="text-[10px] uppercase font-semibold tracking-wider text-[#C59B4B]">
