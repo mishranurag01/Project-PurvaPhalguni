@@ -306,64 +306,136 @@ apiRouter.get('/bookings/:id', authenticateToken, (req: Request, res: Response) 
  * SECURITY: If created by an authenticated client, server derives clientId from session.userId,
  * completely ignoring any forged clientId in req.body.
  */
-apiRouter.post('/bookings', (req: Request, res: Response) => {
-  // Check if caller has an active session
-  const token = extractToken(req);
-  const session = token ? ServerSessionStore.getSession(token) : null;
-
+apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
   const body = req.body || {};
-  if (!body.serviceId || !body.clientName || !body.clientEmail) {
-    res.status(400).json({
+
+  // Only a client may book for themselves; admins may create a booking for an existing client.
+  if (session.role !== 'client' && session.role !== 'admin') {
+    res.status(403).json({
       success: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Service, client name, and email are required.' },
+      error: { code: 'PERMISSION_DENIED', message: 'Only clients or administrators can create bookings.' },
       timestamp: Date.now()
     });
     return;
   }
 
-  // Enforce server-derived clientId for authenticated clients
-  const finalClientId = session && session.role === 'client' ? session.userId : body.clientId || `client-${Date.now()}`;
+  const requestedClientId = session.role === 'client' ? session.userId : body.clientId;
+  if (!requestedClientId || typeof requestedClientId !== 'string') {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'A valid client account is required.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
 
+  const client = PracticeStore.getUsers().find(
+    (user) => user.id === requestedClientId && user.role === 'client'
+  );
+  if (!client) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client account not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'client' && (!client.consentGiven || client.consentWithdrawn)) {
+    res.status(403).json({
+      success: false,
+      error: { code: 'CONSENT_REQUIRED', message: 'Please provide valid informed consent before booking.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const serviceId = typeof body.serviceId === 'string' ? body.serviceId : '';
+  const service = PracticeStore.getServices().find(
+    (item) => item.id === serviceId && item.isActive
+  );
+  if (!service) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_SERVICE', message: 'Choose an available service.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const date = typeof body.date === 'string' ? body.date : '';
+  const timeSlot = typeof (body.timeSlot || body.time) === 'string' ? (body.timeSlot || body.time).trim() : '';
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T00:00:00.000Z') : null;
+  if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date ||
+      date < new Date().toISOString().slice(0, 10) || !timeSlot || timeSlot.length > 80) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Provide a valid current/future date and a valid time slot.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const birthDate = client.birthDate || '';
+  const birthTime = client.birthTime || '';
+  const birthCity = client.birthCity || '';
+  const latitude = Number(client.latitude);
+  const longitude = Number(client.longitude);
+  if (!birthDate || !birthTime || !birthCity || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'CLIENT_DETAILS_REQUIRED', message: 'Complete your birth details in your profile before booking.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const affiliate = client.assignedAffiliateId
+    ? PracticeStore.getUsers().find((user) => user.id === client.assignedAffiliateId && user.role === 'affiliate')
+    : undefined;
+  const now = new Date().toISOString();
   const newBooking: BookingSession = {
-    id: body.id || `booking-${Date.now()}`,
-    clientId: finalClientId,
-    clientName: body.clientName,
-    clientEmail: body.clientEmail,
-    affiliateId: body.affiliateId || 'user-affiliate-1',
-    affiliateName: body.affiliateName || 'Assigned Astrologer',
-    serviceId: body.serviceId,
-    serviceCode: body.serviceCode || 'M+A',
-    serviceName: body.serviceName || 'Consultation',
-    date: body.date || new Date().toISOString().split('T')[0],
-    timeSlot: body.timeSlot || body.time || '14:00 GMT',
+    id: `booking-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    clientId: client.id,
+    clientName: client.name,
+    clientEmail: client.email,
+    affiliateId: affiliate?.id || 'unassigned',
+    affiliateName: affiliate?.name || 'Pending assignment',
+    serviceId: service.id,
+    serviceCode: service.code,
+    serviceName: service.name,
+    date,
+    timeSlot,
     status: 'confirmed',
-    paymentStatus: body.paymentStatus || 'paid',
-    amount: body.amount || 260,
-    clientIntention: body.clientIntention || body.notes || 'Consultation request',
-    birthDetailsSnapshot: body.birthDetailsSnapshot || {
-      date: '2000-01-01',
-      time: '12:00',
-      city: 'San Francisco, CA',
-      latitude: 37.7749,
-      longitude: -122.4194
+    // Payment must be verified by a trusted payment provider; never trust the browser.
+    paymentStatus: 'pending',
+    amount: service.price,
+    clientIntention: typeof body.clientIntention === 'string'
+      ? body.clientIntention.trim().slice(0, 2000)
+      : client.primaryIntention || '',
+    birthDetailsSnapshot: {
+      date: birthDate,
+      time: birthTime,
+      city: birthCity,
+      latitude,
+      longitude
     },
-    consentSnapshot: body.consentSnapshot || {
-      agreedAt: new Date().toISOString(),
-      version: 'v2.4',
-      disclaimerAcknowledged: true
+    consentSnapshot: {
+      agreedAt: client.consentDate ? new Date(client.consentDate).toISOString() : now,
+      version: client.consentVersion || 'v2.4',
+      disclaimerAcknowledged: !!client.consentGiven && !client.consentWithdrawn
     },
-    createdAt: new Date().toISOString()
+    createdAt: now
   };
 
-  const existing = PracticeStore.getBookings();
-  PracticeStore.saveBookings([newBooking, ...existing]);
-
+  PracticeStore.saveBookings([newBooking, ...PracticeStore.getBookings()]);
   PracticeStore.logAction(
-    finalClientId,
-    body.clientName,
-    session ? session.role : 'client',
+    session.userId,
+    session.name,
+    session.role,
     'CREATE_BOOKING',
-    `Created booking ${newBooking.id} for service ${newBooking.serviceName}.`
+    `Created booking ${newBooking.id} for client ${client.id} and service ${service.id}; payment remains pending verification.`
   );
 
   res.status(201).json({
@@ -372,7 +444,6 @@ apiRouter.post('/bookings', (req: Request, res: Response) => {
     timestamp: Date.now()
   });
 });
-
 /**
  * PATCH /api/bookings/:id/status
  * Updates status of a booking.
