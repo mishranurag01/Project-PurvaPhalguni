@@ -162,9 +162,9 @@ export class PracticeStore {
     expectedRole?: UserRole
   ): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     const cleanEmail = (email || '').toLowerCase().trim();
-    const cleanPassword = (passwordCandidate || '').trim();
+    const cleanPassword = typeof passwordCandidate === 'string' ? passwordCandidate : '';
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !cleanPassword.trim()) {
       return { success: false, error: 'Email and password are required.' };
     }
 
