@@ -1500,29 +1500,36 @@ apiRouter.post(
   (req: Request, res: Response) => {
     const session = req.session!;
     const body = req.body || {};
+    const allowedCodes = ['M+A', 'M+C', 'M+A+C'];
+    const price = Number(body.price);
+    const durationMinutes = Number(body.durationMinutes);
 
-    if (!body.name || !body.price || !body.durationMinutes) {
+    if (typeof body.name !== 'string' || !body.name.trim() ||
+        !Number.isFinite(price) || price <= 0 ||
+        !Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1440 ||
+        (body.code !== undefined && !allowedCodes.includes(body.code)) ||
+        (body.currency !== undefined && (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency)))) {
       res.status(400).json({
         success: false,
-        error: { code: 'VALIDATION_ERROR', message: 'Service name, price, and duration are required.' },
+        error: { code: 'VALIDATION_ERROR', message: 'Provide a valid service name, positive price, duration, service code, and currency.' },
         timestamp: Date.now()
       });
       return;
     }
 
     const newService: ServicePlan = {
-      id: body.id || `service-${Date.now()}`,
+      id: `service-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       code: body.code || 'M+A',
-      name: body.name,
-      shortDesc: body.shortDesc || '',
-      fullDesc: body.fullDesc || '',
-      duration: `${body.durationMinutes} min`,
-      durationMinutes: Number(body.durationMinutes),
-      price: Number(body.price),
+      name: body.name.trim().slice(0, 160),
+      shortDesc: typeof body.shortDesc === 'string' ? body.shortDesc.trim().slice(0, 500) : '',
+      fullDesc: typeof body.fullDesc === 'string' ? body.fullDesc.trim().slice(0, 10000) : '',
+      duration: `${durationMinutes} min`,
+      durationMinutes,
+      price,
       currency: body.currency || 'USD',
-      includes: Array.isArray(body.includes) ? body.includes : [],
-      preparationInstructions: body.preparationInstructions || '',
-      isActive: body.isActive !== undefined ? !!body.isActive : true
+      includes: Array.isArray(body.includes) ? body.includes.filter((item: unknown) => typeof item === 'string').slice(0, 30) : [],
+      preparationInstructions: typeof body.preparationInstructions === 'string' ? body.preparationInstructions.trim().slice(0, 3000) : '',
+      isActive: body.isActive !== undefined ? body.isActive === true : true
     };
 
     const currentServices = PracticeStore.getServices();
@@ -1533,7 +1540,7 @@ apiRouter.post(
       session.name,
       'admin',
       'SERVICE_CREATED',
-      `Admin created service ${newService.name} ($${newService.price}).`
+      `Admin created service ${newService.name} (${newService.currency} ${newService.price}).`
     );
 
     res.status(201).json({
@@ -1555,9 +1562,76 @@ apiRouter.patch(
   (req: Request, res: Response) => {
     const session = req.session!;
     const serviceId = req.params.id;
-    const updates = req.body || {};
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const allowedFields = [
+      'code', 'name', 'shortDesc', 'fullDesc', 'durationMinutes',
+      'price', 'currency', 'includes', 'preparationInstructions', 'isActive'
+    ];
+    const updates: Record<string, unknown> = {};
+    for (const key of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) updates[key] = body[key];
+    }
 
-    const updated = PracticeStore.updateService(serviceId, updates);
+    const allowedCodes = ['M+A', 'M+C', 'M+A+C'];
+    if (updates.code !== undefined && !allowedCodes.includes(String(updates.code))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid service code.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.name !== undefined && (typeof updates.name !== 'string' || !updates.name.trim() || updates.name.length > 160)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Service name must be between 1 and 160 characters.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.price !== undefined && (typeof updates.price !== 'number' || !Number.isFinite(updates.price) || updates.price <= 0)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Price must be a positive number.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.durationMinutes !== undefined &&
+        (typeof updates.durationMinutes !== 'number' || !Number.isInteger(updates.durationMinutes) || updates.durationMinutes <= 0 || updates.durationMinutes > 1440)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Duration must be a positive whole number of minutes, up to 1440.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.currency !== undefined && (typeof updates.currency !== 'string' || !/^[A-Z]{3}$/.test(updates.currency))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Currency must be a three-letter uppercase code.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.includes !== undefined && (!Array.isArray(updates.includes) || !updates.includes.every((item) => typeof item === 'string'))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Service inclusions must be a list of text values.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.isActive !== undefined && typeof updates.isActive !== 'boolean') {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'isActive must be a boolean.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const updated = PracticeStore.updateService(serviceId, updates as Partial<ServicePlan>);
     if (!updated) {
       res.status(404).json({
         success: false,
