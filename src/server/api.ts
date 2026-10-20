@@ -41,9 +41,9 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body || {};
     const cleanEmail = (email || '').toLowerCase().trim();
-    const cleanPassword = (password || '').trim();
+    const cleanPassword = typeof password === 'string' ? password : '';
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !cleanPassword.trim()) {
       res.status(400).json({
         success: false,
         error: { code: 'VALIDATION_ERROR', message: 'Email and password are required.' },
