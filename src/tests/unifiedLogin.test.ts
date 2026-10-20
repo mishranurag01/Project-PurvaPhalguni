@@ -300,7 +300,8 @@ describe('Task 3A: Unified Login Page, Role-Based Redirection & Guard Suite', ()
         email: uniqueEmail,
         password: 'SecurePassword2026!',
         phone: '+1 (555) 999-8877',
-        primaryIntention: 'Natal planetary constitution inquiry'
+        primaryIntention: 'Natal planetary constitution inquiry',
+        consentAccepted: true
       });
 
       assert.strictEqual(regResult.success, true);
@@ -329,12 +330,23 @@ describe('Task 3A: Unified Login Page, Role-Based Redirection & Guard Suite', ()
       assert.strictEqual(loginSession.user?.name, 'Sadhana Sharma');
     });
 
+    test('registration rejects account creation without explicit consent', async () => {
+      const result = await PracticeStore.registerClient({
+        name: 'Consent Missing',
+        email: `no-consent.${Date.now()}@example.com`,
+        password: 'SecurePassword2026!'
+      } as any);
+      assert.strictEqual(result.success, false);
+      assert.match(result.error || '', /accept.*terms/i);
+    });
+
     test('registration rejects duplicate emails and weak passwords', async () => {
       // Rejects duplicate email
       const dupResult = await PracticeStore.registerClient({
         name: 'Another Client',
         email: 'client@purvaphalguni.com', // Already registered
-        password: 'ValidPassword123!'
+        password: 'ValidPassword123!',
+        consentAccepted: true
       });
       assert.strictEqual(dupResult.success, false);
       assert.match(dupResult.error || '', /already exists/i);
@@ -343,7 +355,8 @@ describe('Task 3A: Unified Login Page, Role-Based Redirection & Guard Suite', ()
       const shortPassResult = await PracticeStore.registerClient({
         name: 'Test Short',
         email: 'shortpass@example.com',
-        password: 'short'
+        password: 'short',
+        consentAccepted: true
       });
       assert.strictEqual(shortPassResult.success, false);
       assert.match(shortPassResult.error || '', /at least 8 characters/i);
