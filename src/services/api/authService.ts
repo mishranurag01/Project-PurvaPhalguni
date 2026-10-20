@@ -99,6 +99,7 @@ export const authService = {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }): Promise<AuthSession> {
     const isNodeEnv = typeof window === 'undefined';
     if (isProductionEnvironment() && isNodeEnv) {
