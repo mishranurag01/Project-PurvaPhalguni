@@ -1,1 +1,0 @@
-Temporary verification file. This file is created only to confirm GitHub write access and should be deleted immediately.
