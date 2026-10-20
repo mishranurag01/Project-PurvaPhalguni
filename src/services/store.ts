@@ -298,7 +298,7 @@ export class PracticeStore {
   }): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     const cleanName = (data.name || '').trim();
     const cleanEmail = (data.email || '').toLowerCase().trim();
-    const cleanPassword = (data.password || '').trim();
+    const cleanPassword = typeof data.password === 'string' ? data.password : '';
 
     if (!cleanName) {
       return { success: false, error: 'Full name is required.' };
@@ -307,7 +307,7 @@ export class PracticeStore {
     if (!cleanEmail || !emailRegex.test(cleanEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
     }
-    if (!cleanPassword || cleanPassword.length < 8) {
+    if (!cleanPassword.trim() || cleanPassword.length < 8) {
       return { success: false, error: 'Password must be at least 8 characters long.' };
     }
 
@@ -364,8 +364,8 @@ export class PracticeStore {
     const user = this.getUsers().find((u) => u.id === userId);
     if (!user) return false;
 
-    const cleanCandidate = (candidatePassword || '').trim();
-    if (!cleanCandidate) return false;
+    const cleanCandidate = typeof candidatePassword === 'string' ? candidatePassword : '';
+    if (!cleanCandidate.trim()) return false;
 
     // Check custom password hash with scrypt verification
     if (user.passwordHash && user.passwordSalt) {
