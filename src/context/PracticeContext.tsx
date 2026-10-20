@@ -35,6 +35,7 @@ interface PracticeContextType {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }) => Promise<UserProfile>;
   setRole: (role: UserRole) => void;
   setSession: (userId: string | null, role: UserRole) => void;
@@ -207,6 +208,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       birthTime?: string;
       birthCity?: string;
       primaryIntention?: string;
+      consentAccepted: boolean;
     }): Promise<UserProfile> => {
       const session = await authService.registerClient(data);
       if (!session.user) {
