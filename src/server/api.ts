@@ -514,7 +514,8 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
     return;
   }
 
-  const updatedBooking = { ...booking, status };
+  const validatedStatus = status as BookingSession['status'];
+  const updatedBooking: BookingSession = { ...booking, status: validatedStatus };
   const updatedList = allBookings.map((b) => (b.id === bookingId ? updatedBooking : b));
   PracticeStore.saveBookings(updatedList);
 
