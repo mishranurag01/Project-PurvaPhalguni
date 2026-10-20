@@ -295,11 +295,15 @@ export class PracticeStore {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     const cleanName = (data.name || '').trim();
     const cleanEmail = (data.email || '').toLowerCase().trim();
     const cleanPassword = typeof data.password === 'string' ? data.password : '';
 
+    if (data.consentAccepted !== true) {
+      return { success: false, error: 'You must accept the privacy and non-medical terms before creating an account.' };
+    }
     if (!cleanName) {
       return { success: false, error: 'Full name is required.' };
     }
@@ -325,13 +329,13 @@ export class PracticeStore {
         email: cleanEmail,
         role: 'client',
         phone: data.phone?.trim() || '+1 (555) 010-0099',
-        birthDate: data.birthDate || '2000-01-01',
-        birthTime: data.birthTime || '12:00',
-        birthCity: data.birthCity || 'Sanctuary City',
+        birthDate: data.birthDate || '',
+        birthTime: data.birthTime || '',
+        birthCity: data.birthCity || '',
         primaryIntention: data.primaryIntention?.trim() || 'Holistic astrological vitality consultation',
         activeStatus: 'active',
-        consentGiven: true,
-        consentDate: new Date().toISOString().split('T')[0],
+        consentGiven: data.consentAccepted === true,
+        consentDate: data.consentAccepted === true ? new Date().toISOString().split('T')[0] : undefined,
         consentVersion: 'v2.4',
         consentWithdrawn: false,
         passwordHash: hash,
