@@ -447,8 +447,8 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
           name: 'Elena Updated',
           role: 'admin', // Attempted escalation
           activeStatus: 'active',
-          consentGiven: true,
-          consentWithdrawn: false,
+          consentGiven: false,
+          consentWithdrawn: true,
           assignedAffiliateId: 'user-affiliate-2'
         }
       });
@@ -458,6 +458,7 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(res.json.data.role, 'client');
       assert.strictEqual(res.json.data.activeStatus, undefined);
       assert.strictEqual(res.json.data.consentGiven, true);
+      assert.strictEqual(res.json.data.consentWithdrawn, false);
       assert.strictEqual(res.json.data.assignedAffiliateId, 'user-affiliate-1');
     });
   });
