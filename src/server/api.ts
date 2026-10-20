@@ -114,7 +114,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
  */
 apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
   try {
-    const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention } =
+    const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention, consentAccepted } =
       req.body || {};
 
     const regResult = await PracticeStore.registerClient({
@@ -125,7 +125,8 @@ apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
       birthDate,
       birthTime,
       birthCity,
-      primaryIntention
+      primaryIntention,
+      consentAccepted
     });
 
     if (!regResult.success || !regResult.user) {
