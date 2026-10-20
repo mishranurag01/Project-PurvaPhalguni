@@ -59,7 +59,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
         success: false,
         error: {
           code: 'AUTHENTICATION_REQUIRED',
-          message: authResult.error || 'Invalid email or password.'
+          message: 'Invalid email or password.'
         },
         timestamp: Date.now()
       });
@@ -102,7 +102,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      error: { code: 'SERVER_ERROR', message: error?.message || 'Authentication failed.' },
+      error: { code: 'SERVER_ERROR', message: 'Authentication could not be completed. Please try again.' },
       timestamp: Date.now()
     });
   }
