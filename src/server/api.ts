@@ -456,6 +456,16 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
   const bookingId = req.params.id;
   const { status } = req.body || {};
 
+  const allowedStatuses = ['confirmed', 'rescheduled', 'completed', 'cancelled'];
+  if (typeof status !== 'string' || !allowedStatuses.includes(status)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid booking status.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
   const allBookings = PracticeStore.getBookings();
   const booking = allBookings.find((b) => b.id === bookingId);
 
@@ -576,7 +586,7 @@ apiRouter.patch('/clients/:id', authenticateToken, (req: Request, res: Response)
     return;
   }
 
-  if (session.role === 'affiliate') {
+  if (session.role !== 'client' && session.role !== 'admin') {
     res.status(403).json({
       success: false,
       error: { code: 'PERMISSION_DENIED', message: 'Practitioners cannot directly modify client profile accounts.' },
@@ -596,18 +606,72 @@ apiRouter.patch('/clients/:id', authenticateToken, (req: Request, res: Response)
     return;
   }
 
-  const updates = { ...(req.body || {}) };
+  // Explicit allowlists prevent mass-assignment of roles, consent, passwords, and account controls.
+  const clientEditableFields = [
+    'name', 'phone', 'birthDate', 'birthTime', 'birthCity',
+    'latitude', 'longitude', 'timezone', 'primaryIntention'
+  ];
+  const adminEditableFields = [
+    ...clientEditableFields, 'email', 'activeStatus', 'assignedAffiliateId'
+  ];
+  const allowedFields = session.role === 'admin' ? adminEditableFields : clientEditableFields;
+  const rawUpdates = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const updates: Record<string, unknown> = {};
 
-  // Privilege escalation prevention: strip sensitive fields if caller is client
-  if (session.role === 'client') {
-    delete updates.role;
-    delete updates.activeStatus;
-    delete updates.assignedAffiliateId;
-    delete updates.passwordHash;
-    delete updates.passwordSalt;
+  for (const key of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(rawUpdates, key)) {
+      updates[key] = rawUpdates[key];
+    }
   }
 
-  const updatedClient = { ...existingClient, ...updates };
+  if (typeof updates.name === 'string') updates.name = updates.name.trim().slice(0, 120);
+  if (typeof updates.phone === 'string') updates.phone = updates.phone.trim().slice(0, 40);
+  if (typeof updates.primaryIntention === 'string') updates.primaryIntention = updates.primaryIntention.trim().slice(0, 2000);
+  if (typeof updates.email === 'string') updates.email = updates.email.trim().toLowerCase();
+  if (typeof updates.birthCity === 'string') updates.birthCity = updates.birthCity.trim().slice(0, 200);
+  if (updates.latitude !== undefined && (typeof updates.latitude !== 'number' || !Number.isFinite(updates.latitude) || updates.latitude < -90 || updates.latitude > 90)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Latitude must be between -90 and 90.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.longitude !== undefined && (typeof updates.longitude !== 'number' || !Number.isFinite(updates.longitude) || updates.longitude < -180 || updates.longitude > 180)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Longitude must be between -180 and 180.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.email !== undefined && (typeof updates.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email))) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Provide a valid email address.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.activeStatus !== undefined && !['active', 'pending', 'suspended', 'deactivated'].includes(String(updates.activeStatus))) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid account status.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.assignedAffiliateId !== undefined &&
+      !users.some((u) => u.id === updates.assignedAffiliateId && u.role === 'affiliate')) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'The selected affiliate does not exist.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const updatedClient = { ...existingClient, ...updates } as typeof existingClient;
   const updatedUsers = users.map((u) => (u.id === clientId ? updatedClient : u));
   PracticeStore.saveUsers(updatedUsers);
 
