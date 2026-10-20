@@ -46,6 +46,27 @@ describe('Task 3A: Unified Login Page, Role-Based Redirection & Guard Suite', ()
     assert.strictEqual(resolvedUser.role, 'client');
   });
 
+  // Regression: passwords must be verified exactly as entered, including leading/trailing spaces.
+  test('preserves leading and trailing password whitespace during authentication', async () => {
+    const userId = 'user-client-1';
+    const passwordWithSpaces = '  ExactPass123!  ';
+    const updated = await PracticeStore.updateUserPassword(userId, passwordWithSpaces);
+    assert.strictEqual(updated, true);
+
+    const validSession = await authService.signInWithCredentials(
+      'client@purvaphalguni.com',
+      passwordWithSpaces
+    );
+    assert.strictEqual(validSession.isAuthenticated, true);
+    assert.strictEqual(validSession.role, 'client');
+
+    await authService.signOut();
+    await assert.rejects(
+      async () => authService.signInWithCredentials('client@purvaphalguni.com', 'ExactPass123!'),
+      /Invalid credentials/i
+    );
+  });
+
   // TEST 2: Valid affiliated user reaches Affiliated portal
   test('2. Valid affiliated practitioner signs in through unified login and is resolved with role "affiliate"', async () => {
     const session = await authService.signInWithCredentials(
