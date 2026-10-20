@@ -133,6 +133,23 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(res.json.error.code, 'AUTHENTICATION_REQUIRED');
     });
 
+    it('returns the same generic error for unknown accounts and incorrect passwords', async () => {
+      const unknownAccount = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'nobody@example.com', password: 'WrongPassword2026!' }
+      });
+      const incorrectPassword = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'client@purvaphalguni.com', password: 'WrongPassword2026!' }
+      });
+
+      assert.strictEqual(unknownAccount.status, 401);
+      assert.strictEqual(incorrectPassword.status, 401);
+      assert.strictEqual(unknownAccount.json.error.message, 'Invalid email or password.');
+      assert.strictEqual(incorrectPassword.json.error.message, 'Invalid email or password.');
+      assert.strictEqual(unknownAccount.json.error.message, incorrectPassword.json.error.message);
+    });
+
     it('rejects requests with forged or invalid Bearer tokens with HTTP 401', async () => {
       const res = await apiRequest('/api/auth/me', { token: 'invalid-or-forged-token-xyz' });
       assert.strictEqual(res.status, 401);
