@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { UserRole, UserProfile } from '../types/practice';
 import { usePractice } from '../context/PracticeContext';
-import { PracticeStore } from '../services/store';
+import { authService } from '../services/api/authService';
 import { AuthenticationError } from '../errors/AppError';
 import { logError } from '../errors/errorHandler';
 import { soundSynth } from '../utils/soundAmbience';
@@ -17,20 +17,20 @@ export function useAuth() {
       setAuthError(null);
 
       try {
-        const result = await PracticeStore.authenticateUser(email, password, role);
-        if (!result.success || !result.user) {
-          throw new AuthenticationError(result.error || 'Authentication rejected.');
+        const session = await authService.signInWithCredentials(email, password, role);
+        if (!session.isAuthenticated || !session.user) {
+          throw new AuthenticationError('Authentication rejected.');
         }
 
         soundSynth.playCelestialChime();
-        setSession(result.user.id, result.user.role);
+        setSession(session.user.id, session.user.role);
         showToast({
           type: 'success',
           title: 'Authentication Granted',
-          message: `Entered sanctuary as ${result.user.name}.`
+          message: `Entered sanctuary as ${session.user.name}.`
         });
 
-        return result.user;
+        return session.user;
       } catch (err: any) {
         logError(err, 'useAuth.login');
         const message = err.message || 'Incorrect credentials provided.';
@@ -45,6 +45,7 @@ export function useAuth() {
 
   const logout = useCallback(() => {
     soundSynth.playSoftTap();
+    void authService.signOut();
     signOut();
     showToast({
       type: 'info',
