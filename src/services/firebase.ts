@@ -1,6 +1,6 @@
 /**
  * Firebase Client SDK Initialization & Error Handling
- * Configured according to AI Studio Firebase Integration standards.
+ * Uses the Firebase project configured in firebase-applet-config.json.
  */
 
 import { initializeApp } from 'firebase/app';
@@ -11,8 +11,8 @@ import firebaseConfig from '../../firebase-applet-config.json';
 // Initialize Firebase App
 export const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Must pass firebaseConfig.firestoreDatabaseId to getFirestore
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Use the default Firestore database for this Firebase project.
+export const db = getFirestore(app);
 
 // Initialize Firebase Auth
 export const auth = getAuth(app);
@@ -73,7 +73,8 @@ export async function testConnection(): Promise<boolean> {
       console.error('Please check your Firebase configuration.');
       return false;
     }
-    // Document not existing or permission denied for non-existent doc still means online connection succeeded
+    // A missing document or a permission-denied response still confirms that
+    // the client reached Firestore; security rules may intentionally deny it.
     return true;
   }
 }
