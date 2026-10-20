@@ -45,9 +45,9 @@ export const authService = {
     expectedRole?: UserRole
   ): Promise<AuthSession> {
     const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPassword = (passwordCandidate || '').trim();
+    const cleanPassword = typeof passwordCandidate === 'string' ? passwordCandidate : '';
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !cleanPassword.trim()) {
       throw new Error('Email and password are required.');
     }
 
