@@ -46,6 +46,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [regPassword, setRegPassword] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Status & feedback state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -123,13 +124,19 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       return;
     }
 
+    if (!acceptedTerms) {
+      setErrorMessage('Please review and accept the privacy and non-medical terms before registering.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const user = await registerClient({
         name: cleanName,
         email: cleanEmail,
         password: cleanPassword,
-        phone: regPhone.trim() || undefined
+        phone: regPhone.trim() || undefined,
+        consentAccepted: acceptedTerms
       });
       soundSynth.playCelestialChime();
       setSuccessNotice(`Client sanctuary established for ${user.name}. Entering portal...`);
@@ -451,17 +458,25 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5]/60 text-[11px] text-[#7A5B20] leading-relaxed flex items-start gap-2">
+              <label className="p-3 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5]/60 text-[11px] text-[#7A5B20] leading-relaxed flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  disabled={isSubmitting}
+                  required
+                  className="mt-0.5 accent-[#C59B4B]"
+                />
                 <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
                 <span>
-                  By registering, you consent to encrypted storage of your consultation history and agree to PurvaPhalguni non-medical terms.
+                  I agree to the privacy and non-medical terms and consent to the handling of my consultation information as described in the policy.
                 </span>
-              </div>
+              </label>
 
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSubmitting || !regName.trim() || !regEmail.trim() || regPassword.length < 8}
+                  disabled={isSubmitting || !regName.trim() || !regEmail.trim() || regPassword.length < 8 || !acceptedTerms}
                   className="w-full py-3 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B]"
                 >
                   {isSubmitting ? (
