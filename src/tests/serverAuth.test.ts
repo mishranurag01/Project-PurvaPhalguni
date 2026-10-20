@@ -407,22 +407,36 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(postRes.json.error.code, 'PERMISSION_DENIED');
     });
 
-    it('authenticated client creating booking has clientId enforced to server session', async () => {
-      // Client tries to forge booking for user-client-2
+    it('booking creation requires authentication and ignores forged identity and payment fields', async () => {
+      const anonymous = await apiRequest('/api/bookings', {
+        method: 'POST',
+        body: { serviceId: 'service-ma', date: '2027-01-01', timeSlot: '14:00' }
+      });
+      assert.strictEqual(anonymous.status, 401);
+
+      // Client tries to forge identity, service price, and payment completion.
       const res = await apiRequest('/api/bookings', {
         method: 'POST',
         token: clientToken,
         body: {
-          serviceId: 'service-1',
-          serviceName: 'Medical Astrological Consultation',
+          serviceId: 'service-ma',
+          serviceName: 'Forged service name',
           clientName: 'Forged Identity',
           clientEmail: 'forged@example.com',
-          clientId: 'user-client-2' // Forged ID
+          clientId: 'user-client-2',
+          date: '2027-01-01',
+          timeSlot: '14:00',
+          paymentStatus: 'paid',
+          amount: 0.01
         }
       });
       assert.strictEqual(res.status, 201);
-      // The server MUST enforce the authenticated client's actual userId
       assert.strictEqual(res.json.data.clientId, clientUser.id);
+      assert.strictEqual(res.json.data.clientName, clientUser.name);
+      assert.strictEqual(res.json.data.clientEmail, clientUser.email);
+      assert.strictEqual(res.json.data.paymentStatus, 'pending');
+      assert.strictEqual(res.json.data.amount, 260);
+      assert.strictEqual(res.json.data.serviceName, 'M + A: Medical Astrology Reading');
     });
 
     it('client cannot escalate privileges by updating own role via PATCH /api/clients/:id', async () => {
@@ -432,13 +446,19 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
         body: {
           name: 'Elena Updated',
           role: 'admin', // Attempted escalation
-          activeStatus: 'active'
+          activeStatus: 'active',
+          consentGiven: true,
+          consentWithdrawn: false,
+          assignedAffiliateId: 'user-affiliate-2'
         }
       });
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.json.data.name, 'Elena Updated');
-      // Role MUST remain client
+      // Role, account controls, consent, and assignment MUST remain server-controlled.
       assert.strictEqual(res.json.data.role, 'client');
+      assert.strictEqual(res.json.data.activeStatus, undefined);
+      assert.strictEqual(res.json.data.consentGiven, true);
+      assert.strictEqual(res.json.data.assignedAffiliateId, 'user-affiliate-1');
     });
   });
 
