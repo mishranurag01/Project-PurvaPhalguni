@@ -62,7 +62,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     setSuccessNotice(null);
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
+    const cleanPassword = password;
 
     if (!cleanEmail) {
       setErrorMessage('Please enter your registered email address.');
@@ -75,7 +75,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       return;
     }
 
-    if (!cleanPassword) {
+    if (!cleanPassword.trim()) {
       setErrorMessage('Please enter your account password.');
       return;
     }
@@ -105,7 +105,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
     const cleanName = regName.trim();
     const cleanEmail = regEmail.trim().toLowerCase();
-    const cleanPassword = regPassword.trim();
+    const cleanPassword = regPassword;
 
     if (!cleanName) {
       setErrorMessage('Please enter your full name.');
@@ -118,7 +118,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       return;
     }
 
-    if (!cleanPassword || cleanPassword.length < 8) {
+    if (!cleanPassword.trim() || cleanPassword.length < 8) {
       setErrorMessage('Password must be at least 8 characters long.');
       return;
     }
