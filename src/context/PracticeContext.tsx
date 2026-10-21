@@ -229,12 +229,13 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
     const session = await authService.signInWithGoogle(consentAccepted);
     if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
-    if (session.user.role !== 'client') throw new Error('Google sign-in is available for client accounts only.');
     setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
-    setCurrentRole('client');
+    setCurrentRole(session.user.role);
     setActiveUserId(session.user.id);
-    showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Entering your client portal.` });
-    navigateTo('/client');
+    showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Opening your authorized portal.` });
+    if (session.user.role === 'admin') navigateTo('/admin');
+    else if (session.user.role === 'affiliate') navigateTo('/affiliate');
+    else navigateTo('/client');
     return session.user;
   }, [navigateTo, showToast]);
 
