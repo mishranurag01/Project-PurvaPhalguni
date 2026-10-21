@@ -148,11 +148,11 @@ export const authService = {
 
   async signInWithCredentials(email: string, passwordCandidate: string, expectedRole?: UserRole): Promise<AuthSession> {
     const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || typeof passwordCandidate !== 'string' || !passwordCandidate) {
+      throw new Error('Email and password are required.');
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       throw new Error('Please enter a valid email address.');
-    }
-    if (typeof passwordCandidate !== 'string' || !passwordCandidate) {
-      throw new Error('Email and password are required.');
     }
 
     let signedInUid: string | null = null;
