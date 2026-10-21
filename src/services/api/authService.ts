@@ -158,11 +158,8 @@ export const authService = {
           email,
           name,
           role: 'client',
-          ...(firebaseUser.photoURL ? { avatar: firebaseUser.photoURL } : {}),
           consentGiven: true,
           consentWithdrawn: false,
-          consentVersion: 'pending-policy-v1',
-          consentMethod: 'google-sign-in-explicit-consent',
           createdAt: serverTimestamp(),
         });
       }
