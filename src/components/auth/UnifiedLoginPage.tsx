@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { signOut } from 'firebase/auth';
+import { auth } from '../../services/firebase';
 import { usePractice } from '../../context/PracticeContext';
 import { isDemoModeEnabled, getDemoCredentials, isProductionEnvironment } from '../../utils/cryptoAuth';
 import { soundSynth } from '../../utils/soundAmbience';
@@ -15,7 +17,9 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  Phone
+  Phone,
+  Chrome,
+  Apple
 } from 'lucide-react';
 import { MagneticButton } from '../MagneticButton';
 
@@ -28,7 +32,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   onSuccessRedirect,
   onCancel
 }) => {
-  const { signIn, registerClient, navigateTo } = usePractice();
+  const { signIn, signInWithGoogle, registerClient, navigateTo } = usePractice();
   const isDemo = isDemoModeEnabled();
   const isProd = isProductionEnvironment();
 
@@ -44,6 +48,9 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [googleConsentAccepted, setGoogleConsentAccepted] = useState(false);
   const [regPhone, setRegPhone] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -72,7 +79,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(cleanEmail)) {
-      setErrorMessage('Please enter a valid email address (e.g. name@domain.com).');
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
 
@@ -124,6 +131,16 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       return;
     }
 
+    if (regPassword !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
+    if (!regPhone.trim()) {
+      setErrorMessage('Please enter your contact number.');
+      return;
+    }
+
     if (!acceptedTerms) {
       setErrorMessage('Please review and accept the privacy and non-medical terms before registering.');
       return;
@@ -146,6 +163,27 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     } catch (err: any) {
       soundSynth.playSoftTap();
       setErrorMessage(err?.message || 'Could not complete registration. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setSuccessNotice(null);
+    if (!googleConsentAccepted) {
+      setErrorMessage('Please accept the required privacy and consultation consent before continuing with Google.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const user = await signInWithGoogle(true);
+      soundSynth.playCelestialChime();
+      setSuccessNotice(`Welcome, ${user.name}. Entering your client portal...`);
+      if (onSuccessRedirect) onSuccessRedirect('client');
+    } catch (err: any) {
+      soundSynth.playSoftTap();
+      setErrorMessage(err?.message || 'Google sign-in could not be completed. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -192,15 +230,10 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 PURVAPHALGUNI
               </span>
               <p className="text-[10px] uppercase tracking-[0.22em] text-[#78716C] font-mono mt-1">
-                Sanctuary Gateway — Unified Access
+                Medical Astrology & Cartomancy
               </p>
             </div>
 
-            <p className="text-xs text-[#64748B] leading-relaxed max-w-sm mx-auto">
-              {authMode === 'login'
-                ? 'Sign in with your registered credentials. Access will be directed to your verified portal.'
-                : 'Create your private client sanctuary to book consultations and review astrological folios.'}
-            </p>
           </div>
 
           {/* Validation / Error Message Area */}
@@ -225,7 +258,23 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </div>
           )}
 
-          {/* Mode Switch Tabs (Sign In vs Register Client) */}
+          {/* Social sign-in options. Google creates client-only profiles after explicit consent. */}
+          <div className="space-y-3 mb-5">
+            <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting}
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-white hover:bg-[#FAF8F5] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
+              <Chrome className="w-4 h-4" /> Continue with Google
+            </button>
+            <button type="button" disabled aria-disabled="true"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-[#94A3B8] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+              <Apple className="w-4 h-4" /> Continue with Apple <span className="font-normal">(Coming soon)</span>
+            </button>
+            <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#64748B] cursor-pointer">
+              <input type="checkbox" checked={googleConsentAccepted} onChange={(e) => setGoogleConsentAccepted(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
+              <span>I agree to the required privacy and consultation consent for Google client access. <button type="button" className="underline underline-offset-2 text-[#475569]" onClick={() => navigateTo('/policy')}>Policy information</button></span>
+            </label>
+          </div>
+
+          {/* Mode Switch Tabs (Sign In vs Sign Up) */}
           <div className="flex rounded-xl bg-[#FAF8F5] p-1 border border-[#E8E2D8] mb-6">
             <button
               type="button"
@@ -253,7 +302,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              New Client Account
+              Sign Up
             </button>
           </div>
 
@@ -281,7 +330,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     disabled={isSubmitting}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@purvaphalguni.com"
+                    placeholder=""
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
@@ -310,7 +359,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     disabled={isSubmitting}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
+                    placeholder=""
                     className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50 font-mono"
                   />
                   <button
@@ -354,7 +403,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                   htmlFor="reg-name"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
                 >
-                  Full Legal Name
+                  Full Name
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
@@ -368,7 +417,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     disabled={isSubmitting}
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="Elena Rostova"
+                    placeholder=""
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
@@ -393,7 +442,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     disabled={isSubmitting}
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="client@purvaphalguni.com"
+                    placeholder=""
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
@@ -419,7 +468,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     disabled={isSubmitting}
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    placeholder=""
                     className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono"
                   />
                   <button
@@ -434,12 +483,22 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 </div>
               </div>
 
+
+              <div className="space-y-1">
+                <label htmlFor="reg-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Confirm Password</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]"><Lock className="w-4 h-4" /></div>
+                  <input id="reg-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required disabled={isSubmitting} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="" className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono" />
+                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} disabled={isSubmitting} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#94A3B8] hover:text-[#0F172A]"><>{showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</></button>
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <label
                   htmlFor="reg-phone"
                   className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
                 >
-                  Contact Telephone (Optional)
+                  Contact Number
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
@@ -449,10 +508,11 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     id="reg-phone"
                     name="phone"
                     type="tel"
+                    required
                     disabled={isSubmitting}
                     value={regPhone}
                     onChange={(e) => setRegPhone(e.target.value)}
-                    placeholder="+1 (555) 010-0099"
+                    placeholder=""
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
@@ -469,14 +529,14 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 />
                 <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
                 <span>
-                  I agree to the privacy and non-medical terms and consent to the handling of my consultation information as described in the policy.
+                  I agree to the required privacy, terms, and consultation consent. <button type="button" className="underline underline-offset-2" onClick={() => navigateTo('/policy')}>Policy information</button>.
                 </span>
               </label>
 
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSubmitting || !regName.trim() || !regEmail.trim() || regPassword.length < 8 || !acceptedTerms}
+                  disabled={isSubmitting || !regName.trim() || !regEmail.trim() || regPassword.length < 8 || regPassword !== confirmPassword || !regPhone.trim() || !acceptedTerms}
                   className="w-full py-3 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B]"
                 >
                   {isSubmitting ? (
