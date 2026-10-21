@@ -180,7 +180,10 @@ service cloud.firestore {
       );
       allow create: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
         isAdmin() ||
-        incoming().authorId == request.auth.uid
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          incoming().authorId == request.auth.uid
+        )
       );
       allow update: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
         isAdmin() ||
