@@ -53,8 +53,8 @@ interface PracticeContextType {
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
 export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [currentRole, setCurrentRole] = useState<UserRole>(() => PracticeStore.getActiveRole());
-  const [activeUserId, setActiveUserId] = useState<string | null>(() => PracticeStore.getActiveUserId());
+  const [currentRole, setCurrentRole] = useState<UserRole>('public');
+  const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
       const p = window.location.pathname;
@@ -123,8 +123,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       setUsers(PracticeStore.getUsers());
       setReviews(PracticeStore.getReviews());
       setBookings(PracticeStore.getBookings());
-      setCurrentRole(PracticeStore.getActiveRole());
-      setActiveUserId(PracticeStore.getActiveUserId());
+      // Authentication identity is owned by Firebase Auth, not PracticeStore.
     } catch (err) {
       logError(err, 'PracticeProvider.refreshState');
     }
@@ -138,11 +137,31 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    const unsubscribe = PracticeStore.subscribe(() => {
+    const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
+    const unsubscribeAuth = authService.subscribeToAuthChanges(
+      (session) => {
+        if (!session.user || !session.isAuthenticated) {
+          setCurrentRole('public');
+          setActiveUserId(null);
+          setUsers((previous) => previous.filter((user) => user.id !== activeUserId));
+          return;
+        }
+        setCurrentRole(session.user.role);
+        setActiveUserId(session.user.id);
+        setUsers((previous) => [
+          ...previous.filter((user) => user.id !== session.user!.id),
+          session.user!,
+        ]);
+      },
+      (error) => logError(error, 'Firebase auth session restoration')
+    );
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeStore();
+      unsubscribeAuth();
+    };
   }, [refreshState]);
 
   // Toast dispatchers
@@ -171,7 +190,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (!session.user) {
         throw new Error('Authentication succeeded but user identity could not be resolved.');
       }
-      PracticeStore.setSession(session.user.id, session.user.role);
+      setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
       setCurrentRole(session.user.role);
       setActiveUserId(session.user.id);
       showToast({
@@ -214,7 +233,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (!session.user) {
         throw new Error('Registration failed.');
       }
-      PracticeStore.setSession(session.user.id, 'client');
+      setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
       setCurrentRole('client');
       setActiveUserId(session.user.id);
       showToast({
@@ -235,15 +254,21 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    */
   const setRole = useCallback(
     (role: UserRole) => {
-      PracticeStore.setActiveRole(role);
-      setCurrentRole(role);
-      setActiveUserId(PracticeStore.getActiveUserId());
-      if (role === 'public') navigateTo('/');
-      else if (role === 'client') navigateTo('/client');
+      // UI role selection must never grant privileges. Only Firebase's resolved
+      // profile can determine the active role.
+      if (role === 'public') {
+        void authService.signOut();
+        setCurrentRole('public');
+        setActiveUserId(null);
+        navigateTo('/');
+        return;
+      }
+      if (!activeUserId || role !== currentRole) return;
+      if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
       else if (role === 'admin') navigateTo('/admin');
     },
-    [navigateTo]
+    [activeUserId, currentRole, navigateTo]
   );
 
   /**
@@ -252,15 +277,21 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    */
   const setSession = useCallback(
     (userId: string | null, role: UserRole) => {
-      PracticeStore.setSession(userId, role);
-      setCurrentRole(role);
-      setActiveUserId(userId);
-      if (role === 'public') navigateTo('/');
-      else if (role === 'client') navigateTo('/client');
+      // This legacy API can navigate only to the already authenticated identity;
+      // it cannot create or change a Firebase session or role.
+      if (role === 'public' || userId === null) {
+        void authService.signOut();
+        setCurrentRole('public');
+        setActiveUserId(null);
+        navigateTo('/');
+        return;
+      }
+      if (userId !== activeUserId || role !== currentRole) return;
+      if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
       else if (role === 'admin') navigateTo('/admin');
     },
-    [navigateTo]
+    [activeUserId, currentRole, navigateTo]
   );
 
   /**
@@ -268,7 +299,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    * Clears authenticated session and returns to public role.
    */
   const signOut = useCallback(() => {
-    authService.signOut();
+    void authService.signOut();
     PracticeStore.clearSession();
     setCurrentRole('public');
     setActiveUserId(null);
