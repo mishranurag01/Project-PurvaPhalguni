@@ -268,7 +268,10 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </button>
             <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#64748B] cursor-pointer">
               <input type="checkbox" checked={googleConsentAccepted} onChange={(e) => setGoogleConsentAccepted(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
-              <span>I agree to the required privacy and consultation consent for Google client access. <button type="button" className="underline underline-offset-2 text-[#475569]" onClick={() => navigateTo('/policy')}>Policy information</button></span>
+              <span>I acknowledge that policy information is being prepared and consent to the handling needed to create and maintain my account.</span>
+            </label>
+            <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
+            <label className="hidden">
             </label>
           </div>
 
