@@ -26,6 +26,7 @@ interface PracticeContextType {
   // Actions & Routing
   navigateTo: (path: string) => void;
   signIn: (email: string, passwordCandidate: string) => Promise<UserProfile>;
+  signInWithGoogle: (consentAccepted: boolean) => Promise<UserProfile>;
   registerClient: (data: {
     name: string;
     email: string;
@@ -59,6 +60,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (typeof window !== 'undefined' && window.location?.pathname) {
       const p = window.location.pathname;
       if (p.startsWith('/login')) return '/login';
+      if (p.startsWith('/policy')) return '/policy';
       if (p.startsWith('/client')) return '/client';
       if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
       if (p.startsWith('/admin')) return '/admin';
@@ -105,6 +107,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (typeof window !== 'undefined' && window.location?.pathname) {
         const p = window.location.pathname;
         if (p.startsWith('/login')) setCurrentRoute('/login');
+        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
         else if (p.startsWith('/client')) setCurrentRoute('/client');
         else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
         else if (p.startsWith('/admin')) setCurrentRoute('/admin');
@@ -222,6 +225,19 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     },
     [navigateTo, showToast]
   );
+
+  const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
+    const session = await authService.signInWithGoogle(consentAccepted);
+    if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
+    setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
+    setCurrentRole(session.user.role);
+    setActiveUserId(session.user.id);
+    showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Opening your authorized portal.` });
+    if (session.user.role === 'admin') navigateTo('/admin');
+    else if (session.user.role === 'affiliate') navigateTo('/affiliate');
+    else navigateTo('/client');
+    return session.user;
+  }, [navigateTo, showToast]);
 
   /**
    * Client Self-Registration Action:
@@ -433,6 +449,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     toasts,
     navigateTo,
     signIn,
+    signInWithGoogle,
     registerClient,
     setRole,
     setSession,

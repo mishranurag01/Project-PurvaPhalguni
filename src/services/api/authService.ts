@@ -12,6 +12,8 @@
 
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   deleteUser,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -30,6 +32,9 @@ export interface AuthSession {
   role: UserRole;
   isPrototypeSession: boolean;
 }
+
+let googleProvisioningPromise: Promise<void> | null = null;
+let finishGoogleProvisioning: (() => void) | null = null;
 
 const publicSession = (): AuthSession => ({
   user: null,
@@ -94,6 +99,19 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     return profile;
   }
 
+  // A first-time Google sign-in may be creating its client profile. Wait for
+  // that trusted, consent-gated write rather than racing the auth-state observer.
+  if (firebaseUser.providerData.some((provider) => provider.providerId === 'google.com') && googleProvisioningPromise) {
+    await googleProvisioningPromise;
+    const provisionedSnapshot = await getDoc(userRef);
+    if (provisionedSnapshot.exists()) {
+      const profile = profileFromData(firebaseUser.uid, provisionedSnapshot.data() as Record<string, unknown>, firebaseUser.email || '');
+      if (profile.role !== 'client') throw new Error('This Google account is not authorized for client access.');
+      if (profile.activeStatus !== 'active') throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+      return profile;
+    }
+  }
+
   const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
   if (adminSnapshot.exists()) {
     const data = adminSnapshot.data() as Record<string, unknown>;
@@ -120,6 +138,47 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
 
 export const authService = {
   status: 'Firebase Authentication connected; role provisioning and backend verification must also be configured.',
+
+  async signInWithGoogle(consentAccepted: boolean): Promise<AuthSession> {
+    if (consentAccepted !== true) throw new Error('Please accept the required privacy and consultation consent before continuing with Google.');
+    let releaseProvisioning: (() => void) | null = null;
+    googleProvisioningPromise = new Promise<void>((resolve) => { releaseProvisioning = resolve; });
+    finishGoogleProvisioning = releaseProvisioning;
+    try {
+      const result = await signInWithPopup(auth, new GoogleAuthProvider());
+      const firebaseUser = result.user;
+      const userRef = doc(db, 'users', firebaseUser.uid);
+      const existing = await getDoc(userRef);
+      if (!existing.exists()) {
+        const email = (firebaseUser.email || '').trim().toLowerCase();
+        if (!email) throw new Error('Google did not provide an email address. Please use email sign-up instead.');
+        const name = (firebaseUser.displayName || '').trim() || email.split('@')[0];
+        await setDoc(userRef, {
+          id: firebaseUser.uid,
+          email,
+          name,
+          role: 'client',
+          consentGiven: true,
+          consentWithdrawn: false,
+          createdAt: serverTimestamp(),
+        });
+      }
+      finishGoogleProvisioning?.();
+      finishGoogleProvisioning = null;
+      const user = await resolveProfile(firebaseUser);
+      return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
+    } catch (error) {
+      finishGoogleProvisioning?.();
+      finishGoogleProvisioning = null;
+      const code = (error as { code?: string })?.code;
+      if (code === 'auth/popup-closed-by-user') throw new Error('Google sign-in was cancelled.');
+      if (code === 'auth/popup-blocked') throw new Error('Your browser blocked the Google sign-in popup. Allow popups and try again.');
+      throw error;
+    } finally {
+      googleProvisioningPromise = null;
+      finishGoogleProvisioning = null;
+    }
+  },
 
   async getCurrentSession(): Promise<AuthSession> {
     const firebaseUser = auth.currentUser;
