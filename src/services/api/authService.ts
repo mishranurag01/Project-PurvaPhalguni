@@ -233,6 +233,14 @@ export const authService = {
     }
   },
 
+  /**
+   * Compatibility guard for legacy UI paths. Role-only login is deliberately
+   * impossible: every account must authenticate with Firebase credentials.
+   */
+  async signInAsRole(_role: UserRole): Promise<AuthSession> {
+    throw new Error('Authentication bypass rejected: sign in with Firebase credentials.');
+  },
+
   async signOut(): Promise<void> {
     await firebaseSignOut(auth);
   },
