@@ -60,6 +60,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (typeof window !== 'undefined' && window.location?.pathname) {
       const p = window.location.pathname;
       if (p.startsWith('/login')) return '/login';
+      if (p.startsWith('/policy')) return '/policy';
       if (p.startsWith('/client')) return '/client';
       if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
       if (p.startsWith('/admin')) return '/admin';
@@ -106,6 +107,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (typeof window !== 'undefined' && window.location?.pathname) {
         const p = window.location.pathname;
         if (p.startsWith('/login')) setCurrentRoute('/login');
+        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
         else if (p.startsWith('/client')) setCurrentRoute('/client');
         else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
         else if (p.startsWith('/admin')) setCurrentRoute('/admin');
