@@ -15,6 +15,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ServerSession, ServerSessionStore } from './sessionStore';
 import { UserRole, UserProfile } from '../types/practice';
 import { PracticeStore } from '../services/store';
+import { getFirebaseAdminServices } from './firebaseAdmin';
 
 // Extend Express Request interface to include server session
 declare global {
@@ -72,7 +73,7 @@ export function extractToken(req: Request): string | null {
  * Middleware: Enforces that the request has a valid, active server session.
  * Fails with HTTP 401 if token is missing, expired, or invalid.
  */
-export function authenticateToken(req: Request, res: Response, next: NextFunction): void {
+export async function authenticateToken(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = extractToken(req);
 
   if (!token) {
@@ -80,58 +81,150 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
       success: false,
       error: {
         code: 'AUTHENTICATION_REQUIRED',
-        message: 'Authentication required. Missing session credentials.'
+        message: 'Authentication required. Missing Firebase ID token.'
       },
       timestamp: Date.now()
     });
     return;
   }
 
-  const session = ServerSessionStore.getSession(token);
-  if (!session) {
-    res.status(401).json({
+  // Keep compatibility with server sessions created by the development-only
+  // legacy routes, while allowing Firebase ID tokens for the real auth system.
+  const legacySession = ServerSessionStore.getSession(token);
+  if (legacySession) {
+    const legacyUser = PracticeStore.getUsers().find((u) => u.id === legacySession.userId);
+    if (!legacyUser) {
+      ServerSessionStore.revokeSession(token);
+      res.status(401).json({
+        success: false,
+        error: { code: 'AUTHENTICATION_REQUIRED', message: 'User account not found or was removed.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (legacyUser.activeStatus === 'deactivated' || legacyUser.activeStatus === 'suspended' || legacyUser.activeStatus === 'pending') {
+      ServerSessionStore.revokeSession(token);
+      res.status(403).json({
+        success: false,
+        error: { code: 'ACCOUNT_RESTRICTED', message: `Account is currently ${legacyUser.activeStatus}. Access denied.` },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    req.session = legacySession;
+    req.authenticatedUser = legacyUser;
+    next();
+    return;
+  }
+
+  try {
+    const { auth, db } = getFirebaseAdminServices();
+    const decoded = await auth.verifyIdToken(token, true);
+    const userSnapshot = await db.collection('users').doc(decoded.uid).get();
+    const adminSnapshot = await db.collection('admins').doc(decoded.uid).get();
+
+    let rawProfile: Record<string, unknown>;
+    let role: UserRole;
+    if (userSnapshot.exists) {
+      rawProfile = (userSnapshot.data() || {}) as Record<string, unknown>;
+      if (rawProfile.id !== decoded.uid) {
+        res.status(403).json({
+          success: false,
+          error: { code: 'PROFILE_ID_MISMATCH', message: 'The account profile is not valid for this identity.' },
+          timestamp: Date.now()
+        });
+        return;
+      }
+      if (rawProfile.role !== 'client' && rawProfile.role !== 'affiliate' && rawProfile.role !== 'admin') {
+        res.status(403).json({
+          success: false,
+          error: { code: 'ROLE_NOT_AUTHORIZED', message: 'This account has no authorized portal role.' },
+          timestamp: Date.now()
+        });
+        return;
+      }
+      role = rawProfile.role;
+      if (role === 'admin' && !adminSnapshot.exists) {
+        res.status(403).json({
+          success: false,
+          error: { code: 'ADMIN_NOT_AUTHORIZED', message: 'Administrator access has not been authorized.' },
+          timestamp: Date.now()
+        });
+        return;
+      }
+    } else if (adminSnapshot.exists) {
+      rawProfile = (adminSnapshot.data() || {}) as Record<string, unknown>;
+      role = 'admin';
+    } else {
+      res.status(403).json({
+        success: false,
+        error: { code: 'PROFILE_NOT_FOUND', message: 'No authorized PurvaPhalguni profile was found for this account.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const activeStatus = rawProfile.activeStatus === 'pending' ||
+      rawProfile.activeStatus === 'suspended' ||
+      rawProfile.activeStatus === 'deactivated'
+      ? rawProfile.activeStatus
+      : 'active';
+    if (activeStatus !== 'active') {
+      res.status(403).json({
+        success: false,
+        error: { code: 'ACCOUNT_RESTRICTED', message: `Account is currently ${activeStatus}. Access denied.` },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const email = typeof rawProfile.email === 'string' ? rawProfile.email : (decoded.email || '');
+    const name = typeof rawProfile.name === 'string' ? rawProfile.name : (email.split('@')[0] || 'User');
+    const user: UserProfile = {
+      id: decoded.uid,
+      email,
+      name,
+      role,
+      consentGiven: rawProfile.consentGiven === true,
+      consentWithdrawn: rawProfile.consentWithdrawn === true,
+      activeStatus,
+      ...(typeof rawProfile.phone === 'string' ? { phone: rawProfile.phone } : {}),
+      ...(typeof rawProfile.assignedAffiliateId === 'string' ? { assignedAffiliateId: rawProfile.assignedAffiliateId } : {}),
+    };
+    const now = Date.now();
+    const session: ServerSession = {
+      token,
+      userId: decoded.uid,
+      role,
+      email: email.toLowerCase().trim(),
+      name,
+      createdAt: typeof decoded.iat === 'number' ? decoded.iat * 1000 : now,
+      expiresAt: typeof decoded.exp === 'number' ? decoded.exp * 1000 : now,
+      lastAccessedAt: now
+    };
+
+    req.session = session;
+    req.authenticatedUser = user;
+    next();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const credentialConfigurationError =
+      message.toLowerCase().includes('default credentials') ||
+      message.toLowerCase().includes('service account') ||
+      message.toLowerCase().includes('private key') ||
+      message.toLowerCase().includes('credential');
+
+    res.status(credentialConfigurationError ? 503 : 401).json({
       success: false,
       error: {
-        code: 'AUTHENTICATION_REQUIRED',
-        message: 'Invalid, revoked, or expired session token. Please sign in again.'
+        code: credentialConfigurationError ? 'AUTH_PROVIDER_NOT_CONFIGURED' : 'AUTHENTICATION_REQUIRED',
+        message: credentialConfigurationError
+          ? 'Server-side Firebase Authentication is not configured. Set trusted hosting credentials.'
+          : 'Invalid, expired, or revoked Firebase ID token. Please sign in again.'
       },
       timestamp: Date.now()
     });
-    return;
   }
-
-  // Double-check user in store to ensure account wasn't deactivated/suspended since token issuance
-  const user = PracticeStore.getUsers().find((u) => u.id === session.userId);
-  if (!user) {
-    ServerSessionStore.revokeSession(token);
-    res.status(401).json({
-      success: false,
-      error: {
-        code: 'AUTHENTICATION_REQUIRED',
-        message: 'User account not found or was removed.'
-      },
-      timestamp: Date.now()
-    });
-    return;
-  }
-
-  if (user.activeStatus === 'deactivated' || user.activeStatus === 'suspended') {
-    ServerSessionStore.revokeSession(token);
-    res.status(403).json({
-      success: false,
-      error: {
-        code: 'ACCOUNT_RESTRICTED',
-        message: `Account is currently ${user.activeStatus}. Access denied.`
-      },
-      timestamp: Date.now()
-    });
-    return;
-  }
-
-  // Attach verified server-authoritative session and user
-  req.session = session;
-  req.authenticatedUser = user;
-  next();
 }
 
 /**
