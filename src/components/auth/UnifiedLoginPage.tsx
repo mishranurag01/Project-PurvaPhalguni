@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { signOut } from 'firebase/auth';
-import { auth } from '../../services/firebase';
 import { usePractice } from '../../context/PracticeContext';
 import { isDemoModeEnabled, getDemoCredentials, isProductionEnvironment } from '../../utils/cryptoAuth';
 import { soundSynth } from '../../utils/soundAmbience';
@@ -529,9 +527,10 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 />
                 <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
                 <span>
-                  I agree to the required privacy, terms, and consultation consent. <button type="button" className="underline underline-offset-2" onClick={() => navigateTo('/policy')}>Policy information</button>.
+                  I agree to the required privacy, terms, and consultation consent.
                 </span>
               </label>
+              <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
 
               <div className="pt-2">
                 <button
