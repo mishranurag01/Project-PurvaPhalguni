@@ -191,8 +191,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   /**
    * Unified Authentication Action:
-   * Authenticates with email and password, resolves verified identity & role from backend,
-   * establishes session, and redirects to verified destination route.
+   * Authenticates with Firebase email/password, resolves the trusted Firestore profile,
+   * restores the authenticated identity in context, and redirects to its portal.
    */
   const signIn = useCallback(
     async (email: string, passwordCandidate: string): Promise<UserProfile> => {
@@ -225,7 +225,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   /**
    * Client Self-Registration Action:
-   * Creates an account with scrypt password hash, sets session, and routes to /client.
+   * Creates a Firebase Authentication account and a client-only Firestore profile,
+   * then routes the authenticated user to /client.
    */
   const registerClient = useCallback(
     async (data: {
