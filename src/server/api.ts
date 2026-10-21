@@ -38,6 +38,16 @@ apiRouter.use(roleBasedPathAccessControl);
  * Validates credentials via scrypt, creates a server session token, and sets HttpOnly cookie.
  */
 apiRouter.post('/auth/login', async (req: Request, res: Response) => {
+  // Production authentication is Firebase-only. Never issue legacy in-memory
+  // sessions from the old PracticeStore credential database.
+  if (process.env.NODE_ENV === 'production') {
+    res.status(410).json({
+      success: false,
+      error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use Firebase Authentication to sign in.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
   try {
     const { email, password } = req.body || {};
     const cleanEmail = (email || '').toLowerCase().trim();
@@ -113,6 +123,16 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
  * Self-registration for clients with scrypt hashing and immediate session establishment.
  */
 apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
+  // Client registration is handled by Firebase Authentication in the browser.
+  // The legacy server-side password-hash flow is not available in production.
+  if (process.env.NODE_ENV === 'production') {
+    res.status(410).json({
+      success: false,
+      error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use the client registration form backed by Firebase Authentication.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
   try {
     const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention, consentAccepted } =
       req.body || {};
