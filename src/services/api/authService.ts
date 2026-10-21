@@ -80,12 +80,8 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
         throw new Error('Administrator access has not been authorized for this account.');
       }
     }
-    if (profile.role === 'affiliate') {
-      const affiliateSnapshot = await getDoc(doc(db, 'affiliates', firebaseUser.uid)).catch(() => null);
-      if (!affiliateSnapshot?.exists()) {
-        throw new Error('Affiliate access has not been provisioned for this account.');
-      }
-    }
+    // Affiliate profiles must be provisioned by an administrator in /users/{uid};
+    // the role cannot be self-assigned by client registration or profile updates.
     return profile;
   }
 
