@@ -26,6 +26,7 @@ interface PracticeContextType {
   // Actions & Routing
   navigateTo: (path: string) => void;
   signIn: (email: string, passwordCandidate: string) => Promise<UserProfile>;
+  signInWithGoogle: (consentAccepted: boolean) => Promise<UserProfile>;
   registerClient: (data: {
     name: string;
     email: string;
@@ -222,6 +223,18 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     },
     [navigateTo, showToast]
   );
+
+  const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
+    const session = await authService.signInWithGoogle(consentAccepted);
+    if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
+    if (session.user.role !== 'client') throw new Error('Google sign-in is available for client accounts only.');
+    setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
+    setCurrentRole('client');
+    setActiveUserId(session.user.id);
+    showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Entering your client portal.` });
+    navigateTo('/client');
+    return session.user;
+  }, [navigateTo, showToast]);
 
   /**
    * Client Self-Registration Action:
@@ -433,6 +446,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     toasts,
     navigateTo,
     signIn,
+    signInWithGoogle,
     registerClient,
     setRole,
     setSession,
