@@ -53,7 +53,9 @@ function profileFromData(uid: string, data: Record<string, unknown>, fallbackEma
     assignedAffiliateId: typeof data.assignedAffiliateId === 'string' ? data.assignedAffiliateId : undefined,
     consentGiven: data.consentGiven === true,
     consentWithdrawn: data.consentWithdrawn === true,
-    activeStatus: data.activeStatus === 'suspended' || data.activeStatus === 'deactivated'
+    activeStatus: data.activeStatus === 'pending' ||
+      data.activeStatus === 'suspended' ||
+      data.activeStatus === 'deactivated'
       ? data.activeStatus
       : 'active',
   };
@@ -80,6 +82,9 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
         throw new Error('Administrator access has not been authorized for this account.');
       }
     }
+    if (profile.activeStatus !== 'active') {
+      throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+    }
     // Affiliate profiles must be provisioned by an administrator in /users/{uid};
     // the role cannot be self-assigned by client registration or profile updates.
     return profile;
@@ -88,13 +93,21 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
   const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
   if (adminSnapshot.exists()) {
     const data = adminSnapshot.data() as Record<string, unknown>;
+    const adminStatus = data.activeStatus === 'pending' ||
+      data.activeStatus === 'suspended' ||
+      data.activeStatus === 'deactivated'
+      ? data.activeStatus
+      : 'active';
+    if (adminStatus !== 'active') {
+      throw new Error(`This account is currently ${adminStatus}. Please contact the administrator.`);
+    }
     return {
       id: firebaseUser.uid,
       email: typeof data.email === 'string' ? data.email : (firebaseUser.email || ''),
       name: typeof data.name === 'string' ? data.name : (firebaseUser.displayName || 'Administrator'),
       role: 'admin',
       consentGiven: false,
-      activeStatus: 'active',
+      activeStatus: adminStatus,
     };
   }
 
@@ -142,16 +155,27 @@ export const authService = {
       throw new Error('Email and password are required.');
     }
 
+    let signedInUid: string | null = null;
     try {
       const credential = await signInWithEmailAndPassword(auth, cleanEmail, passwordCandidate);
+      signedInUid = credential.user.uid;
       const user = await resolveProfile(credential.user);
       if (expectedRole && expectedRole !== 'public' && user.role !== expectedRole) {
-        await firebaseSignOut(auth);
         throw new Error('This account is not authorized for the requested portal.');
       }
       return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
     } catch (error) {
-      if (error instanceof Error && error.message.includes('authorized')) throw error;
+      // If Firebase credentials succeeded but the app profile/role was invalid,
+      // do not leave that Firebase identity signed in.
+      if (signedInUid && auth.currentUser?.uid === signedInUid) {
+        try { await firebaseSignOut(auth); } catch { /* preserve the original error */ }
+      }
+      if (error instanceof Error && (
+        error.message.includes('authorized') ||
+        error.message.includes('currently pending') ||
+        error.message.includes('currently suspended') ||
+        error.message.includes('currently deactivated')
+      )) throw error;
       const code = (error as { code?: string })?.code;
       if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
         throw new Error('Invalid email or password.');
