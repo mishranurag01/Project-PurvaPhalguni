@@ -271,8 +271,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <span>I acknowledge that policy information is being prepared and consent to the handling needed to create and maintain my account.</span>
             </label>
             <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
-            <label className="hidden">
-            </label>
           </div>
 
           {/* Mode Switch Tabs (Sign In vs Sign Up) */}
