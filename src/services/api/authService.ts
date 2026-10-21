@@ -133,19 +133,25 @@ export const authService = {
     callback: (session: AuthSession) => void,
     onError?: (error: unknown) => void
   ): Unsubscribe {
+    // Ignore stale profile lookups if the user signs out or switches accounts
+    // before Firestore finishes resolving the previous identity.
+    let authChangeVersion = 0;
     return onAuthStateChanged(auth, async (firebaseUser) => {
+      const version = ++authChangeVersion;
       if (!firebaseUser) {
         callback(publicSession());
         return;
       }
       try {
         const user = await resolveProfile(firebaseUser);
+        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
         callback({ user, isAuthenticated: true, role: user.role, isPrototypeSession: false });
       } catch (error) {
+        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
         onError?.(error);
         // Do not leave an authenticated Firebase identity with an unverified app role.
         await firebaseSignOut(auth);
-        callback(publicSession());
+        if (version === authChangeVersion) callback(publicSession());
       }
     });
   },
