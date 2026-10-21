@@ -120,14 +120,24 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     try {
       setSettings(PracticeStore.getSettings());
       setServices(PracticeStore.getServices());
-      setUsers(PracticeStore.getUsers());
+      const storeUsers = PracticeStore.getUsers();
+      setUsers((previous) => {
+        // Keep the Firebase-resolved identity available to the UI when demo data refreshes.
+        const authenticatedProfile = activeUserId
+          ? previous.find((user) => user.id === activeUserId)
+          : undefined;
+        if (authenticatedProfile && !storeUsers.some((user) => user.id === authenticatedProfile.id)) {
+          return [...storeUsers, authenticatedProfile];
+        }
+        return storeUsers;
+      });
       setReviews(PracticeStore.getReviews());
       setBookings(PracticeStore.getBookings());
       // Authentication identity is owned by Firebase Auth, not PracticeStore.
     } catch (err) {
       logError(err, 'PracticeProvider.refreshState');
     }
-  }, []);
+  }, [activeUserId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
