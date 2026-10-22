@@ -157,9 +157,9 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10">
       <div className="max-w-md w-full space-y-6">
         {/* Main Card */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] p-8 sm:p-10 shadow-xl shadow-slate-900/5 relative overflow-hidden">
+        <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] p-8 sm:p-10 shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]">
           {/* Subtle Top Celestial Accent Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/30 via-[#C59B4B] to-[#C59B4B]/30" />
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/70 via-[#0052FF] to-[#4D7CFF]/70" />
 
           {/* Header & Emblem */}
           <div className="text-center space-y-3 mb-8">
