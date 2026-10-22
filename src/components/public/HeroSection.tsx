@@ -31,7 +31,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
       <div className="text-center max-w-5xl xl:max-w-6xl mx-auto relative z-10">
         {/* Eyebrow — Mandated by Directive: MEDICAL ASTROLOGY & CARTOMANCY */}
-        <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 border border-[#E8E2D8] shadow-2xs text-[11px] font-mono tracking-[0.24em] text-[#7A5B20] mb-6 backdrop-blur-xs transition-transform duration-300 hover:scale-105">
+        <div className="pp-section-label mb-6 backdrop-blur-xs transition-transform duration-300 hover:scale-[1.02]">
           <Sparkles className="w-3 h-3 text-[#C59B4B]" />
           <span>MEDICAL ASTROLOGY & CARTOMANCY</span>
         </div>
@@ -53,7 +53,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* 
           Main Headline — Mandated by Directive:
-          "Where celestial patterns meet the language of health and human experience."
+          "Where celestial patterns meet the language of health and <span className="pp-gradient-text">human experience.</span>"
         */}
         <h1
           className="text-3xl sm:text-5xl md:text-6xl lg:text-[4rem] font-serif font-light text-[#0F172A] tracking-tight leading-[1.12] w-full max-w-5xl mx-auto mt-6"
@@ -85,11 +85,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             variant="primary"
             onClick={onBookClick}
             reducedMotion={reducedMotion}
-            className="text-xs sm:text-sm py-3.5 px-6 shadow-sm hover:scale-105 active:scale-95 transition-transform border border-[#C59B4B]/40"
+            className="group text-xs sm:text-sm py-3.5 px-6 shadow-sm hover:scale-[1.02] active:scale-[0.98]"
           >
-            <Compass className="w-4 h-4 text-[#C59B4B]" />
+            <Compass className="w-4 h-4 text-white" />
             <span>Enter the Observatory</span>
-            <ArrowRight className="w-4 h-4 text-[#C59B4B]" />
+            <ArrowRight className="w-4 h-4 text-white transition-transform group-hover:translate-x-1" />
           </MagneticButton>
 
           <MagneticButton
@@ -98,7 +98,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             reducedMotion={reducedMotion}
             className="text-xs sm:text-sm py-3.5 px-6 hover:scale-105 active:scale-95 transition-transform border border-[#E8E2D8]"
           >
-            <Orbit className="w-4 h-4 text-[#C59B4B]" />
+            <Orbit className="w-4 h-4 text-[#0052FF]" />
             <span>Explore the System</span>
           </MagneticButton>
         </div>
