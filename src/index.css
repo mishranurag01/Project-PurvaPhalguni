@@ -412,3 +412,23 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Private client, practitioner, and administration workspaces share the same
+   quiet surface language without changing their role-specific workflows. */
+.pp-portal [class*="rounded-2xl"][class*="bg-white"],
+.pp-portal [class*="rounded-xl"][class*="bg-white"] {
+  border-color: var(--color-border, #E2E8F0);
+  box-shadow: var(--shadow-card);
+}
+
+.pp-portal [class*="rounded-2xl"][class*="bg-white"]:focus-within,
+.pp-portal [class*="rounded-xl"][class*="bg-white"]:focus-within {
+  border-color: rgba(0, 82, 255, 0.32);
+}
+
+@media (max-width: 640px) {
+  .pp-portal {
+    padding-top: 1.25rem;
+    padding-bottom: 2rem;
+  }
+}
