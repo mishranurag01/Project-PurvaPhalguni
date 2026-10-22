@@ -23,6 +23,7 @@ import { PermissionDenied } from './components/common/PermissionDenied';
 import { CursorSpotlight } from './components/CursorSpotlight';
 import { CelestialBackdrop } from './components/CelestialOrb';
 import { IntroSequence } from './components/intro/IntroSequence';
+import { CookieConsentManager } from './components/common/CookieConsentManager';
 import { ServicePlan } from './types/practice';
 
 function MainSanctuaryLayout() {
@@ -312,6 +313,9 @@ function MainSanctuaryLayout() {
           reducedMotion={reducedMotion}
         />
       )}
+
+      {/* Cookie Consent System */}
+      <CookieConsentManager />
     </div>
   );
 }

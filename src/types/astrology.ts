@@ -14,7 +14,8 @@ export interface SignData {
 
 export type PlanetName = 
   | 'Sun' | 'Moon' | 'Mars' | 'Mercury' 
-  | 'Jupiter' | 'Venus' | 'Saturn' | 'Rahu' | 'Ketu' | 'Ascendant';
+  | 'Jupiter' | 'Venus' | 'Saturn' | 'Rahu' | 'Ketu' | 'Ascendant'
+  | 'Uranus' | 'Neptune' | 'Pluto';
 
 export interface PlanetPosition {
   name: PlanetName;
@@ -25,7 +26,7 @@ export interface PlanetPosition {
   sign: ZodiacSign;
   signNumber: number; // 1 to 12
   degreesInSign: number; // 0 to 30
-  house: number; // 1 to 12
+  house: number | null; // 1 to 12, or null if Ascendant unavailable
   nakshatra: string;
   nakshatraLord: string;
   pada: number; // 1 to 4

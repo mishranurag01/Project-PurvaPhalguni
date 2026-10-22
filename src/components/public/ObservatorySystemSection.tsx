@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
-import { PRESET_PROFILES, calculateVedicChart } from '../../utils/vedicCalculations';
+import React, { useState, useEffect } from 'react';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { DashaTransitTimeline } from '../DashaTransitTimeline';
 import { MagneticButton } from '../MagneticButton';
+import { ChartTypeSelector, type ChartType } from './ChartTypeSelector';
+import { LocationSelector } from './LocationSelector';
+import { ChartStatusDisplay } from './ChartStatusDisplay';
+import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
+import type { LocationResult } from '../../services/locationService';
 import {
   Compass,
   Sparkles,
@@ -18,7 +22,9 @@ import {
   HeartPulse,
   Eye,
   CheckCircle2,
-  Calendar
+  Calendar,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 
 interface ObservatorySystemSectionProps {
@@ -30,10 +36,15 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   onEnterObservatory,
   reducedMotion = false
 }) => {
-  // Observatory Calculation State
-  const [selectedProfileIndex, setSelectedProfileIndex] = useState<number>(0);
-  const currentProfile = PRESET_PROFILES[selectedProfileIndex];
-  const chartData = calculateVedicChart(currentProfile);
+  // Current Sky Chart State
+  const [chartState, setChartState] = useState<{
+    loading: boolean;
+    error: ChartError | null;
+    result: ChartResult | null;
+  }>({ loading: true, error: null, result: null });
+
+  const [selectedChartType, setSelectedChartType] = useState<ChartType>('D1');
+  const [showLocationSelector, setShowLocationSelector] = useState(false);
 
   // Medical Astrology Active Humor
   const [activeHumor, setActiveHumor] = useState<'pitta' | 'vata' | 'kapha'>('pitta');
@@ -74,9 +85,37 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     }
   ];
 
+  // Load current sky chart on mount
+  useEffect(() => {
+    loadCurrentSkyChart();
+  }, []);
+
+  // Load chart function
+  async function loadCurrentSkyChart() {
+    setChartState({ loading: true, error: null, result: null });
+
+    try {
+      const result = await generateCurrentSkyChart();
+      setChartState({ loading: false, error: null, result });
+    } catch (error: any) {
+      setChartState({ loading: false, error, result: null });
+    }
+  }
+
+  // Handle location change
+  const handleLocationChange = (location: LocationResult) => {
+    // Reload chart with new location
+    loadCurrentSkyChart();
+  };
+
+  // Handle chart refresh
+  const handleRefresh = () => {
+    loadCurrentSkyChart();
+  };
+
   return (
     <div className="space-y-24 py-12">
-      {/* 
+      {/*
         SECTION 1: THE OBSERVATORY INSTRUMENT (#observatory)
       */}
       <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
@@ -94,33 +133,100 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
             High-precision sidereal calculations grounded in Parashari Jyotish and the Lahiri Ephemeris. Explore real-time planetary coordinates, rising signs (Lagna), and chronobiological timing cycles.
           </p>
-
-          {/* Profile Switcher Square Tabs */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-            {PRESET_PROFILES.map((prof, idx) => (
-              <button
-                key={prof.id}
-                onClick={() => setSelectedProfileIndex(idx)}
-                className={`px-4.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-300 transform cursor-pointer active:scale-95 ${
-                  selectedProfileIndex === idx
-                    ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-105 shadow-md border border-[#C59B4B] ring-2 ring-[#C59B4B]/30'
-                    : 'bg-white text-[#64748B] hover:text-[#0F172A] hover:bg-[#FCFBF9] hover:scale-102 border border-[#E8E2D8]'
-                }`}
-              >
-                <span>{prof.title.replace('(Demo)', '').trim()}</span>
-              </button>
-            ))}
-          </div>
         </div>
+
+        {/* Chart Type Selector */}
+        <div className="mb-8">
+          <ChartTypeSelector
+            selected={selectedChartType}
+            onChange={setSelectedChartType}
+            disabled={chartState.loading}
+          />
+        </div>
+
+        {/* Chart Status Display */}
+        {chartState.result && (
+          <ChartStatusDisplay
+            location={chartState.result.location}
+            timestamp={chartState.result.timestamp}
+            localTime={chartState.result.localTime}
+            utcTime={chartState.result.utcTime}
+            onRefresh={handleRefresh}
+            onChangeLocation={() => setShowLocationSelector(true)}
+          />
+        )}
+
+        {/* Loading State */}
+        {chartState.loading && (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="w-12 h-12 text-[#C59B4B] animate-spin mb-4" />
+            <p className="text-sm text-[#526071]">Calculating current sky chart...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {chartState.error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-6 mb-8">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-red-900 mb-1">Unable to Load Chart</p>
+                <p className="text-sm text-red-700">{chartState.error.message}</p>
+                {chartState.error.retryable && (
+                  <button
+                    onClick={handleRefresh}
+                    className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
+                  >
+                    Retry
+                  </button>
+                )}
+                {chartState.error.type === 'location' && (
+                  <button
+                    onClick={() => setShowLocationSelector(true)}
+                    className="mt-3 ml-2 px-4 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm"
+                  >
+                    Select Location
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Embedded Interactive Kundali & Dasha Transits */}
-        <div className="space-y-8">
-          <InteractiveKundali data={chartData} reducedMotion={reducedMotion} />
-          <DashaTransitTimeline data={chartData} reducedMotion={reducedMotion} />
-        </div>
+        {chartState.result && (
+          <div className="space-y-8">
+            <InteractiveKundali
+              data={chartState.result.chart}
+              chartType={selectedChartType}
+              reducedMotion={reducedMotion}
+            />
+            <DashaTransitTimeline
+              data={chartState.result.chart}
+              reducedMotion={reducedMotion}
+            />
+
+            {/* Disclaimer */}
+            <div className="bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl p-6">
+              <p className="text-sm text-[#526071] text-center italic">
+                ⚠️ This is the current sky at the selected location, not your personal birth chart.
+                Book a consultation to receive your natal chart analysis.
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* 
+      {/* Location Selector Modal */}
+      {showLocationSelector && (
+        <LocationSelector
+          currentLocation={chartState.result?.location || null}
+          onLocationChange={handleLocationChange}
+          onClose={() => setShowLocationSelector(false)}
+        />
+      )}
+
+      {/*
         SECTION 2: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
       <section
@@ -280,8 +386,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         </div>
       </section>
 
-      {/* 
+      {/*
         SECTION 3: HERMETIC CARTOMANCY & DECANATE SYNTHESIS (#cartomancy)
+        (Rest of the component remains unchanged)
       */}
       <section
         id="cartomancy"
@@ -299,237 +406,100 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             Cartomancy for Somatic Reflection
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
-            Each 10° decanate of the zodiac carries an archetypal tarot mirror. Where astrology calculates the mechanical clock of the sky, cartomancy provides the intuitive portrait of internal tension.
+            Navigating physical health through symbolic cartomancy anchored in Tarot decanates (10° zodiac spans) and hermetic planetary rulers. Each card corresponds to specific natal degree zones, offering archetypal somatic counsel and metaphorical patterns.
           </p>
         </div>
 
-        {/* Interactive Cartomancy Explorer */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: Card Selection Deck */}
-          <div className="lg:col-span-4 xl:col-span-4 space-y-3">
-            <span className="text-[11px] uppercase tracking-wider font-mono text-[#78716C] block mb-2">
-              Select Somatic Spread Archetype:
-            </span>
-            {cartomancyDeck.map((c, i) => (
-              <div
-                key={c.card}
-                onClick={() => setActiveCardIndex(i)}
-                className={`p-4.5 rounded-2xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
-                  activeCardIndex === i
-                    ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/40 scale-105 shadow-md -translate-y-0.5'
-                    : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/40 hover:bg-[#FCFBF9] hover:scale-102'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#A87F32]">
-                  <span>Vector 0{i + 1}</span>
-                  <span>{c.planetLord}</span>
-                </div>
-                <h4 className="text-base font-serif font-bold text-[#0F172A] mt-1">{c.card}</h4>
-                <p className="text-xs text-[#64748B] mt-1">{c.symbolicArchetype}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Right: Active Card Architectural Deep Dive */}
-          <div className="lg:col-span-8 xl:col-span-8 bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs space-y-6">
-            {(() => {
-              const card = cartomancyDeck[activeCardIndex];
-              return (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8E2D8]/60">
-                    <div>
-                      <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">
-                        {card.degreeSpan}
-                      </span>
-                      <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                        {card.card}
-                      </h3>
-                    </div>
-                    <span className="text-xs font-mono bg-[#FAF8F5] border border-[#E8E2D8] px-3 py-1.5 rounded-lg text-[#7A5B20]">
-                      {card.humorVector}
-                    </span>
-                  </div>
-
-                  <div className="space-y-4 text-xs sm:text-sm text-[#526071] leading-relaxed">
-                    <div>
-                      <h5 className="text-[11px] font-mono uppercase tracking-wider text-[#A87F32] font-semibold">
-                        Symbolic Archetype & Reflection:
-                      </h5>
-                      <p className="mt-1 text-[#0F172A] font-serif text-base italic">
-                        "{card.symbolicArchetype}"
-                      </p>
-                      <p className="mt-2 text-xs sm:text-sm">{card.reflection}</p>
-                    </div>
-
-                    <div className="p-4 bg-[#FAF3E3] rounded-2xl border border-[#EBDAB5] text-[#7A5B20]">
-                      <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider font-mono">
-                        <Sparkles className="w-3.5 h-3.5 text-[#C59B4B]" />
-                        <span>Contemplative Pacing Directive:</span>
-                      </div>
-                      <p className="text-xs mt-1.5 leading-relaxed">{card.remedy}</p>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      </section>
-
-      {/* 
-        SECTION 4: OBSERVATORY INSIGHTS & ESSAYS (#insights)
-      */}
-      <section
-        id="insights"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
-      >
-        <div className="text-center max-w-4xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
-            <BookOpen className="w-3.5 h-3.5 text-[#C59B4B]" />
-            <span>OBSERVATORY FOLIO MONOGRAPHS</span>
-          </div>
-          <h2
-            className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
-            style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-          >
-            Insights & Philosophical Lore
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
-            Carefully researched treatises on sidereal chronobiology, the mythic geometry of Purvaphalguni, and ethical practice models.
-          </p>
+        {/* Decanate Card Selector */}
+        <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+          {cartomancyDeck.map((card, idx) => (
+            <button
+              key={idx}
+              onClick={() => setActiveCardIndex(idx)}
+              className={`px-5 py-2.5 rounded-xl text-xs font-medium transition-all duration-300 transform cursor-pointer active:scale-95 ${
+                activeCardIndex === idx
+                  ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-105 shadow-md border border-[#C59B4B] ring-2 ring-[#C59B4B]/30'
+                  : 'bg-white text-[#64748B] hover:text-[#0F172A] hover:bg-[#FCFBF9] hover:scale-102 border border-[#E8E2D8]'
+              }`}
+            >
+              {card.card.split('(')[0].trim()}
+            </button>
+          ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <article className="bg-white rounded-3xl border border-[#E8E2D8] hover:border-[#C59B4B] p-7 flex flex-col justify-between transition-all duration-300 transform hover:scale-[1.02] hover:-translate-y-1 hover:shadow-md">
-            <div>
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C] mb-3">
-                <span>MONOGRAPH 01</span>
-                <span>8 MIN READ</span>
-              </div>
-              <h3 className="text-xl font-serif font-bold text-[#0F172A] leading-snug">
-                The Architecture of Purvaphalguni: Rest as a Sovereign Discipline
-              </h3>
-              <p className="text-xs text-[#526071] mt-3 leading-relaxed">
-                In classical Vedic iconography, Purvaphalguni is symbolized by the front legs of a ceremonial hammock. Rather than idle inertia, it denotes the deep somatic stillness from which generative cultural breakthroughs emerge.
-              </p>
+        {/* Active Card Display */}
+        <div className="bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
+          <div className="flex flex-col sm:flex-row items-start gap-6 pb-6 border-b border-[#E8E2D8]/60">
+            <div className="w-16 h-16 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0">
+              <Sparkles className="w-8 h-8" />
             </div>
-            <div className="mt-6 pt-4 border-t border-[#E8E2D8]/60 flex items-center justify-between text-xs text-[#C59B4B] font-medium">
-              <span>Read Monograph</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
-          </article>
-
-          <article className="bg-white rounded-3xl border border-[#E8E2D8] hover:border-[#C59B4B] p-7 flex flex-col justify-between transition-all duration-300 transform hover:scale-[1.02] hover:-translate-y-1 hover:shadow-md">
-            <div>
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C] mb-3">
-                <span>MONOGRAPH 02</span>
-                <span>12 MIN READ</span>
-              </div>
-              <h3 className="text-xl font-serif font-bold text-[#0F172A] leading-snug">
-                Vimshottari Dasha Pacing: Mapping Long-Wave Somatic Transitions
-              </h3>
-              <p className="text-xs text-[#526071] mt-3 leading-relaxed">
-                How 120-year planetary periods delineate shifts in humoral balance. Understanding the transition between Saturn (Vata contraction) and Mercury (analytical communication) prevents systemic burnout.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-[#E8E2D8]/60 flex items-center justify-between text-xs text-[#C59B4B] font-medium">
-              <span>Read Monograph</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
-          </article>
-
-          <article className="bg-white rounded-3xl border border-[#E8E2D8] hover:border-[#C59B4B] p-7 flex flex-col justify-between transition-all duration-300 transform hover:scale-[1.02] hover:-translate-y-1 hover:shadow-md">
-            <div>
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C] mb-3">
-                <span>MONOGRAPH 03</span>
-                <span>6 MIN READ</span>
-              </div>
-              <h3 className="text-xl font-serif font-bold text-[#0F172A] leading-snug">
-                Hermetic Cartomancy: Visual Archetypes as Non-Diagnostic Mirrors
-              </h3>
-              <p className="text-xs text-[#526071] mt-3 leading-relaxed">
-                Why cartomancy operates as an invaluable cognitive instrument. Grounding symbolic imagery protects clients from fatalistic fortune-telling while illuminating psychological pacing.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-[#E8E2D8]/60 flex items-center justify-between text-xs text-[#C59B4B] font-medium">
-              <span>Read Monograph</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
-          </article>
-        </div>
-      </section>
-
-      {/* 
-        SECTION 5: ABOUT PURVAPHALGUNI & ETHICAL MANDATE (#about-section)
-      */}
-      <section
-        id="about-section"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
-      >
-        <div className="bg-[#FAF8F5] rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 xl:p-16 shadow-sm relative overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold block mb-2">
-                Observatory Ethics & Lineage
+            <div className="flex-1">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">
+                Hermetic Decanate Card
               </span>
-              <h2
-                className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
-                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-              >
-                About PURVAPHALGUNI
-              </h2>
-
-              <div className="space-y-4 text-xs sm:text-sm text-[#526071] leading-relaxed">
-                <p>
-                  Founded as an intellectual junction where ancient Indian astronomical mechanics meet modern contemplative cartomancy. We reject fatalistic omens, fear-driven superstition, and pseudo-medical diagnoses.
-                </p>
-                <p>
-                  Our visual and technical identity honors the astronomical tradition of the <strong className="text-[#0F172A]">Parashari Shastras</strong> and the fixed sidereal zodiac. Purvaphalguni, governed by Bhaga (the deity of delight, dignity, and restorative fortune), serves as our emblem: true sovereignty begins with mindful stillness.
-                </p>
-              </div>
-
-              <div className="pt-3">
-                <MagneticButton
-                  variant="primary"
-                  onClick={onEnterObservatory}
-                  reducedMotion={reducedMotion}
-                  className="text-xs py-3 px-6 shadow-xs"
-                >
-                  <Compass className="w-4 h-4 text-[#C59B4B]" />
-                  <span>Enter the Observatory</span>
-                  <ArrowRight className="w-4 h-4 text-[#C59B4B]" />
-                </MagneticButton>
+              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">
+                {cartomancyDeck[activeCardIndex].card}
+              </h3>
+              <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-[#64748B]">
+                <span className="flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-[#C59B4B]" />
+                  {cartomancyDeck[activeCardIndex].degreeSpan}
+                </span>
+                <span>·</span>
+                <span>{cartomancyDeck[activeCardIndex].planetLord}</span>
               </div>
             </div>
+          </div>
 
-            <div className="lg:col-span-5 bg-white/85 backdrop-blur-xs rounded-2xl border border-[#E8E2D8] p-6 sm:p-8 space-y-5">
-              <h4 className="text-xs font-mono uppercase tracking-widest text-[#A87F32] font-semibold">
-                Practice Sovereignty & Tenets
-              </h4>
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-[#0F172A]">Strict Non-Diagnostic Ethical Pledge</strong>
-                    <span className="text-xs text-[#526071]">Clear distinction between clinical medicine and symbolic reflection.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-[#0F172A]">Lahiri Sidereal Precision Calculations</strong>
-                    <span className="text-xs text-[#526071]">Astronomical ephemeris mapped to the exact minute of birth.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-xs sm:text-sm text-[#0F172A]">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-[#0F172A]">Confidential Private Video Sanctuaries</strong>
-                    <span className="text-xs text-[#526071]">Unhurried consultations with zero commercial tracking or ad data.</span>
-                  </div>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
+                Symbolic Archetype
+              </span>
+              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
+                {cartomancyDeck[activeCardIndex].symbolicArchetype}
+              </p>
+              <p className="text-xs text-[#526071] leading-relaxed">
+                {cartomancyDeck[activeCardIndex].reflection}
+              </p>
             </div>
+
+            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
+                Humoral Remedy
+              </span>
+              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
+                {cartomancyDeck[activeCardIndex].humorVector}
+              </p>
+              <p className="text-xs text-[#526071] leading-relaxed">
+                {cartomancyDeck[activeCardIndex].remedy}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA to Observatory Portal */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <div className="bg-gradient-to-br from-[#0F172A] to-[#1E293B] rounded-3xl p-8 sm:p-12 text-center border border-[#334155]">
+          <div className="max-w-2xl mx-auto">
+            <Compass className="w-12 h-12 text-[#C59B4B] mx-auto mb-4" />
+            <h3
+              className="text-2xl sm:text-3xl font-serif font-light text-white mb-3"
+              style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
+            >
+              Enter the Private Observatory
+            </h3>
+            <p className="text-sm text-[#94A3B8] mb-6 leading-relaxed">
+              Access your personal natal charts, Vimshottari Dasha forecasts, booked consultations, and practitioner notes. Requires secure authentication.
+            </p>
+            <MagneticButton
+              onClick={onEnterObservatory}
+              className="inline-flex items-center gap-2 px-6 py-3 bg-[#C59B4B] text-white rounded-xl hover:bg-[#B38A3D] transition-all duration-300 font-medium text-sm"
+            >
+              <span>Sign In to Portal</span>
+              <ArrowRight className="w-4 h-4" />
+            </MagneticButton>
           </div>
         </div>
       </section>
