@@ -91,11 +91,15 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   }, []);
 
   // Load chart function
-  async function loadCurrentSkyChart() {
+  async function loadCurrentSkyChart(preferredLocation?: LocationResult) {
     setChartState({ loading: true, error: null, result: null });
 
     try {
-      const result = await generateCurrentSkyChart();
+      const result = await generateCurrentSkyChart(
+        preferredLocation
+          ? { preferredLocation, skipBrowserLocation: true, skipIPLocation: true }
+          : undefined
+      );
       setChartState({ loading: false, error: null, result });
     } catch (error: any) {
       setChartState({ loading: false, error, result: null });
@@ -104,8 +108,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
   // Handle location change
   const handleLocationChange = (location: LocationResult) => {
-    // Reload chart with new location
-    loadCurrentSkyChart();
+    // Honor the visitor's explicit city selection instead of resolving location again.
+    loadCurrentSkyChart(location);
   };
 
   // Handle chart refresh
