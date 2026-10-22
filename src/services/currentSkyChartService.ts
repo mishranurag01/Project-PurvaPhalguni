@@ -129,7 +129,7 @@ export async function generateCurrentSkyChart(
 
     // Step 3: Calculate chart via JHora API
     try {
-      chart = await calculateCurrentSkyChart(location);
+      chart = await calculateCurrentSkyChart(location, timestamp);
     } catch (error) {
       if (error instanceof JHoraRateLimitError) {
         throw createError(
@@ -159,6 +159,18 @@ export async function generateCurrentSkyChart(
 
     // Step 5: Normalize raw API response into internal typed chart model
     const normalized = normalizeJHoraResponse(chart, timestamp);
+
+    // Do not return a successful result when the API payload cannot produce a
+    // usable D1 chart. This lets the UI show an actionable error instead of an
+    // empty or misleading Kundali.
+    if (!normalized.isValid) {
+      throw createError(
+        'calculation',
+        normalized.error || 'The calculation service returned incomplete chart data. Please retry.',
+        true,
+        'INVALID_CHART_DATA'
+      );
+    }
 
     // Step 6: Return complete result
     return {
