@@ -59,7 +59,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           className="text-3xl sm:text-5xl md:text-6xl lg:text-[4rem] font-serif font-light text-[#0F172A] tracking-tight leading-[1.12] w-full max-w-5xl mx-auto mt-6"
           style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
         >
-          Where celestial patterns meet the language of health and human experience.
+          Where celestial patterns meet the language of health and <span className="pp-gradient-text">human experience.</span>
         </h1>
 
         {/* 
