@@ -184,7 +184,7 @@ export async function generateCurrentSkyChart(
         calculationDate: chart.birth_details.date,
         calculationTime: chart.birth_details.time,
         locationSource: location.source,
-        ayanamsa: chart.birth_details.request_settings.ayanamsa_mode,
+        ayanamsa: chart.birth_details?.request_settings?.ayanamsa_mode || 'LAHIRI',
         apiRevision: chart.engine_revision,
       },
     };
@@ -285,7 +285,7 @@ function formatLocalTime(timestamp: Date, timezoneOffset: number): string {
   const seconds = String(localTime.getUTCSeconds()).padStart(2, '0');
 
   const date = localTime.toISOString().split('T')[0]; // YYYY-MM-DD
-  const day = localTime.toLocaleDateString('en-US', { weekday: 'long' });
+  const day = localTime.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 
   return `${day}, ${date} at ${hours}:${minutes}:${seconds}`;
 }
