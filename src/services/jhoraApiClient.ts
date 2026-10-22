@@ -173,25 +173,43 @@ export async function calculateHoroscope(
  * @param location - Geographic location details
  * @returns Current-moment horoscope chart
  */
-export async function calculateCurrentSkyChart(location: {
-  latitude: number;
-  longitude: number;
-  timezone: number;
-  place: string;
-}): Promise<JHoraChartResponse> {
-  const now = new Date();
+/**
+ * Convert one UTC instant to the local wall-clock date/time expected by JHora.
+ * Shifting the instant before reading UTC fields correctly handles fractional
+ * offsets and date rollover in either direction.
+ */
+export function getLocalDateTimeForOffset(
+  timestamp: Date,
+  timezoneOffsetHours: number
+): { date: string; time: string } {
+  if (!Number.isFinite(timestamp.getTime())) {
+    throw new JHoraAPIError('Invalid calculation timestamp.');
+  }
+  if (!Number.isFinite(timezoneOffsetHours) || timezoneOffsetHours < -12 || timezoneOffsetHours > 14) {
+    throw new JHoraAPIError('Invalid location time-zone offset.');
+  }
 
-  // Format date and time for API
-  const date = now.toISOString().split('T')[0]; // YYYY-MM-DD
+  const local = new Date(timestamp.getTime() + timezoneOffsetHours * 60 * 60 * 1000);
+  const date = local.toISOString().slice(0, 10);
+  const time = [
+    String(local.getUTCHours()).padStart(2, '0'),
+    String(local.getUTCMinutes()).padStart(2, '0'),
+    String(local.getUTCSeconds()).padStart(2, '0'),
+  ].join(':');
 
-  // Get local time in the specified timezone
-  const utcHours = now.getUTCHours();
-  const utcMinutes = now.getUTCMinutes();
-  const utcSeconds = now.getUTCSeconds();
+  return { date, time };
+}
 
-  // Apply timezone offset
-  const localHours = Math.floor(utcHours + location.timezone);
-  const time = `${String(localHours).padStart(2, '0')}:${String(utcMinutes).padStart(2, '0')}:${String(utcSeconds).padStart(2, '0')}`;
+export async function calculateCurrentSkyChart(
+  location: {
+    latitude: number;
+    longitude: number;
+    timezone: number;
+    place: string;
+  },
+  timestamp: Date = new Date()
+): Promise<JHoraChartResponse> {
+  const { date, time } = getLocalDateTimeForOffset(timestamp, location.timezone);
 
   const request: JHoraChartRequest = {
     date,
