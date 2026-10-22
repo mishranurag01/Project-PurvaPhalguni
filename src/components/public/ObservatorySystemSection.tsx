@@ -114,7 +114,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
   // Handle chart refresh
   const handleRefresh = () => {
-    loadCurrentSkyChart();
+    // Refresh the same selected location instead of silently switching back to
+    // browser/IP detection after a visitor has chosen a city.
+    loadCurrentSkyChart(chartState.result?.location);
   };
 
   return (
