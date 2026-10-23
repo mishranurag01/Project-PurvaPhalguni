@@ -6,7 +6,6 @@
  * the configured live Firebase project.
  */
 import { randomUUID } from 'node:crypto';
-import { deleteApp } from 'firebase/app';
 import { readFileSync } from 'node:fs';
 import { after, afterEach, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,9 +13,9 @@ import {
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, terminate } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { app, auth, db } from '../services/firebase';
+import { auth, db } from '../services/firebase';
 import { authService } from '../services/api/authService';
 
 type AccountRole = 'client' | 'affiliate' | 'admin';
@@ -105,8 +104,6 @@ describe('Firebase unified login and role authorization', () => {
 
   after(async () => {
     if (testEnv) await testEnv.cleanup();
-    await terminate(db);
-    await deleteApp(app);
   });
 
   test('normalizes email addresses without altering passwords', async () => {
