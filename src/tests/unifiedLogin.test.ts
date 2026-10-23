@@ -251,8 +251,10 @@ describe('Firebase unified login and role authorization', () => {
 
     const savedProfile = await getDoc(doc(db, 'users', session.user!.id));
     assert.equal(savedProfile.exists(), true);
-    assert.equal(savedProfile.data().role, 'client');
-    assert.equal(savedProfile.data().consentGiven, true);
+    const savedData = savedProfile.data();
+    assert.ok(savedData);
+    assert.equal(savedData.role, 'client');
+    assert.equal(savedData.consentGiven, true);
   });
 
   test('sign-out clears the Firebase identity', async () => {
