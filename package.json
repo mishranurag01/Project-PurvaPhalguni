@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
-    "test:all": "firebase emulators:exec --only firestore --project demo-purvaphalguni \"npm test && npm run test:rules\""
+    "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
