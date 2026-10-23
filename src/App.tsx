@@ -24,6 +24,7 @@ import { CursorSpotlight } from './components/CursorSpotlight';
 import { CelestialBackdrop } from './components/CelestialOrb';
 import { IntroSequence } from './components/intro/IntroSequence';
 import { ServicePlan } from './types/practice';
+import { ShieldCheck } from 'lucide-react';
 
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
@@ -100,6 +101,22 @@ function MainSanctuaryLayout() {
               setPublicTab(tab);
             }}
           />
+        </div>
+      )}
+
+      {/* Policy placeholder: no draft legal text is published yet. */}
+      {currentRoute === '/policy' && (
+        <div className="relative z-10 flex min-h-screen flex-col">
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={() => navigateTo('/login')} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <main className="flex-1 flex items-center justify-center px-4 py-16">
+            <section className="max-w-xl w-full rounded-3xl border border-[#E8E2D8] bg-white/90 p-8 sm:p-10 text-center shadow-xl shadow-slate-900/5">
+              <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C59B4B]/40 bg-[#FAF3E3]"><ShieldCheck className="h-6 w-6 text-[#C59B4B]" /></div>
+              <h1 className="font-serif text-2xl text-[#0F172A]">Policy Information</h1>
+              <p className="mt-3 text-sm leading-relaxed text-[#64748B]">Our privacy policy and terms are being prepared. The finalized policy will be published here before this page is used to present the complete policy.</p>
+              <button type="button" onClick={() => navigateTo('/login')} className="mt-6 rounded-xl bg-[#0F172A] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#1E293B]">Return to Sign In</button>
+            </section>
+          </main>
+          <PublicFooter settings={settings} onOpenSignIn={() => navigateTo('/login')} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
         </div>
       )}
 

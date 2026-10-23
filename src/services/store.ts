@@ -162,9 +162,9 @@ export class PracticeStore {
     expectedRole?: UserRole
   ): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     const cleanEmail = (email || '').toLowerCase().trim();
-    const cleanPassword = (passwordCandidate || '').trim();
+    const cleanPassword = typeof passwordCandidate === 'string' ? passwordCandidate : '';
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !cleanPassword.trim()) {
       return { success: false, error: 'Email and password are required.' };
     }
 
@@ -295,11 +295,15 @@ export class PracticeStore {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     const cleanName = (data.name || '').trim();
     const cleanEmail = (data.email || '').toLowerCase().trim();
-    const cleanPassword = (data.password || '').trim();
+    const cleanPassword = typeof data.password === 'string' ? data.password : '';
 
+    if (data.consentAccepted !== true) {
+      return { success: false, error: 'You must accept the privacy and non-medical terms before creating an account.' };
+    }
     if (!cleanName) {
       return { success: false, error: 'Full name is required.' };
     }
@@ -307,7 +311,7 @@ export class PracticeStore {
     if (!cleanEmail || !emailRegex.test(cleanEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
     }
-    if (!cleanPassword || cleanPassword.length < 8) {
+    if (!cleanPassword.trim() || cleanPassword.length < 8) {
       return { success: false, error: 'Password must be at least 8 characters long.' };
     }
 
@@ -325,13 +329,13 @@ export class PracticeStore {
         email: cleanEmail,
         role: 'client',
         phone: data.phone?.trim() || '+1 (555) 010-0099',
-        birthDate: data.birthDate || '2000-01-01',
-        birthTime: data.birthTime || '12:00',
-        birthCity: data.birthCity || 'Sanctuary City',
+        birthDate: data.birthDate || '',
+        birthTime: data.birthTime || '',
+        birthCity: data.birthCity || '',
         primaryIntention: data.primaryIntention?.trim() || 'Holistic astrological vitality consultation',
         activeStatus: 'active',
-        consentGiven: true,
-        consentDate: new Date().toISOString().split('T')[0],
+        consentGiven: data.consentAccepted === true,
+        consentDate: data.consentAccepted === true ? new Date().toISOString().split('T')[0] : undefined,
         consentVersion: 'v2.4',
         consentWithdrawn: false,
         passwordHash: hash,
@@ -364,8 +368,8 @@ export class PracticeStore {
     const user = this.getUsers().find((u) => u.id === userId);
     if (!user) return false;
 
-    const cleanCandidate = (candidatePassword || '').trim();
-    if (!cleanCandidate) return false;
+    const cleanCandidate = typeof candidatePassword === 'string' ? candidatePassword : '';
+    if (!cleanCandidate.trim()) return false;
 
     // Check custom password hash with scrypt verification
     if (user.passwordHash && user.passwordSalt) {

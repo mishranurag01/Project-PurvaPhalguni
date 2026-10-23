@@ -1,15 +1,30 @@
 /**
- * Authentication Service
+ * Firebase Authentication service for PurvaPhalguni.
  *
- * Status: NOT CONNECTED TO LIVE PRODUCTION IDENTITY PROVIDER.
- * In production, this service must communicate with an external Identity Provider (e.g. Firebase Auth / OpenID Connect / OAuth).
- * Production authentication is NOT complete until a real identity provider or secure backend authentication flow is integrated.
- * In non-production development environments, demo authentication is only available when explicitly enabled.
+ * Passwords are handled only by Firebase Authentication. Never store passwords,
+ * password hashes, or password salts in Firestore.
+ *
+ * Role authority:
+ * - Client: created by self-registration with a fixed client role.
+ * - Affiliate/admin: must already have an authorized profile provisioned by an administrator.
+ * - A role supplied by a login form is never trusted.
  */
 
-import { UserProfile, UserRole } from '../../types/practice';
-import { PracticeStore } from '../store';
-import { isDemoModeEnabled, getDemoCredentials, isProductionEnvironment } from '../../utils/cryptoAuth';
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
+  deleteUser,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  updateProfile,
+  type User as FirebaseUser,
+  type Unsubscribe,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import type { UserProfile, UserRole } from '../../types/practice';
+import { auth, db } from '../firebase';
 
 export interface AuthSession {
   user: UserProfile | null;
@@ -18,78 +33,232 @@ export interface AuthSession {
   isPrototypeSession: boolean;
 }
 
-export const authService = {
-  status: 'In-development authentication service — requires real identity provider for production',
+let googleProvisioningPromise: Promise<void> | null = null;
+let finishGoogleProvisioning: (() => void) | null = null;
 
-  async getCurrentSession(): Promise<AuthSession> {
-    const role = PracticeStore.getActiveRole();
-    const user = PracticeStore.getCurrentUser() || null;
+const publicSession = (): AuthSession => ({
+  user: null,
+  isAuthenticated: false,
+  role: 'public',
+  isPrototypeSession: false,
+});
 
+function profileFromData(uid: string, data: Record<string, unknown>, fallbackEmail: string): UserProfile {
+  const role = data.role;
+  if (role !== 'client' && role !== 'affiliate' && role !== 'admin') {
+    throw new Error('This account does not have an authorized portal role. Please contact the administrator.');
+  }
+
+  return {
+    id: uid,
+    email: typeof data.email === 'string' ? data.email : fallbackEmail,
+    name: typeof data.name === 'string' ? data.name : fallbackEmail.split('@')[0],
+    role,
+    phone: typeof data.phone === 'string' ? data.phone : undefined,
+    birthDate: typeof data.birthDate === 'string' ? data.birthDate : undefined,
+    birthTime: typeof data.birthTime === 'string' ? data.birthTime : undefined,
+    birthCity: typeof data.birthCity === 'string' ? data.birthCity : undefined,
+    primaryIntention: typeof data.primaryIntention === 'string' ? data.primaryIntention : undefined,
+    assignedAffiliateId: typeof data.assignedAffiliateId === 'string' ? data.assignedAffiliateId : undefined,
+    consentGiven: data.consentGiven === true,
+    consentWithdrawn: data.consentWithdrawn === true,
+    activeStatus: data.activeStatus === 'pending' ||
+      data.activeStatus === 'suspended' ||
+      data.activeStatus === 'deactivated'
+      ? data.activeStatus
+      : 'active',
+  };
+}
+
+/**
+ * Resolve a Firebase identity to a trusted Firestore profile.
+ * Admins must have an /admins/{uid} record created through a trusted admin setup.
+ * Other users must have an authorized /users/{uid} profile.
+ */
+async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> {
+  const userRef = doc(db, 'users', firebaseUser.uid);
+  const userSnapshot = await getDoc(userRef);
+
+  if (userSnapshot.exists()) {
+    const profile = profileFromData(
+      firebaseUser.uid,
+      userSnapshot.data() as Record<string, unknown>,
+      firebaseUser.email || ''
+    );
+    if (profile.role === 'admin') {
+      const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
+      if (!adminSnapshot.exists()) {
+        throw new Error('Administrator access has not been authorized for this account.');
+      }
+    }
+    if (profile.activeStatus !== 'active') {
+      throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+    }
+    // Affiliate profiles must be provisioned by an administrator in /users/{uid};
+    // the role cannot be self-assigned by client registration or profile updates.
+    return profile;
+  }
+
+  // A first-time Google sign-in may be creating its client profile. Wait for
+  // that trusted, consent-gated write rather than racing the auth-state observer.
+  if (firebaseUser.providerData.some((provider) => provider.providerId === 'google.com') && googleProvisioningPromise) {
+    await googleProvisioningPromise;
+    const provisionedSnapshot = await getDoc(userRef);
+    if (provisionedSnapshot.exists()) {
+      const profile = profileFromData(firebaseUser.uid, provisionedSnapshot.data() as Record<string, unknown>, firebaseUser.email || '');
+      if (profile.role !== 'client') throw new Error('This Google account is not authorized for client access.');
+      if (profile.activeStatus !== 'active') throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+      return profile;
+    }
+  }
+
+  const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
+  if (adminSnapshot.exists()) {
+    const data = adminSnapshot.data() as Record<string, unknown>;
+    const adminStatus = data.activeStatus === 'pending' ||
+      data.activeStatus === 'suspended' ||
+      data.activeStatus === 'deactivated'
+      ? data.activeStatus
+      : 'active';
+    if (adminStatus !== 'active') {
+      throw new Error(`This account is currently ${adminStatus}. Please contact the administrator.`);
+    }
     return {
-      user,
-      isAuthenticated: role !== 'public' && user !== null,
-      role,
-      isPrototypeSession: true
+      id: firebaseUser.uid,
+      email: typeof data.email === 'string' ? data.email : (firebaseUser.email || ''),
+      name: typeof data.name === 'string' ? data.name : (firebaseUser.displayName || 'Administrator'),
+      role: 'admin',
+      consentGiven: false,
+      activeStatus: adminStatus,
     };
+  }
+
+  throw new Error('Your Firebase account exists, but no authorized PurvaPhalguni profile was found. Contact the administrator.');
+}
+
+export const authService = {
+  status: 'Firebase Authentication connected; role provisioning and backend verification must also be configured.',
+
+  async signInWithGoogle(consentAccepted: boolean): Promise<AuthSession> {
+    if (consentAccepted !== true) throw new Error('Please accept the required privacy and consultation consent before continuing with Google.');
+    let releaseProvisioning!: () => void;
+    googleProvisioningPromise = new Promise<void>((resolve) => { releaseProvisioning = resolve; });
+    finishGoogleProvisioning = releaseProvisioning;
+    try {
+      const result = await signInWithPopup(auth, new GoogleAuthProvider());
+      const firebaseUser = result.user;
+      const userRef = doc(db, 'users', firebaseUser.uid);
+      const existing = await getDoc(userRef);
+      if (!existing.exists()) {
+        const email = (firebaseUser.email || '').trim().toLowerCase();
+        if (!email) throw new Error('Google did not provide an email address. Please use email sign-up instead.');
+        const name = (firebaseUser.displayName || '').trim() || email.split('@')[0];
+        await setDoc(userRef, {
+          id: firebaseUser.uid,
+          email,
+          name,
+          role: 'client',
+          consentGiven: true,
+          consentWithdrawn: false,
+          createdAt: serverTimestamp(),
+        });
+      }
+      finishGoogleProvisioning?.();
+      finishGoogleProvisioning = null;
+      const user = await resolveProfile(firebaseUser);
+      return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
+    } catch (error) {
+      finishGoogleProvisioning?.();
+      finishGoogleProvisioning = null;
+      const code = (error as { code?: string })?.code;
+      if (code === 'auth/popup-closed-by-user') throw new Error('Google sign-in was cancelled.');
+      if (code === 'auth/popup-blocked') throw new Error('Your browser blocked the Google sign-in popup. Allow popups and try again.');
+      throw error;
+    } finally {
+      googleProvisioningPromise = null;
+      finishGoogleProvisioning = null;
+    }
   },
 
-  /**
-   * Authenticate with email and password credentials through the unified login portal.
-   * Resolves user identity and verified role from the backend / store.
-   * Fails closed on invalid credentials, suspended accounts, or crypto failure.
-   * In production, strictly requires a configured Identity Provider or secure backend endpoint.
-   */
-  async signInWithCredentials(
-    email: string,
-    passwordCandidate: string,
-    expectedRole?: UserRole
-  ): Promise<AuthSession> {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPassword = (passwordCandidate || '').trim();
+  async getCurrentSession(): Promise<AuthSession> {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) return publicSession();
 
-    if (!cleanEmail || !cleanPassword) {
+    const user = await resolveProfile(firebaseUser);
+    return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
+  },
+
+  subscribeToAuthChanges(
+    callback: (session: AuthSession) => void,
+    onError?: (error: unknown) => void
+  ): Unsubscribe {
+    // Ignore stale profile lookups if the user signs out or switches accounts
+    // before Firestore finishes resolving the previous identity.
+    let authChangeVersion = 0;
+    return onAuthStateChanged(auth, async (firebaseUser) => {
+      const version = ++authChangeVersion;
+      if (!firebaseUser) {
+        callback(publicSession());
+        return;
+      }
+      try {
+        const user = await resolveProfile(firebaseUser);
+        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
+        callback({ user, isAuthenticated: true, role: user.role, isPrototypeSession: false });
+      } catch (error) {
+        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
+        onError?.(error);
+        // Do not leave an authenticated Firebase identity with an unverified app role.
+        await firebaseSignOut(auth);
+        if (version === authChangeVersion) callback(publicSession());
+      }
+    });
+  },
+
+  async signInWithCredentials(email: string, passwordCandidate: string, expectedRole?: UserRole): Promise<AuthSession> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || typeof passwordCandidate !== 'string' || !passwordCandidate) {
       throw new Error('Email and password are required.');
     }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail) && !(isDemoModeEnabled() && ['admin', 'affiliate', 'client'].includes(cleanEmail))) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       throw new Error('Please enter a valid email address.');
     }
 
-    // In automated Node.js test environment running under production flag without live IDP, fail closed
-    const isNodeEnv = typeof window === 'undefined';
-    if (isProductionEnvironment() && isNodeEnv) {
-      throw new Error(
-        'Production authentication rejected: Identity Provider or backend authentication service is not configured. Production deployment requires integration with a trusted identity provider (such as Firebase Authentication or OpenID Connect / OAuth) or a secure backend API endpoint. Local credential evaluation is prohibited in production.'
-      );
+    let signedInUid: string | null = null;
+    try {
+      const credential = await signInWithEmailAndPassword(auth, cleanEmail, passwordCandidate);
+      signedInUid = credential.user.uid;
+      const user = await resolveProfile(credential.user);
+      if (expectedRole && expectedRole !== 'public' && user.role !== expectedRole) {
+        throw new Error('This account is not authorized for the requested portal.');
+      }
+      return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
+    } catch (error) {
+      // If Firebase credentials succeeded but the app profile/role was invalid,
+      // do not leave that Firebase identity signed in.
+      if (signedInUid && auth.currentUser?.uid === signedInUid) {
+        try { await firebaseSignOut(auth); } catch { /* preserve the original error */ }
+      }
+      if (error instanceof Error && (
+        error.message.includes('authorized') ||
+        error.message.includes('currently pending') ||
+        error.message.includes('currently suspended') ||
+        error.message.includes('currently deactivated')
+      )) throw error;
+      const code = (error as { code?: string })?.code;
+      if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
+        throw new Error('Invalid email or password.');
+      }
+      if (code === 'auth/too-many-requests') {
+        throw new Error('Too many sign-in attempts. Please wait and try again later.');
+      }
+      if (code === 'auth/network-request-failed') {
+        throw new Error('Network error. Check your connection and try again.');
+      }
+      throw error;
     }
-
-    const result = await PracticeStore.authenticateUser(cleanEmail, cleanPassword, expectedRole);
-    if (!result.success || !result.user) {
-      throw new Error(result.error || 'Authentication rejected: Invalid credentials.');
-    }
-
-    PracticeStore.setSession(result.user.id, result.user.role);
-    PracticeStore.logAction(
-      result.user.id,
-      result.user.name,
-      result.user.role,
-      'LOGIN',
-      `Authenticated session for ${result.user.email} (${result.user.role}).`
-    );
-
-    return {
-      user: result.user,
-      isAuthenticated: true,
-      role: result.user.role,
-      isPrototypeSession: true
-    };
   },
 
-  /**
-   * Secure Client Self-Registration.
-   * Registers a client with scrypt password hashing and immediately establishes authenticated session.
-   */
   async registerClient(data: {
     name: string;
     email: string;
@@ -99,87 +268,53 @@ export const authService = {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }): Promise<AuthSession> {
-    const isNodeEnv = typeof window === 'undefined';
-    if (isProductionEnvironment() && isNodeEnv) {
-      throw new Error(
-        'Production registration rejected: Backend Identity Provider is not configured.'
-      );
-    }
+    const name = data.name.trim();
+    const email = data.email.trim().toLowerCase();
+    if (!name) throw new Error('Please enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
+    if (data.password.length < 8) throw new Error('Password must be at least 8 characters long.');
+    if (data.consentAccepted !== true) throw new Error('Consent is required to create an account.');
 
-    const result = await PracticeStore.registerClient(data);
-    if (!result.success || !result.user) {
-      throw new Error(result.error || 'Client registration failed.');
+    const credential = await createUserWithEmailAndPassword(auth, email, data.password);
+    try {
+      await updateProfile(credential.user, { displayName: name });
+      const profile = {
+        id: credential.user.uid,
+        email,
+        name,
+        role: 'client' as const,
+        ...(data.phone?.trim() ? { phone: data.phone.trim().slice(0, 30) } : {}),
+        ...(data.birthDate?.trim() ? { birthDate: data.birthDate.trim() } : {}),
+        ...(data.birthTime?.trim() ? { birthTime: data.birthTime.trim() } : {}),
+        ...(data.birthCity?.trim() ? { birthCity: data.birthCity.trim().slice(0, 120) } : {}),
+        ...(data.primaryIntention?.trim() ? { primaryIntention: data.primaryIntention.trim().slice(0, 1000) } : {}),
+        consentGiven: true,
+        consentWithdrawn: false,
+        createdAt: serverTimestamp(),
+      };
+      // Firestore rules must permit only the authenticated user creating their
+      // own client profile; they must reject role=affiliate/admin.
+      await setDoc(doc(db, 'users', credential.user.uid), profile);
+      const user = await resolveProfile(credential.user);
+      return { user, isAuthenticated: true, role: 'client', isPrototypeSession: false };
+    } catch (error) {
+      // Avoid leaving an orphan Firebase Auth account if profile creation fails.
+      try { await deleteUser(credential.user); } catch { /* surface original error */ }
+      throw error;
     }
-
-    PracticeStore.setSession(result.user.id, 'client');
-    return {
-      user: result.user,
-      isAuthenticated: true,
-      role: 'client',
-      isPrototypeSession: true
-    };
   },
 
   /**
-   * Direct role switching simulator.
-   * STRICTLY RESTRICTED TO NON-PRODUCTION DEMO ENVIRONMENTS.
-   * In production, this method throws and fails closed.
+   * Compatibility guard for legacy UI paths. Role-only login is deliberately
+   * impossible: every account must authenticate with Firebase credentials.
    */
-  async signInAsRole(role: UserRole, specificUserId?: string): Promise<AuthSession> {
-    if (!isDemoModeEnabled()) {
-      throw new Error(
-        'Authentication bypass rejected: Direct role-based sign-in is disabled in production. Valid credentials are required.'
-      );
-    }
-
-    if (role === 'public') {
-      await this.signOut();
-      return {
-        user: null,
-        isAuthenticated: false,
-        role: 'public',
-        isPrototypeSession: true
-      };
-    }
-
-    const demoCreds = getDemoCredentials();
-    if (!demoCreds) {
-      throw new Error('Demo credentials unavailable.');
-    }
-
-    const cred = role === 'admin' ? demoCreds.admin : role === 'affiliate' ? demoCreds.affiliate : demoCreds.client;
-    // Authenticate through real credential verification rather than bypassing
-    const authResult = await PracticeStore.authenticateUser(cred.email, cred.password, role);
-    if (!authResult.success || !authResult.user) {
-      throw new Error('Demo authentication failed closed.');
-    }
-
-    let finalUser = authResult.user;
-    if (specificUserId) {
-      const specific = PracticeStore.getUsers().find((u) => u.id === specificUserId && u.role === role);
-      if (specific) finalUser = specific;
-    }
-
-    PracticeStore.setSession(finalUser.id, role);
-    PracticeStore.logAction(
-      finalUser.id,
-      finalUser.name,
-      role,
-      'LOGIN',
-      `Demonstration sign-in as ${role} (${finalUser.name}).`
-    );
-
-    return {
-      user: finalUser,
-      isAuthenticated: true,
-      role,
-      isPrototypeSession: true
-    };
+  async signInAsRole(_role: UserRole): Promise<AuthSession> {
+    throw new Error('Authentication bypass rejected: sign in with Firebase credentials.');
   },
 
   async signOut(): Promise<void> {
-    PracticeStore.clearSession();
-  }
+    await firebaseSignOut(auth);
+  },
 };
-
