@@ -31,7 +31,9 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npm run lint
-      - name: Run automated tests
-        run: npm test
+      - name: Run automated tests with Firebase emulators
+        run: npm run test:all
+      - name: Dependency security audit
+        run: npm audit --audit-level=moderate
       - name: Build production frontend
         run: npm run build
