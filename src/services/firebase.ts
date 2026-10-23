@@ -1,21 +1,52 @@
 /**
  * Firebase Client SDK Initialization & Error Handling
- * Configured according to AI Studio Firebase Integration standards.
+ * Uses the Firebase project configured in firebase-applet-config.json.
  */
 
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Initialize Firebase App
-export const app = initializeApp(firebaseConfig);
+// Emulator routing is enabled only when the Firebase CLI explicitly supplies its
+// emulator environment variables. Production/browser initialization is unchanged.
+const hasNodeProcess = typeof process !== 'undefined';
+const authEmulatorHost = hasNodeProcess
+  ? process.env.FIREBASE_AUTH_EMULATOR_HOST
+  : undefined;
+const firestoreEmulatorHost = hasNodeProcess
+  ? process.env.FIRESTORE_EMULATOR_HOST
+  : undefined;
+const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
+  ? process.env.GCLOUD_PROJECT
+  : undefined;
 
-// CRITICAL: Must pass firebaseConfig.firestoreDatabaseId to getFirestore
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// The CLI's demo project ID keeps local tests isolated from the configured live project.
+export const app = initializeApp(
+  emulatorProjectId
+    ? { ...firebaseConfig, projectId: emulatorProjectId }
+    : firebaseConfig
+);
 
-// Initialize Firebase Auth
+// Use the default Firestore database for this Firebase project.
+export const db = getFirestore(app);
+
+// Initialize Firebase Auth.
 export const auth = getAuth(app);
+
+if (authEmulatorHost) {
+  connectAuthEmulator(auth, `http://${authEmulatorHost}`, { disableWarnings: true });
+}
+
+if (firestoreEmulatorHost) {
+  const separator = firestoreEmulatorHost.lastIndexOf(':');
+  const host = firestoreEmulatorHost.slice(0, separator);
+  const port = Number(firestoreEmulatorHost.slice(separator + 1));
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('Invalid FIRESTORE_EMULATOR_HOST. Expected host:port.');
+  }
+  connectFirestoreEmulator(db, host, port);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -73,7 +104,8 @@ export async function testConnection(): Promise<boolean> {
       console.error('Please check your Firebase configuration.');
       return false;
     }
-    // Document not existing or permission denied for non-existent doc still means online connection succeeded
+    // A missing document or a permission-denied response still confirms that
+    // the client reached Firestore; security rules may intentionally deny it.
     return true;
   }
 }

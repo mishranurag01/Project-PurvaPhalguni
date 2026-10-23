@@ -133,6 +133,23 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(res.json.error.code, 'AUTHENTICATION_REQUIRED');
     });
 
+    it('returns the same generic error for unknown accounts and incorrect passwords', async () => {
+      const unknownAccount = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'nobody@example.com', password: 'WrongPassword2026!' }
+      });
+      const incorrectPassword = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'client@purvaphalguni.com', password: 'WrongPassword2026!' }
+      });
+
+      assert.strictEqual(unknownAccount.status, 401);
+      assert.strictEqual(incorrectPassword.status, 401);
+      assert.strictEqual(unknownAccount.json.error.message, 'Invalid email or password.');
+      assert.strictEqual(incorrectPassword.json.error.message, 'Invalid email or password.');
+      assert.strictEqual(unknownAccount.json.error.message, incorrectPassword.json.error.message);
+    });
+
     it('rejects requests with forged or invalid Bearer tokens with HTTP 401', async () => {
       const res = await apiRequest('/api/auth/me', { token: 'invalid-or-forged-token-xyz' });
       assert.strictEqual(res.status, 401);
@@ -407,22 +424,36 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(postRes.json.error.code, 'PERMISSION_DENIED');
     });
 
-    it('authenticated client creating booking has clientId enforced to server session', async () => {
-      // Client tries to forge booking for user-client-2
+    it('booking creation requires authentication and ignores forged identity and payment fields', async () => {
+      const anonymous = await apiRequest('/api/bookings', {
+        method: 'POST',
+        body: { serviceId: 'service-ma', date: '2027-01-01', timeSlot: '14:00' }
+      });
+      assert.strictEqual(anonymous.status, 401);
+
+      // Client tries to forge identity, service price, and payment completion.
       const res = await apiRequest('/api/bookings', {
         method: 'POST',
         token: clientToken,
         body: {
-          serviceId: 'service-1',
-          serviceName: 'Medical Astrological Consultation',
+          serviceId: 'service-ma',
+          serviceName: 'Forged service name',
           clientName: 'Forged Identity',
           clientEmail: 'forged@example.com',
-          clientId: 'user-client-2' // Forged ID
+          clientId: 'user-client-2',
+          date: '2027-01-01',
+          timeSlot: '14:00',
+          paymentStatus: 'paid',
+          amount: 0.01
         }
       });
       assert.strictEqual(res.status, 201);
-      // The server MUST enforce the authenticated client's actual userId
       assert.strictEqual(res.json.data.clientId, clientUser.id);
+      assert.strictEqual(res.json.data.clientName, clientUser.name);
+      assert.strictEqual(res.json.data.clientEmail, clientUser.email);
+      assert.strictEqual(res.json.data.paymentStatus, 'pending');
+      assert.strictEqual(res.json.data.amount, 260);
+      assert.strictEqual(res.json.data.serviceName, 'M + A: Medical Astrology Reading');
     });
 
     it('client cannot escalate privileges by updating own role via PATCH /api/clients/:id', async () => {
@@ -432,13 +463,20 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
         body: {
           name: 'Elena Updated',
           role: 'admin', // Attempted escalation
-          activeStatus: 'active'
+          activeStatus: 'active',
+          consentGiven: false,
+          consentWithdrawn: true,
+          assignedAffiliateId: 'user-affiliate-2'
         }
       });
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.json.data.name, 'Elena Updated');
-      // Role MUST remain client
+      // Role, account controls, consent, and assignment MUST remain server-controlled.
       assert.strictEqual(res.json.data.role, 'client');
+      assert.strictEqual(res.json.data.activeStatus, undefined);
+      assert.strictEqual(res.json.data.consentGiven, true);
+      assert.strictEqual(res.json.data.consentWithdrawn, false);
+      assert.strictEqual(res.json.data.assignedAffiliateId, 'user-affiliate-1');
     });
   });
 

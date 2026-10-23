@@ -65,13 +65,13 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
   switch (variant) {
     case 'primary':
     case 'navy':
-      variantStyles = 'bg-[#0F172A] text-[#FAF8F5] border border-[#C59B4B]/30 hover:border-[#C59B4B]/80 hover:shadow-lg hover:shadow-[#0F172A]/10 active:scale-[0.98]';
+      variantStyles = 'bg-gradient-to-r from-[#0052FF] to-[#4D7CFF] text-white border border-transparent shadow-sm shadow-[#0052FF]/15 hover:brightness-110 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#0052FF]/20 active:scale-[0.98]';
       break;
     case 'gold':
       variantStyles = 'bg-[#C59B4B] text-[#0F172A] font-medium border border-[#A87F32]/40 hover:bg-[#D4AF37] hover:shadow-md hover:shadow-[#C59B4B]/20 active:scale-[0.98]';
       break;
     case 'secondary':
-      variantStyles = 'bg-white text-[#0F172A] border border-[#E8E2D8] hover:border-[#C59B4B]/60 hover:bg-[#FDFBF7] hover:shadow-sm active:scale-[0.98]';
+      variantStyles = 'bg-white text-[#0F172A] border border-[#E2E8F0] hover:border-[#0052FF]/40 hover:bg-[#F8FAFF] hover:shadow-sm active:scale-[0.98]';
       break;
     case 'ghost':
       variantStyles = 'bg-transparent text-[#0F172A] hover:bg-[#F3EFE6]/60 border border-transparent hover:border-[#E8E2D8] active:scale-[0.98]';
@@ -93,7 +93,7 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       style={transformStyle}
-      className={`relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium tracking-wide overflow-hidden cursor-pointer select-none transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C59B4B] ${variantStyles} ${className}`}
+      className={`relative inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-medium tracking-wide overflow-hidden cursor-pointer select-none transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${variantStyles} ${className}`}
       {...props}
     >
       {/* Light-pass shimmer overlay */}

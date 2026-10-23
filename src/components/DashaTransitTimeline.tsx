@@ -1,10 +1,93 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { ChartCalculationResult, PlanetName } from '../types/astrology';
+import { type ChartResult } from '../services/currentSkyChartService';
+import { normalizeJHoraResponse, type NormalizedHoroscope } from '../services/jhoraNormalizer';
 import { Clock, Orbit, ChevronRight, Info } from 'lucide-react';
 
 interface DashaTransitTimelineProps {
-  data: ChartCalculationResult;
+  data: ChartCalculationResult | ChartResult | any | null;
   reducedMotion?: boolean;
+}
+
+/**
+ * Normalize the JHora Vimshottari dasha payload into the shape this UI renders.
+ *
+ * JHora returns dasha entries shaped roughly like:
+ *   { mahadasha_lord, mahadasha_start, mahadasha_end,
+ *     antardasha_lord, antardasha_start, antardasha_end,
+ *     pratyantardasha_lord, ... }
+ *
+ * The legacy local-calculation shape this component was written against is:
+ *   { mahadasha, antardasha, pratyantardasha, progressPercentage, timeline[] }
+ *
+ * We map between them here so the timeline renders real API data rather than
+ * showing an empty state whenever dasha information is available.
+ */
+function normalizeDasha(raw: any): any | null {
+  if (!raw) return null;
+
+  // Already in the legacy shape
+  if (raw.mahadasha && raw.antardasha && raw.pratyantardasha) {
+    return { ...raw, timeline: raw.timeline || [] };
+  }
+
+  const mdLord = raw.mahadasha_lord || raw.mahadashaLord || raw.lord;
+  const adLord = raw.antardasha_lord || raw.antardashaLord;
+  const pdLord = raw.pratyantardasha_lord || raw.pratyantardashaLord;
+
+  if (!mdLord) return null;
+
+  const mdStart = raw.mahadasha_start || raw.mahadashaStart;
+  const mdEnd = raw.mahadasha_end || raw.mahadashaEnd;
+
+  // Build the 9-lord Mahadasha sequence from whatever the API gives us
+  const sequence =
+    raw.mahadasha_sequence ||
+    raw.mahadashaSequence ||
+    raw.dasha_sequence ||
+    [];
+
+  const timeline: any[] = Array.isArray(sequence)
+    ? sequence.map((entry: any) => {
+        const lord = entry.mahadasha_lord || entry.lord || entry.name;
+        const start = entry.mahadasha_start || entry.start || entry.start_date || '';
+        const end = entry.mahadasha_end || entry.end || entry.end_date || '';
+        const startYear = parseInt(String(start).slice(0, 4), 10);
+        const endYear = parseInt(String(end).slice(0, 4), 10);
+        return {
+          lord,
+          isCurrent: lord === mdLord,
+          startDate: String(start),
+          endDate: String(end),
+          durationYears:
+            Number.isFinite(startYear) && Number.isFinite(endYear)
+              ? endYear - startYear
+              : 0,
+        };
+      })
+    : [];
+
+  // Progress through the current Mahadasha
+  let progressPercentage = 0;
+  if (mdStart && mdEnd) {
+    const startMs = Date.parse(String(mdStart));
+    const endMs = Date.parse(String(mdEnd));
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+      const now = Date.now();
+      progressPercentage = Math.max(
+        0,
+        Math.min(100, Math.round(((now - startMs) / (endMs - startMs)) * 100))
+      );
+    }
+  }
+
+  return {
+    mahadasha: mdLord,
+    antardasha: adLord || '—',
+    pratyantardasha: pdLord || '—',
+    progressPercentage,
+    timeline,
+  };
 }
 
 export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
@@ -12,9 +95,105 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
   reducedMotion = false
 }) => {
   const [activeTab, setActiveTab] = useState<'dasha' | 'transits'>('dasha');
-  const [selectedLord, setSelectedLord] = useState<PlanetName | null>(data.currentDasha.mahadasha);
 
-  const { mahadasha, antardasha, pratyantardasha, progressPercentage, timeline } = data.currentDasha;
+  // Normalize full chart payload via typed normalization layer
+  const normalized: NormalizedHoroscope | null = useMemo(() => {
+    if (!data) return null;
+    if (data.normalized) return data.normalized;
+    try {
+      return normalizeJHoraResponse(data);
+    } catch {
+      return null;
+    }
+  }, [data]);
+
+  // Resolve dasha data from whichever payload shape we received:
+  //  1. Typed normalization layer (JHora horoscope.graha_dashas.vimsottari)
+  //  2. Legacy ChartCalculationResult: data.currentDasha
+  //  3. Raw JHoraChartResponse: data.horoscope.vimshottari_dasha
+  const rawDasha = (data as any)?.currentDasha ?? (data as any)?.chart?.horoscope?.vimshottari_dasha ?? (data as any)?.horoscope?.vimshottari_dasha ?? null;
+
+  const dasha = useMemo(() => {
+    if (normalized?.dasha && normalized.dasha.currentMahadasha) {
+      return normalized.dasha;
+    }
+    if (rawDasha?.mahadasha && rawDasha?.antardasha && rawDasha?.pratyantardasha) {
+      return rawDasha;
+    }
+    return normalizeDasha(rawDasha);
+  }, [normalized, rawDasha]);
+
+  // Derive transits from normalized D1 planets if not explicitly provided
+  const transits = useMemo(() => {
+    if (Array.isArray((data as any)?.transits) && (data as any).transits.length > 0) {
+      return (data as any).transits;
+    }
+    const d1Planets = normalized?.divisionalCharts?.d1?.planets || [];
+    if (d1Planets.length === 0) return [];
+
+    const keyOrder = ['Jupiter', 'Saturn', 'Rahu', 'Ketu', 'Mars', 'Sun', 'Mercury', 'Venus', 'Moon'];
+    const sorted = [...d1Planets].sort((a, b) => {
+      const idxA = keyOrder.indexOf(a.name);
+      const idxB = keyOrder.indexOf(b.name);
+      return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+    });
+
+    return sorted.map((p) => {
+      const degText = p.degreesInSign != null ? `${p.degreesInSign.toFixed(1)}°` : '';
+      return {
+        planet: p.name,
+        currentSign: `${p.sign} ${degText}`.trim(),
+        transitHouse: p.house ?? '—',
+        aspectsNatal: `${p.nakshatra} (Pada ${p.pada}) · ${p.nakshatraLord} lord`,
+        theme: p.dignity && p.dignity !== 'Neutral'
+          ? `${p.dignity} status · ${p.karaka}`
+          : p.karaka || 'Planetary Transit Influence',
+      };
+    });
+  }, [data, normalized]);
+
+  const hasDasha = !!(dasha && dasha.mahadasha && dasha.antardasha && dasha.pratyantardasha);
+
+  // Initialize selected lord from dasha if available
+  const [selectedLord, setSelectedLord] = useState<PlanetName | null>(
+    dasha?.mahadasha || null
+  );
+
+  // Update selected lord when dasha changes
+  useEffect(() => {
+    if (dasha?.mahadasha) {
+      setSelectedLord(dasha.mahadasha);
+    }
+  }, [dasha?.mahadasha]);
+
+  // Handle missing dasha gracefully
+  if (!hasDasha) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">
+            Vedic Chronos & Planetary Weather
+          </span>
+        </div>
+        <h3 className="text-xl sm:text-2xl font-serif font-medium text-[#0F172A] mb-4">
+          Vimshottari Dasha Progression (120-Yr Cycle)
+        </h3>
+        <div className="bg-[#FAF8F5] rounded-xl border border-[#E8E2D8] p-6 text-center">
+          <p className="text-sm text-[#526071] font-medium">Unable to get dasha info from current chart data</p>
+          <p className="text-xs text-[#94A3B8] mt-1">Dasha calculation may not be available for this chart type or time.</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-3 px-4 py-2 bg-[#C59B4B] text-white rounded-lg text-sm hover:bg-[#B38A3D] transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Now safe to destructure - dasha exists and has required fields
+  const { mahadasha, antardasha, pratyantardasha, progressPercentage = 0, timeline = [] } = dasha;
 
   const dashaDescriptions: { [key in PlanetName]?: string } = {
     Sun: 'Period of self-realization, fatherly influences, vocational dignity, and creative sovereignty.',
@@ -83,7 +262,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
               </h4>
               <p className="text-xs text-[#526071] mt-1">
                 Sub-influence: <span className="font-medium text-[#0F172A]">{pratyantardasha} Pratyantardasha</span>.
-                {' '}{dashaDescriptions[mahadasha]}
+                {' '}{(dashaDescriptions as any)[mahadasha]}
               </p>
             </div>
 
@@ -111,7 +290,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
               Full 120-Year Mahadasha Sequence
             </h5>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2">
-              {timeline.map((period) => {
+              {timeline.map((period: any) => {
                 const isSelected = selectedLord === period.lord;
                 return (
                   <button
@@ -151,7 +330,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
                 <span>Signification of {selectedLord} Dasha Archetype</span>
               </div>
               <p className="mt-2 text-[#526071] leading-relaxed">
-                {dashaDescriptions[selectedLord] || 'A sacred cycle for integrating internal spiritual momentum with external vocational manifestation.'}
+                {(dashaDescriptions as any)[selectedLord] || 'A sacred cycle for integrating internal spiritual momentum with external vocational manifestation.'}
               </p>
             </div>
           )}
@@ -165,35 +344,41 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data.transits.map((tr) => (
-              <div
-                key={tr.planet}
-                className="bg-[#FCFBF9] hover:bg-white rounded-xl border border-[#E8E2D8] hover:border-[#8E7CC3]/60 p-4 transition-all duration-300 hover:shadow-xs"
-              >
-                <div className="flex items-center justify-between pb-2 border-b border-[#E8E2D8]/60">
-                  <div className="flex items-center gap-2">
-                    <span className="font-serif font-bold text-base text-[#0F172A]">{tr.planet}</span>
-                    <span className="text-xs text-[#64748B]">transiting {tr.currentSign}</span>
+          {transits.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {transits.map((tr: any) => (
+                <div
+                  key={tr.planet}
+                  className="bg-[#FCFBF9] hover:bg-white rounded-xl border border-[#E8E2D8] hover:border-[#8E7CC3]/60 p-4 transition-all duration-300 hover:shadow-xs"
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E8E2D8]/60">
+                    <div className="flex items-center gap-2">
+                      <span className="font-serif font-bold text-base text-[#0F172A]">{tr.planet}</span>
+                      <span className="text-xs text-[#64748B]">transiting {tr.currentSign}</span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#8E7CC3] bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                      House {tr.transitHouse}
+                    </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-[#8E7CC3] bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                    House {tr.transitHouse}
-                  </span>
-                </div>
 
-                <div className="mt-3 text-xs space-y-1.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[#78716C] uppercase text-[10px] font-semibold">Aspects:</span>
-                    <span className="text-[#0F172A] font-medium">{tr.aspectsNatal}</span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[#78716C] uppercase text-[10px] font-semibold">Atmosphere:</span>
-                    <span className="text-[#526071]">{tr.theme}</span>
+                  <div className="mt-3 text-xs space-y-1.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[#78716C] uppercase text-[10px] font-semibold">Aspects:</span>
+                      <span className="text-[#0F172A] font-medium">{tr.aspectsNatal}</span>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[#78716C] uppercase text-[10px] font-semibold">Atmosphere:</span>
+                      <span className="text-[#526071]">{tr.theme}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-[#FAF8F5] rounded-xl border border-[#E8E2D8] p-6 text-center text-xs text-[#64748B]">
+              Planetary transit details will appear once the current sky calculation completes.
+            </div>
+          )}
         </div>
       )}
     </div>

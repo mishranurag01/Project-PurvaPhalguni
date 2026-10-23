@@ -419,7 +419,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   );
 
   return (
-    <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* Top Banner */}
       <div className="bg-[#0F172A] text-white rounded-3xl p-6 sm:p-8 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4 border border-[#1E293B]">
         <div>

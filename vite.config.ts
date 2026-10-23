@@ -5,7 +5,11 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/Project-PurvaPhalguni/',
+    // GitHub Pages serves this repository from a subpath; Cloudflare Pages serves
+    // the project from its site root. CF_PAGES is set by Cloudflare Pages builds.
+    base: process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true'
+      ? '/'
+      : '/Project-PurvaPhalguni/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

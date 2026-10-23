@@ -38,12 +38,22 @@ apiRouter.use(roleBasedPathAccessControl);
  * Validates credentials via scrypt, creates a server session token, and sets HttpOnly cookie.
  */
 apiRouter.post('/auth/login', async (req: Request, res: Response) => {
+  // Production authentication is Firebase-only. Never issue legacy in-memory
+  // sessions from the old PracticeStore credential database.
+  if (process.env.NODE_ENV === 'production') {
+    res.status(410).json({
+      success: false,
+      error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use Firebase Authentication to sign in.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
   try {
     const { email, password } = req.body || {};
     const cleanEmail = (email || '').toLowerCase().trim();
-    const cleanPassword = (password || '').trim();
+    const cleanPassword = typeof password === 'string' ? password : '';
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanEmail || !cleanPassword.trim()) {
       res.status(400).json({
         success: false,
         error: { code: 'VALIDATION_ERROR', message: 'Email and password are required.' },
@@ -59,7 +69,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
         success: false,
         error: {
           code: 'AUTHENTICATION_REQUIRED',
-          message: authResult.error || 'Invalid email or password.'
+          message: 'Invalid email or password.'
         },
         timestamp: Date.now()
       });
@@ -102,7 +112,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(500).json({
       success: false,
-      error: { code: 'SERVER_ERROR', message: error?.message || 'Authentication failed.' },
+      error: { code: 'SERVER_ERROR', message: 'Authentication could not be completed. Please try again.' },
       timestamp: Date.now()
     });
   }
@@ -113,8 +123,18 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
  * Self-registration for clients with scrypt hashing and immediate session establishment.
  */
 apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
+  // Client registration is handled by Firebase Authentication in the browser.
+  // The legacy server-side password-hash flow is not available in production.
+  if (process.env.NODE_ENV === 'production') {
+    res.status(410).json({
+      success: false,
+      error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use the client registration form backed by Firebase Authentication.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
   try {
-    const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention } =
+    const { name, email, password, phone, birthDate, birthTime, birthCity, primaryIntention, consentAccepted } =
       req.body || {};
 
     const regResult = await PracticeStore.registerClient({
@@ -125,7 +145,8 @@ apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
       birthDate,
       birthTime,
       birthCity,
-      primaryIntention
+      primaryIntention,
+      consentAccepted
     });
 
     if (!regResult.success || !regResult.user) {
@@ -306,64 +327,136 @@ apiRouter.get('/bookings/:id', authenticateToken, (req: Request, res: Response) 
  * SECURITY: If created by an authenticated client, server derives clientId from session.userId,
  * completely ignoring any forged clientId in req.body.
  */
-apiRouter.post('/bookings', (req: Request, res: Response) => {
-  // Check if caller has an active session
-  const token = extractToken(req);
-  const session = token ? ServerSessionStore.getSession(token) : null;
-
+apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => {
+  const session = req.session!;
   const body = req.body || {};
-  if (!body.serviceId || !body.clientName || !body.clientEmail) {
-    res.status(400).json({
+
+  // Only a client may book for themselves; admins may create a booking for an existing client.
+  if (session.role !== 'client' && session.role !== 'admin') {
+    res.status(403).json({
       success: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Service, client name, and email are required.' },
+      error: { code: 'PERMISSION_DENIED', message: 'Only clients or administrators can create bookings.' },
       timestamp: Date.now()
     });
     return;
   }
 
-  // Enforce server-derived clientId for authenticated clients
-  const finalClientId = session && session.role === 'client' ? session.userId : body.clientId || `client-${Date.now()}`;
+  const requestedClientId = session.role === 'client' ? session.userId : body.clientId;
+  if (!requestedClientId || typeof requestedClientId !== 'string') {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'A valid client account is required.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
 
+  const client = PracticeStore.getUsers().find(
+    (user) => user.id === requestedClientId && user.role === 'client'
+  );
+  if (!client) {
+    res.status(404).json({
+      success: false,
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Client account not found.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  if (session.role === 'client' && (!client.consentGiven || client.consentWithdrawn)) {
+    res.status(403).json({
+      success: false,
+      error: { code: 'CONSENT_REQUIRED', message: 'Please provide valid informed consent before booking.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const serviceId = typeof body.serviceId === 'string' ? body.serviceId : '';
+  const service = PracticeStore.getServices().find(
+    (item) => item.id === serviceId && item.isActive
+  );
+  if (!service) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_SERVICE', message: 'Choose an available service.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const date = typeof body.date === 'string' ? body.date : '';
+  const timeSlot = typeof (body.timeSlot || body.time) === 'string' ? (body.timeSlot || body.time).trim() : '';
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T00:00:00.000Z') : null;
+  if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date ||
+      date < new Date().toISOString().slice(0, 10) || !timeSlot || timeSlot.length > 80) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Provide a valid current/future date and a valid time slot.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const birthDate = client.birthDate || '';
+  const birthTime = client.birthTime || '';
+  const birthCity = client.birthCity || '';
+  const latitude = Number(client.latitude);
+  const longitude = Number(client.longitude);
+  if (!birthDate || !birthTime || !birthCity || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'CLIENT_DETAILS_REQUIRED', message: 'Complete your birth details in your profile before booking.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const affiliate = client.assignedAffiliateId
+    ? PracticeStore.getUsers().find((user) => user.id === client.assignedAffiliateId && user.role === 'affiliate')
+    : undefined;
+  const now = new Date().toISOString();
   const newBooking: BookingSession = {
-    id: body.id || `booking-${Date.now()}`,
-    clientId: finalClientId,
-    clientName: body.clientName,
-    clientEmail: body.clientEmail,
-    affiliateId: body.affiliateId || 'user-affiliate-1',
-    affiliateName: body.affiliateName || 'Assigned Astrologer',
-    serviceId: body.serviceId,
-    serviceCode: body.serviceCode || 'M+A',
-    serviceName: body.serviceName || 'Consultation',
-    date: body.date || new Date().toISOString().split('T')[0],
-    timeSlot: body.timeSlot || body.time || '14:00 GMT',
+    id: `booking-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    clientId: client.id,
+    clientName: client.name,
+    clientEmail: client.email,
+    affiliateId: affiliate?.id || 'unassigned',
+    affiliateName: affiliate?.name || 'Pending assignment',
+    serviceId: service.id,
+    serviceCode: service.code,
+    serviceName: service.name,
+    date,
+    timeSlot,
     status: 'confirmed',
-    paymentStatus: body.paymentStatus || 'paid',
-    amount: body.amount || 260,
-    clientIntention: body.clientIntention || body.notes || 'Consultation request',
-    birthDetailsSnapshot: body.birthDetailsSnapshot || {
-      date: '2000-01-01',
-      time: '12:00',
-      city: 'San Francisco, CA',
-      latitude: 37.7749,
-      longitude: -122.4194
+    // Payment must be verified by a trusted payment provider; never trust the browser.
+    paymentStatus: 'pending',
+    amount: service.price,
+    clientIntention: typeof body.clientIntention === 'string'
+      ? body.clientIntention.trim().slice(0, 2000)
+      : client.primaryIntention || '',
+    birthDetailsSnapshot: {
+      date: birthDate,
+      time: birthTime,
+      city: birthCity,
+      latitude,
+      longitude
     },
-    consentSnapshot: body.consentSnapshot || {
-      agreedAt: new Date().toISOString(),
-      version: 'v2.4',
-      disclaimerAcknowledged: true
+    consentSnapshot: {
+      agreedAt: client.consentDate ? new Date(client.consentDate).toISOString() : now,
+      version: client.consentVersion || 'v2.4',
+      disclaimerAcknowledged: !!client.consentGiven && !client.consentWithdrawn
     },
-    createdAt: new Date().toISOString()
+    createdAt: now
   };
 
-  const existing = PracticeStore.getBookings();
-  PracticeStore.saveBookings([newBooking, ...existing]);
-
+  PracticeStore.saveBookings([newBooking, ...PracticeStore.getBookings()]);
   PracticeStore.logAction(
-    finalClientId,
-    body.clientName,
-    session ? session.role : 'client',
+    session.userId,
+    session.name,
+    session.role,
     'CREATE_BOOKING',
-    `Created booking ${newBooking.id} for service ${newBooking.serviceName}.`
+    `Created booking ${newBooking.id} for client ${client.id} and service ${service.id}; payment remains pending verification.`
   );
 
   res.status(201).json({
@@ -372,7 +465,6 @@ apiRouter.post('/bookings', (req: Request, res: Response) => {
     timestamp: Date.now()
   });
 });
-
 /**
  * PATCH /api/bookings/:id/status
  * Updates status of a booking.
@@ -384,6 +476,16 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
   const session = req.session!;
   const bookingId = req.params.id;
   const { status } = req.body || {};
+
+  const allowedStatuses = ['confirmed', 'rescheduled', 'completed', 'cancelled'];
+  if (typeof status !== 'string' || !allowedStatuses.includes(status)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid booking status.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
 
   const allBookings = PracticeStore.getBookings();
   const booking = allBookings.find((b) => b.id === bookingId);
@@ -432,7 +534,8 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
     return;
   }
 
-  const updatedBooking = { ...booking, status };
+  const validatedStatus = status as BookingSession['status'];
+  const updatedBooking: BookingSession = { ...booking, status: validatedStatus };
   const updatedList = allBookings.map((b) => (b.id === bookingId ? updatedBooking : b));
   PracticeStore.saveBookings(updatedList);
 
@@ -505,7 +608,7 @@ apiRouter.patch('/clients/:id', authenticateToken, (req: Request, res: Response)
     return;
   }
 
-  if (session.role === 'affiliate') {
+  if (session.role !== 'client' && session.role !== 'admin') {
     res.status(403).json({
       success: false,
       error: { code: 'PERMISSION_DENIED', message: 'Practitioners cannot directly modify client profile accounts.' },
@@ -525,18 +628,72 @@ apiRouter.patch('/clients/:id', authenticateToken, (req: Request, res: Response)
     return;
   }
 
-  const updates = { ...(req.body || {}) };
+  // Explicit allowlists prevent mass-assignment of roles, consent, passwords, and account controls.
+  const clientEditableFields = [
+    'name', 'phone', 'birthDate', 'birthTime', 'birthCity',
+    'latitude', 'longitude', 'timezone', 'primaryIntention'
+  ];
+  const adminEditableFields = [
+    ...clientEditableFields, 'email', 'activeStatus', 'assignedAffiliateId'
+  ];
+  const allowedFields = session.role === 'admin' ? adminEditableFields : clientEditableFields;
+  const rawUpdates = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const updates: Record<string, unknown> = {};
 
-  // Privilege escalation prevention: strip sensitive fields if caller is client
-  if (session.role === 'client') {
-    delete updates.role;
-    delete updates.activeStatus;
-    delete updates.assignedAffiliateId;
-    delete updates.passwordHash;
-    delete updates.passwordSalt;
+  for (const key of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(rawUpdates, key)) {
+      updates[key] = rawUpdates[key];
+    }
   }
 
-  const updatedClient = { ...existingClient, ...updates };
+  if (typeof updates.name === 'string') updates.name = updates.name.trim().slice(0, 120);
+  if (typeof updates.phone === 'string') updates.phone = updates.phone.trim().slice(0, 40);
+  if (typeof updates.primaryIntention === 'string') updates.primaryIntention = updates.primaryIntention.trim().slice(0, 2000);
+  if (typeof updates.email === 'string') updates.email = updates.email.trim().toLowerCase();
+  if (typeof updates.birthCity === 'string') updates.birthCity = updates.birthCity.trim().slice(0, 200);
+  if (updates.latitude !== undefined && (typeof updates.latitude !== 'number' || !Number.isFinite(updates.latitude) || updates.latitude < -90 || updates.latitude > 90)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Latitude must be between -90 and 90.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.longitude !== undefined && (typeof updates.longitude !== 'number' || !Number.isFinite(updates.longitude) || updates.longitude < -180 || updates.longitude > 180)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Longitude must be between -180 and 180.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.email !== undefined && (typeof updates.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email))) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Provide a valid email address.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.activeStatus !== undefined && !['active', 'pending', 'suspended', 'deactivated'].includes(String(updates.activeStatus))) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid account status.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+  if (updates.assignedAffiliateId !== undefined &&
+      !users.some((u) => u.id === updates.assignedAffiliateId && u.role === 'affiliate')) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'The selected affiliate does not exist.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
+
+  const updatedClient = { ...existingClient, ...updates } as typeof existingClient;
   const updatedUsers = users.map((u) => (u.id === clientId ? updatedClient : u));
   PracticeStore.saveUsers(updatedUsers);
 
@@ -1364,29 +1521,36 @@ apiRouter.post(
   (req: Request, res: Response) => {
     const session = req.session!;
     const body = req.body || {};
+    const allowedCodes = ['M+A', 'M+C', 'M+A+C'];
+    const price = Number(body.price);
+    const durationMinutes = Number(body.durationMinutes);
 
-    if (!body.name || !body.price || !body.durationMinutes) {
+    if (typeof body.name !== 'string' || !body.name.trim() ||
+        !Number.isFinite(price) || price <= 0 ||
+        !Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1440 ||
+        (body.code !== undefined && !allowedCodes.includes(body.code)) ||
+        (body.currency !== undefined && (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency)))) {
       res.status(400).json({
         success: false,
-        error: { code: 'VALIDATION_ERROR', message: 'Service name, price, and duration are required.' },
+        error: { code: 'VALIDATION_ERROR', message: 'Provide a valid service name, positive price, duration, service code, and currency.' },
         timestamp: Date.now()
       });
       return;
     }
 
     const newService: ServicePlan = {
-      id: body.id || `service-${Date.now()}`,
+      id: `service-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       code: body.code || 'M+A',
-      name: body.name,
-      shortDesc: body.shortDesc || '',
-      fullDesc: body.fullDesc || '',
-      duration: `${body.durationMinutes} min`,
-      durationMinutes: Number(body.durationMinutes),
-      price: Number(body.price),
+      name: body.name.trim().slice(0, 160),
+      shortDesc: typeof body.shortDesc === 'string' ? body.shortDesc.trim().slice(0, 500) : '',
+      fullDesc: typeof body.fullDesc === 'string' ? body.fullDesc.trim().slice(0, 10000) : '',
+      duration: `${durationMinutes} min`,
+      durationMinutes,
+      price,
       currency: body.currency || 'USD',
-      includes: Array.isArray(body.includes) ? body.includes : [],
-      preparationInstructions: body.preparationInstructions || '',
-      isActive: body.isActive !== undefined ? !!body.isActive : true
+      includes: Array.isArray(body.includes) ? body.includes.filter((item: unknown) => typeof item === 'string').slice(0, 30) : [],
+      preparationInstructions: typeof body.preparationInstructions === 'string' ? body.preparationInstructions.trim().slice(0, 3000) : '',
+      isActive: body.isActive !== undefined ? body.isActive === true : true
     };
 
     const currentServices = PracticeStore.getServices();
@@ -1397,7 +1561,7 @@ apiRouter.post(
       session.name,
       'admin',
       'SERVICE_CREATED',
-      `Admin created service ${newService.name} ($${newService.price}).`
+      `Admin created service ${newService.name} (${newService.currency} ${newService.price}).`
     );
 
     res.status(201).json({
@@ -1419,9 +1583,76 @@ apiRouter.patch(
   (req: Request, res: Response) => {
     const session = req.session!;
     const serviceId = req.params.id;
-    const updates = req.body || {};
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const allowedFields = [
+      'code', 'name', 'shortDesc', 'fullDesc', 'durationMinutes',
+      'price', 'currency', 'includes', 'preparationInstructions', 'isActive'
+    ];
+    const updates: Record<string, unknown> = {};
+    for (const key of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) updates[key] = body[key];
+    }
 
-    const updated = PracticeStore.updateService(serviceId, updates);
+    const allowedCodes = ['M+A', 'M+C', 'M+A+C'];
+    if (updates.code !== undefined && !allowedCodes.includes(String(updates.code))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid service code.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.name !== undefined && (typeof updates.name !== 'string' || !updates.name.trim() || updates.name.length > 160)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Service name must be between 1 and 160 characters.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.price !== undefined && (typeof updates.price !== 'number' || !Number.isFinite(updates.price) || updates.price <= 0)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Price must be a positive number.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.durationMinutes !== undefined &&
+        (typeof updates.durationMinutes !== 'number' || !Number.isInteger(updates.durationMinutes) || updates.durationMinutes <= 0 || updates.durationMinutes > 1440)) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Duration must be a positive whole number of minutes, up to 1440.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.currency !== undefined && (typeof updates.currency !== 'string' || !/^[A-Z]{3}$/.test(updates.currency))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Currency must be a three-letter uppercase code.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.includes !== undefined && (!Array.isArray(updates.includes) || !updates.includes.every((item) => typeof item === 'string'))) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Service inclusions must be a list of text values.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+    if (updates.isActive !== undefined && typeof updates.isActive !== 'boolean') {
+      res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'isActive must be a boolean.' },
+        timestamp: Date.now()
+      });
+      return;
+    }
+
+    const updated = PracticeStore.updateService(serviceId, updates as Partial<ServicePlan>);
     if (!updated) {
       res.status(404).json({
         success: false,

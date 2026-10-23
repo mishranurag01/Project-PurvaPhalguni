@@ -193,7 +193,7 @@ END:VCALENDAR`;
   };
 
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+    <div className="py-12 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-6xl xl:max-w-7xl mx-auto">
       {/* Wizard Header Progress */}
       <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm mb-8">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
@@ -211,7 +211,7 @@ END:VCALENDAR`;
         </div>
 
         {/* 9 Step Square Tabs Progress Navigation */}
-        <div className="mt-5 grid grid-cols-9 gap-1 sm:gap-2">
+        <div className="mt-5 grid grid-cols-9 gap-1 sm:gap-2.5">
           {[
             { num: 1, label: 'Modality' },
             { num: 2, label: 'Practitioner' },
@@ -239,9 +239,9 @@ END:VCALENDAR`;
                     window.scrollTo({ top: 100, behavior: 'smooth' });
                   }
                 }}
-                className={`py-2 px-1 rounded-xl text-center flex flex-col items-center justify-center transition-all duration-300 transform select-none ${
+                className={`py-2.5 px-1 rounded-xl text-center flex flex-col items-center justify-center transition-all duration-300 transform select-none ${
                   isCurrent
-                    ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border border-[#C59B4B] scale-110 shadow-md ring-2 ring-[#C59B4B]/30 z-10'
+                    ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border border-[#C59B4B] scale-105 shadow-md ring-2 ring-[#C59B4B]/30 z-10'
                     : isCompleted
                     ? 'bg-white text-[#C59B4B] border border-[#E8E2D8] hover:border-[#C59B4B] hover:scale-105 cursor-pointer shadow-2xs'
                     : 'bg-[#F5F2EB]/50 text-[#A8A29E] border border-transparent cursor-not-allowed opacity-60'
@@ -251,7 +251,7 @@ END:VCALENDAR`;
                 <span className={`text-xs font-mono font-bold leading-none ${isCurrent ? 'text-[#C59B4B]' : ''}`}>
                   0{step.num}
                 </span>
-                <span className="hidden md:inline text-[9px] truncate max-w-full mt-0.5 tracking-tight">
+                <span className="hidden sm:inline text-[9px] md:text-[10px] truncate max-w-full mt-1 tracking-tight">
                   {step.label}
                 </span>
               </button>
