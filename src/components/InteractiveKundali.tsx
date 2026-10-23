@@ -1,50 +1,99 @@
-import React, { useState } from 'react';
-import { ChartCalculationResult, PlanetPosition } from '../types/astrology';
-import { Sparkles, Maximize2, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { type ChartResult, type ChartError } from '../services/currentSkyChartService';
+import { Sparkles, Maximize2, RefreshCw, AlertTriangle } from 'lucide-react';
+import { buildPlanetDetails } from '../utils/planetPosition';
+import { normalizeJHoraResponse, type NormalizedHoroscope } from '../services/jhoraNormalizer';
+import { HOUSE_DETAILS, ZODIAC_SIGNS } from '../utils/vedicCalculations';
+import type { ChartType as DivisionalChartType } from './public/ChartTypeSelector';
+
+/**
+ * Interactive Kundali
+ *
+ * Displays Vedic astrology charts (D1, D9, D6) normalized from JHora API response.
+ * Uses typed normalization layer to cleanly decouple API schemas from presentation.
+ */
 
 interface InteractiveKundaliProps {
-  data: ChartCalculationResult;
+  data?: any;
   isCalculating?: boolean;
   reducedMotion?: boolean;
+  chartType?: DivisionalChartType | 'north' | 'south' | string;
 }
+
+const HOUSE_PLANET_LIMIT = 5; // Max planets to display per house
 
 export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
   data,
   isCalculating = false,
-  reducedMotion = false
+  reducedMotion = false,
+  chartType: propChartType,
 }) => {
-  const [chartType, setChartType] = useState<'north' | 'south'>('north');
-  const [division, setDivision] = useState<'d1' | 'd9'>('d1');
+  const [chartType, setChartType] = useState<'north' | 'south'>(
+    propChartType === 'south' ? 'south' : 'north'
+  );
+  const [division, setDivision] = useState<'d1' | 'd9' | 'd6'>(() => {
+    if (propChartType === 'D1' || propChartType === 'D9' || propChartType === 'D6') {
+      return propChartType.toLowerCase() as 'd1' | 'd9' | 'd6';
+    }
+    return 'd1';
+  });
   const [selectedHouse, setSelectedHouse] = useState<number | null>(1);
 
-  const activePlanets = division === 'd1' ? data.planets : data.navamsaPlanets;
-  const ascendant = data.ascendant;
+  useEffect(() => {
+    if (propChartType === 'D1' || propChartType === 'D9' || propChartType === 'D6') {
+      setDivision(propChartType.toLowerCase() as 'd1' | 'd9' | 'd6');
+    } else if (propChartType === 'north' || propChartType === 'south') {
+      setChartType(propChartType);
+    }
+  }, [propChartType]);
+
+  // Normalize incoming payload via typed normalization layer
+  const normalized: NormalizedHoroscope = useMemo(() => normalizeJHoraResponse(data), [data]);
+
+  const currentDiv = division === 'd1'
+    ? normalized.divisionalCharts.d1
+    : division === 'd9'
+    ? normalized.divisionalCharts.d9
+    : normalized.divisionalCharts.d6;
+
+  const activePlanets = currentDiv?.planets || [];
+  const ascendant = currentDiv?.ascendant || null;
+  const allBodies = currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets);
+  const planetDetails = buildPlanetDetails(allBodies);
 
   // Sign indices (1-12) for each house (1-12)
   // House 1 has sign ascendant.signNumber
-  const getHouseSignNumber = (houseNum: number) => {
+  const getHouseSignNumber = (houseNum: number): number => {
+    if (!ascendant || typeof ascendant.signNumber !== 'number') return houseNum;
     return ((ascendant.signNumber - 1 + (houseNum - 1)) % 12) + 1;
   };
 
   // Planets located in a given house
-  const getHousePlanets = (houseNum: number): PlanetPosition[] => {
-    const list = activePlanets.filter((p) => p.house === houseNum);
-    if (houseNum === 1 && division === 'd1') {
+  const getHousePlanets = (houseNum: number): typeof activePlanets => {
+    const list = activePlanets.filter((p: any) => p.house === houseNum);
+    if (houseNum === 1 && ascendant) {
       return [ascendant, ...list];
     }
     return list;
   };
 
-  const selectedHouseData = data.houses.find((h) => h.houseNumber === selectedHouse) || data.houses[0];
+  // Selected house metadata
+  const selectedHouseNum = selectedHouse || 1;
+  const currentHouseSignNum = getHouseSignNumber(selectedHouseNum);
+  const currentHouseSign = ZODIAC_SIGNS[currentHouseSignNum - 1];
+  const currentHouseDetails = HOUSE_DETAILS[selectedHouseNum];
+  const currentHousePlanets = getHousePlanets(selectedHouseNum);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40">
+    <div
+      className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40"
+    >
       {/* Chart Top Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E8E2D8]/60">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">
-              {division === 'd1' ? 'Rasi Kundali (D1)' : 'Navamsa Kundali (D9)'}
+              {division === 'd1' ? 'Rasi Kundali (D1)' : division === 'd9' ? 'Navamsa Kundali (D9)' : 'Shashthamsha (D6)'}
             </span>
             <span className="text-xs text-[#94A3B8]">·</span>
             <span className="text-xs text-[#64748B]">Parashari Sidereal (Lahiri)</span>
@@ -77,6 +126,16 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
               }`}
             >
               D9 Navamsa
+            </button>
+            <button
+              onClick={() => setDivision('d6')}
+              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+                division === 'd6'
+                  ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
+                  : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
+              }`}
+            >
+              D6 Shashthamsha
             </button>
           </div>
 
@@ -117,9 +176,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </div>
           )}
 
-          <div className="w-full max-w-[500px] xl:max-w-[540px] aspect-square relative select-none">
+          <div className="w-full max-w-[500px] aspect-square relative select-none">
             {chartType === 'north' ? (
-              /* North Indian Diamond Kundali */
+              /* North Indian Diamond Kundali (Authentic Geometric Construction) */
               <svg
                 viewBox="0 0 400 400"
                 className="w-full h-full drop-shadow-xs"
@@ -133,10 +192,10 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
                 {/* Outer Bound Square */}
                 <rect
-                  x="5"
-                  y="5"
-                  width="390"
-                  height="390"
+                  x="10"
+                  y="10"
+                  width="380"
+                  height="380"
                   fill="#FCFBF9"
                   stroke="#C59B4B"
                   strokeWidth="1.5"
@@ -144,242 +203,146 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                 />
 
                 {/* Diagonal lines crossing corners */}
-                <line x1="5" y1="5" x2="395" y2="395" stroke="#C59B4B" strokeWidth="1.25" opacity="0.8" />
-                <line x1="395" y1="5" x2="5" y2="395" stroke="#C59B4B" strokeWidth="1.25" opacity="0.8" />
+                <line x1="10" y1="10" x2="390" y2="390" stroke="#C59B4B" strokeWidth="1.25" opacity="0.8" />
+                <line x1="390" y1="10" x2="10" y2="390" stroke="#C59B4B" strokeWidth="1.25" opacity="0.8" />
 
                 {/* Inner Diamond (Kendra diamond) */}
                 <polygon
-                  points="200,5 395,200 200,395 5,200"
+                  points="200,10 390,200 200,390 10,200"
                   fill="none"
                   stroke="#C59B4B"
                   strokeWidth="1.25"
                   opacity="0.85"
                 />
 
-                {/* House Polygons & Clickable Regions (1 to 12) */}
-                {/* House 1: Top Diamond */}
-                <polygon
-                  points="200,5 297.5,102.5 200,200 102.5,102.5"
-                  fill={selectedHouse === 1 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(1)}
-                />
-                {/* House 2: Top-Left Upper Triangle */}
-                <polygon
-                  points="5,5 200,5 102.5,102.5"
-                  fill={selectedHouse === 2 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(2)}
-                />
-                {/* House 3: Top-Left Lower Triangle */}
-                <polygon
-                  points="5,5 102.5,102.5 5,200"
-                  fill={selectedHouse === 3 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(3)}
-                />
-                {/* House 4: Left Diamond */}
-                <polygon
-                  points="5,200 102.5,102.5 200,200 102.5,297.5"
-                  fill={selectedHouse === 4 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(4)}
-                />
-                {/* House 5: Bottom-Left Upper Triangle */}
-                <polygon
-                  points="5,200 102.5,297.5 5,395"
-                  fill={selectedHouse === 5 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(5)}
-                />
-                {/* House 6: Bottom-Left Lower Triangle */}
-                <polygon
-                  points="5,395 102.5,297.5 200,395"
-                  fill={selectedHouse === 6 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(6)}
-                />
-                {/* House 7: Bottom Diamond */}
-                <polygon
-                  points="200,200 102.5,297.5 200,395 297.5,297.5"
-                  fill={selectedHouse === 7 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(7)}
-                />
-                {/* House 8: Bottom-Right Lower Triangle */}
-                <polygon
-                  points="200,395 297.5,297.5 395,395"
-                  fill={selectedHouse === 8 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(8)}
-                />
-                {/* House 9: Bottom-Right Upper Triangle */}
-                <polygon
-                  points="297.5,297.5 395,200 395,395"
-                  fill={selectedHouse === 9 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(9)}
-                />
-                {/* House 10: Right Diamond */}
-                <polygon
-                  points="200,200 297.5,102.5 395,200 297.5,297.5"
-                  fill={selectedHouse === 10 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(10)}
-                />
-                {/* House 11: Top-Right Lower Triangle */}
-                <polygon
-                  points="297.5,102.5 395,5 395,200"
-                  fill={selectedHouse === 11 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(11)}
-                />
-                {/* House 12: Top-Right Upper Triangle */}
-                <polygon
-                  points="200,5 395,5 297.5,102.5"
-                  fill={selectedHouse === 12 ? '#FAF3E3' : 'transparent'}
-                  className="cursor-pointer hover:fill-[#FBF7EE] transition-colors"
-                  onClick={() => setSelectedHouse(12)}
-                />
-
-                {/* Sign Numbers (Rasi Numbers) placed in standard North Indian locations */}
+                {/* 12 House Polygons (Clickable & Color-Reactive) */}
                 {[
-                  { h: 1, x: 200, y: 110 },
-                  { h: 2, x: 100, y: 65 },
-                  { h: 3, x: 65, y: 100 },
-                  { h: 4, x: 110, y: 200 },
-                  { h: 5, x: 65, y: 300 },
-                  { h: 6, x: 100, y: 345 },
-                  { h: 7, x: 200, y: 300 },
-                  { h: 8, x: 300, y: 345 },
-                  { h: 9, x: 345, y: 300 },
-                  { h: 10, x: 295, y: 200 },
-                  { h: 11, x: 345, y: 100 },
-                  { h: 12, x: 300, y: 65 }
-                ].map((item) => (
-                  <text
-                    key={`sign-${item.h}`}
-                    x={item.x}
-                    y={item.y}
-                    fontSize="10"
-                    fontFamily="serif"
-                    fill="#A87F32"
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    className="select-none pointer-events-none opacity-85 font-medium"
-                  >
-                    {getHouseSignNumber(item.h)}
-                  </text>
-                ))}
+                  { h: 1, points: '200,10 295,105 200,200 105,105', signX: 200, signY: 160, px: 200, py: 90 },
+                  { h: 2, points: '10,10 200,10 105,105', signX: 130, signY: 80, px: 105, py: 45 },
+                  { h: 3, points: '10,10 10,200 105,105', signX: 75, signY: 130, px: 45, py: 105 },
+                  { h: 4, points: '10,200 105,105 200,200 105,295', signX: 160, signY: 200, px: 85, py: 200 },
+                  { h: 5, points: '10,200 10,390 105,295', signX: 75, signY: 270, px: 45, py: 295 },
+                  { h: 6, points: '10,390 200,390 105,295', signX: 130, signY: 320, px: 105, py: 355 },
+                  { h: 7, points: '200,200 105,295 200,390 295,295', signX: 200, signY: 240, px: 200, py: 310 },
+                  { h: 8, points: '200,390 390,390 295,295', signX: 270, signY: 320, px: 295, py: 355 },
+                  { h: 9, points: '390,200 390,390 295,295', signX: 325, signY: 270, px: 355, py: 295 },
+                  { h: 10, points: '200,200 295,105 390,200 295,295', signX: 240, signY: 200, px: 315, py: 200 },
+                  { h: 11, points: '390,10 390,200 295,105', signX: 325, signY: 130, px: 355, py: 105 },
+                  { h: 12, points: '200,10 390,10 295,105', signX: 270, signY: 80, px: 295, py: 45 },
+                ].map((house) => {
+                  const housePlanets = getHousePlanets(house.h);
+                  const isSelected = selectedHouse === house.h;
+                  const signNum = getHouseSignNumber(house.h);
 
-                {/* Render Planets in Houses */}
-                {[
-                  { h: 1, cx: 200, cy: 145 },
-                  { h: 2, cx: 125, cy: 40 },
-                  { h: 3, cx: 40, cy: 125 },
-                  { h: 4, cx: 145, cy: 200 },
-                  { h: 5, cx: 40, cy: 265 },
-                  { h: 6, cx: 125, cy: 360 },
-                  { h: 7, cx: 200, cy: 255 },
-                  { h: 8, cx: 265, cy: 360 },
-                  { h: 9, cx: 360, cy: 265 },
-                  { h: 10, cx: 255, cy: 200 },
-                  { h: 11, cx: 360, cy: 125 },
-                  { h: 12, cx: 265, cy: 40 }
-                ].map((pos) => {
-                  const pList = getHousePlanets(pos.h);
-                  const isCurHouseSelected = selectedHouse === pos.h;
                   return (
-                    <g key={`house-planets-${pos.h}`} className="cursor-pointer" onClick={() => setSelectedHouse(pos.h)}>
-                      {pList.map((p, pIdx) => {
-                        const colOffset = (pIdx % 3) * 22 - (Math.min(pList.length, 3) - 1) * 11;
-                        const rowOffset = Math.floor(pIdx / 3) * 16 - 8;
-                        const x = pos.cx + colOffset;
-                        const y = pos.cy + rowOffset;
-                        const isExalted = p.dignity === 'Exalted';
-                        const isOwn = p.dignity === 'Own Sign';
+                    <g key={house.h} className="cursor-pointer" onClick={() => setSelectedHouse(house.h)}>
+                      {/* House polygon */}
+                      <polygon
+                        points={house.points}
+                        fill={isSelected ? '#FAF3E3' : 'transparent'}
+                        stroke={isSelected ? '#C59B4B' : 'transparent'}
+                        strokeWidth="1.5"
+                        className="transition-colors hover:fill-[#FBF7EE]"
+                      />
 
-                        return (
-                          <g key={`${p.name}-${pos.h}`}>
-                            {/* Tiny highlight dot behind exalted or lagna */}
-                            {(isExalted || p.name === 'Ascendant') && (
-                              <circle cx={x} cy={y} r="10" fill={isExalted ? '#FEF3C7' : '#F1F5F9'} opacity="0.7" />
-                            )}
-                            <text
-                              x={x}
-                              y={y}
-                              fontSize="11"
-                              fontWeight={isCurHouseSelected ? '700' : '600'}
-                              fontFamily="sans-serif"
-                              fill={isExalted ? '#B45309' : isOwn ? '#15803D' : '#0F172A'}
-                              textAnchor="middle"
-                              dominantBaseline="central"
-                            >
-                              {p.shortCode}
-                              {p.isRetrograde && <tspan fontSize="8" fill="#B91C1C">℞</tspan>}
-                            </text>
-                          </g>
-                        );
-                      })}
+                      {/* Sign Number */}
+                      <text
+                        x={house.signX}
+                        y={house.signY}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className="font-mono text-xs font-bold fill-[#C59B4B] pointer-events-none select-none"
+                      >
+                        {signNum}
+                      </text>
+
+                      {/* Resident Planets Badges */}
+                      {housePlanets.length > 0 && (
+                        <text
+                          x={house.px}
+                          y={house.py}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className="font-serif text-[11px] font-semibold fill-[#0F172A] pointer-events-none select-none"
+                        >
+                          {housePlanets.slice(0, 3).map((p: any, idx: number) => {
+                            const code = p.shortCode || p.name.slice(0, 2);
+                            const retro = p.isRetrograde ? '℞' : '';
+                            return (
+                              <tspan
+                                key={p.name + idx}
+                                fill={p.isRetrograde ? '#DC2626' : p.name === 'Ascendant' ? '#C59B4B' : '#0F172A'}
+                                dx={idx > 0 ? 4 : 0}
+                              >
+                                {code}{retro}
+                              </tspan>
+                            );
+                          })}
+                          {housePlanets.length > 3 && (
+                            <tspan fill="#64748B" dx={2}>+{housePlanets.length - 3}</tspan>
+                          )}
+                        </text>
+                      )}
                     </g>
                   );
                 })}
               </svg>
             ) : (
-              /* South Indian Fixed Zodiac Kundali (Aries at Row 0 Col 1, Pisces at Row 0 Col 0, etc.) */
-              <div className="w-full h-full border border-[#C59B4B] grid grid-cols-4 grid-rows-4 bg-[#FCFBF9] text-xs">
-                {/* 12 Outer boxes */}
+              /* South Indian Square Kundali (Authentic 4x4 Perimeter Grid) */
+              <div className="relative w-full h-full bg-[#FCFBF9] rounded-xl border border-[#C59B4B] grid grid-cols-4 grid-rows-4 p-1 gap-1 text-xs select-none">
                 {[
-                  { rasi: 'Pisces', r: 0, c: 0, signNum: 12 },
-                  { rasi: 'Aries', r: 0, c: 1, signNum: 1 },
-                  { rasi: 'Taurus', r: 0, c: 2, signNum: 2 },
-                  { rasi: 'Gemini', r: 0, c: 3, signNum: 3 },
-                  { rasi: 'Cancer', r: 1, c: 3, signNum: 4 },
-                  { rasi: 'Leo', r: 2, c: 3, signNum: 5 },
-                  { rasi: 'Virgo', r: 3, c: 3, signNum: 6 },
-                  { rasi: 'Libra', r: 3, c: 2, signNum: 7 },
-                  { rasi: 'Scorpio', r: 3, c: 1, signNum: 8 },
-                  { rasi: 'Sagittarius', r: 3, c: 0, signNum: 9 },
-                  { rasi: 'Capricorn', r: 2, c: 0, signNum: 10 },
-                  { rasi: 'Aquarius', r: 1, c: 0, signNum: 11 }
-                ].map((box) => {
-                  const houseNum = ((box.signNum - ascendant.signNumber + 12) % 12) + 1;
-                  const planetsInSign = activePlanets.filter((p) => p.signNumber === box.signNum);
-                  const isLagna = ascendant.signNumber === box.signNum;
-                  const isSelected = selectedHouse === houseNum;
+                  // Perimeter sign order (clockwise, starting top-left Pisces)
+                  { row: 1, col: 1, signNum: 12, name: 'Pisces' },
+                  { row: 1, col: 2, signNum: 1, name: 'Aries' },
+                  { row: 1, col: 3, signNum: 2, name: 'Taurus' },
+                  { row: 1, col: 4, signNum: 3, name: 'Gemini' },
+                  { row: 2, col: 4, signNum: 4, name: 'Cancer' },
+                  { row: 3, col: 4, signNum: 5, name: 'Leo' },
+                  { row: 4, col: 4, signNum: 6, name: 'Virgo' },
+                  { row: 4, col: 3, signNum: 7, name: 'Libra' },
+                  { row: 4, col: 2, signNum: 8, name: 'Scorpio' },
+                  { row: 4, col: 1, signNum: 9, name: 'Sagittarius' },
+                  { row: 3, col: 1, signNum: 10, name: 'Capricorn' },
+                  { row: 2, col: 1, signNum: 11, name: 'Aquarius' },
+                ].map((b) => {
+                  const derivedHouse = ascendant && typeof ascendant.signNumber === 'number'
+                    ? ((b.signNum - ascendant.signNumber + 12) % 12) + 1
+                    : b.signNum;
+                  const planetsInSign = allBodies.filter((p: any) => p.signNumber === b.signNum);
+                  const isLagna = ascendant && ascendant.signNumber === b.signNum;
+                  const isSelected = selectedHouse === derivedHouse;
 
                   return (
                     <div
-                      key={box.rasi}
-                      onClick={() => setSelectedHouse(houseNum)}
-                      style={{ gridRow: box.r + 1, gridColumn: box.c + 1 }}
-                      className={`border p-1.5 flex flex-col justify-between cursor-pointer transition-all duration-300 transform relative ${
+                      key={b.signNum}
+                      onClick={() => setSelectedHouse(derivedHouse)}
+                      style={{ gridRow: b.row, gridColumn: b.col }}
+                      className={`p-1.5 rounded-lg border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
                         isSelected
-                          ? 'bg-[#FAF3E3] border-[#C59B4B] scale-110 z-20 shadow-md ring-2 ring-[#C59B4B]/80 font-bold'
-                          : 'border-[#C59B4B]/35 hover:bg-[#FDFBF7] hover:scale-105 hover:z-10 hover:shadow-xs active:scale-95'
+                          ? 'bg-[#FAF3E3] border-[#C59B4B] shadow-xs'
+                          : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/60'
                       }`}
                     >
-                      <div className="flex justify-between items-center text-[10px] text-[#A87F32]">
-                        <span className="font-serif">{box.rasi.slice(0, 3)}</span>
-                        <span className="font-sans text-[9px] text-[#94A3B8]">H{houseNum}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1 items-center mt-1">
-                        {isLagna && division === 'd1' && (
-                          <span className="font-bold text-[#C59B4B] text-[10px]">ASC</span>
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-semibold text-[#78716C]">{b.name.slice(0, 3)}</span>
+                        {isLagna ? (
+                          <span className="text-[9px] font-bold text-[#C59B4B] bg-[#FAF3E3] px-1 rounded border border-[#EBDAB5]">
+                            ASC
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[9px] text-[#94A3B8]">H{derivedHouse}</span>
                         )}
-                        {planetsInSign.map((p) => (
+                      </div>
+
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {planetsInSign.map((p: any, idx: number) => (
                           <span
-                            key={p.name}
-                            className={`text-[10px] font-semibold ${
-                              p.dignity === 'Exalted'
-                                ? 'text-[#B45309]'
-                                : p.dignity === 'Own Sign'
-                                ? 'text-[#15803D]'
-                                : 'text-[#0F172A]'
+                            key={p.name + idx}
+                            className={`text-[10px] font-serif font-bold ${
+                              p.isRetrograde ? 'text-red-600' : p.name === 'Ascendant' ? 'text-[#C59B4B]' : 'text-[#0F172A]'
                             }`}
                           >
-                            {p.shortCode}
-                            {p.isRetrograde ? '℞' : ''}
+                            {p.shortCode || p.name.slice(0, 2)}{p.isRetrograde ? '℞' : ''}
                           </span>
                         ))}
                       </div>
@@ -387,92 +350,123 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                   );
                 })}
 
-                {/* Central 2x2 void */}
+                {/* Center 2x2 Region (Chart Info) */}
                 <div
-                  style={{ gridRow: '2 / 4', gridColumn: '2 / 4' }}
-                  className="bg-white/80 border border-[#C59B4B]/20 flex flex-col items-center justify-center p-3 text-center"
+                  style={{ gridRow: '2 / span 2', gridColumn: '2 / span 2' }}
+                  className="bg-[#FCFBF9] border border-[#E8E2D8] rounded-xl p-3 flex flex-col items-center justify-center text-center space-y-1"
                 >
-                  <Sparkles className="w-5 h-5 text-[#C59B4B] mb-1" />
-                  <span className="font-serif text-sm font-medium text-[#0F172A] tracking-wider">PURVAPHALGUNI</span>
-                  <span className="text-[10px] text-[#64748B]">South Indian Format</span>
+                  <span className="text-[10px] uppercase font-mono tracking-wider text-[#C59B4B] font-semibold">
+                    {division.toUpperCase()} Chart
+                  </span>
+                  <div className="font-serif font-bold text-sm text-[#0F172A]">
+                    {ascendant ? `${ascendant.sign} Lagna` : 'Vedic Chart'}
+                  </div>
+                  {ascendant?.degreesInSign != null && (
+                    <span className="text-[10px] font-mono text-[#64748B]">
+                      {ascendant.degreesInSign.toFixed(2)}°
+                    </span>
+                  )}
+                  <span className="text-[9px] text-[#94A3B8]">
+                    Click any box to inspect house
+                  </span>
                 </div>
               </div>
             )}
           </div>
+        </div>
 
-          <div className="flex items-center gap-4 mt-3 text-xs text-[#64748B]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#B45309]" /> Exalted
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" /> Own Sign
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="text-[#B91C1C] font-bold">℞</span> Retrograde
-            </span>
+        {/* House Details Sidebar */}
+        <div className="lg:col-span-5 space-y-6">
+        {/* Selected House Information */}
+        <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
+          <h4 className="font-semibold text-[#0F172A] mb-1">
+            House {selectedHouseNum}: {currentHouseDetails?.sanskrit || `Bhava ${selectedHouseNum}`} ({currentHouseSign?.name || 'Zodiac Sign'})
+          </h4>
+          <p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold mb-2">
+            {currentHouseDetails?.theme || 'Theme & Focus'}
+          </p>
+          <p className="text-sm text-[#526071] leading-relaxed mb-3">
+            {currentHouseDetails?.significance?.join(' · ') || 'Life significance and karmic domain.'}
+          </p>
+          <p className="text-xs text-[#64748B]">
+            <strong>Planets in this house:</strong>{' '}
+            {currentHousePlanets.length > 0
+              ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
+              : 'None'}
+          </p>
+        </div>
+
+        {/* Planet Details */}
+        <div>
+          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+          <div className="space-y-3 text-sm text-[#526071]">
+            {planetDetails.map((planet, pIdx) => (
+              <div key={pIdx} className="flex items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
+                <span>
+                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
+                  {planet.nakshatra && (
+                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
+                  )}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Selected House Deep-Dive Card */}
-        <div className="lg:col-span-5 xl:col-span-4 bg-[#FDFBF7] rounded-2xl border border-[#E8E2D8] p-5 sm:p-6 shadow-2xs">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]/60">
-            <div>
-              <span className="text-[10px] uppercase font-semibold tracking-wider text-[#C59B4B]">
-                House Inspection
-              </span>
-              <h4 className="text-lg font-serif font-semibold text-[#0F172A]">
-                House {selectedHouseData.houseNumber} · {selectedHouseData.sign}
-              </h4>
-            </div>
-            <span className="text-xs font-serif italic text-[#78716C] bg-white px-2 py-0.5 rounded border border-[#E8E2D8]">
-              {selectedHouseData.sanskritName}
-            </span>
-          </div>
-
-          <p className="text-xs font-medium text-[#0F172A] mt-3">
-            {selectedHouseData.theme}
-          </p>
-
-          {/* Significance points */}
-          <div className="mt-3">
-            <span className="text-[11px] uppercase tracking-wider text-[#78716C] font-medium">Domain & Portals</span>
-            <ul className="mt-1 space-y-1 text-xs text-[#526071]">
-              {selectedHouseData.significance.map((sig, idx) => (
-                <li key={idx} className="flex items-center gap-1.5">
-                  <span className="w-1 h-1 rounded-full bg-[#C59B4B]" />
-                  <span>{sig}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Occupying Grahas */}
-          <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60">
-            <span className="text-[11px] uppercase tracking-wider text-[#78716C] font-medium">
-              Occupying Grahas ({getHousePlanets(selectedHouseData.houseNumber).length})
-            </span>
-            {getHousePlanets(selectedHouseData.houseNumber).length === 0 ? (
-              <p className="text-xs text-[#94A3B8] italic mt-1">No planets placed here (influenced by house lord & aspects).</p>
-            ) : (
-              <div className="mt-2 space-y-2">
-                {getHousePlanets(selectedHouseData.houseNumber).map((p) => (
-                  <div key={p.name} className="flex items-center justify-between text-xs bg-white p-2 rounded-lg border border-[#E8E2D8]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-[#0F172A]">{p.name}</span>
-                      <span className="text-[#64748B]">({p.sanskrit})</span>
-                      {p.isRetrograde && <span className="text-red-600 font-bold text-[10px]">℞</span>}
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[#C59B4B] font-medium">{p.dignity}</span>
-                      <div className="text-[10px] text-[#94A3B8]">{p.degreesInSign.toFixed(1)}° · {p.nakshatra} P{p.pada}</div>
+        {/* Moon / Current Planet Highlight Panel */}
+        <div>
+          <h5 className="font-medium text-[#0F172A] mb-3">Current Planet Highlights</h5>
+          <div className="space-y-4">
+            {/* Moon position (most relevant to current sky) */}
+            {planetDetails.find(p => p.name?.toLowerCase() === 'moon') && (
+              (() => {
+                const moon = planetDetails.find(p => p.name?.toLowerCase() === 'moon');
+                return moon ? (
+                  <div className="bg-[#FAF3E3] rounded-xl border border-[#C59B4B]/30 p-4">
+                    <h6 className="text-sm font-bold text-[#C59B4B] mb-1">Moon (Chandra)</h6>
+                    <div className="text-xs text-[#526071] space-y-0.5">
+                      <p><span className="font-medium text-[#0F172A]">Sign:</span> {moon.sign}</p>
+                      <p><span className="font-medium text-[#0F172A]">Degree:</span> {moon.degreeDisplay}</p>
+                      {moon.nakshatra && (
+                        <p><span className="font-medium text-[#0F172A]">Nakshatra:</span> {moon.nakshatra} {moon.pada ? `(Pada ${moon.pada})` : ''}</p>
+                      )}
+                      <p className="text-[11px] text-[#78716C] mt-1 italic">
+                        The Moon governs emotional flow, sleep patterns, and subconscious rhythms in classical astrology.
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
+                ) : null;
+              })()
+            )}
+
+            {/* Sun position */}
+            {planetDetails.find(p => p.name?.toLowerCase() === 'sun') && (
+              (() => {
+                const sun = planetDetails.find(p => p.name?.toLowerCase() === 'sun');
+                return sun ? (
+                  <div className="bg-[#FCFBF9] rounded-xl border border-[#E8E2D8] p-4">
+                    <h6 className="text-sm font-bold text-[#C59B4B] mb-1">Sun (Surya)</h6>
+                    <div className="text-xs text-[#526071] space-y-0.5">
+                      <p><span className="font-medium text-[#0F172A]">Sign:</span> {sun.sign}</p>
+                      <p><span className="font-medium text-[#0F172A]">Degree:</span> {sun.degreeDisplay}</p>
+                    </div>
+                  </div>
+                ) : null;
+              })()
             )}
           </div>
         </div>
+
+        {/* Aspects */}
+        <div>
+          <h5 className="font-medium text-[#0F172A] mb-3">Major Aspects</h5>
+          <p className="text-sm text-[#526071] italic">
+            Aspect analysis will appear here based on planetary positions and Vedic astrological rules.
+          </p>
+        </div>
       </div>
     </div>
+  </div>
   );
 };
