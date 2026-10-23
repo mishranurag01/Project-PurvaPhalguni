@@ -4,18 +4,47 @@
  */
 
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Initialize Firebase App
-export const app = initializeApp(firebaseConfig);
+// Emulator routing is enabled only when the Firebase CLI explicitly supplies its
+// emulator environment variables. Production/browser initialization is unchanged.
+const hasNodeProcess = typeof process !== 'undefined';
+const emulatorProjectId = hasNodeProcess ? process.env.GCLOUD_PROJECT : undefined;
+
+// The CLI's demo project ID keeps local tests isolated from the configured live project.
+export const app = initializeApp(
+  emulatorProjectId
+    ? { ...firebaseConfig, projectId: emulatorProjectId }
+    : firebaseConfig
+);
 
 // Use the default Firestore database for this Firebase project.
 export const db = getFirestore(app);
 
-// Initialize Firebase Auth
+// Initialize Firebase Auth.
 export const auth = getAuth(app);
+
+const authEmulatorHost = hasNodeProcess
+  ? process.env.FIREBASE_AUTH_EMULATOR_HOST
+  : undefined;
+if (authEmulatorHost) {
+  connectAuthEmulator(auth, `http://${authEmulatorHost}`, { disableWarnings: true });
+}
+
+const firestoreEmulatorHost = hasNodeProcess
+  ? process.env.FIRESTORE_EMULATOR_HOST
+  : undefined;
+if (firestoreEmulatorHost) {
+  const separator = firestoreEmulatorHost.lastIndexOf(':');
+  const host = firestoreEmulatorHost.slice(0, separator);
+  const port = Number(firestoreEmulatorHost.slice(separator + 1));
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('Invalid FIRESTORE_EMULATOR_HOST. Expected host:port.');
+  }
+  connectFirestoreEmulator(db, host, port);
+}
 
 export enum OperationType {
   CREATE = 'create',
