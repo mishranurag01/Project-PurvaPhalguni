@@ -1,6 +1,7 @@
 import { ApiResponse, ApiErrorResponse } from '../../types/api';
 import { AppError, NetworkError, ValidationError } from '../../errors/AppError';
 import { env } from '../../config/env';
+import { auth } from '../firebase';
 
 export interface RequestOptions {
   headers?: Record<string, string>;
@@ -73,12 +74,22 @@ class ApiClient {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
     try {
+      const firebaseToken = auth.currentUser
+        ? await auth.currentUser.getIdToken()
+        : null;
+      const requestHeaders: Record<string, string> = {
+        ...this.defaultHeaders,
+        ...(options?.headers || {})
+      };
+      // Firebase ID tokens, not client-supplied role or user IDs, authenticate
+      // requests to the Node API. The server verifies these tokens with Admin SDK.
+      if (firebaseToken) {
+        requestHeaders.Authorization = `Bearer ${firebaseToken}`;
+      }
+
       const response = await fetch(url, {
         method,
-        headers: {
-          ...this.defaultHeaders,
-          ...(options?.headers || {})
-        },
+        headers: requestHeaders,
         body: body ? JSON.stringify(body) : undefined
       });
 

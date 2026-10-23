@@ -1,401 +1,270 @@
-import { test, describe, beforeEach, afterEach } from 'node:test';
-import assert from 'node:assert';
-import { PracticeStore } from '../services/store';
-import { authService } from '../services/api/authService';
+/**
+ * Firebase Authentication integration tests.
+ *
+ * These tests must run under Firebase emulators. They intentionally fail fast
+ * when emulator environment variables are absent so they can never sign in to
+ * the configured live Firebase project.
+ */
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { after, afterEach, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 import {
-  isDemoModeEnabled,
-  getDemoCredentials,
-  isProductionEnvironment,
-  verifyPassword
-} from '../utils/cryptoAuth';
+  createUserWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { auth, db } from '../services/firebase';
+import { authService } from '../services/api/authService';
 
-describe('Task 3A: Unified Login Page, Role-Based Redirection & Guard Suite', () => {
-  const originalNodeEnv = process.env.NODE_ENV;
-  const originalDemoMode = process.env.VITE_DEMO_MODE;
+type AccountRole = 'client' | 'affiliate' | 'admin';
+interface TestAccount {
+  email: string;
+  password: string;
+  uid?: string;
+}
 
-  beforeEach(() => {
-    process.env.NODE_ENV = 'development';
-    process.env.VITE_DEMO_MODE = 'true';
-    PracticeStore.resetStore();
-    PracticeStore.clearSession();
+const projectId = process.env.GCLOUD_PROJECT || 'demo-purvaphalguni';
+const suffix = randomUUID();
+const accounts: Record<AccountRole, TestAccount> = {
+  client: { email: `client-${suffix}@example.test`, password: 'ClientPass-Emulator-2026!' },
+  affiliate: { email: `affiliate-${suffix}@example.test`, password: 'AffiliatePass-Emulator-2026!' },
+  admin: { email: `admin-${suffix}@example.test`, password: 'AdminPass-Emulator-2026!' },
+};
+const suspendedAccount: TestAccount = {
+  email: `suspended-${suffix}@example.test`,
+  password: 'SuspendedPass-Emulator-2026!',
+};
+const whitespacePasswordAccount: TestAccount = {
+  email: `whitespace-${suffix}@example.test`,
+  password: '  ExactPass123!  ',
+};
+
+let testEnv: RulesTestEnvironment;
+
+async function createEmulatorAccount(account: TestAccount): Promise<void> {
+  const credential = await createUserWithEmailAndPassword(auth, account.email, account.password);
+  account.uid = credential.user.uid;
+  await firebaseSignOut(auth);
+}
+
+async function seedProfile(
+  account: TestAccount,
+  role: AccountRole,
+  name: string,
+  activeStatus: 'active' | 'suspended' | 'deactivated' = 'active',
+): Promise<void> {
+  assert.ok(account.uid, 'The emulator account must be created before its profile is seeded.');
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', account.uid!), {
+      id: account.uid,
+      email: account.email,
+      name,
+      role,
+      activeStatus,
+    });
+    if (role === 'admin') {
+      await setDoc(doc(context.firestore(), 'admins', account.uid!), { enabled: true });
+    }
   });
+}
 
-  afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
-    process.env.VITE_DEMO_MODE = originalDemoMode;
-  });
+describe('Firebase unified login and role authorization', () => {
+  before(async () => {
+    if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new Error(
+        'Authentication tests require Firebase Auth and Firestore emulators. Run npm run test:all; live Firebase is not used.',
+      );
+    }
 
-  // TEST 1: Valid client signs in and reaches Client portal
-  test('1. Valid client signs in through unified login and is resolved with role "client"', async () => {
-    const session = await authService.signInWithCredentials(
-      'client@purvaphalguni.com',
-      'ClientPass2026!'
-    );
-
-    assert.strictEqual(session.isAuthenticated, true);
-    assert.strictEqual(session.role, 'client');
-    assert.ok(session.user);
-    assert.strictEqual(session.user.email, 'client@purvaphalguni.com');
-    assert.strictEqual(session.user.role, 'client');
-
-    // Verify authenticated session in PracticeStore
-    assert.strictEqual(PracticeStore.getActiveRole(), 'client');
-    assert.strictEqual(PracticeStore.getActiveUserId(), session.user.id);
-    const resolvedUser = PracticeStore.getCurrentUser();
-    assert.ok(resolvedUser);
-    assert.strictEqual(resolvedUser.role, 'client');
-  });
-
-  // TEST 2: Valid affiliated user reaches Affiliated portal
-  test('2. Valid affiliated practitioner signs in through unified login and is resolved with role "affiliate"', async () => {
-    const session = await authService.signInWithCredentials(
-      'affiliate@purvaphalguni.com',
-      'Practitioner2026!'
-    );
-
-    assert.strictEqual(session.isAuthenticated, true);
-    assert.strictEqual(session.role, 'affiliate');
-    assert.ok(session.user);
-    assert.strictEqual(session.user.email, 'affiliate@purvaphalguni.com');
-    assert.strictEqual(session.user.role, 'affiliate');
-
-    // Verify session state
-    assert.strictEqual(PracticeStore.getActiveRole(), 'affiliate');
-    assert.strictEqual(PracticeStore.getActiveUserId(), session.user.id);
-    const resolvedUser = PracticeStore.getCurrentUser();
-    assert.ok(resolvedUser);
-    assert.strictEqual(resolvedUser.role, 'affiliate');
-    assert.strictEqual(resolvedUser.name, 'Dr. Jyotish Patel');
-  });
-
-  // TEST 3: Administrator signs in with actual registered personal email
-  test('3. Administrator signs in with registered personal email (mishranurag01@gmail.com) and reaches Admin dashboard', async () => {
-    const session = await authService.signInWithCredentials(
-      'mishranurag01@gmail.com',
-      'SanctuaryAdmin2026!'
-    );
-
-    assert.strictEqual(session.isAuthenticated, true);
-    assert.strictEqual(session.role, 'admin');
-    assert.ok(session.user);
-    assert.strictEqual(session.user.id, 'user-admin-personal');
-    assert.strictEqual(session.user.email, 'mishranurag01@gmail.com');
-    assert.strictEqual(session.user.name, 'Anurag Mishra (Lead Administrator)');
-
-    // Verify active session
-    assert.strictEqual(PracticeStore.getActiveRole(), 'admin');
-    assert.strictEqual(PracticeStore.getActiveUserId(), 'user-admin-personal');
-    const resolvedUser = PracticeStore.getCurrentUser();
-    assert.ok(resolvedUser);
-    assert.strictEqual(resolvedUser.role, 'admin');
-  });
-
-  // TEST 4: Typing admin email without valid credentials does not grant access
-  test('4. Typing admin personal or role email without valid credentials strictly fails closed', async () => {
-    // 4a. Admin personal email with wrong password
-    await assert.rejects(
-      async () => {
-        await authService.signInWithCredentials('mishranurag01@gmail.com', 'WrongPassword123!');
+    testEnv = await initializeTestEnvironment({
+      projectId,
+      firestore: {
+        host: '127.0.0.1',
+        port: 8080,
+        rules: readFileSync('firestore.rules', 'utf8'),
       },
-      /Invalid credentials/i
-    );
-    assert.strictEqual(PracticeStore.getActiveUserId(), null);
-    assert.strictEqual(PracticeStore.getActiveRole(), 'public');
-    assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
+    });
 
-    // 4b. Admin generic email with empty password
-    await assert.rejects(
-      async () => {
-        await authService.signInWithCredentials('admin@purvaphalguni.com', '');
-      },
-      /Email and password are required/i
-    );
+    for (const account of Object.values(accounts)) await createEmulatorAccount(account);
+    await createEmulatorAccount(suspendedAccount);
+    await createEmulatorAccount(whitespacePasswordAccount);
 
-    // 4c. Admin email with common default guess
-    await assert.rejects(
-      async () => {
-        await authService.signInWithCredentials('mishranurag01@gmail.com', 'admin');
-      },
-      /Invalid credentials/i
-    );
-    assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
+    await seedProfile(accounts.client, 'client', 'Emulator Test Client');
+    await seedProfile(accounts.affiliate, 'affiliate', 'Emulator Test Affiliate');
+    await seedProfile(accounts.admin, 'admin', 'Emulator Test Administrator');
+    await seedProfile(suspendedAccount, 'client', 'Suspended Test Client', 'suspended');
+    await seedProfile(whitespacePasswordAccount, 'client', 'Whitespace Password Client');
   });
 
-  // TEST 5: Client cannot obtain admin role by changing frontend state or request parameters
-  test('5. Client cannot obtain an admin role by manipulating client-side state or parameters', async () => {
-    // 5a. Authenticate legitimately as client
-    const clientSession = await authService.signInWithCredentials(
-      'client@purvaphalguni.com',
-      'ClientPass2026!'
-    );
-    assert.strictEqual(clientSession.role, 'client');
-    assert.strictEqual(PracticeStore.getActiveUserId(), clientSession.user?.id);
-
-    // 5b. Client attempts to pass expectedRole='admin' while logging in with client credentials
-    const tamperedAttempt = await PracticeStore.authenticateUser(
-      'client@purvaphalguni.com',
-      'ClientPass2026!',
-      'admin' // Attacker requests admin role
-    );
-    assert.strictEqual(tamperedAttempt.success, false);
-    assert.match(tamperedAttempt.error || '', /Invalid credentials for the requested role/i);
-
-    // 5c. Client attempts to tamper with PracticeStore.setActiveRole('admin') directly
-    PracticeStore.setActiveRole('admin');
-    // Security rule: Role changes clear activeUserId when mismatched, returning undefined
-    assert.strictEqual(
-      PracticeStore.getCurrentUser(),
-      undefined,
-      'Client cannot gain admin access by changing active role in frontend state'
-    );
-  });
-
-  // TEST 6: Invalid emails, wrong passwords, disabled accounts handled safely
-  describe('6. Invalid input handling & disabled account safety', () => {
-    test('rejects whitespace-only, malformed emails, and invalid formats', async () => {
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials('   ', 'AnyPassword123!');
-        },
-        /Email and password are required/i
-      );
-
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials('not-an-email', 'AnyPassword123!');
-        },
-        /valid email address/i
-      );
-    });
-
-    test('trims accidental leading and trailing whitespace from valid email', async () => {
-      const session = await authService.signInWithCredentials(
-        '   mishranurag01@gmail.com   ',
-        'SanctuaryAdmin2026!'
-      );
-      assert.strictEqual(session.isAuthenticated, true);
-      assert.strictEqual(session.user?.email, 'mishranurag01@gmail.com');
-    });
-
-    test('rejects non-existent account with generic safe error to prevent enumeration', async () => {
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials('nonexistent.user@example.com', 'Password123!');
-        },
-        /Invalid credentials\. Please verify your email and password\./i
-      );
-    });
-
-    test('rejects deactivated account with explicit safe notification', async () => {
-      // user-affiliate-3 (demo.affiliate3@example.com) is deactivated in demoData
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials(
-            'demo.affiliate3@example.com',
-            'Practitioner2026!'
-          );
-        },
-        /This account is currently deactivated/i
-      );
-      assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
-    });
-
-    test('rejects suspended account with explicit safe notification', async () => {
-      const users = PracticeStore.getUsers();
-      const clientIdx = users.findIndex((u) => u.email === 'client@purvaphalguni.com');
-      users[clientIdx] = { ...users[clientIdx], activeStatus: 'suspended' };
-      PracticeStore.saveUsers(users);
-
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials(
-            'client@purvaphalguni.com',
-            'ClientPass2026!'
-          );
-        },
-        /This account is currently suspended/i
-      );
-      assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
-    });
-  });
-
-  // TEST 7: Direct access to protected routes is blocked when unauthenticated or unauthorized
-  describe('7. Route Guard & Access Control Enforcement', () => {
-    test('unauthenticated user cannot resolve current user for protected portals', () => {
-      PracticeStore.clearSession();
-      assert.strictEqual(PracticeStore.getActiveRole(), 'public');
-      assert.strictEqual(PracticeStore.getActiveUserId(), null);
-      assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
-
-      // Attempting to simulate activeRole client without session ID fails
-      PracticeStore.setActiveRole('client');
-      assert.strictEqual(
-        PracticeStore.getCurrentUser(),
-        undefined,
-        'Client portal must be blocked for unauthenticated session'
-      );
-
-      // Attempting to simulate activeRole admin without session ID fails
-      PracticeStore.setActiveRole('admin');
-      assert.strictEqual(
-        PracticeStore.getCurrentUser(),
-        undefined,
-        'Admin portal must be blocked for unauthenticated session'
-      );
-    });
-
-    test('authenticated client is denied access to admin portal data', () => {
-      PracticeStore.setSession('user-client-1', 'client');
-      const currentUser = PracticeStore.getCurrentUser();
-      assert.ok(currentUser);
-      assert.strictEqual(currentUser.role, 'client');
-
-      // Attempting to access admin section
-      assert.notStrictEqual(
-        currentUser.role,
-        'admin',
-        'Client account must NOT satisfy admin portal role requirement'
-      );
-    });
-
-    test('authenticated affiliate is denied access to admin portal', () => {
-      PracticeStore.setSession('user-affiliate-1', 'affiliate');
-      const currentUser = PracticeStore.getCurrentUser();
-      assert.ok(currentUser);
-      assert.strictEqual(currentUser.role, 'affiliate');
-      assert.notStrictEqual(
-        currentUser.role,
-        'admin',
-        'Affiliate practitioner must NOT satisfy admin role requirement'
-      );
-    });
-  });
-
-  // TEST 8: Logout invalidates session and protected pages cannot be accessed
-  test('8. Logout invalidates session and prevents stale session access', async () => {
-    // 8a. Log in as admin
-    await authService.signInWithCredentials('mishranurag01@gmail.com', 'SanctuaryAdmin2026!');
-    assert.strictEqual(PracticeStore.getActiveRole(), 'admin');
-    assert.ok(PracticeStore.getCurrentUser());
-
-    // 8b. Sign out
+  afterEach(async () => {
     await authService.signOut();
+  });
 
-    // 8c. Verify complete session invalidation
-    assert.strictEqual(PracticeStore.getActiveRole(), 'public');
-    assert.strictEqual(PracticeStore.getActiveUserId(), null);
-    assert.strictEqual(
-      PracticeStore.getCurrentUser(),
-      undefined,
-      'Protected views cannot be accessed after session termination'
+  after(async () => {
+    if (testEnv) await testEnv.cleanup();
+  });
+
+  test('normalizes email addresses without altering passwords', async () => {
+    const session = await authService.signInWithCredentials(
+      `  ${accounts.client.email.toUpperCase()}  `,
+      accounts.client.password,
+      'client',
+    );
+
+    assert.equal(session.isAuthenticated, true);
+    assert.equal(session.role, 'client');
+    assert.equal(session.user?.email, accounts.client.email);
+    assert.equal(session.isPrototypeSession, false);
+  });
+
+  test('authenticates an affiliate only as an affiliate', async () => {
+    const session = await authService.signInWithCredentials(
+      accounts.affiliate.email,
+      accounts.affiliate.password,
+      'affiliate',
+    );
+    assert.equal(session.isAuthenticated, true);
+    assert.equal(session.role, 'affiliate');
+    assert.equal(session.user?.role, 'affiliate');
+  });
+
+  test('authenticates an administrator only when both user and admin records exist', async () => {
+    const session = await authService.signInWithCredentials(
+      accounts.admin.email,
+      accounts.admin.password,
+      'admin',
+    );
+    assert.equal(session.isAuthenticated, true);
+    assert.equal(session.role, 'admin');
+    assert.equal(session.user?.role, 'admin');
+  });
+
+  test('rejects a role mismatch and clears the authenticated Firebase identity', async () => {
+    await assert.rejects(
+      authService.signInWithCredentials(
+        accounts.client.email,
+        accounts.client.password,
+        'admin',
+      ),
+      /not authorized for the requested portal/i,
+    );
+    assert.equal(auth.currentUser, null);
+  });
+
+  test('returns a generic error for invalid passwords', async () => {
+    await assert.rejects(
+      authService.signInWithCredentials(accounts.client.email, 'WrongPassword-Emulator!'),
+      /Invalid email or password/i,
+    );
+    assert.equal(auth.currentUser, null);
+  });
+
+  test('preserves leading and trailing password whitespace', async () => {
+    const session = await authService.signInWithCredentials(
+      whitespacePasswordAccount.email,
+      whitespacePasswordAccount.password,
+      'client',
+    );
+    assert.equal(session.isAuthenticated, true);
+
+    await authService.signOut();
+    await assert.rejects(
+      authService.signInWithCredentials(
+        whitespacePasswordAccount.email,
+        'ExactPass123!',
+        'client',
+      ),
+      /Invalid email or password/i,
     );
   });
 
-  // TEST 9: Client self-registration and portal functionality work seamlessly
-  describe('9. Client Self-Registration & Portal Continuity', () => {
-    test('client self-registration enforces validation, scrypt hashing, and enables immediate login', async () => {
-      const uniqueEmail = `newclient.${Date.now()}@example.com`;
-      const regResult = await PracticeStore.registerClient({
-        name: 'Sadhana Sharma',
-        email: uniqueEmail,
-        password: 'SecurePassword2026!',
-        phone: '+1 (555) 999-8877',
-        primaryIntention: 'Natal planetary constitution inquiry'
-      });
-
-      assert.strictEqual(regResult.success, true);
-      assert.ok(regResult.user);
-      assert.strictEqual(regResult.user.role, 'client');
-      assert.strictEqual(regResult.user.email, uniqueEmail);
-      assert.strictEqual(regResult.user.passwordAlgorithm, 'scrypt');
-      assert.ok(regResult.user.passwordHash);
-      assert.ok(regResult.user.passwordSalt);
-
-      // Verify password can be validated with scrypt
-      const isPasswordValid = await verifyPassword(
-        'SecurePassword2026!',
-        regResult.user.passwordHash,
-        regResult.user.passwordSalt
-      );
-      assert.strictEqual(isPasswordValid, true);
-
-      // Sign in through unified authentication service with newly registered account
-      const loginSession = await authService.signInWithCredentials(
-        uniqueEmail,
-        'SecurePassword2026!'
-      );
-      assert.strictEqual(loginSession.isAuthenticated, true);
-      assert.strictEqual(loginSession.role, 'client');
-      assert.strictEqual(loginSession.user?.name, 'Sadhana Sharma');
-    });
-
-    test('registration rejects duplicate emails and weak passwords', async () => {
-      // Rejects duplicate email
-      const dupResult = await PracticeStore.registerClient({
-        name: 'Another Client',
-        email: 'client@purvaphalguni.com', // Already registered
-        password: 'ValidPassword123!'
-      });
-      assert.strictEqual(dupResult.success, false);
-      assert.match(dupResult.error || '', /already exists/i);
-
-      // Rejects short password (< 8 chars)
-      const shortPassResult = await PracticeStore.registerClient({
-        name: 'Test Short',
-        email: 'shortpass@example.com',
-        password: 'short'
-      });
-      assert.strictEqual(shortPassResult.success, false);
-      assert.match(shortPassResult.error || '', /at least 8 characters/i);
-    });
-
-    test('arbitrary email alone never creates an authenticated session', () => {
-      // Entering an arbitrary email without credentials does not authenticate
-      PracticeStore.clearSession();
-      assert.strictEqual(PracticeStore.getActiveUserId(), null);
-      assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
-    });
+  test('rejects suspended accounts and clears their Firebase identity', async () => {
+    await assert.rejects(
+      authService.signInWithCredentials(
+        suspendedAccount.email,
+        suspendedAccount.password,
+      ),
+      /currently suspended/i,
+    );
+    assert.equal(auth.currentUser, null);
   });
 
-  // TEST 10: Production build does not expose demo credentials or authentication bypasses
-  describe('10. Production Environment Lockdown & No Demo Credentials', () => {
-    test('isProductionEnvironment returns true in production and disables demo features', () => {
-      process.env.NODE_ENV = 'production';
-      process.env.VITE_DEMO_MODE = 'true'; // Even if someone mistakenly sets this to true
+  test('rejects role-only login regardless of environment or requested role', async () => {
+    await assert.rejects(
+      authService.signInAsRole('admin'),
+      /Authentication bypass rejected/i,
+    );
+  });
 
-      assert.strictEqual(isProductionEnvironment(), true);
-      assert.strictEqual(
-        isDemoModeEnabled(),
-        false,
-        'Demo mode must be strictly false in production'
-      );
-      assert.strictEqual(
-        getDemoCredentials(),
-        null,
-        'Demo credentials must return null in production'
-      );
+  test('rejects empty and malformed credentials before making a network request', async () => {
+    await assert.rejects(
+      authService.signInWithCredentials('  ', 'SomePassword123!'),
+      /Email and password are required/i,
+    );
+    await assert.rejects(
+      authService.signInWithCredentials('not-an-email', 'SomePassword123!'),
+      /valid email address/i,
+    );
+    await assert.rejects(
+      authService.signInWithCredentials(accounts.client.email, ''),
+      /Email and password are required/i,
+    );
+  });
+
+  test('requires consent and a sufficiently long password for registration', async () => {
+    await assert.rejects(
+      authService.registerClient({
+        name: 'Consent Test',
+        email: `no-consent-${suffix}@example.test`,
+        password: 'LongEnoughPass123!',
+        consentAccepted: false,
+      }),
+      /Consent is required/i,
+    );
+    await assert.rejects(
+      authService.registerClient({
+        name: 'Short Password Test',
+        email: `short-password-${suffix}@example.test`,
+        password: 'short',
+        consentAccepted: true,
+      }),
+      /at least 8 characters/i,
+    );
+  });
+
+  test('registers a client with a fixed client role and persisted consent', async () => {
+    const email = `registered-${suffix}@example.test`;
+    const session = await authService.registerClient({
+      name: 'New Emulator Client',
+      email: `  ${email.toUpperCase()}  `,
+      password: 'NewClientPass-2026!',
+      consentAccepted: true,
     });
 
-    test('authService rejects authentication in production without configured Identity Provider', async () => {
-      process.env.NODE_ENV = 'production';
+    assert.equal(session.isAuthenticated, true);
+    assert.equal(session.role, 'client');
+    assert.equal(session.user?.email, email);
+    assert.equal(session.user?.role, 'client');
+    assert.equal(session.user?.consentGiven, true);
 
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials('mishranurag01@gmail.com', 'SanctuaryAdmin2026!');
-        },
-        /Production authentication rejected: Identity Provider or backend authentication service is not configured/i
-      );
-    });
+    const savedProfile = await getDoc(doc(db, 'users', session.user!.id));
+    assert.equal(savedProfile.exists(), true);
+    const savedData = savedProfile.data();
+    assert.ok(savedData);
+    assert.equal(savedData.role, 'client');
+    assert.equal(savedData.consentGiven, true);
+  });
 
-    test('authService rejects signInAsRole bypass in production', async () => {
-      process.env.NODE_ENV = 'production';
-
-      await assert.rejects(
-        async () => {
-          await authService.signInAsRole('admin');
-        },
-        /Authentication bypass rejected/i
-      );
-    });
+  test('sign-out clears the Firebase identity', async () => {
+    await authService.signInWithCredentials(
+      accounts.client.email,
+      accounts.client.password,
+      'client',
+    );
+    assert.ok(auth.currentUser);
+    await authService.signOut();
+    assert.equal(auth.currentUser, null);
   });
 });

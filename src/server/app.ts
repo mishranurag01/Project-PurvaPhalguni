@@ -1,7 +1,8 @@
 /**
  * Express Application Factory for PurvaPhalguni Backend
  *
- * Configures middleware, security headers, JSON parsing, API routing, and centralized error handling.
+ * Configures bounded request parsing, explicit CORS allowlisting, security headers,
+ * API routing, and centralized error handling.
  */
 
 import express, { Express, Request, Response, NextFunction } from 'express';
@@ -10,18 +11,53 @@ import { apiRouter } from './api';
 export function createApp(): Express {
   const app = express();
 
-  // Basic security and parsing middleware
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  // Bound request sizes to reduce accidental or malicious memory exhaustion.
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
 
-  // CORS configuration
+  // Baseline browser security headers. A strict CSP should be added after auditing
+  // the app's inline scripts, styles, and external resource requirements.
+  app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
+  // Never reflect arbitrary origins when credentials are enabled.
+  const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const developmentOrigins =
+    process.env.NODE_ENV === 'production'
+      ? []
+      : [
+          'http://localhost:3000',
+          'http://127.0.0.1:3000',
+          'http://localhost:5173',
+          'http://127.0.0.1:5173'
+        ];
+  const allowedOrigins = new Set([...configuredOrigins, ...developmentOrigins]);
+
   app.use((req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    const origin = req.headers.origin;
+    res.setHeader('Vary', 'Origin');
+
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    }
 
     if (req.method === 'OPTIONS') {
+      if (origin && !allowedOrigins.has(origin)) {
+        res.status(403).end();
+        return;
+      }
       res.status(204).end();
       return;
     }
@@ -47,7 +83,9 @@ export function createApp(): Express {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const statusCode = err.statusCode || err.status || 500;
     const code = err.code || 'INTERNAL_SERVER_ERROR';
-    const message = err.message || 'An unexpected server error occurred.';
+    const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
+      ? 'An unexpected server error occurred.'
+      : err.message || 'An unexpected server error occurred.';
 
     res.status(statusCode).json({
       success: false,

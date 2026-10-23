@@ -26,6 +26,7 @@ interface PracticeContextType {
   // Actions & Routing
   navigateTo: (path: string) => void;
   signIn: (email: string, passwordCandidate: string) => Promise<UserProfile>;
+  signInWithGoogle: (consentAccepted: boolean) => Promise<UserProfile>;
   registerClient: (data: {
     name: string;
     email: string;
@@ -35,6 +36,7 @@ interface PracticeContextType {
     birthTime?: string;
     birthCity?: string;
     primaryIntention?: string;
+    consentAccepted: boolean;
   }) => Promise<UserProfile>;
   setRole: (role: UserRole) => void;
   setSession: (userId: string | null, role: UserRole) => void;
@@ -52,12 +54,13 @@ interface PracticeContextType {
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
 export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [currentRole, setCurrentRole] = useState<UserRole>(() => PracticeStore.getActiveRole());
-  const [activeUserId, setActiveUserId] = useState<string | null>(() => PracticeStore.getActiveUserId());
+  const [currentRole, setCurrentRole] = useState<UserRole>('public');
+  const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
       const p = window.location.pathname;
       if (p.startsWith('/login')) return '/login';
+      if (p.startsWith('/policy')) return '/policy';
       if (p.startsWith('/client')) return '/client';
       if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
       if (p.startsWith('/admin')) return '/admin';
@@ -104,6 +107,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (typeof window !== 'undefined' && window.location?.pathname) {
         const p = window.location.pathname;
         if (p.startsWith('/login')) setCurrentRoute('/login');
+        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
         else if (p.startsWith('/client')) setCurrentRoute('/client');
         else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
         else if (p.startsWith('/admin')) setCurrentRoute('/admin');
@@ -119,15 +123,24 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     try {
       setSettings(PracticeStore.getSettings());
       setServices(PracticeStore.getServices());
-      setUsers(PracticeStore.getUsers());
+      const storeUsers = PracticeStore.getUsers();
+      setUsers((previous) => {
+        // Keep the Firebase-resolved identity available to the UI when demo data refreshes.
+        const authenticatedProfile = activeUserId
+          ? previous.find((user) => user.id === activeUserId)
+          : undefined;
+        if (authenticatedProfile && !storeUsers.some((user) => user.id === authenticatedProfile.id)) {
+          return [...storeUsers, authenticatedProfile];
+        }
+        return storeUsers;
+      });
       setReviews(PracticeStore.getReviews());
       setBookings(PracticeStore.getBookings());
-      setCurrentRole(PracticeStore.getActiveRole());
-      setActiveUserId(PracticeStore.getActiveUserId());
+      // Authentication identity is owned by Firebase Auth, not PracticeStore.
     } catch (err) {
       logError(err, 'PracticeProvider.refreshState');
     }
-  }, []);
+  }, [activeUserId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -137,11 +150,31 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    const unsubscribe = PracticeStore.subscribe(() => {
+    const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
+    const unsubscribeAuth = authService.subscribeToAuthChanges(
+      (session) => {
+        if (!session.user || !session.isAuthenticated) {
+          setCurrentRole('public');
+          setActiveUserId(null);
+          setUsers((previous) => previous.filter((user) => user.id !== activeUserId));
+          return;
+        }
+        setCurrentRole(session.user.role);
+        setActiveUserId(session.user.id);
+        setUsers((previous) => [
+          ...previous.filter((user) => user.id !== session.user!.id),
+          session.user!,
+        ]);
+      },
+      (error) => logError(error, 'Firebase auth session restoration')
+    );
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeStore();
+      unsubscribeAuth();
+    };
   }, [refreshState]);
 
   // Toast dispatchers
@@ -161,8 +194,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   /**
    * Unified Authentication Action:
-   * Authenticates with email and password, resolves verified identity & role from backend,
-   * establishes session, and redirects to verified destination route.
+   * Authenticates with Firebase email/password, resolves the trusted Firestore profile,
+   * restores the authenticated identity in context, and redirects to its portal.
    */
   const signIn = useCallback(
     async (email: string, passwordCandidate: string): Promise<UserProfile> => {
@@ -170,7 +203,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (!session.user) {
         throw new Error('Authentication succeeded but user identity could not be resolved.');
       }
-      PracticeStore.setSession(session.user.id, session.user.role);
+      setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
       setCurrentRole(session.user.role);
       setActiveUserId(session.user.id);
       showToast({
@@ -193,9 +226,23 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     [navigateTo, showToast]
   );
 
+  const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
+    const session = await authService.signInWithGoogle(consentAccepted);
+    if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
+    setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
+    setCurrentRole(session.user.role);
+    setActiveUserId(session.user.id);
+    showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Opening your authorized portal.` });
+    if (session.user.role === 'admin') navigateTo('/admin');
+    else if (session.user.role === 'affiliate') navigateTo('/affiliate');
+    else navigateTo('/client');
+    return session.user;
+  }, [navigateTo, showToast]);
+
   /**
    * Client Self-Registration Action:
-   * Creates an account with scrypt password hash, sets session, and routes to /client.
+   * Creates a Firebase Authentication account and a client-only Firestore profile,
+   * then routes the authenticated user to /client.
    */
   const registerClient = useCallback(
     async (data: {
@@ -207,12 +254,13 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       birthTime?: string;
       birthCity?: string;
       primaryIntention?: string;
+      consentAccepted: boolean;
     }): Promise<UserProfile> => {
       const session = await authService.registerClient(data);
       if (!session.user) {
         throw new Error('Registration failed.');
       }
-      PracticeStore.setSession(session.user.id, 'client');
+      setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
       setCurrentRole('client');
       setActiveUserId(session.user.id);
       showToast({
@@ -233,15 +281,21 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    */
   const setRole = useCallback(
     (role: UserRole) => {
-      PracticeStore.setActiveRole(role);
-      setCurrentRole(role);
-      setActiveUserId(PracticeStore.getActiveUserId());
-      if (role === 'public') navigateTo('/');
-      else if (role === 'client') navigateTo('/client');
+      // UI role selection must never grant privileges. Only Firebase's resolved
+      // profile can determine the active role.
+      if (role === 'public') {
+        void authService.signOut();
+        setCurrentRole('public');
+        setActiveUserId(null);
+        navigateTo('/');
+        return;
+      }
+      if (!activeUserId || role !== currentRole) return;
+      if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
       else if (role === 'admin') navigateTo('/admin');
     },
-    [navigateTo]
+    [activeUserId, currentRole, navigateTo]
   );
 
   /**
@@ -250,15 +304,21 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    */
   const setSession = useCallback(
     (userId: string | null, role: UserRole) => {
-      PracticeStore.setSession(userId, role);
-      setCurrentRole(role);
-      setActiveUserId(userId);
-      if (role === 'public') navigateTo('/');
-      else if (role === 'client') navigateTo('/client');
+      // This legacy API can navigate only to the already authenticated identity;
+      // it cannot create or change a Firebase session or role.
+      if (role === 'public' || userId === null) {
+        void authService.signOut();
+        setCurrentRole('public');
+        setActiveUserId(null);
+        navigateTo('/');
+        return;
+      }
+      if (userId !== activeUserId || role !== currentRole) return;
+      if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
       else if (role === 'admin') navigateTo('/admin');
     },
-    [navigateTo]
+    [activeUserId, currentRole, navigateTo]
   );
 
   /**
@@ -266,7 +326,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    * Clears authenticated session and returns to public role.
    */
   const signOut = useCallback(() => {
-    authService.signOut();
+    void authService.signOut();
     PracticeStore.clearSession();
     setCurrentRole('public');
     setActiveUserId(null);
@@ -389,6 +449,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     toasts,
     navigateTo,
     signIn,
+    signInWithGoogle,
     registerClient,
     setRole,
     setSession,

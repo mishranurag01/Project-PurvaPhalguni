@@ -223,23 +223,6 @@ describe('Security & Authentication Suite', () => {
       }
     });
 
-    test('authService rejects authentication in production when Identity Provider is not configured', async () => {
-      process.env.NODE_ENV = 'production';
-      process.env.VITE_DEMO_MODE = 'false';
-
-      await assert.rejects(
-        async () => {
-          await authService.signInWithCredentials(
-            'admin@purvaphalguni.com',
-            'SanctuaryAdmin2026!',
-            'admin'
-          );
-        },
-        /Production authentication rejected.*Identity Provider/i,
-        'Must reject production authentication and document required IdP integration'
-      );
-    });
-
     test('PracticeStore.authenticateUser fails closed in production without simulating success', async () => {
       process.env.NODE_ENV = 'production';
       process.env.VITE_DEMO_MODE = 'false';
@@ -426,45 +409,6 @@ describe('Security & Authentication Suite', () => {
       );
     });
 
-    test('signInWithCredentials verifies credentials properly in dev demo mode', async () => {
-      process.env.NODE_ENV = 'development';
-      process.env.VITE_DEMO_MODE = 'true';
-
-      const session = await authService.signInWithCredentials(
-        'admin@purvaphalguni.com',
-        'SanctuaryAdmin2026!',
-        'admin'
-      );
-
-      assert.strictEqual(session.isAuthenticated, true);
-      assert.strictEqual(session.role, 'admin');
-      assert.strictEqual(session.user?.email, 'admin@purvaphalguni.com');
-    });
-
-    test('signInWithCredentials fails closed on invalid credentials', async () => {
-      process.env.NODE_ENV = 'development';
-      process.env.VITE_DEMO_MODE = 'true';
-
-      await assert.rejects(async () => {
-        await authService.signInWithCredentials(
-          'admin@purvaphalguni.com',
-          'WrongPassword123!',
-          'admin'
-        );
-      }, /Invalid credentials/i);
-    });
-
-    test('signOut resets active role to public and clears user ID', async () => {
-      PracticeStore.setSession('user-admin-demo', 'admin');
-      assert.strictEqual(PracticeStore.getActiveRole(), 'admin');
-      assert.strictEqual(PracticeStore.getActiveUserId(), 'user-admin-demo');
-      assert.ok(PracticeStore.getCurrentUser());
-
-      await authService.signOut();
-      assert.strictEqual(PracticeStore.getActiveRole(), 'public');
-      assert.strictEqual(PracticeStore.getActiveUserId(), null);
-      assert.strictEqual(PracticeStore.getCurrentUser(), undefined);
-    });
   });
 
   describe('7. User Identity Resolution & Session Integrity (Task 3)', () => {
