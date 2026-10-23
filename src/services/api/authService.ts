@@ -141,7 +141,7 @@ export const authService = {
 
   async signInWithGoogle(consentAccepted: boolean): Promise<AuthSession> {
     if (consentAccepted !== true) throw new Error('Please accept the required privacy and consultation consent before continuing with Google.');
-    let releaseProvisioning: (() => void) | null = null;
+    let releaseProvisioning!: () => void;
     googleProvisioningPromise = new Promise<void>((resolve) => { releaseProvisioning = resolve; });
     finishGoogleProvisioning = releaseProvisioning;
     try {
