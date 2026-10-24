@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { VISION_INITIAL_PRICES, visionPriceDisplay, formatVisionINR, type VisionPriceConfig } from '../../utils/visionPricing';
 import {
   UserProfile,
   ServicePlan,
@@ -120,6 +121,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Data Collections
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [services, setServices] = useState<ServicePlan[]>([]);
+  const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+    const defaults = VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES];
+    const previous = service.visionPricing ?? defaults ?? {
+      original: service.price, discounted: service.price, festive: service.price,
+      showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
+    };
+    const next = { ...previous, ...patch };
+    if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) return;
+    PracticeStore.updateService(service.id, { visionPricing: next, price: next.festive, currency: 'INR', isActive: next.serviceEnabled });
+    setServices(PracticeStore.getServices());
+  };
+
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [knowledgeNotes, setKnowledgeNotes] = useState<KnowledgeNote[]>([]);
@@ -284,7 +297,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const updated = PracticeStore.updateService(serviceId, { price: newPrice });
     if (updated) {
       setServices(PracticeStore.getServices());
-      setActionNotification(`Updated "${updated.name}" price to $${newPrice} USD. Event broadcasted to Affiliate & Client portals.`);
+      setActionNotification(`Updated "${updated.name}" price to ₹${newPrice} INR. Event broadcasted to Affiliate & Client portals.`);
       setTimeout(() => setActionNotification(null), 4000);
     }
   };
@@ -936,7 +949,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
                         <h4 className="text-xl font-serif font-bold text-[#0F172A]">{s.name}</h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current: {s.duration} · ${s.price} USD</span>
+                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatVisionINR(s.price)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                             s.isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -976,7 +989,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             onChange={(e) => handleUpdateServicePrice(s.id, parseInt(e.target.value) || 0)}
                             className="w-20 p-1 rounded border border-[#E8E2D8] bg-[#FCFBF9] font-mono text-xs font-bold text-right focus:border-[#C59B4B] focus:outline-none"
                           />
-                          <span className="font-mono text-xs text-[#0F172A]">USD</span>
+                          <span className="font-mono text-xs text-[#0F172A]">INR</span>
                         </div>
 
                         {/* Active Toggle */}
@@ -993,6 +1006,31 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4">
+                      {(['original', 'discounted', 'festive'] as const).map(tier => {
+                        const pricing = s.visionPricing ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES];
+                        return <label key={tier} className="text-xs font-semibold text-[#526071] capitalize">
+                          {tier} price (₹)
+                          <input aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing?.[tier] ?? s.price}
+                            onChange={e => updateVisionPrice(s, { [tier]: Number(e.target.value) })}
+                            className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2 text-[#0F172A]" />
+                          {tier !== 'festive' && <span className="flex gap-2 items-center mt-2 font-normal normal-case">
+                            <input type="checkbox" checked={tier === 'original' ? !!pricing?.showOriginal : !!pricing?.showDiscounted}
+                              onChange={e => updateVisionPrice(s, tier === 'original' ? { showOriginal: e.target.checked } : { showDiscounted: e.target.checked })} /> Strike through
+                          </span>}
+                        </label>;
+                      })}
+                      <label className="text-xs font-semibold text-[#526071]">Booking button text
+                        <input value={s.visionPricing?.buttonLabel ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES]?.buttonLabel ?? 'Book now'}
+                          maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
+                          className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2" />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
+                        <input type="checkbox" checked={s.visionPricing?.serviceEnabled ?? s.isActive}
+                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> Service enabled
+                      </label>
+                      <div className="text-xs text-[#526071]">Frontend preview: {formatVisionINR(visionPriceDisplay(s.visionPricing ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES] ?? {original:s.price,discounted:s.price,festive:s.price,showOriginal:false,showDiscounted:false,serviceEnabled:s.isActive,buttonLabel:'Book now'}).amount)}</div>
+                    </div>
                     <p className="text-xs text-[#526071]">{s.shortDesc}</p>
 
                     <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px] text-[#78716C]">
