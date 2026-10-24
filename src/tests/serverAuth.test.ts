@@ -427,7 +427,7 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
     it('booking creation requires authentication and ignores forged identity and payment fields', async () => {
       const anonymous = await apiRequest('/api/bookings', {
         method: 'POST',
-        body: { serviceId: 'service-ma', date: '2027-01-01', timeSlot: '14:00' }
+        body: { serviceId: 'service-a', date: '2027-01-01', timeSlot: '14:00' }
       });
       assert.strictEqual(anonymous.status, 401);
 
@@ -436,7 +436,7 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
         method: 'POST',
         token: clientToken,
         body: {
-          serviceId: 'service-ma',
+          serviceId: 'service-a',
           serviceName: 'Forged service name',
           clientName: 'Forged Identity',
           clientEmail: 'forged@example.com',
@@ -452,8 +452,8 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(res.json.data.clientName, clientUser.name);
       assert.strictEqual(res.json.data.clientEmail, clientUser.email);
       assert.strictEqual(res.json.data.paymentStatus, 'pending');
-      assert.strictEqual(res.json.data.amount, 260);
-      assert.strictEqual(res.json.data.serviceName, 'M + A: Medical Astrology Reading');
+      assert.strictEqual(res.json.data.amount, 499);
+      assert.strictEqual(res.json.data.serviceName, 'Astrology');
     });
 
     it('client cannot escalate privileges by updating own role via PATCH /api/clients/:id', async () => {
