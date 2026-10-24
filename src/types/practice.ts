@@ -174,7 +174,7 @@ export interface BookingSession {
   affiliateId: string;
   affiliateName: string;
   serviceId: string;
-  serviceCode: 'M+A' | 'M+C' | 'M+A+C';
+  serviceCode: ServicePlan['code'];
   serviceName: string;
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "14:00 GMT"
