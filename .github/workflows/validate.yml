@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - backup/before-auth-fixes
+      - VISION
   pull_request:
     branches:
       - main
+      - J.A.R.V.I.S
   workflow_dispatch:
 
 permissions:
