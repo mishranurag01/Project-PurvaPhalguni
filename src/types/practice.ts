@@ -151,7 +151,8 @@ export interface UserProfile {
 
 export interface ServicePlan {
   id: string;
-  code: 'M+A' | 'M+C' | 'M+A+C';
+  code: 'C' | 'A' | 'M' | 'MA' | 'MCa' | 'MAC' | 'M+A' | 'M+C' | 'M+A+C';
+  visionPricing?: import('../utils/visionPricing').VisionPriceConfig;
   name: string;
   shortDesc: string;
   fullDesc: string;
