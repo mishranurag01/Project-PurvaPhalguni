@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
@@ -25,6 +25,8 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const still = reducedMotion || !!systemReduced;
   const [active, setActive] = useState(0);
   const [hovered, setHovered] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
   const count = services.length;
 
   useEffect(() => {
@@ -41,6 +43,28 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
     return raw > count / 2 ? raw - count : raw;
   };
 
+  const step = (direction: number) => setActive(index => (index + direction + count) % count);
+  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  };
+  const onTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStart.current) return;
+    const dx = event.changedTouches[0].clientX - touchStart.current.x;
+    const dy = event.changedTouches[0].clientY - touchStart.current.y;
+    touchStart.current = null;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      suppressClick.current = true;
+      step(dx < 0 ? 1 : -1);
+      window.setTimeout(() => { suppressClick.current = false; }, 350);
+    }
+  };
+  const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    // Only horizontal trackpad gestures navigate cards; vertical scrolling remains normal.
+    if (Math.abs(event.deltaX) > 20 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+      step(event.deltaX > 0 ? 1 : -1);
+    }
+  };
+
   return (
     <section aria-label="Explore six PurvaPhalguni services" className="relative overflow-hidden rounded-[2rem] bg-[#f8f5ee] py-10 text-[#25314a] sm:py-14">
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(ellipse at 50% 35%, #fffdf8 0%, #eee5d5 85%)' }} />
@@ -49,7 +73,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
-      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px]" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
         {services.map((service, index) => {
           const delta = offset(index);
           const distance = Math.abs(delta);
@@ -73,7 +97,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
               className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border border-[#c7b695] bg-[#fffdfa] text-[#263149] shadow-[0_24px_65px_rgba(87,70,40,.16)] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => focus && service.isActive ? onBookService(service) : setActive(index)} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; focus && service.isActive ? onBookService(service) : setActive(index); }} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
                 <div className="w-full">
                   {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#967747]">{motif.caption}</p>}
                   {service.code !== "C" && <div className="mx-auto mt-3 h-px w-16 bg-[#c9a86d]/70" />}
@@ -96,7 +120,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                   </div>
                 )}
                 <div className="w-full">
-                  {!service.isActive && <span className="mb-3 inline-flex items-center gap-1 rounded-full border border-[#d9b77c]/60 bg-black/35 px-3 py-1 text-[10px] uppercase tracking-wider"><LockKeyhole size={11}/> Coming Soon</span>}
+                  {!service.isActive && <span className="mb-3 inline-flex items-center gap-1 rounded-full border border-[#d9b77c]/60 bg-[#efe6d7] px-3 py-1 text-[10px] uppercase tracking-wider"><LockKeyhole size={11}/> Coming Soon</span>}
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
