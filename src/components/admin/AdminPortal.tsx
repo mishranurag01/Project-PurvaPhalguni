@@ -293,14 +293,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
   };
 
-  const updated = PracticeStore.updateService(serviceId, { price: newPrice });
-    if (updated) {
-      setServices(PracticeStore.getServices());
-      setActionNotification(`Updated "${updated.name}" price to ₹${newPrice} INR. Event broadcasted to Affiliate & Client portals.`);
-      setTimeout(() => setActionNotification(null), 4000);
-    }
-  };
-
   const handleUpdateServiceDuration = (serviceId: string, newDurationMinutes: number) => {
     soundSynth.playSoftTap();
     const updated = PracticeStore.updateService(serviceId, {
