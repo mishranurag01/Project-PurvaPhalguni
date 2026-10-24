@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatVisionINR } from '../../utils/visionPricing';
 import { ServicePlan, WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
 import { Clock, CheckCircle2, ShieldAlert, Sparkles, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
@@ -41,13 +42,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
       {/* Deep-Dive Service Cards */}
       <div className="space-y-12">
-        {services.filter(s => s.isActive).map((service, idx) => (
+        {services.map((service, idx) => (
           <div
             key={service.id}
-            className={`bg-white rounded-3xl border p-8 sm:p-12 shadow-sm relative transition-all duration-300 hover:shadow-md ${
+            className={`bg-white rounded-3xl border p-8 sm:p-12 shadow-sm relative overflow-hidden transition-all duration-300 hover:shadow-md ${
               service.isPopular ? 'border-[#C59B4B] ring-1 ring-[#C59B4B]' : 'border-[#E8E2D8]'
             }`}
           >
+            {!service.isActive && <div className="absolute inset-0 bg-black/65 z-10 flex items-center justify-center" aria-label="Service coming soon"><span className="bg-black/80 text-[#F3E4C4] border border-[#C59B4B] rounded-full px-6 py-3 text-sm font-semibold tracking-widest uppercase">Coming Soon · Under Development</span></div>}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Left Column: Info & Description */}
               <div className="lg:col-span-7 space-y-5">
@@ -104,9 +106,9 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     Consultation Investment
                   </span>
                   <div className="text-4xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${service.price}
+                    {formatVisionINR(service.price)}
                     <span className="text-sm font-sans font-normal text-[#64748B] ml-1.5">
-                      {service.currency}
+                      
                     </span>
                   </div>
 
