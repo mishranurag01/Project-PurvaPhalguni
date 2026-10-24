@@ -7,7 +7,6 @@ import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
 import { AboutSection } from './components/public/AboutSection';
-import { ServicesSection } from './components/public/ServicesSection';
 import { HowItWorksSection } from './components/public/HowItWorksSection';
 import { ReviewsSection } from './components/public/ReviewsSection';
 import { FaqSection } from './components/public/FaqSection';
@@ -160,8 +159,9 @@ function MainSanctuaryLayout() {
                 />
 
                 {/* 3. Curated Consultation Plans (M+A, M+C, M+A+C) */}
-                <ServicesSection
+                <ServicesPage
                   services={services}
+                  settings={settings}
                   onBookService={handleBookService}
                   reducedMotion={reducedMotion}
                 />
@@ -184,6 +184,7 @@ function MainSanctuaryLayout() {
                 settings={settings}
                 onBookService={handleBookService}
                 reducedMotion={reducedMotion}
+                showJourney={false}
               />
             )}
 
