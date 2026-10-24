@@ -129,7 +129,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     };
     const next = { ...previous, ...patch };
     if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) return;
-    PracticeStore.updateService(service.id, { visionPricing: next, price: next.festive, currency: 'INR', isActive: next.serviceEnabled });
+    PracticeStore.updateService(service.id, { visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
     setServices(PracticeStore.getServices());
   };
 
@@ -994,6 +994,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </span>}
                         </label>;
                       })}
+                      <label className="text-xs font-semibold text-[#526071]">Active selling price
+                        <select value={s.visionPricing?.activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
+                          <option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option>
+                        </select>
+                      </label>
                       <label className="text-xs font-semibold text-[#526071]">Booking button text
                         <input value={s.visionPricing?.buttonLabel ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES]?.buttonLabel ?? 'Book now'}
                           maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
