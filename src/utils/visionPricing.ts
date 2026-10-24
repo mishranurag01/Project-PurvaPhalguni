@@ -36,7 +36,7 @@ export function visionDiscountPercent(reference: number, sale: number): number |
 }
 
 /** A toggle ON marks that tier as a crossed-out reference, not the checkout price.
- * The final active tier is festive; otherwise discounted; otherwise original.
+ * The selected active tier is charged; discounted is the default.
  */
 export function visionPriceDisplay(config: VisionPriceConfig) {
   const current: PriceTier = config.activeTier ?? 'discounted';
