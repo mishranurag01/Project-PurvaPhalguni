@@ -143,7 +143,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           version: 'v2.4',
           disclaimerAcknowledged: true
         },
-        meetingUrl: `https://meet.purvaphalguni.com/sanctuary-room-${Date.now().toString(36)}`,
+        meetingUrl: undefined,
         hasSummaryShared: false,
         createdAt: new Date().toISOString()
       };
@@ -720,13 +720,13 @@ END:VCALENDAR`;
 
             <div>
               <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Session Confirmed
+                Demo Request Recorded
               </span>
               <h3 className="text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                Your Sanctuary Reservation Is Confirmed
+                Your Demo Booking Request Was Recorded
               </h3>
               <p className="text-xs sm:text-sm text-[#526071] mt-2 max-w-md mx-auto leading-relaxed">
-                Confirmation receipt and calendar invitation dispatched to <strong>{createdBooking.clientEmail}</strong>.
+                No email or calendar invitation was sent to <strong>{createdBooking.clientEmail}</strong>.
               </p>
             </div>
 
@@ -745,26 +745,17 @@ END:VCALENDAR`;
                 <span className="font-semibold text-[#0F172A]">{createdBooking.affiliateName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Date & Time:</span>
+                <span className="text-[#64748B]">Requested date & time (unconfirmed):</span>
                 <span className="font-semibold text-[#0F172A]">{createdBooking.date} at {createdBooking.timeSlot}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-[#E8E2D8]/60">
-                <span className="text-[#64748B]">Video Haven:</span>
-                <span className="text-[#C59B4B] font-mono truncate max-w-xs">{createdBooking.meetingUrl}</span>
+                <span className="text-[#64748B]">Payment:</span>
+                <span className="text-[#C59B4B]">Not collected · Demo only</span>
               </div>
             </div>
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <MagneticButton
-                variant="secondary"
-                onClick={handleDownloadCalendarIcs}
-                reducedMotion={reducedMotion}
-              >
-                <Download className="w-3.5 h-3.5 text-[#C59B4B]" />
-                <span>Add to Calendar (.ics)</span>
-              </MagneticButton>
-
               <MagneticButton
                 variant="primary"
                 onClick={onCancel}
