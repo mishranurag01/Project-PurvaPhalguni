@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
+import { subscribeVisionCatalog } from '../services/visionServiceCatalog';
 import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
 import { logError } from '../errors/errorHandler';
@@ -150,6 +151,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
+    const unsubscribeVision = subscribeVisionCatalog(error => logError(error, 'VISION catalog sync'));
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
@@ -173,6 +175,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     return () => {
       unsubscribeStore();
+      unsubscribeVision();
       unsubscribeAuth();
     };
   }, [refreshState]);
