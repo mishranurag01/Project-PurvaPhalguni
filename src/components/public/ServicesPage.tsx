@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatVisionINR } from '../../utils/visionPricing';
+import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
 import { ServicePlan, WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
 import { Clock, CheckCircle2, ShieldAlert, Sparkles, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
@@ -106,12 +106,17 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     Consultation Investment
                   </span>
                   <div className="text-4xl font-serif font-bold text-[#0F172A] mt-1">
-                    {formatVisionINR(service.price)}
+                    {formatVisionINR(service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price)}
                     <span className="text-sm font-sans font-normal text-[#64748B] ml-1.5">
                       
                     </span>
                   </div>
 
+                  {service.visionPricing && <div className="flex flex-wrap gap-2 items-center mt-2 text-xs">
+                    {service.visionPricing.showOriginal && service.visionPricing.original > service.visionPricing.festive && <s>{formatVisionINR(service.visionPricing.original)}</s>}
+                    {service.visionPricing.showDiscounted && service.visionPricing.discounted > service.visionPricing.festive && <s>{formatVisionINR(service.visionPricing.discounted)}</s>}
+                    {visionPriceDisplay(service.visionPricing).percentOff !== null && <strong className="text-emerald-700">{visionPriceDisplay(service.visionPricing).percentOff}% OFF</strong>}
+                  </div>}
                   <div className="mt-4 flex items-center gap-2 text-xs text-[#526071] pb-4 border-b border-[#E8E2D8]">
                     <Clock className="w-4 h-4 text-[#C59B4B]" />
                     <span>Session Duration: <strong>{service.duration}</strong></span>
@@ -140,7 +145,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     reducedMotion={reducedMotion}
                     className="w-full py-3 text-xs"
                   >
-                    <span>Book {service.code} Now</span>
+                    <span>{service.visionPricing?.buttonLabel || `Book ${service.code} Now`}</span>
                     <ArrowRight className="w-3.5 h-3.5 text-[#C59B4B]" />
                   </MagneticButton>
                 </div>
