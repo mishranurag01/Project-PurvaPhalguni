@@ -43,7 +43,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         </div>
       </div>
 
-      {showJourney && <div className="mb-12"><SixfoldJourney reducedMotion={reducedMotion} /></div>}
+      {showJourney && <div className="mb-12"><SixfoldJourney services={services} onBookService={onBookService} reducedMotion={reducedMotion} /></div>}
 
       {/* Deep-Dive Service Cards */}
       <div className="space-y-12">
