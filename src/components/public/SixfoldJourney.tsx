@@ -30,7 +30,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
 
   useEffect(() => {
     if (still || paused || hovered || count < 2) return;
-    const timer = window.setInterval(() => setActive(index => (index + 1) % count), 3600);
+    const timer = window.setInterval(() => setActive(index => (index + 1) % count), 1800);
     return () => window.clearInterval(timer);
   }, [still, paused, hovered, count]);
 
@@ -44,12 +44,12 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const move = (direction: number) => setActive(index => (index + direction + count) % count);
 
   return (
-    <section aria-label="Explore six PurvaPhalguni services" className="relative overflow-hidden rounded-[2rem] bg-[#10141e] py-10 text-[#f6e9d0] sm:py-14">
-      <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(ellipse at 50% 35%, #3b3029 0%, #10141e 65%)' }} />
+    <section aria-label="Explore six PurvaPhalguni services" className="relative overflow-hidden rounded-[2rem] bg-[#f8f5ee] py-10 text-[#25314a] sm:py-14">
+      <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(ellipse at 50% 35%, #fffdf8 0%, #eee5d5 85%)' }} />
       <header className="relative px-5 text-center">
-        <p className="text-[11px] uppercase tracking-[.3em] text-[#d7b77e]">A world of possibilities</p>
+        <p className="text-[11px] uppercase tracking-[.3em] text-[#9d793f]">A world of possibilities</p>
         <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-[#d4c8b4]">Discover our disciplines through a continuously unfolding gallery.</p>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
       <div className="relative mt-9 h-[390px] overflow-hidden sm:h-[510px]" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
         {services.map((service, index) => {
@@ -58,6 +58,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
           const focus = delta === 0;
           const motif = motifs[service.code] || motifs.C;
           const visible = distance <= 2;
+          const combined = ['MA', 'MCa', 'MAC', 'M+A', 'M+C', 'M+A+C'].includes(service.code);
           const price = service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price;
           return (
             <motion.article
@@ -67,27 +68,39 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                 x: `calc(-50% + ${delta * 77}%)`,
                 scale: focus ? 1 : distance === 1 ? 0.74 : 0.61,
                 opacity: visible ? (distance === 2 ? 0.55 : 1) : 0,
-                filter: focus ? 'brightness(1)' : 'brightness(.7)'
+                filter: focus ? 'brightness(1)' : 'brightness(.93)'
               }}
               transition={still ? { duration: 0 } : { type: 'spring', stiffness: 85, damping: 21, mass: 1 }}
               style={{ zIndex: 10 - distance, pointerEvents: visible ? 'auto' : 'none' }}
-              className={`absolute left-1/2 top-1/2 h-[350px] w-[225px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border border-[#b79a66]/45 bg-gradient-to-br shadow-[0_24px_65px_rgba(0,0,0,.45)] sm:h-[455px] sm:w-[300px] ${motif.gradient}`}
+              className={`absolute left-1/2 top-1/2 h-[350px] w-[225px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border border-[#c7b695] bg-[#fffdfa] text-[#263149] shadow-[0_24px_65px_rgba(87,70,40,.16)] sm:h-[455px] sm:w-[300px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => focus && service.isActive ? onBookService(service) : setActive(index)} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-5 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#f2d9a9] sm:p-7">
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => focus && service.isActive ? onBookService(service) : setActive(index)} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-5 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-7">
                 <div className="w-full">
-                  <p className="text-[9px] uppercase tracking-[.26em] text-[#ebd6b3]">{motif.caption}</p>
+                  <p className="text-[9px] uppercase tracking-[.26em] text-[#967747]">{combined ? "CURATED CONSULTATION" : motif.caption}</p>
                   <div className="mx-auto mt-5 h-px w-16 bg-[#c9a86d]/70" />
                 </div>
-                <div aria-hidden="true" className="relative flex aspect-square w-full items-center justify-center">
-                  <div className="absolute inset-5 rounded-full border border-[#e2bc7d]/30" />
-                  <div className="absolute inset-9 rotate-45 border border-[#e2bc7d]/25" />
-                  <div className="relative font-serif text-6xl tracking-tight text-[#f4d49c] drop-shadow-[0_0_35px_rgba(236,191,114,.55)] sm:text-7xl">{motif.glyph}</div>
-                </div>
+                {combined ? (
+                  <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-2 text-center">
+                    <div className="h-px w-16 bg-[#b9975d]/60" />
+                    <p className="font-serif text-2xl leading-snug text-[#28334c] sm:text-3xl">{service.name}</p>
+                    <p className="text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>
+                    <div className="h-px w-16 bg-[#b9975d]/60" />
+                  </div>
+                ) : service.code === 'C' ? (
+                  <div className="flex min-h-0 w-full flex-1 items-center justify-center py-3">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/d/d6/RWS_Tarot_01_Magician.svg" alt="The Magician tarot card" loading="lazy" className="max-h-full max-w-full object-contain" />
+                  </div>
+                ) : (
+                  <div aria-hidden="true" className="relative flex aspect-square w-full items-center justify-center">
+                    <div className="absolute inset-5 rounded-full border border-[#b9975d]/30" />
+                    <div className="relative font-serif text-6xl text-[#9b7a42] sm:text-7xl">{motif.glyph}</div>
+                  </div>
+                )}
                 <div className="w-full">
                   {!service.isActive && <span className="mb-3 inline-flex items-center gap-1 rounded-full border border-[#d9b77c]/60 bg-black/35 px-3 py-1 text-[10px] uppercase tracking-wider"><LockKeyhole size={11}/> Coming Soon</span>}
-                  <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#ded0b7]">{service.shortDesc}</p>
+                  {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
+                  {!combined && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
                     <span>{service.isActive ? formatVisionINR(price) : 'Under development'}</span>
                     <ArrowRight size={17} aria-hidden="true"/>
@@ -99,12 +112,12 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         })}
       </div>
       <div className="relative mt-2 flex items-center justify-center gap-5">
-        <button type="button" onClick={() => move(-1)} aria-label="Previous service" className="rounded-full border border-[#bda16d]/60 p-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowLeft size={18}/></button>
+        <button type="button" onClick={() => move(-1)} aria-label="Previous service" className="rounded-full border border-[#bda16d]/70 p-3 hover:bg-[#e9decb] focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowLeft size={18}/></button>
         <div className="flex gap-2" aria-label="Select service">
-          {services.map((service, index) => <button key={service.id} type="button" aria-label={`Show ${service.name}`} aria-current={active === index ? 'true' : undefined} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${active === index ? 'w-7 bg-[#e7c58b]' : 'w-2 bg-[#796b58]'}`}/>)}
+          {services.map((service, index) => <button key={service.id} type="button" aria-label={`Show ${service.name}`} aria-current={active === index ? 'true' : undefined} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${active === index ? 'w-7 bg-[#e7c58b]' : 'w-2 bg-[#b5a68d]'}`}/>)}
         </div>
-        <button type="button" onClick={() => move(1)} aria-label="Next service" className="rounded-full border border-[#bda16d]/60 p-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowRight size={18}/></button>
-        <button type="button" onClick={() => setPaused(value => !value)} disabled={still} aria-label={paused ? 'Resume automatic carousel' : 'Pause automatic carousel'} className="rounded-full border border-[#bda16d]/60 p-3 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]">{paused ? <Play size={18}/> : <Pause size={18}/>}</button>
+        <button type="button" onClick={() => move(1)} aria-label="Next service" className="rounded-full border border-[#bda16d]/70 p-3 hover:bg-[#e9decb] focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowRight size={18}/></button>
+        <button type="button" onClick={() => setPaused(value => !value)} disabled={still} aria-label={paused ? 'Resume automatic carousel' : 'Pause automatic carousel'} className="rounded-full border border-[#bda16d]/70 p-3 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]">{paused ? <Play size={18}/> : <Pause size={18}/>}</button>
       </div>
     </section>
   );
