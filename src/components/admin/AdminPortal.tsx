@@ -17,6 +17,7 @@ import {
   BulletinPriority
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
+import { saveVisionCatalogService } from '../../services/visionServiceCatalog';
 import { JHoraService } from '../../services/jhoraService';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { PlanetaryMatrix } from '../PlanetaryMatrix';
@@ -121,7 +122,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Data Collections
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [services, setServices] = useState<ServicePlan[]>([]);
-  const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+  const updateVisionPrice = async (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
     const defaults = VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES];
     const previous = service.visionPricing ?? defaults ?? {
       original: service.price, discounted: service.price, festive: service.price,
@@ -129,8 +130,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     };
     const next = { ...previous, ...patch };
     if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) return;
-    PracticeStore.updateService(service.id, { visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
-    setServices(PracticeStore.getServices());
+    try {
+      await saveVisionCatalogService({ ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
+      setServices(PracticeStore.getServices());
+      setActionNotification('Pricing saved to Firestore.');
+    } catch (error) {
+      setActionNotification(error instanceof Error ? `Price update failed: ${error.message}` : 'Price update failed.');
+    }
   };
 
   const [bookings, setBookings] = useState<BookingSession[]>([]);
