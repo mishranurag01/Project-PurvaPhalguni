@@ -47,8 +47,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   // Form State
   const [selectedService, setSelectedService] = useState<ServicePlan>(preselectedService || services[0]);
   const [selectedPractitioner, setSelectedPractitioner] = useState<UserProfile>(practitioners[0] || null);
-  const [bookingDate, setBookingDate] = useState<string>('2026-10-18');
-  const [bookingTime, setBookingTime] = useState<string>('14:00 GMT');
+  const [bookingDate, setBookingDate] = useState<string>('');
+  const [bookingTime, setBookingTime] = useState<string>('');
 
   // Account / Client info (Fictional Demo Defaults)
   const [clientName, setClientName] = useState<string>('Demo Client');
@@ -71,10 +71,6 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
   const [nonMedicalConfirmed, setNonMedicalConfirmed] = useState<boolean>(false);
 
-  // Payment mock (Fictional Demo Placeholders)
-  const [cardNumber, setCardNumber] = useState<string>('0000 0000 0000 0000');
-  const [cardExp, setCardExp] = useState<string>('00/00');
-  const [cardCvc, setCardCvc] = useState<string>('000');
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
 
   // Completed booking reference
@@ -94,6 +90,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     }
   }, [services, selectedService]);
 
+  // Illustrative only: never represent these as real-time availability.
   const availableTimeSlots = [
     '09:30 GMT (Morning Quiet)',
     '11:00 GMT (Solar Ascent)',
@@ -113,6 +110,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   };
 
   const handleProcessPayment = () => {
+    if (!import.meta.env.DEV || !selectedService.isActive || !bookingDate || !bookingTime) return;
     setIsProcessingPayment(true);
     soundSynth.playCelestialChime();
 
@@ -378,10 +376,11 @@ END:VCALENDAR`;
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
               <div>
                 <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Preferred Calendar Date
+                  Preferred Calendar Date (request only)
                 </label>
                 <input
                   type="date"
+                  min={new Date().toISOString().slice(0, 10)}
                   value={bookingDate}
                   onChange={(e) => setBookingDate(e.target.value)}
                   className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs font-mono focus:border-[#C59B4B] focus:outline-none"
@@ -390,7 +389,7 @@ END:VCALENDAR`;
 
               <div>
                 <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Available Sanctuary Slot
+                  Preferred time (unverified)
                 </label>
                 <div className="space-y-2">
                   {availableTimeSlots.map((slot) => (
@@ -691,7 +690,7 @@ END:VCALENDAR`;
             </div>
 
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
-              Demo checkout: no card details are collected. A live payment provider and server-side verification are required before any booking can be marked paid.
+              This is a booking-request demonstration only. Times are preferences, not confirmed availability. No payment is collected. Production booking remains disabled until a live scheduling provider and verified payment gateway are connected.
             </div>
 
             <div className="pt-6 flex items-center justify-between">
@@ -702,7 +701,7 @@ END:VCALENDAR`;
               <MagneticButton
                 variant="gold"
                 onClick={handleProcessPayment}
-                disabled={isProcessingPayment}
+                disabled={isProcessingPayment || !import.meta.env.DEV || !bookingDate || !bookingTime || !selectedService.isActive}
                 reducedMotion={reducedMotion}
               >
                 <Lock className="w-3.5 h-3.5" />
