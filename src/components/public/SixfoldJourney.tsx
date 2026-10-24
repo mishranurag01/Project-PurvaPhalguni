@@ -1,68 +1,110 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Pause, Play, Sparkles } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft, ArrowRight, Pause, Play, LockKeyhole } from 'lucide-react';
+import type { ServicePlan } from '../../types/practice';
+import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
 
-const chapters = [
-  { code: 'C', title: 'Cartomancy', subtitle: 'A question becomes a symbol', symbols: ['✦'], kind: 'cards' },
-  { code: 'A', title: 'Astrology', subtitle: 'A symbol becomes a constellation', symbols: ['☉'], kind: 'stars' },
-  { code: 'M', title: 'Medicine', subtitle: 'A constellation becomes a living leaf', symbols: ['❧'], kind: 'herbs' },
-  { code: 'MA', title: 'Medicine + Astrology', subtitle: 'The celestial and botanical worlds meet', symbols: ['❧','☉'], kind: 'union' },
-  { code: 'MCa', title: 'Medicine + Cartomancy', subtitle: 'The botanical and symbolic worlds meet', symbols: ['❧','✦'], kind: 'union' },
-  { code: 'MAC', title: 'The Complete Experience', subtitle: 'Three disciplines, one constellation', symbols: ['✦','☉','❧'], kind: 'union' }
-] as const;
+const motifs: Record<string, { glyph: string; caption: string; gradient: string }> = {
+  C: { glyph: '✦', caption: 'THE SYMBOLIC ARTS', gradient: 'from-[#3b293e] via-[#191e32] to-[#0b111b]' },
+  A: { glyph: '☉', caption: 'THE CELESTIAL ARTS', gradient: 'from-[#263b52] via-[#1a2539] to-[#0b111b]' },
+  M: { glyph: '❧', caption: 'THE HEALING TRADITION', gradient: 'from-[#314537] via-[#1b2c29] to-[#0b111b]' },
+  MA: { glyph: '☉ ❧', caption: 'SKY & EARTH', gradient: 'from-[#4c3c37] via-[#222934] to-[#0b111b]' },
+  MCa: { glyph: '✦ ❧', caption: 'SYMBOL & NATURE', gradient: 'from-[#44354c] via-[#26312d] to-[#0b111b]' },
+  MAC: { glyph: '✦ ☉ ❧', caption: 'THE COMPLETE JOURNEY', gradient: 'from-[#56452e] via-[#242936] to-[#0b111b]' }
+};
 
-const STAGE_MS = 2000;
-export const SixfoldJourney: React.FC<{ reducedMotion?: boolean }> = ({ reducedMotion = false }) => {
+interface Props {
+  services: ServicePlan[];
+  onBookService: (service: ServicePlan) => void;
+  reducedMotion?: boolean;
+}
+
+/** Portrait-card carousel inspired by the user's reference video; original CSS artwork, not a copied asset. */
+export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reducedMotion = false }) => {
   const systemReduced = useReducedMotion();
   const still = reducedMotion || !!systemReduced;
-  const [index, setIndex] = useState(0);
+  const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const count = services.length;
+
   useEffect(() => {
-    if (paused || still) return;
-    const timer = window.setInterval(() => setIndex(i => (i + 1) % chapters.length), STAGE_MS);
+    if (still || paused || hovered || count < 2) return;
+    const timer = window.setInterval(() => setActive(index => (index + 1) % count), 3600);
     return () => window.clearInterval(timer);
-  }, [paused, still]);
-  const chapter = chapters[index];
-  const select = (i: number) => { setIndex(i); setPaused(true); };
+  }, [still, paused, hovered, count]);
+
+  useEffect(() => { setActive(index => count ? index % count : 0); }, [count]);
+  if (!count) return null;
+
+  const offset = (index: number) => {
+    const raw = (index - active + count) % count;
+    return raw > count / 2 ? raw - count : raw;
+  };
+  const move = (direction: number) => setActive(index => (index + direction + count) % count);
+
   return (
-    <section aria-label="The Sixfold Journey: six PurvaPhalguni services" className="relative isolate overflow-hidden rounded-[2rem] border border-[#B9914D]/40 bg-[#0E1118] text-[#F8EDDA] shadow-[0_25px_70px_rgba(13,17,24,.22)]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60" style={{background:'radial-gradient(ellipse at 50% 45%, #47371F 0%, #141720 45%, #0E1118 85%)'}}/>
-      <div className="relative flex min-h-[440px] flex-col items-center justify-between px-5 py-9 sm:min-h-[520px] sm:py-12">
-        <div className="text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[.32em] text-[#DCC08B]">PurvaPhalguni presents</p>
-          <h2 className="mt-3 font-serif text-2xl sm:text-3xl">The Sixfold Journey</h2>
-          <p className="mt-2 text-xs text-[#D5C6A8]">12 seconds · six transformations · continuous loop</p>
+    <section aria-label="Explore six PurvaPhalguni services" className="relative overflow-hidden rounded-[2rem] bg-[#10141e] py-10 text-[#f6e9d0] sm:py-14">
+      <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(ellipse at 50% 35%, #3b3029 0%, #10141e 65%)' }} />
+      <header className="relative px-5 text-center">
+        <p className="text-[11px] uppercase tracking-[.3em] text-[#d7b77e]">A world of possibilities</p>
+        <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-[#d4c8b4]">Discover our disciplines through a continuously unfolding gallery.</p>
+      </header>
+      <div className="relative mt-9 h-[390px] overflow-hidden sm:h-[510px]" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+        {services.map((service, index) => {
+          const delta = offset(index);
+          const distance = Math.abs(delta);
+          const focus = delta === 0;
+          const motif = motifs[service.code] || motifs.C;
+          const visible = distance <= 2;
+          const price = service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price;
+          return (
+            <motion.article
+              key={service.id}
+              initial={false}
+              animate={{
+                x: `calc(-50% + ${delta * 77}%)`,
+                scale: focus ? 1 : distance === 1 ? 0.74 : 0.61,
+                opacity: visible ? (distance === 2 ? 0.55 : 1) : 0,
+                filter: focus ? 'brightness(1)' : 'brightness(.7)'
+              }}
+              transition={still ? { duration: 0 } : { type: 'spring', stiffness: 85, damping: 21, mass: 1 }}
+              style={{ zIndex: 10 - distance, pointerEvents: visible ? 'auto' : 'none' }}
+              className={`absolute left-1/2 top-1/2 h-[350px] w-[225px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border border-[#b79a66]/45 bg-gradient-to-br shadow-[0_24px_65px_rgba(0,0,0,.45)] sm:h-[455px] sm:w-[300px] ${motif.gradient}`}
+              aria-hidden={!visible}
+            >
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => focus && service.isActive ? onBookService(service) : setActive(index)} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-5 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#f2d9a9] sm:p-7">
+                <div className="w-full">
+                  <p className="text-[9px] uppercase tracking-[.26em] text-[#ebd6b3]">{motif.caption}</p>
+                  <div className="mx-auto mt-5 h-px w-16 bg-[#c9a86d]/70" />
+                </div>
+                <div aria-hidden="true" className="relative flex aspect-square w-full items-center justify-center">
+                  <div className="absolute inset-5 rounded-full border border-[#e2bc7d]/30" />
+                  <div className="absolute inset-9 rotate-45 border border-[#e2bc7d]/25" />
+                  <div className="relative font-serif text-6xl tracking-tight text-[#f4d49c] drop-shadow-[0_0_35px_rgba(236,191,114,.55)] sm:text-7xl">{motif.glyph}</div>
+                </div>
+                <div className="w-full">
+                  {!service.isActive && <span className="mb-3 inline-flex items-center gap-1 rounded-full border border-[#d9b77c]/60 bg-black/35 px-3 py-1 text-[10px] uppercase tracking-wider"><LockKeyhole size={11}/> Coming Soon</span>}
+                  <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>
+                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#ded0b7]">{service.shortDesc}</p>
+                  <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
+                    <span>{service.isActive ? formatVisionINR(price) : 'Under development'}</span>
+                    <ArrowRight size={17} aria-hidden="true"/>
+                  </div>
+                </div>
+              </button>
+            </motion.article>
+          );
+        })}
+      </div>
+      <div className="relative mt-2 flex items-center justify-center gap-5">
+        <button type="button" onClick={() => move(-1)} aria-label="Previous service" className="rounded-full border border-[#bda16d]/60 p-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowLeft size={18}/></button>
+        <div className="flex gap-2" aria-label="Select service">
+          {services.map((service, index) => <button key={service.id} type="button" aria-label={`Show ${service.name}`} aria-current={active === index ? 'true' : undefined} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${active === index ? 'w-7 bg-[#e7c58b]' : 'w-2 bg-[#796b58]'}`}/>)}
         </div>
-        <div className="relative my-7 flex h-52 w-52 items-center justify-center sm:h-64 sm:w-64" aria-hidden="true">
-          <motion.div className="absolute inset-2 rounded-full border border-[#BD9657]/45" animate={still?{}:{rotate:360}} transition={{duration:48,repeat:Infinity,ease:'linear'}}/>
-          <motion.div className="absolute inset-7 rounded-full border border-dashed border-[#D8B77A]/40" animate={still?{}:{rotate:-360}} transition={{duration:36,repeat:Infinity,ease:'linear'}}/>
-          {Array.from({length:12},(_,i)=> <span key={i} className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-[#E8C995]" style={{transform:`rotate(${i*30}deg) translateY(-112px)`}}/>)}
-          <AnimatePresence mode="wait">
-            <motion.div key={chapter.code} initial={still?false:{opacity:0,scale:.65,rotate:-25,filter:'blur(9px)'}} animate={{opacity:1,scale:1,rotate:0,filter:'blur(0px)'}} exit={still?undefined:{opacity:0,scale:1.3,rotate:25,filter:'blur(9px)'}} transition={{duration:still?0:.48,ease:[.22,1,.36,1]}} className="absolute inset-10 flex items-center justify-center rounded-[2.4rem] border border-[#D7B67A]/65 bg-[#1D2028]/85 shadow-[0_0_65px_rgba(201,155,82,.18)]">
-              <div className="flex items-center justify-center gap-1 text-5xl sm:text-6xl text-[#F1D6A1] drop-shadow-[0_0_22px_rgba(219,171,93,.35)]">
-                {chapter.symbols.map((symbol,i)=><motion.span key={symbol+i} initial={still?false:{y:18,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:still?0:i*.11}}>{symbol}</motion.span>)}
-              </div>
-            </motion.div>
-          </AnimatePresence>
-          <Sparkles className="absolute -right-2 top-7 h-5 w-5 text-[#D9B574]" />
-        </div>
-        <div className="min-h-24 text-center" aria-live={paused?'polite':'off'}>
-          <AnimatePresence mode="wait">
-            <motion.div key={chapter.code} initial={still?false:{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={still?undefined:{opacity:0,y:-12}} transition={{duration:still?0:.35}}>
-              <p className="text-[10px] tracking-[.28em] text-[#D4AE6D]">CHAPTER {String(index+1).padStart(2,'0')} / 06</p>
-              <h3 className="mt-2 font-serif text-2xl sm:text-3xl">{chapter.title}</h3>
-              <p className="mt-1 text-xs text-[#D7C6AA]">{chapter.subtitle}</p>
-            </motion.div>
-          </AnimatePresence>
-        </div>
-        <div className="mt-5 flex flex-col items-center gap-4">
-          <div className="flex gap-2" aria-label="Select animation chapter">
-            {chapters.map((item,i)=><button key={item.code} type="button" aria-label={`Show ${item.title}`} aria-current={index===i?'step':undefined} onClick={()=>select(i)} className={`h-2.5 rounded-full transition-all duration-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8EDDA] ${index===i?'w-9 bg-[#E0BB7B]':'w-2.5 bg-[#73624A] hover:bg-[#B9914D]'}`}/>)}
-          </div>
-          <button type="button" onClick={()=>setPaused(p=>!p)} disabled={still} className="flex items-center gap-2 rounded-full border border-[#9B7A4A]/60 px-4 py-2 text-xs text-[#E7D2AE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8EDDA] disabled:opacity-50">
-            {paused?<Play size={14}/>:<Pause size={14}/>} {still?'Motion reduced':paused?'Resume journey':'Pause journey'}
-          </button>
-        </div>
+        <button type="button" onClick={() => move(1)} aria-label="Next service" className="rounded-full border border-[#bda16d]/60 p-3 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]"><ArrowRight size={18}/></button>
+        <button type="button" onClick={() => setPaused(value => !value)} disabled={still} aria-label={paused ? 'Resume automatic carousel' : 'Pause automatic carousel'} className="rounded-full border border-[#bda16d]/60 p-3 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#f6e9d0]">{paused ? <Play size={18}/> : <Pause size={18}/>}</button>
       </div>
     </section>
   );
