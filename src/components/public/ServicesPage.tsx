@@ -10,13 +10,15 @@ interface ServicesPageProps {
   settings: WebsiteSettings;
   onBookService: (service: ServicePlan) => void;
   reducedMotion?: boolean;
+  showJourney?: boolean;
 }
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({
   services,
   settings,
   onBookService,
-  reducedMotion = false
+  reducedMotion = false,
+  showJourney = true
 }) => {
   return (
     <div className="py-16 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto">
@@ -41,7 +43,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         </div>
       </div>
 
-      <div className="mb-12"><SixfoldJourney reducedMotion={reducedMotion} /></div>
+      {showJourney && <div className="mb-12"><SixfoldJourney reducedMotion={reducedMotion} /></div>}
 
       {/* Deep-Dive Service Cards */}
       <div className="space-y-12">
