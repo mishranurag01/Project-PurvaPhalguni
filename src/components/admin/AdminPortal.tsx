@@ -293,8 +293,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
   };
 
-  const handleUpdateServicePrice = (serviceId: string, newPrice: number) => {
-    const updated = PracticeStore.updateService(serviceId, { price: newPrice });
+  const updated = PracticeStore.updateService(serviceId, { price: newPrice });
     if (updated) {
       setServices(PracticeStore.getServices());
       setActionNotification(`Updated "${updated.name}" price to ₹${newPrice} INR. Event broadcasted to Affiliate & Client portals.`);
@@ -978,31 +977,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </select>
                         </div>
 
-                        {/* Price Control */}
-                        <div className="flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
-                          <span className="text-[#64748B] font-medium">Rate:</span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={5}
-                            value={s.price}
-                            onChange={(e) => handleUpdateServicePrice(s.id, parseInt(e.target.value) || 0)}
-                            className="w-20 p-1 rounded border border-[#E8E2D8] bg-[#FCFBF9] font-mono text-xs font-bold text-right focus:border-[#C59B4B] focus:outline-none"
-                          />
-                          <span className="font-mono text-xs text-[#0F172A]">INR</span>
-                        </div>
-
-                        {/* Active Toggle */}
-                        <button
-                          onClick={() => handleToggleServiceActive(s.id)}
-                          className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
-                            s.isActive
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
-                              : 'bg-gray-200 text-gray-700 border-gray-300 hover:bg-gray-300'
-                          }`}
-                        >
-                          {s.isActive ? 'Active' : 'Archived'}
-                        </button>
                       </div>
                     </div>
 
