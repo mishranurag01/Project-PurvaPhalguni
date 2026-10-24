@@ -222,6 +222,17 @@ service cloud.firestore {
       allow delete: if isValidId(messageId) && isAdmin();
     }
 
+    // VISION public pricing: public read, admin-only writes, no customer price tampering.
+    match /publicCatalog/vision {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['services']) &&
+        request.resource.data.keys().hasAll(['services']) &&
+        request.resource.data.services is list &&
+        request.resource.data.services.size() == 6;
+    }
+
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
