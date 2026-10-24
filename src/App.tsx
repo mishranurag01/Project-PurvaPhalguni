@@ -12,6 +12,7 @@ import { ReviewsSection } from './components/public/ReviewsSection';
 import { FaqSection } from './components/public/FaqSection';
 import { PublicFooter } from './components/public/PublicFooter';
 import { ServicesPage } from './components/public/ServicesPage';
+import { SixfoldJourney } from './components/public/SixfoldJourney';
 import { AboutPage } from './components/public/AboutPage';
 import { BookingWizard } from './components/public/BookingWizard';
 import { ClientPortal } from './components/client/ClientPortal';
@@ -158,13 +159,10 @@ function MainSanctuaryLayout() {
                   reducedMotion={reducedMotion}
                 />
 
-                {/* 3. Curated Consultation Plans (M+A, M+C, M+A+C) */}
-                <ServicesPage
-                  services={services}
-                  settings={settings}
-                  onBookService={handleBookService}
-                  reducedMotion={reducedMotion}
-                />
+                {/* 3. Animated six-service portrait gallery on the homepage */}
+                <div className="mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
+                  <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
+                </div>
 
                 {/* 4. How It Works */}
                 <HowItWorksSection />
