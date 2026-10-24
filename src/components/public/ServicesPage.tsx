@@ -1,4 +1,5 @@
 import React from 'react';
+import { SixfoldJourney } from './SixfoldJourney';
 import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
 import { ServicePlan, WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
@@ -39,6 +40,8 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           </p>
         </div>
       </div>
+
+      <div className="mb-12"><SixfoldJourney reducedMotion={reducedMotion} /></div>
 
       {/* Deep-Dive Service Cards */}
       <div className="space-y-12">
