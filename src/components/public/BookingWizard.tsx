@@ -1,3 +1,4 @@
+import { formatVisionINR } from '../../utils/visionPricing';
 import React, { useState, useEffect } from 'react';
 import { ServicePlan, UserProfile, BookingSession, WebsiteSettings } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -129,7 +130,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         date: bookingDate,
         timeSlot: bookingTime,
         status: 'confirmed',
-        paymentStatus: 'paid',
+        paymentStatus: 'pending',
         amount: selectedService.price,
         clientIntention,
         birthDetailsSnapshot: {
@@ -291,7 +292,7 @@ END:VCALENDAR`;
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                    <span className="text-lg font-serif font-bold text-[#0F172A]">${s.price}</span>
+                    <span className="text-lg font-serif font-bold text-[#0F172A]">{formatVisionINR(s.price)}</span>
                   </div>
                   <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-2">{s.name}</h4>
                   <div className="flex items-center gap-1 text-[11px] text-[#78716C] mt-2">
@@ -663,12 +664,12 @@ END:VCALENDAR`;
                 <h3 className="text-xl font-serif font-bold text-[#0F172A]">
                   8. Complete Payment
                 </h3>
-                <p className="text-xs text-[#64748B]">Demonstration checkout — no real payment card is charged.</p>
+                <p className="text-xs text-[#64748B]">Demonstration only — no real payment, verified appointment, or confirmed purchase.</p>
               </div>
               <div className="text-right">
                 <span className="text-xs text-[#78716C]">Total Due:</span>
                 <div className="text-2xl font-serif font-bold text-[#0F172A]">
-                  ${selectedService.price} USD
+                  {formatVisionINR(selectedService.price)}
                 </div>
               </div>
             </div>
@@ -689,47 +690,8 @@ END:VCALENDAR`;
               </div>
             </div>
 
-            {/* Mock Card Form */}
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Card Number
-                </label>
-                <div className="relative">
-                  <CreditCard className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                    Expires (MM/YY)
-                  </label>
-                  <input
-                    type="text"
-                    value={cardExp}
-                    onChange={(e) => setCardExp(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-                <div>
-                  <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                    CVC Code
-                  </label>
-                  <input
-                    type="text"
-                    value={cardCvc}
-                    onChange={(e) => setCardCvc(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-              </div>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
+              Demo checkout: no card details are collected. A live payment provider and server-side verification are required before any booking can be marked paid.
             </div>
 
             <div className="pt-6 flex items-center justify-between">
@@ -744,7 +706,7 @@ END:VCALENDAR`;
                 reducedMotion={reducedMotion}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Complete Demo Booking ($${selectedService.price} USD)`}</span>
+                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Record Demo Request (${formatVisionINR(selectedService.price)})`}</span>
               </MagneticButton>
             </div>
           </div>
