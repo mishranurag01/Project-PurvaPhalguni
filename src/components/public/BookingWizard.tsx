@@ -168,29 +168,6 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     }, 1200);
   };
 
-  const handleDownloadCalendarIcs = () => {
-    if (!createdBooking) return;
-    const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//${settings.brandName}//Medical Astrology Session//EN
-BEGIN:VEVENT
-SUMMARY:${createdBooking.serviceName} - ${settings.brandName}
-DESCRIPTION:${createdBooking.clientIntention} \\nSanctuary Link: ${createdBooking.meetingUrl}
-DTSTART:20261018T140000Z
-DTEND:20261018T153000Z
-STATUS:CONFIRMED
-END:VEVENT
-END:VCALENDAR`;
-
-    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = window.URL.createObjectURL(blob);
-    link.setAttribute('download', `Sanctuary_Reading_${createdBooking.id}.ics`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-6xl xl:max-w-7xl mx-auto">
       {/* Wizard Header Progress */}
