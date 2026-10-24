@@ -113,8 +113,8 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   </div>
 
                   {service.visionPricing && <div className="flex flex-wrap gap-2 items-center mt-2 text-xs">
-                    {service.visionPricing.showOriginal && service.visionPricing.original > service.visionPricing.festive && <s>{formatVisionINR(service.visionPricing.original)}</s>}
-                    {service.visionPricing.showDiscounted && service.visionPricing.discounted > service.visionPricing.festive && <s>{formatVisionINR(service.visionPricing.discounted)}</s>}
+                    {service.visionPricing.showOriginal && service.visionPricing.original > visionPriceDisplay(service.visionPricing).amount && <s>{formatVisionINR(service.visionPricing.original)}</s>}
+                    {service.visionPricing.showDiscounted && service.visionPricing.discounted > visionPriceDisplay(service.visionPricing).amount && <s>{formatVisionINR(service.visionPricing.discounted)}</s>}
                     {visionPriceDisplay(service.visionPricing).percentOff !== null && <strong className="text-emerald-700">{visionPriceDisplay(service.visionPricing).percentOff}% OFF</strong>}
                   </div>}
                   <div className="mt-4 flex items-center gap-2 text-xs text-[#526071] pb-4 border-b border-[#E8E2D8]">
@@ -141,7 +141,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <div className="mt-8 pt-4 border-t border-[#E8E2D8]">
                   <MagneticButton
                     variant="primary"
-                    onClick={() => onBookService(service)}
+                    onClick={() => { if (service.isActive) onBookService(service); }}
                     reducedMotion={reducedMotion}
                     className="w-full py-3 text-xs"
                   >
