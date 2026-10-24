@@ -1,6 +1,7 @@
 /** VISION pricing rules. All amounts are INR, in whole rupees. */
 export type PriceTier = 'original' | 'discounted' | 'festive';
 export interface VisionPriceConfig {
+  activeTier?: PriceTier;
   original: number;
   discounted: number;
   festive: number;
@@ -38,13 +39,14 @@ export function visionDiscountPercent(reference: number, sale: number): number |
  * The final active tier is festive; otherwise discounted; otherwise original.
  */
 export function visionPriceDisplay(config: VisionPriceConfig) {
-  const current: PriceTier = 'festive';
-  const reference: PriceTier | null = config.showDiscounted && config.discounted > config.festive
+  const current: PriceTier = config.activeTier ?? 'discounted';
+  const sellingPrice = config[current];
+  const reference: PriceTier | null = config.showDiscounted && config.discounted > sellingPrice && current !== 'discounted'
     ? 'discounted'
-    : config.showOriginal && config.original > config.festive ? 'original' : null;
+    : config.showOriginal && config.original > sellingPrice && current !== 'original' ? 'original' : null;
   const referencePrice = reference ? config[reference] : null;
-  return { current, amount: config.festive, reference, referencePrice,
-    percentOff: referencePrice === null ? null : visionDiscountPercent(referencePrice, config.festive) };
+  return { current, amount: sellingPrice, reference, referencePrice,
+    percentOff: referencePrice === null ? null : visionDiscountPercent(referencePrice, sellingPrice) };
 }
 
 export function formatVisionINR(amount: number): string {
