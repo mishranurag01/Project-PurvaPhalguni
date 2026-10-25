@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DevRolePreview } from './components/common/DevRolePreview';
@@ -29,6 +29,7 @@ import { ShieldCheck } from 'lucide-react';
 
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
+  const returnTab = useRef<'home' | 'services' | 'about' | 'booking'>('home');
 
   const {
     currentRole,
@@ -58,6 +59,16 @@ function MainSanctuaryLayout() {
     }
   }, [currentRoute, currentUser, currentRole, navigateTo]);
 
+  const openSignIn = () => {
+    if (currentRoute === '/') returnTab.current = publicTab;
+    navigateTo('/login');
+  };
+
+  const returnFromSignIn = () => {
+    navigateTo('/');
+    setPublicTab(returnTab.current);
+  };
+
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
@@ -70,45 +81,24 @@ function MainSanctuaryLayout() {
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
 
-      {/* 1. UNIFIED LOGIN ROUTE (/login) */}
+      {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
-        <div className="relative z-10 flex flex-col min-h-screen">
-          <PublicHeader
-            settings={settings}
-            activeTab={publicTab}
-            onNavigate={(tab) => {
-              navigateTo('/');
-              setPublicTab(tab);
+        <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
+          <UnifiedLoginPage
+            onSuccessRedirect={(role) => {
+              if (role === 'admin') navigateTo('/admin');
+              else if (role === 'affiliate') navigateTo('/affiliate');
+              else navigateTo('/client');
             }}
-            onOpenSignIn={() => navigateTo('/login')}
-            onReplayIntro={() => setShowIntro(true)}
-            reducedMotion={reducedMotion}
+            onCancel={returnFromSignIn}
           />
-          <main className="flex-1 flex items-center justify-center p-4">
-            <UnifiedLoginPage
-              onSuccessRedirect={(role) => {
-                if (role === 'admin') navigateTo('/admin');
-                else if (role === 'affiliate') navigateTo('/affiliate');
-                else navigateTo('/client');
-              }}
-              onCancel={() => navigateTo('/')}
-            />
-          </main>
-          <PublicFooter
-            settings={settings}
-            onOpenSignIn={() => navigateTo('/login')}
-            onNavigate={(tab) => {
-              navigateTo('/');
-              setPublicTab(tab);
-            }}
-          />
-        </div>
+        </main>
       )}
 
       {/* Policy placeholder: no draft legal text is published yet. */}
       {currentRoute === '/policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
-          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={() => navigateTo('/login')} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
           <main className="flex-1 flex items-center justify-center px-4 py-16">
             <section className="max-w-xl w-full rounded-3xl border border-[#E8E2D8] bg-white/90 p-8 sm:p-10 text-center shadow-xl shadow-slate-900/5">
               <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C59B4B]/40 bg-[#FAF3E3]"><ShieldCheck className="h-6 w-6 text-[#C59B4B]" /></div>
@@ -117,7 +107,7 @@ function MainSanctuaryLayout() {
               <button type="button" onClick={() => navigateTo('/login')} className="mt-6 rounded-xl bg-[#0F172A] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#1E293B]">Return to Sign In</button>
             </section>
           </main>
-          <PublicFooter settings={settings} onOpenSignIn={() => navigateTo('/login')} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
         </div>
       )}
 
@@ -128,7 +118,7 @@ function MainSanctuaryLayout() {
             settings={settings}
             activeTab={publicTab}
             onNavigate={(tab) => setPublicTab(tab)}
-            onOpenSignIn={() => navigateTo('/login')}
+            onOpenSignIn={openSignIn}
             onReplayIntro={() => setShowIntro(true)}
             reducedMotion={reducedMotion}
           />
@@ -210,7 +200,7 @@ function MainSanctuaryLayout() {
           {/* Footer */}
           <PublicFooter
             settings={settings}
-            onOpenSignIn={() => navigateTo('/login')}
+            onOpenSignIn={openSignIn}
             onNavigate={(tab) => setPublicTab(tab)}
           />
         </div>
