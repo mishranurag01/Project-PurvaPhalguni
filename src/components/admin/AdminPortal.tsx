@@ -1011,7 +1011,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Gross Consultations Settled</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${totalRevenue.toLocaleString()} USD
+                    ₹${totalRevenue.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-emerald-700">Payment verification requires reconciliation</span>
                 </div>
@@ -1019,7 +1019,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Total Honoraria Disbursed</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${workloadSummary.totalPaidOut.toLocaleString()} USD
+                    ₹${workloadSummary.totalPaidOut.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-[#78716C]">Across all payout rails</span>
                 </div>
@@ -1027,7 +1027,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
                   <span className="text-xs text-amber-900 font-medium">Pending Payout Liabilities</span>
                   <div className="text-2xl font-serif font-bold text-amber-900 mt-1">
-                    ${workloadSummary.totalPendingPayouts.toLocaleString()} USD
+                    ₹${workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-amber-700">Due for completed readings</span>
                 </div>
@@ -1067,11 +1067,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             </td>
 
                             <td className="py-3 px-3 font-mono font-semibold text-[#0F172A]">
-                              ${m.earnedCommission} USD
+                              ₹${m.earnedCommission}
                             </td>
 
                             <td className="py-3 px-3 font-mono text-[#64748B]">
-                              ${m.paidOut} USD
+                              ₹${m.paidOut}
                             </td>
 
                             <td className="py-3 px-3">
@@ -1082,7 +1082,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                     : 'bg-gray-100 text-gray-700'
                                 }`}
                               >
-                                ${m.pendingPayout} USD
+                                ₹${m.pendingPayout}
                               </span>
                             </td>
 
@@ -1150,7 +1150,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </td>
 
                           <td className="py-3 px-3 font-mono font-bold text-emerald-800">
-                            ${p.amount.toLocaleString()} {p.currency}
+                            ₹${p.amount.toLocaleString()}
                           </td>
 
                           <td className="py-3 px-3">
@@ -1647,7 +1647,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         }}
         onPayoutProcessed={(p) => {
           loadAllData();
-          showToast(`Disbursed $${p.amount} USD to ${p.affiliateName} (Ref: ${p.referenceId}).`);
+          showToast(`Disbursed $₹${p.amount} to ${p.affiliateName} (Ref: ${p.referenceId}).`);
         }}
       />
 
