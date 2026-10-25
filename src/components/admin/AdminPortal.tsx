@@ -501,11 +501,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <h3 className="text-sm font-bold text-[#183039] flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-[#087e80]"/>Attention Required</h3>
-                {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length > 0 ? (
-                  <button type="button" onClick={() => { setBookingFilter('unassigned'); setActiveTab('bookings'); }} className="mt-3 w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                    {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length} confirmed bookings need practitioner assignment. View bookings →
-                  </button>
-                ) : <p className="text-xs text-[#63838a] mt-3">No unassigned confirmed bookings in loaded records. Check the Bookings section for pending payments.</p>}
+                <div className="mt-3 space-y-2">
+                  {bookings.some(b => b.paymentStatus === 'pending') && (
+                    <button type="button" onClick={() => { setBookingFilter('pending'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Check the bank/UPI receipt before approving any payment.
+                    </button>
+                  )}
+                  {bookings.some(b => b.status === 'confirmed' && isUnassigned(b)) && (
+                    <button type="button" onClick={() => { setBookingFilter('unassigned'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                      {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length} confirmed bookings need practitioner assignment.
+                    </button>
+                  )}
+                  {!bookings.some(needsReview) && <p className="text-xs text-[#63838a]">No pending payments or unassigned confirmed bookings in loaded records. Other exceptions require backend verification.</p>}
+                </div>
               </section>
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <div className="flex justify-between items-center gap-3"><h3 className="text-sm font-bold text-[#183039]">Recent Bookings</h3><button type="button" onClick={() => setActiveTab('bookings')} className="text-xs font-semibold text-[#087e80]">View All →</button></div>
