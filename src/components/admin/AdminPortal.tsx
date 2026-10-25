@@ -419,9 +419,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   );
 
   return (
-    <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="pp-portal pp-admin-console py-5 px-3 sm:px-5 lg:px-7 max-w-[1680px] mx-auto">
       {/* Top Banner */}
-      <div className="bg-[#0F172A] text-white rounded-3xl p-6 sm:p-8 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4 border border-[#1E293B]">
+      <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C59B4B] animate-pulse" />
@@ -429,7 +429,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               Executive Admin Suite
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
             Governance & Practice Administration
           </h1>
           <p className="text-xs text-[#94A3B8] mt-0.5">
@@ -447,9 +447,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       </div>
 
       {/* Main Grid: Navigation Tabs + Workspace Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Navigation Sidebar */}
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-[#E8E2D8] p-3 shadow-xs space-y-1.5">
+        <div className="pp-admin-sidebar lg:col-span-3 xl:col-span-2 bg-white rounded-2xl border p-3 space-y-1.5">
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
@@ -619,15 +619,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
-        <div key={activeTab} className="lg:col-span-9 space-y-6 animate-fade-in-up">
+        <div key={activeTab} className="pp-admin-workspace lg:col-span-9 xl:col-span-10 space-y-5 animate-fade-in-up">
           {/* TAB 1: DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
               {/* Metrics Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
+              <div className="pp-admin-kpis grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="pp-admin-kpi bg-white p-5 rounded-2xl border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Gross Platform Revenue</span>
-                  <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
+                  <div className="text-2xl font-bold text-[#0F172A] mt-1">
                     ${totalRevenue.toLocaleString()} USD
                   </div>
                   <span className="text-[11px] text-emerald-700">All services accounted</span>
