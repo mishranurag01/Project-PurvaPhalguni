@@ -622,3 +622,72 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Stark full-screen application layout: persistent left navigation and content pane. */
+.pp-admin-console.pp-admin-fullscreen {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: #f4f8f8;
+}
+.pp-admin-fullscreen > .pp-admin-header {
+  margin: 0;
+  border-radius: 0;
+  padding: 14px clamp(16px, 2vw, 36px);
+}
+.pp-admin-fullscreen .pp-admin-shell {
+  display: grid;
+  grid-template-columns: clamp(230px, 18vw, 290px) minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - 90px);
+}
+.pp-admin-fullscreen .pp-admin-sidebar {
+  display: block;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 10;
+  scrollbar-width: thin;
+}
+.pp-admin-fullscreen .pp-admin-workspace {
+  min-width: 0;
+  width: 100%;
+  padding: clamp(14px, 2vw, 32px);
+}
+@media (max-width: 767px) {
+  .pp-admin-fullscreen .pp-admin-shell {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar {
+    padding: 8px 5px;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar h2 {
+    padding: 12px 5px 5px;
+    font-size: 9px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar button {
+    padding: 10px 5px;
+    gap: 5px;
+    font-size: 10px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar button svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .pp-admin-fullscreen .pp-admin-workspace {
+    padding: 12px 8px;
+  }
+}
