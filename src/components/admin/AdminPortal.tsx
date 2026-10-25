@@ -153,7 +153,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingFilter, setBookingFilter] = useState('all');
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Universal Astrology Workspace State
   const [astrologyClientId, setAstrologyClientId] = useState<string>('user-client-1');
@@ -169,7 +168,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => { setMobileNavOpen(false); }, [activeTab]);
   useEffect(() => {
     if (!selectedBookingId) return;
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedBookingId(null); };
@@ -433,7 +431,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   );
 
   return (
-    <div className="pp-portal pp-admin-console py-5 px-3 sm:px-5 lg:px-7 max-w-[1680px] mx-auto">
+    <div className="pp-portal pp-admin-console pp-admin-fullscreen">
       {/* Top Banner */}
       <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -460,11 +458,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </button>
       </div>
 
-      <button type="button" aria-expanded={mobileNavOpen} aria-controls="admin-navigation" onClick={() => setMobileNavOpen(value => !value)} className="lg:hidden mb-3 w-full rounded-xl bg-white border border-[#dce9e9] px-4 py-3 text-left text-sm font-semibold text-[#087e80]">{mobileNavOpen ? 'Hide admin navigation' : 'Browse admin sections'} · {activeTab}</button>
+      
       {/* Main Grid: Navigation Tabs + Workspace Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="pp-admin-shell">
         {/* Navigation Sidebar */}
-        <nav id="admin-navigation" aria-label="Admin sections" className={`pp-admin-sidebar lg:col-span-3 xl:col-span-2 bg-white rounded-2xl border border-[#dce9e9] p-3 space-y-2 ${mobileNavOpen ? "block" : "hidden lg:block"}`}><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Command Centre</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
+        <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2"><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Command Centre</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
 <button type="button" onClick={() => setActiveTab('bookings')} aria-current={activeTab === 'bookings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'bookings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Calendar className="w-4 h-4 shrink-0" /><span>Bookings & Consultations</span></button>
 <button type="button" onClick={() => setActiveTab('clients')} aria-current={activeTab === 'clients' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'clients' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Users className="w-4 h-4 shrink-0" /><span>Clients & Assignments</span></button></section>
 <section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Practice Management</h2><button type="button" onClick={() => setActiveTab('services')} aria-current={activeTab === 'services' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'services' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><FileText className="w-4 h-4 shrink-0" /><span>Services & Pricing</span></button>
@@ -479,7 +477,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 <button type="button" onClick={() => setActiveTab('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'settings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Key className="w-4 h-4 shrink-0" /><span>Settings & Admin Account</span></button></section></nav>
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
-        <div key={activeTab} className="pp-admin-workspace lg:col-span-9 xl:col-span-10 space-y-5 animate-fade-in-up">
+        <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
           {/* TAB 1: DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div className="space-y-5">
