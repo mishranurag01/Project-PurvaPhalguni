@@ -20,7 +20,7 @@ export interface PaymentIntentResponse {
 export const paymentService = {
   status: 'Prototype placeholder — payment gateway not connected',
 
-  async createPaymentIntent(amount: number, currency = 'USD'): Promise<PaymentIntentResponse> {
+  async createPaymentIntent(amount: number, currency = 'INR'): Promise<PaymentIntentResponse> {
     return {
       paymentIntentId: `mock_pi_${Date.now()}`,
       status: 'simulated_success',
