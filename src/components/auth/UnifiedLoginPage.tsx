@@ -199,7 +199,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     <div className="flex w-full items-center justify-center py-3 px-1 sm:py-6 sm:px-4 relative z-10">
       <div className="max-w-md w-full">
         {/* Main Card */}
-        <div className={`bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] ${authMode === "login" ? "px-6 py-5 sm:px-8 sm:py-6" : "p-6 sm:p-8"} shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]`}>
+        <div className={`bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] ${authMode === "login" ? "px-6 py-6 sm:px-8 sm:py-7" : "p-6 sm:p-8"} shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]`}>
           {onCancel && (
             <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E8E2D8] bg-white/80 text-[#475569] transition-colors hover:bg-[#FAF3E3] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0052FF]">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -209,7 +209,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/70 via-[#0052FF] to-[#4D7CFF]/70" />
 
           {/* Header & Emblem */}
-          <div className="text-center space-y-2 mb-5">
+          <div className="text-center space-y-2 mb-5 pt-11 sm:pt-10">
             <div>
               <span
                 className="font-serif text-2xl sm:text-3xl font-light tracking-[0.18em] text-[#0F172A] block leading-tight"
