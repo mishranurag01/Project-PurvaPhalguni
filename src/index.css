@@ -691,3 +691,62 @@
     padding: 12px 8px;
   }
 }
+
+
+/* Production admin visual language: compact, crisp, consistent. */
+.pp-admin-console.pp-admin-fullscreen {
+  background: #f7f7f7;
+  color: #111111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1,h2,h3,h4,h5,h6,p,label,th,td,span) {
+  font-family: inherit;
+  text-shadow: none;
+  filter: none;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1,h2,h3,h4,h5,h6) {
+  font-weight: 700;
+  letter-spacing: normal;
+}
+.pp-admin-console.pp-admin-fullscreen h1 { font-size: 18px; line-height: 1.3; }
+.pp-admin-console.pp-admin-fullscreen h2 { font-size: 15px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen h3 { font-size: 14px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen h4 { font-size: 13px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar {
+  background: #fff;
+  box-shadow: none;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar button {
+  min-height: 32px;
+  border-radius: 6px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 11px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar h2 {
+  font-size: 10px;
+  letter-spacing: normal;
+  color: #111;
+  padding-top: 10px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace {
+  padding: 16px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace :is(p,label,td,th,span) {
+  font-size: inherit;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace :is(.text-\\[\\#64748B\\],.text-\\[\\#526071\\]) {
+  color: #111;
+}
+.pp-admin-console.pp-admin-fullscreen :is(.backdrop-blur,.backdrop-blur-sm,.backdrop-blur-md,.blur,.blur-sm) {
+  backdrop-filter: none;
+  filter: none;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace > div > .bg-white,
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace section.bg-white {
+  box-shadow: none;
+}
+@media (min-width: 1024px) {
+  .pp-admin-fullscreen .pp-admin-shell { grid-template-columns: 205px minmax(0,1fr); }
+}
