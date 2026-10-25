@@ -1,13 +1,14 @@
 /** Shared public catalog; writes require an authorized Firebase admin in Firestore rules. */
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { PracticeStore } from './store';
 import type { ServicePlan } from '../types/practice';
 
 const catalogRef = doc(db, 'publicCatalog', 'vision');
 
-export function subscribeVisionCatalog(onError: (error: Error) => void): () => void {
-  return onSnapshot(catalogRef, snapshot => {
+export async function loadVisionCatalog(): Promise<void> {
+  const snapshot = await getDoc(catalogRef);
+  {
     if (!snapshot.exists()) return;
     const services = snapshot.data().services;
     if (!Array.isArray(services)) return;
@@ -21,7 +22,7 @@ export function subscribeVisionCatalog(onError: (error: Error) => void): () => v
       return { ...service, price: remote.price, isActive: remote.isActive, visionPricing: remote.visionPricing };
     });
     PracticeStore.saveServices(merged);
-  }, error => onError(error));
+  }
 }
 
 export async function saveVisionCatalogService(updated: ServicePlan): Promise<void> {
