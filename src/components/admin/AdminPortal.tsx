@@ -660,6 +660,52 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
               </div>
 
+              {/* Compact operational insights, derived from actual booking data. */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <section className="bg-white rounded-2xl border border-[#dbe8e8] p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-3 mb-5">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#183039]">Booking Pipeline</h3>
+                      <p className="text-xs text-[#647b84] mt-1">Current session statuses</p>
+                    </div>
+                    <BarChart3 className="w-5 h-5 text-[#087e80]" />
+                  </div>
+                  {[
+                    { label: 'Confirmed', count: bookings.filter(b => b.status === 'confirmed').length, color: '#087e80' },
+                    { label: 'Completed', count: bookings.filter(b => b.status === 'completed').length, color: '#17b88a' },
+                    { label: 'Other statuses', count: bookings.filter(b => b.status !== 'confirmed' && b.status !== 'completed').length, color: '#f3ad52' }
+                  ].map(item => (
+                    <div key={item.label} className="mb-4 last:mb-0">
+                      <div className="flex justify-between text-xs mb-1.5"><span className="text-[#526071]">{item.label}</span><span className="font-semibold text-[#183039]">{item.count}</span></div>
+                      <div className="h-2.5 rounded-full bg-[#eaf3f3] overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: bookings.length ? `${item.count / bookings.length * 100}%` : '0%', backgroundColor: item.color }} />
+                      </div>
+                    </div>
+                  ))}
+                </section>
+                <section className="bg-white rounded-2xl border border-[#dbe8e8] p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-3 mb-5">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#183039]">Payment Overview</h3>
+                      <p className="text-xs text-[#647b84] mt-1">Booking payment statuses</p>
+                    </div>
+                    <CreditCard className="w-5 h-5 text-[#087e80]" />
+                  </div>
+                  {[
+                    { label: 'Paid', count: bookings.filter(b => b.paymentStatus === 'paid').length, color: '#17b88a' },
+                    { label: 'Awaiting / other', count: bookings.filter(b => b.paymentStatus !== 'paid').length, color: '#f3ad52' }
+                  ].map(item => (
+                    <div key={item.label} className="mb-4 last:mb-0">
+                      <div className="flex justify-between text-xs mb-1.5"><span className="text-[#526071]">{item.label}</span><span className="font-semibold text-[#183039]">{item.count}</span></div>
+                      <div className="h-2.5 rounded-full bg-[#eaf3f3] overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: bookings.length ? `${item.count / bookings.length * 100}%` : '0%', backgroundColor: item.color }} />
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-xs text-[#647b84] mt-5">Counts are calculated from the loaded booking records.</p>
+                </section>
+              </div>
+
               {/* Quick Actions / Recent Bookings */}
               <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm">
                 <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]">
