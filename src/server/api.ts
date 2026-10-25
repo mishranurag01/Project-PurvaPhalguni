@@ -328,6 +328,17 @@ apiRouter.get('/bookings/:id', authenticateToken, (req: Request, res: Response) 
  * completely ignoring any forged clientId in req.body.
  */
 apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => {
+  // A booking must never be confirmed before trusted payment and per-session
+  // consent verification. The legacy endpoint cannot perform those checks.
+  // Keep production fail-closed until the Razorpay checkout flow is wired.
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({
+      success: false,
+      error: { code: 'SECURE_CHECKOUT_NOT_CONFIGURED', message: 'Online booking is temporarily unavailable until secure payment and consent verification are configured.' },
+      timestamp: Date.now()
+    });
+    return;
+  }
   const session = req.session!;
   const body = req.body || {};
 
@@ -531,6 +542,18 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
       error: { code: 'PERMISSION_DENIED', message: 'Access denied.' },
       timestamp: Date.now()
     });
+    return;
+  }
+
+  // Prevent legacy status changes from bypassing prepaid and consent policy.
+  if (status === 'confirmed' || status === 'completed' || status === 'rescheduled') {
+    if (booking.paymentStatus !== 'paid' || !booking.consentSnapshot?.disclaimerAcknowledged || !booking.consentSnapshot?.agreedAt) {
+      res.status(409).json({ success: false, error: { code: 'BOOKING_REQUIREMENTS_NOT_MET', message: 'Verified payment and recorded consent are required before progressing this booking.' }, timestamp: Date.now() });
+      return;
+    }
+  }
+  if (session.role === 'client' && status === 'cancelled' && booking.paymentStatus === 'paid' && process.env.NODE_ENV === 'production') {
+    res.status(409).json({ success: false, error: { code: 'CANCELLATION_REVIEW_REQUIRED', message: 'Paid cancellations require policy evaluation and refund processing.' }, timestamp: Date.now() });
     return;
   }
 
