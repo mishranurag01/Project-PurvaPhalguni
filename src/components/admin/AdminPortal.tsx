@@ -122,20 +122,36 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Data Collections
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [services, setServices] = useState<ServicePlan[]>([]);
-  const updateVisionPrice = async (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
-    const defaults = VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES];
-    const previous = service.visionPricing ?? defaults ?? {
+  // Pricing changes stay in the editor until the administrator explicitly saves.
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, VisionPriceConfig>>({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const getPriceDraft = (service: ServicePlan): VisionPriceConfig =>
+    priceDrafts[service.id] ?? service.visionPricing ?? VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES] ?? {
       original: service.price, discounted: service.price, festive: service.price,
       showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
     };
-    const next = { ...previous, ...patch };
-    if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) return;
+  const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+    setPriceDrafts(previous => ({
+      ...previous,
+      [service.id]: { ...(previous[service.id] ?? getPriceDraft(service)), ...patch }
+    }));
+  };
+  const saveVisionPrice = async (service: ServicePlan) => {
+    const next = getPriceDraft(service);
+    if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) {
+      setActionNotification('Please enter valid non-negative prices before saving.');
+      return;
+    }
+    setSavingPriceId(service.id);
     try {
       await saveVisionCatalogService({ ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
       setServices(PracticeStore.getServices());
+      setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
       setActionNotification('Pricing saved to Firestore.');
     } catch (error) {
       setActionNotification(error instanceof Error ? `Price update failed: ${error.message}` : 'Price update failed.');
+    } finally {
+      setSavingPriceId(null);
     }
   };
 
@@ -929,12 +945,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     Services, Plans & Pricing Configuration
                   </h3>
                   <p className="text-xs text-[#64748B] mt-0.5">
-                    Modifications to service rates, duration, or active status are broadcast in real-time across all portals.
+                    Edit pricing below, then select Save Changes to publish it. Other portals receive saved changes automatically.
                   </p>
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-mono text-emerald-800 self-start sm:self-auto">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Real-time Event-Listener Active</span>
+                  <span>Saved changes sync to visitors</span>
                 </div>
               </div>
 
@@ -980,7 +996,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4">
                       {(['original', 'discounted', 'festive'] as const).map(tier => {
-                        const pricing = s.visionPricing ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES];
+                        const pricing = getPriceDraft(s);
                         return <label key={tier} className="text-xs font-semibold text-[#526071] capitalize">
                           {tier} price (₹)
                           <input aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing?.[tier] ?? s.price}
@@ -993,27 +1009,33 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </label>;
                       })}
                       <label className="text-xs font-semibold text-[#526071]">Active selling price
-                        <select value={s.visionPricing?.activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
+                        <select value={getPriceDraft(s).activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
                           <option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option>
                         </select>
                       </label>
                       <label className="text-xs font-semibold text-[#526071]">Booking button text
-                        <input value={s.visionPricing?.buttonLabel ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES]?.buttonLabel ?? 'Book now'}
+                        <input value={getPriceDraft(s).buttonLabel}
                           maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
                           className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2" />
                       </label>
                       <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
-                        <input type="checkbox" checked={s.visionPricing?.serviceEnabled ?? s.isActive}
+                        <input type="checkbox" checked={getPriceDraft(s).serviceEnabled}
                           onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> Service enabled
                       </label>
-                      <div className="text-xs text-[#526071]">Frontend preview: {formatVisionINR(visionPriceDisplay(s.visionPricing ?? VISION_INITIAL_PRICES[s.code as keyof typeof VISION_INITIAL_PRICES] ?? {original:s.price,discounted:s.price,festive:s.price,showOriginal:false,showDiscounted:false,serviceEnabled:s.isActive,buttonLabel:'Book now'}).amount)}</div>
+                      <div className="text-xs text-[#526071]">Frontend preview: {formatVisionINR(visionPriceDisplay(getPriceDraft(s)).amount)}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                      {priceDrafts[s.id] && <span className="text-xs text-amber-700">Unsaved changes</span>}
+                      <button type="button" disabled={!priceDrafts[s.id] || savingPriceId !== null} onClick={() => saveVisionPrice(s)} className="rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#1E293B]">
+                        {savingPriceId === s.id ? 'Saving...' : 'Save Changes'}
+                      </button>
                     </div>
                     <p className="text-xs text-[#526071]">{s.shortDesc}</p>
 
                     <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px] text-[#78716C]">
                       <span>Includes: {s.includes.slice(0, 2).join(' · ')}...</span>
                       <span className="font-mono text-[10px] text-[#A87F32]">
-                        Event: SERVICES_UPDATED dispatches on edit
+                        Pricing is published only after Save Changes
                       </span>
                     </div>
                   </div>
