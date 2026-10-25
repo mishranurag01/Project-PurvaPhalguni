@@ -95,7 +95,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       setServices(freshServices);
       const updatedSvc = e.payload?.updatedService;
       if (updatedSvc) {
-        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} ($${updatedSvc.price} USD).`);
+        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} ($₹${updatedSvc.price}).`);
       } else {
         setRateUpdateBanner('Practice Rate Update: Consultation catalog & durations updated in real time.');
       }
@@ -449,7 +449,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                     <div key={s.id} className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[10px] text-[#A87F32] font-semibold">{s.code}</span>
-                        <span className="font-serif font-bold text-sm text-[#0F172A]">${s.price} USD</span>
+                        <span className="font-serif font-bold text-sm text-[#0F172A]">₹${s.price}</span>
                       </div>
                       <h5 className="font-serif font-bold text-xs text-[#0F172A]">{s.name}</h5>
                       <div className="text-[11px] text-[#526071] flex items-center gap-1.5 font-medium">
@@ -602,7 +602,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           <Clock className="w-3 h-3" />
                           <span>Standard Duration: {svc?.duration || '60 min'}</span>
                           <span>·</span>
-                          <span>Current Practice Rate: ${svc?.price || b.amount} USD</span>
+                          <span>Current Practice Rate: ₹${svc?.price || b.amount}</span>
                         </div>
                         <p className="text-[11px] text-[#78716C] mt-1 italic">
                           "{b.clientIntention}"
@@ -619,7 +619,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           </button>
                         )}
                         <span className="font-serif font-bold text-base text-[#0F172A]">
-                          ${b.amount} USD
+                          ₹${b.amount}
                         </span>
                       </div>
                     </div>
@@ -644,7 +644,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       <div className="font-bold text-[#0F172A]">{s.name}</div>
                       <div className="text-[#64748B] flex items-center justify-between text-[11px]">
                         <span>{s.duration}</span>
-                        <span className="font-mono font-bold text-[#0F172A]">${s.price} USD</span>
+                        <span className="font-mono font-bold text-[#0F172A]">₹${s.price}</span>
                       </div>
                     </div>
                   ))}
