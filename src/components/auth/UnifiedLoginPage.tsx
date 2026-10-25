@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   AlertTriangle,
   User,
@@ -201,7 +202,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       <div className="max-w-md w-full space-y-6">
         {/* Main Card */}
         <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] p-8 sm:p-10 shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]">
-          {/* Subtle Top Celestial Accent Bar */}
+          {onCancel && (
+            <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E8E2D8] bg-white/80 text-[#475569] transition-colors hover:bg-[#FAF3E3] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0052FF]">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+                    {/* Subtle Top Celestial Accent Bar */}
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/70 via-[#0052FF] to-[#4D7CFF]/70" />
 
           {/* Header & Emblem */}
