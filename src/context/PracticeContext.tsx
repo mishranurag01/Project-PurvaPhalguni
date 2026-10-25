@@ -151,7 +151,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    const unsubscribeVision = subscribeVisionCatalog(error => logError(error, 'VISION catalog sync'));
+    void loadVisionCatalog().catch((error: Error) => logError(error, 'VISION catalog load'));
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
