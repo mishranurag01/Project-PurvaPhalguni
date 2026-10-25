@@ -133,6 +133,17 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                   <div className="flex min-h-0 w-full flex-1 items-center justify-center py-1">
                     <img src="https://upload.wikimedia.org/wikipedia/commons/d/d6/RWS_Tarot_01_Magician.svg" alt="The Magician tarot card" loading="lazy" className="max-h-full max-w-full object-contain" />
                   </div>
+                ) : service.code === 'A' || service.code === 'M' ? (
+                  <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#faf8f3]">
+                    <span aria-hidden="true" className="absolute font-serif text-6xl text-[#9b7a42]">{motif.glyph}</span>
+                    <img
+                      src={service.code === 'A' ? '/images/astrology-stars.webp' : '/images/ayurveda-nirgundi.webp'}
+                      alt={service.code === 'A' ? 'Star-filled celestial sky' : 'Nirgundi Patra leaves'}
+                      loading="lazy"
+                      className={service.code === 'A' ? 'relative h-full w-full object-cover' : 'relative h-full w-full object-contain'}
+                      onError={event => { event.currentTarget.style.display = 'none'; }}
+                    />
+                  </div>
                 ) : (
                   <div aria-hidden="true" className="relative flex aspect-square w-full items-center justify-center">
                     <div className="absolute inset-5 rounded-full border border-[#b9975d]/30" />
