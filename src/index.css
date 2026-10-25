@@ -560,3 +560,65 @@
     animation-duration: .01ms !important;
   }
 }
+
+
+/* Stark admin refinement: scoped, responsive, and reduced-motion aware. */
+.pp-admin-console {
+  color: #183039;
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.pp-admin-console h1,
+.pp-admin-console h2,
+.pp-admin-console h3 {
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+.pp-admin-console .pp-admin-sidebar {
+  box-shadow: 0 5px 20px rgba(24, 48, 57, .035);
+}
+.pp-admin-console .pp-admin-sidebar button {
+  min-height: 40px;
+}
+.pp-admin-console .pp-admin-workspace > div > .bg-white,
+.pp-admin-console .pp-admin-workspace section.bg-white {
+  box-shadow: 0 5px 20px rgba(24, 48, 57, .035);
+}
+.pp-admin-console input:focus-visible,
+.pp-admin-console select:focus-visible,
+.pp-admin-console textarea:focus-visible,
+.pp-admin-console button:focus-visible {
+  outline: 2px solid #087e80;
+  outline-offset: 2px;
+}
+.pp-admin-console table th {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.pp-admin-console table td {
+  vertical-align: middle;
+}
+@media (min-width: 1024px) {
+  .pp-admin-console .pp-admin-sidebar {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 640px) {
+  .pp-admin-console .pp-admin-workspace {
+    min-width: 0;
+  }
+  .pp-admin-console .pp-admin-workspace table {
+    min-width: 660px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-admin-console *,
+  .pp-admin-console *::before,
+  .pp-admin-console *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
