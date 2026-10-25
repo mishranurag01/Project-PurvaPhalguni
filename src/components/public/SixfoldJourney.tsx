@@ -27,6 +27,8 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const [hovered, setHovered] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
+  const mouseStart = useRef<{ x: number; y: number } | null>(null);
+  const lastWheelAt = useRef(0);
   const count = services.length;
 
   useEffect(() => {
@@ -59,9 +61,27 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
     }
   };
   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    // Only horizontal trackpad gestures navigate cards; vertical scrolling remains normal.
-    if (Math.abs(event.deltaX) > 20 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-      step(event.deltaX > 0 ? 1 : -1);
+    // Desktop mouse wheels usually emit deltaY; trackpads may emit deltaX.
+    const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    const delta = horizontal ? event.deltaX : event.deltaY;
+    if (Math.abs(delta) < 8 || count < 2) return;
+    const now = Date.now();
+    if (now - lastWheelAt.current < 500) return;
+    lastWheelAt.current = now;
+    step(delta > 0 ? 1 : -1);
+  };
+  const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button === 0) mouseStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const onMouseUp = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!mouseStart.current) return;
+    const dx = event.clientX - mouseStart.current.x;
+    const dy = event.clientY - mouseStart.current.y;
+    mouseStart.current = null;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)) {
+      suppressClick.current = true;
+      step(dx < 0 ? 1 : -1);
+      window.setTimeout(() => { suppressClick.current = false; }, 350);
     }
   };
 
@@ -73,7 +93,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
-      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
         {services.map((service, index) => {
           const delta = offset(index);
           const distance = Math.abs(delta);
