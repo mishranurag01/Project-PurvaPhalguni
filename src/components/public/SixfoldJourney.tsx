@@ -102,6 +102,8 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
           const visible = distance <= 2;
           const combined = ['MA', 'MCa', 'MAC', 'M+A', 'M+C', 'M+A+C'].includes(service.code);
           const price = service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price;
+          const premium = service.code === 'MAC' || service.code === 'M+A+C';
+          const displayName = premium ? 'Medicine, Astrology & Cartomancy' : service.name;
           return (
             <motion.article
               key={service.id}
@@ -114,7 +116,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
               }}
               transition={still ? { duration: 0 } : { type: 'spring', stiffness: 85, damping: 21, mass: 1 }}
               style={{ zIndex: 10 - distance, pointerEvents: visible ? 'auto' : 'none' }}
-              className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border border-[#c7b695] bg-[#fffdfa] text-[#263149] shadow-[0_24px_65px_rgba(87,70,40,.16)] sm:h-[565px] sm:w-[365px]`}
+              className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border ${premium ? 'border-[#b58b40] bg-gradient-to-b from-[#fff9e9] via-[#fffdfa] to-[#f4e8cc] shadow-[0_26px_75px_rgba(142,103,36,.30)]' : 'border-[#c7b695] bg-[#fffdfa] shadow-[0_24px_65px_rgba(87,70,40,.16)]'} text-[#263149] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
               <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; focus && service.isActive ? onBookService(service) : setActive(index); }} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
@@ -124,8 +126,9 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                 </div>
                 {combined ? (
                   <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-2 text-center">
+                    {premium && <span className="rounded-full border border-[#bb9551] bg-[#e8d4a4]/70 px-3 py-1 text-[9px] font-semibold uppercase tracking-[.2em] text-[#77551c]">Signature · Most Premium</span>}
                     <div className="h-px w-16 bg-[#b9975d]/60" />
-                    <p className="font-serif text-2xl leading-snug text-[#28334c] sm:text-3xl">{service.name}</p>
+                    <p className={`font-serif leading-snug ${premium ? "text-2xl font-semibold text-[#86621f] sm:text-[2rem]" : "text-2xl text-[#28334c] sm:text-3xl"}`}>{displayName}</p>
                     <p className="text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>
                     <div className="h-px w-16 bg-[#b9975d]/60" />
                   </div>
@@ -151,15 +154,22 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                   </div>
                 )}
                 <div className="w-full">
-                  {!service.isActive && <span className="mb-3 inline-flex items-center gap-1 rounded-full border border-[#d9b77c]/60 bg-[#efe6d7] px-3 py-1 text-[10px] uppercase tracking-wider"><LockKeyhole size={11}/> Coming Soon</span>}
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
-                    <span>{service.isActive ? formatVisionINR(price) : 'Under development'}</span>
+                    <span className={`font-semibold tabular-nums tracking-tight ${premium ? 'text-[#926b29]' : 'text-[#263149]'} text-xl sm:text-2xl`}>{formatVisionINR(price)}</span>
                     <ArrowRight size={17} aria-hidden="true"/>
                   </div>
                 </div>
               </button>
+              {!service.isActive && (
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#080c16]/55 backdrop-blur-[5px]" aria-label="Locked — coming soon">
+                  <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/25 bg-[#111827]/70 px-7 py-6 text-white shadow-[0_15px_45px_rgba(0,0,0,.35)] backdrop-blur-xl">
+                    <LockKeyhole size={29} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-[.25em]">Coming Soon</span>
+                  </div>
+                </div>
+              )}
             </motion.article>
           );
         })}
