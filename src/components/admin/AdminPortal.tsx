@@ -153,6 +153,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingFilter, setBookingFilter] = useState('all');
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Universal Astrology Workspace State
   const [astrologyClientId, setAstrologyClientId] = useState<string>('user-client-1');
@@ -167,6 +168,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => { setMobileNavOpen(false); }, [activeTab]);
+  useEffect(() => {
+    if (!selectedBookingId) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedBookingId(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [selectedBookingId]);
+  const isUnassigned = (b: BookingSession) => !b.affiliateId || b.affiliateId === 'unassigned';
+  const needsReview = (b: BookingSession) => b.paymentStatus === 'pending' || (b.status === 'confirmed' && isUnassigned(b));
 
   const loadAllData = () => {
     setUsers(PracticeStore.getUsers());
@@ -449,10 +460,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </button>
       </div>
 
+      <button type="button" aria-expanded={mobileNavOpen} aria-controls="admin-navigation" onClick={() => setMobileNavOpen(value => !value)} className="lg:hidden mb-3 w-full rounded-xl bg-white border border-[#dce9e9] px-4 py-3 text-left text-sm font-semibold text-[#087e80]">{mobileNavOpen ? 'Hide admin navigation' : 'Browse admin sections'} · {activeTab}</button>
       {/* Main Grid: Navigation Tabs + Workspace Area */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Navigation Sidebar */}
-        <nav aria-label="Admin sections" className="pp-admin-sidebar lg:col-span-3 xl:col-span-2 bg-white rounded-2xl border border-[#dce9e9] p-3 space-y-2"><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Command Centre</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
+        <nav id="admin-navigation" aria-label="Admin sections" className={`pp-admin-sidebar lg:col-span-3 xl:col-span-2 bg-white rounded-2xl border border-[#dce9e9] p-3 space-y-2 ${mobileNavOpen ? "block" : "hidden lg:block"}`}><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Command Centre</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
 <button type="button" onClick={() => setActiveTab('bookings')} aria-current={activeTab === 'bookings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'bookings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Calendar className="w-4 h-4 shrink-0" /><span>Bookings & Consultations</span></button>
 <button type="button" onClick={() => setActiveTab('clients')} aria-current={activeTab === 'clients' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'clients' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Users className="w-4 h-4 shrink-0" /><span>Clients & Assignments</span></button></section>
 <section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Practice Management</h2><button type="button" onClick={() => setActiveTab('services')} aria-current={activeTab === 'services' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'services' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><FileText className="w-4 h-4 shrink-0" /><span>Services & Pricing</span></button>
@@ -477,10 +489,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <div className="pp-admin-kpis grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
-                  { label: 'Revenue This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Paid booking records', tab: 'payments' as const, Icon: Wallet },
+                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
                   { label: 'Total Bookings', value: String(bookings.length), note: 'All recorded bookings', tab: 'bookings' as const, Icon: Calendar },
                   { label: 'Registered Clients', value: String(users.filter(u => u.role === 'client').length), note: 'Client accounts', tab: 'clients' as const, Icon: Users },
-                  { label: 'Active Practitioners', value: String(users.filter(u => u.role === 'affiliate').length), note: 'Affiliate accounts', tab: 'affiliates' as const, Icon: ShieldCheck }
+                  { label: 'Active Practitioners', value: String(users.filter(u => u.role === 'affiliate').length), note: 'All affiliate accounts', tab: 'affiliates' as const, Icon: ShieldCheck }
                 ].map(item => <button key={item.tab} type="button" onClick={() => setActiveTab(item.tab)} className="pp-admin-kpi text-left bg-white p-5 rounded-2xl border border-[#dce9e9] hover:border-[#087e80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087e80] transition-colors">
                   <div className="flex items-center justify-between"><span className="text-xs text-[#5a737d]">{item.label}</span><item.Icon className="w-4 h-4 text-[#087e80]"/></div>
                   <div className="text-2xl font-bold text-[#183039] mt-3">{item.value}</div>
@@ -489,11 +501,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <h3 className="text-sm font-bold text-[#183039] flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-[#087e80]"/>Attention Required</h3>
-                {bookings.filter(b => b.status === 'confirmed' && !b.affiliateId).length > 0 ? (
+                {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length > 0 ? (
                   <button type="button" onClick={() => { setBookingFilter('unassigned'); setActiveTab('bookings'); }} className="mt-3 w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                    {bookings.filter(b => b.status === 'confirmed' && !b.affiliateId).length} confirmed bookings need practitioner assignment. View bookings →
+                    {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length} confirmed bookings need practitioner assignment. View bookings →
                   </button>
-                ) : <p className="text-xs text-[#63838a] mt-3">No outstanding assignment alerts in the loaded records. Other payment and consent exceptions require backend verification.</p>}
+                ) : <p className="text-xs text-[#63838a] mt-3">No unassigned confirmed bookings in loaded records. Check the Bookings section for pending payments.</p>}
               </section>
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <div className="flex justify-between items-center gap-3"><h3 className="text-sm font-bold text-[#183039]">Recent Bookings</h3><button type="button" onClick={() => setActiveTab('bookings')} className="text-xs font-semibold text-[#087e80]">View All →</button></div>
@@ -816,27 +828,27 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'bookings' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
-                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2><p className="text-xs text-[#607982] mt-1">Review appointment records, assignments and exceptions.</p></div>
+                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2><p className="text-xs text-[#607982] mt-1">Review bookings and payment exceptions. During testing, payments use your supplied QR and require manual verification; Razorpay is planned for launch.</p></div>
                 <div className="grid grid-cols-3 gap-2">{[
                   { label: 'Upcoming', count: bookings.filter(b => b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)).length },
-                  { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && !b.affiliateId).length },
-                  { label: 'Needs Action', count: bookings.filter(b => b.status === 'confirmed' && !b.affiliateId).length }
+                  { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length },
+                  { label: 'Needs Action', count: bookings.filter(needsReview).length }
                 ].map(metric => <div key={metric.label} className="rounded-xl bg-[#f1f8f7] p-3"><div className="text-xl font-bold text-[#183039]">{metric.count}</div><div className="text-[11px] text-[#607982]">{metric.label}</div></div>)}</div>
                 <label className="block"><span className="sr-only">Search bookings</span><input value={bookingSearch} onChange={e => setBookingSearch(e.target.value)} placeholder="Search booking ID, client or service" className="w-full rounded-xl border border-[#c9dfdf] px-3 py-2.5 text-sm focus:outline-[#087e80]"/></label>
-                <div className="flex flex-wrap gap-2">{['all','upcoming','unassigned','pending','completed','cancelled'].map(filter => <button type="button" key={filter} onClick={() => setBookingFilter(filter)} aria-pressed={bookingFilter === filter} className={`capitalize rounded-full px-3 py-1.5 text-xs font-semibold ${bookingFilter === filter ? 'bg-[#087e80] text-white' : 'bg-[#eaf5f4] text-[#49646c]'}`}>{filter}</button>)}</div>
+                <div className="flex flex-wrap gap-2">{['all','upcoming','unassigned','pending','needs-action','completed','cancelled'].map(filter => <button type="button" key={filter} onClick={() => setBookingFilter(filter)} aria-pressed={bookingFilter === filter} className={`capitalize rounded-full px-3 py-1.5 text-xs font-semibold ${bookingFilter === filter ? 'bg-[#087e80] text-white' : 'bg-[#eaf5f4] text-[#49646c]'}`} >{filter === 'pending' ? 'Payment pending' : filter === 'needs-action' ? 'Needs action' : filter}</button>)}</div>
                 <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th className="p-3">Booking / Client</th><th className="p-3">Service</th><th className="p-3">Date / Time</th><th className="p-3">Practitioner</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
                   const q = bookingSearch.trim().toLowerCase();
                   const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
-                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && !b.affiliateId) || (bookingFilter === 'pending' && b.paymentStatus === 'pending') || b.status === bookingFilter;
+                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending') || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
                   return matchesSearch && matchesFilter;
-                }).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(b => <tr key={b.id} className="hover:bg-[#f5faf9]"><td className="p-3"><div className="font-semibold">{b.clientName}</div><div className="text-[10px] text-[#607982]">{b.id}</div></td><td className="p-3">{b.serviceName}</td><td className="p-3">{b.date} · {b.timeSlot}</td><td className="p-3">{b.affiliateName || 'Unassigned'}</td><td className="p-3 capitalize">{b.paymentStatus}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><button type="button" onClick={() => setSelectedBookingId(b.id)} className="font-semibold text-[#087e80] hover:underline">View</button></td></tr>)}</tbody></table></div>
+                }).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(b => <tr key={b.id} className="hover:bg-[#f5faf9]"><td className="p-3"><div className="font-semibold">{b.clientName}</div><div className="text-[10px] text-[#607982]">{b.id}</div></td><td className="p-3">{b.serviceName}</td><td className="p-3">{b.date} · {b.timeSlot}</td><td className="p-3">{isUnassigned(b) ? 'Unassigned' : b.affiliateName}</td><td className="p-3 capitalize">{b.paymentStatus}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><button type="button" onClick={() => setSelectedBookingId(b.id)} className="font-semibold text-[#087e80] hover:underline">View</button></td></tr>)}</tbody></table></div>
               </div>
               {selectedBookingId && (() => {
                 const b = bookings.find(item => item.id === selectedBookingId);
                 return b ? <div role="dialog" aria-modal="true" aria-label="Booking details" className="fixed inset-0 z-50 flex justify-end bg-[#102f35]/50"><div className="bg-white h-full w-full sm:max-w-lg overflow-y-auto shadow-2xl p-6 space-y-5">
                   <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-[#183039]">Booking Details</h3><button type="button" onClick={() => setSelectedBookingId(null)} className="rounded-lg border px-3 py-1.5 text-xs">Close</button></div>
-                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot],['Practitioner',b.affiliateName || 'Not assigned'],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount)],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
-                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">This is a read-only record view. Automatic confirmation, consent authenticity checks, refunds and practitioner assignment controls require verified backend workflows before activation.</p>
+                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + ' (currency unverified)'],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
+                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Testing mode: manual QR / UPI payments. Verify the receipt independently in the bank or UPI account; screenshots and transaction IDs alone are not proof. This view is read-only pending secure backend workflows.</p>
                 </div></div> : null;
               })()}
             </div>
@@ -963,7 +975,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
                     ${totalRevenue.toLocaleString()} USD
                   </div>
-                  <span className="text-[11px] text-emerald-700">100% Client payments verified</span>
+                  <span className="text-[11px] text-emerald-700">Payment verification requires reconciliation</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
