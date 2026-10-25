@@ -15,7 +15,6 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
-  Compass,
   Phone,
   Chrome,
   Apple
@@ -49,7 +48,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [regPassword, setRegPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [googleConsentAccepted, setGoogleConsentAccepted] = useState(false);
   const [regPhone, setRegPhone] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -170,13 +168,13 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setSuccessNotice(null);
-    if (!googleConsentAccepted) {
+    if (authMode === 'register' && !acceptedTerms) {
       setErrorMessage('Please accept the required privacy and consultation consent before continuing with Google.');
       return;
     }
     setIsSubmitting(true);
     try {
-      const user = await signInWithGoogle(true);
+      const user = await signInWithGoogle(authMode === 'register' ? acceptedTerms : true);
       soundSynth.playCelestialChime();
       setSuccessNotice(`Welcome, ${user.name}. Entering your client portal...`);
       if (onSuccessRedirect) onSuccessRedirect('client');
@@ -198,10 +196,10 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10">
-      <div className="max-w-md w-full space-y-6">
+    <div className="flex w-full items-center justify-center py-3 px-1 sm:py-6 sm:px-4 relative z-10">
+      <div className="max-w-md w-full">
         {/* Main Card */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] p-8 sm:p-10 shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]">
+        <div className={`bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] ${authMode === "login" ? "px-6 py-5 sm:px-8 sm:py-6" : "p-6 sm:p-8"} shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]`}>
           {onCancel && (
             <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E8E2D8] bg-white/80 text-[#475569] transition-colors hover:bg-[#FAF3E3] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0052FF]">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -211,21 +209,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/70 via-[#0052FF] to-[#4D7CFF]/70" />
 
           {/* Header & Emblem */}
-          <div className="text-center space-y-3 mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-[#FAF3E3] border border-[#C59B4B]/40 flex items-center justify-center mx-auto shadow-2xs group">
-              <svg
-                className="w-7 h-7 text-[#C59B4B]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              >
-                <circle cx="12" cy="12" r="9" stroke="#E8E2D8" />
-                <polygon points="12,3 21,12 12,21 3,12" stroke="#C59B4B" fill="rgba(197, 155, 75, 0.2)" />
-                <circle cx="12" cy="12" r="2" fill="#0F172A" />
-              </svg>
-            </div>
-
+          <div className="text-center space-y-2 mb-5">
             <div>
               <span
                 className="font-serif text-2xl sm:text-3xl font-light tracking-[0.18em] text-[#0F172A] block leading-tight"
@@ -263,8 +247,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           )}
 
           {/* Social sign-in options. Google creates client-only profiles after explicit consent. */}
-          <div className="space-y-3 mb-5">
-            <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting}
+          <div className="space-y-2 mb-4">
+            <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === "register" && !acceptedTerms)}
               className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-white hover:bg-[#FAF8F5] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
               <Chrome className="w-4 h-4" /> Continue with Google
             </button>
@@ -272,10 +256,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-[#94A3B8] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
               <Apple className="w-4 h-4" /> Continue with Apple <span className="font-normal">(Coming soon)</span>
             </button>
-            <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#64748B] cursor-pointer">
-              <input type="checkbox" checked={googleConsentAccepted} onChange={(e) => setGoogleConsentAccepted(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
-              <span>I acknowledge that policy information is being prepared and consent to the handling needed to create and maintain my account.</span>
-            </label>
+            {authMode === 'register' && (
+              <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#64748B] cursor-pointer">
+                <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
+                <span>I agree to the required privacy, terms, and consultation consent. This is required for Google sign-up and registration.</span>
+              </label>
+            )}
             <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
           </div>
 
@@ -393,7 +379,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     </>
                   ) : (
                     <>
-                      <span>Sign In to Sanctuary</span>
+                      <span>Sign In</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#C59B4B]" />
                     </>
                   )}
@@ -523,22 +509,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 </div>
               </div>
 
-              <label className="p-3 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5]/60 text-[11px] text-[#7A5B20] leading-relaxed flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  disabled={isSubmitting}
-                  required
-                  className="mt-0.5 accent-[#C59B4B]"
-                />
-                <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
-                <span>
-                  I agree to the required privacy, terms, and consultation consent.
-                </span>
-              </label>
-              <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
-
               <div className="pt-2">
                 <button
                   type="submit"
@@ -561,20 +531,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </form>
           )}
 
-          {/* Discreet Return to Sanctuary Link */}
-          <div className="mt-6 pt-4 border-t border-[#E8E2D8] text-center">
-            <button
-              type="button"
-              onClick={() => {
-                if (onCancel) onCancel();
-                else navigateTo('/');
-              }}
-              className="text-xs text-[#78716C] hover:text-[#0F172A] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Compass className="w-3.5 h-3.5 text-[#C59B4B]" />
-              <span>Return to Public Observatory</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>
