@@ -433,7 +433,7 @@ export class PracticeStore {
       'Demo Admin',
       'admin',
       'SERVICES_CHANGED',
-      `Updated service "${updated.name}" (${updated.code}): Price $${updated.price}, Duration ${updated.duration}.`
+      `Updated service "${updated.name}" (${updated.code}): Price ₹${updated.price}, Duration ${updated.duration}.`
     );
 
     this.notifySync('SERVICES_UPDATED', {
@@ -610,8 +610,8 @@ export class PracticeStore {
 
     // Automatically post a notification bulletin to the affiliate
     this.addBulletin({
-      title: `Honoraria Recorded: $${newPayout.amount.toLocaleString()} USD`,
-      content: `Disbursement record of $${newPayout.amount} USD via ${newPayout.method.replace('_', ' ').toUpperCase()} (Ref: ${newPayout.referenceId}) has been logged for ${newPayout.affiliateName}.`,
+      title: `Honoraria Recorded: $₹${newPayout.amount.toLocaleString("en-IN")}`,
+      content: `Disbursement record of $₹${newPayout.amount} via ${newPayout.method.replace('_', ' ').toUpperCase()} (Ref: ${newPayout.referenceId}) has been logged for ${newPayout.affiliateName}.`,
       priority: 'payout',
       targetAffiliateId: newPayout.affiliateId,
       authorName: 'Demo Admin'
@@ -622,7 +622,7 @@ export class PracticeStore {
       'Demo Admin',
       'admin',
       'PAYOUT_DISBURSED',
-      `Recorded disbursement of $${newPayout.amount} USD to ${newPayout.affiliateName} (Ref: ${newPayout.referenceId}).`
+      `Recorded disbursement of $₹${newPayout.amount} to ${newPayout.affiliateName} (Ref: ${newPayout.referenceId}).`
     );
     this.notifySync('PAYOUT_SENT', newPayout);
     return newPayout;
