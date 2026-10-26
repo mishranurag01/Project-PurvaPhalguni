@@ -223,18 +223,19 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
                 {/* 12 House Polygons (Clickable & Color-Reactive) */}
                 {[
-                  { h: 1, points: '200,10 295,105 200,200 105,105', signX: 200, signY: 160, px: 200, py: 90 },
-                  { h: 2, points: '10,10 200,10 105,105', signX: 130, signY: 80, px: 105, py: 45 },
-                  { h: 3, points: '10,10 10,200 105,105', signX: 75, signY: 130, px: 45, py: 105 },
-                  { h: 4, points: '10,200 105,105 200,200 105,295', signX: 160, signY: 200, px: 85, py: 200 },
-                  { h: 5, points: '10,200 10,390 105,295', signX: 75, signY: 270, px: 45, py: 295 },
-                  { h: 6, points: '10,390 200,390 105,295', signX: 130, signY: 320, px: 105, py: 355 },
-                  { h: 7, points: '200,200 105,295 200,390 295,295', signX: 200, signY: 240, px: 200, py: 310 },
-                  { h: 8, points: '200,390 390,390 295,295', signX: 270, signY: 320, px: 295, py: 355 },
-                  { h: 9, points: '390,200 390,390 295,295', signX: 325, signY: 270, px: 355, py: 295 },
-                  { h: 10, points: '200,200 295,105 390,200 295,295', signX: 240, signY: 200, px: 315, py: 200 },
-                  { h: 11, points: '390,10 390,200 295,105', signX: 325, signY: 130, px: 355, py: 105 },
-                  { h: 12, points: '200,10 390,10 295,105', signX: 270, signY: 80, px: 295, py: 45 },
+                  // Zodiac labels sit within their house, separated from planet labels.
+                  { h: 1, points: '200,10 295,105 200,200 105,105', signX: 200, signY: 150, px: 200, py: 83 },
+                  { h: 2, points: '10,10 200,10 105,105', signX: 105, signY: 73, px: 105, py: 32 },
+                  { h: 3, points: '10,10 10,200 105,105', signX: 73, signY: 105, px: 32, py: 105 },
+                  { h: 4, points: '10,200 105,105 200,200 105,295', signX: 150, signY: 200, px: 83, py: 200 },
+                  { h: 5, points: '10,200 10,390 105,295', signX: 73, signY: 295, px: 32, py: 295 },
+                  { h: 6, points: '10,390 200,390 105,295', signX: 105, signY: 327, px: 105, py: 368 },
+                  { h: 7, points: '200,200 105,295 200,390 295,295', signX: 200, signY: 250, px: 200, py: 317 },
+                  { h: 8, points: '200,390 390,390 295,295', signX: 295, signY: 327, px: 295, py: 368 },
+                  { h: 9, points: '390,200 390,390 295,295', signX: 327, signY: 295, px: 368, py: 295 },
+                  { h: 10, points: '200,200 295,105 390,200 295,295', signX: 250, signY: 200, px: 317, py: 200 },
+                  { h: 11, points: '390,10 390,200 295,105', signX: 327, signY: 105, px: 368, py: 105 },
+                  { h: 12, points: '200,10 390,10 295,105', signX: 295, signY: 73, px: 295, py: 32 },
                 ].map((house) => {
                   const housePlanets = getHousePlanets(house.h);
                   const isSelected = selectedHouse === house.h;
