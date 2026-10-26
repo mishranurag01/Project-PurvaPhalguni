@@ -6,6 +6,7 @@ import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
+import { DoshaKnowledgePage } from './components/public/DoshaKnowledgePage';
 import { AboutSection } from './components/public/AboutSection';
 import { HowItWorksSection } from './components/public/HowItWorksSection';
 import { ReviewsSection } from './components/public/ReviewsSection';
@@ -111,6 +112,15 @@ function MainSanctuaryLayout() {
         </div>
       )}
 
+      {/* Public classical constitution study routes */}
+      {(['kapha','pitta','vata'] as const).map(dosha => currentRoute === `/ayurveda/${dosha}` && (
+        <div key={dosha} className="relative z-10 min-h-screen">
+          <PublicHeader settings={settings} activeTab="home" onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <main><DoshaKnowledgePage dosha={dosha} onBack={() => { navigateTo('/'); setPublicTab('home'); }} onSelect={(next) => navigateTo(`/ayurveda/${next}`)} /></main>
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
+        </div>
+      ))}
+
       {/* 2. PUBLIC WEBSITE EXPERIENCE (/) */}
       {currentRoute === '/' && (
         <div className="relative z-10 flex flex-col min-h-screen">
@@ -146,6 +156,7 @@ function MainSanctuaryLayout() {
                 {/* 2. Observatory Instruments & Systems */}
                 <ObservatorySystemSection
                   onEnterObservatory={() => setPublicTab('booking')}
+                  onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
                   reducedMotion={reducedMotion}
                 />
 
