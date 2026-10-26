@@ -72,7 +72,10 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
             {utcTime}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {timestamp.toISOString().split('T')[0]}
+            {new Intl.DateTimeFormat('en-IN', { timeZone: location.timezone || 'UTC', day: '2-digit', month: 'long', year: 'numeric' }).format(timestamp)}
+          </p>
+          <p className="text-xs text-[#526071] mt-1">
+            {new Intl.DateTimeFormat('en-IN', { timeZone: location.timezone || 'UTC', weekday: 'long' }).format(timestamp)}
           </p>
         </div>
       </div>
@@ -95,12 +98,6 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
         </button>
       </div>
 
-      {/* Disclaimer */}
-      <div className="mt-4 p-3 bg-white rounded-lg border border-[#E8E2D8]">
-        <p className="text-xs text-[#526071] italic text-center">
-          ⚠️ This is the current sky at the selected location, not your personal birth chart.
-        </p>
-      </div>
     </div>
   );
 };
