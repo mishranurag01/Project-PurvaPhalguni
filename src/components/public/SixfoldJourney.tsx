@@ -24,7 +24,6 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const systemReduced = useReducedMotion();
   const still = reducedMotion || !!systemReduced;
   const [active, setActive] = useState(0);
-  const [hovered, setHovered] = useState(false);
   const [lastInteraction, setLastInteraction] = useState(0);
   const markInteraction = () => setLastInteraction(Date.now());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -34,7 +33,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const count = services.length;
 
   useEffect(() => {
-    if (still || hovered || count < 2) return;
+    if (still || count < 2) return;
     // Preserve the normal 1.8-second autoplay cadence, but wait at least
     // five seconds after the most recent manual interaction.
     const remaining = Math.max(0, lastInteraction + 5000 - Date.now());
@@ -43,7 +42,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
       // Once the inactivity window has elapsed, autoplay uses its usual cadence.
     }, Math.max(1800, remaining));
     return () => window.clearTimeout(timer);
-  }, [still, hovered, count, lastInteraction, active]);
+  }, [still, count, lastInteraction, active]);
 
   useEffect(() => { setActive(index => count ? index % count : 0); }, [count]);
   if (!count) return null;
@@ -113,7 +112,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
-      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
+      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { mouseStart.current = null; }}>
         {services.map((service, index) => {
           const delta = offset(index);
           const distance = Math.abs(delta);
