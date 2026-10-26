@@ -12,13 +12,13 @@ interface BookingWizardProps {
 }
 type Place = { id: number; name: string; country: string; admin1?: string; latitude: number; longitude: number; timezone?: string };
 const stages = ['Service', 'Schedule', 'Details', 'Consent', 'Review'];
-const freeCartomancy = (s: ServicePlan) => s.code === 'M+C' || (s.name.toLowerCase().includes('cartomancy') && !s.name.includes('+'));
+const freeCartomancy = (s: ServicePlan) => s.code === 'C' || s.code === 'M+C';
 const priceOf = (s: ServicePlan) => freeCartomancy(s) ? 0 : s.price;
 
 export const BookingWizard: React.FC<BookingWizardProps> = ({ services, settings, preselectedService, onCancel, reducedMotion = false }) => {
   const [step, setStep] = useState(0);
-  const [serviceId, setServiceId] = useState(preselectedService?.id || services[0]?.id || '');
-  const service = services.find(s => s.id === serviceId) || services[0];
+  const [serviceId, setServiceId] = useState(preselectedService?.id || services.find(s => s.isActive)?.id || '');
+  const service = services.find(s => s.id === serviceId) || services.find(s => s.isActive) || services[0];
   const [mode, setMode] = useState<'online' | 'in_person'>('online');
   const [date, setDate] = useState('');
   const [slot, setSlot] = useState('');
@@ -35,7 +35,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({ services, settings
   const [acknowledged, setAcknowledged] = useState(false);
   const [consent, setConsent] = useState(false);
   const [searchError, setSearchError] = useState('');
-  const needsBirthData = service?.code !== 'M+C';
+  const needsBirthData = service?.code !== 'C' && service?.code !== 'M+C';
 
   useEffect(() => {
     if (place || placeQuery.trim().length < 3) { setResults([]); return; }
