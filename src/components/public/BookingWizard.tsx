@@ -109,62 +109,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
+  // Never fabricate successful payment or confirmed bookings.
+  // Production checkout must be wired to server-verified payments and durable bookings.
   const handleProcessPayment = () => {
-    setIsProcessingPayment(true);
-    soundSynth.playCelestialChime();
-
-    setTimeout(() => {
-      const newBooking: BookingSession = {
-        id: `book-${Date.now()}`,
-        clientId: 'user-client-1',
-        clientName,
-        clientEmail,
-        affiliateId: selectedPractitioner.id,
-        affiliateName: selectedPractitioner.name,
-        serviceId: selectedService.id,
-        serviceCode: selectedService.code,
-        serviceName: selectedService.name,
-        date: bookingDate,
-        timeSlot: bookingTime,
-        status: 'confirmed',
-        paymentStatus: 'paid',
-        amount: selectedService.price,
-        clientIntention,
-        birthDetailsSnapshot: {
-          date: birthDate,
-          time: birthTime,
-          city: birthCity,
-          latitude: birthLat,
-          longitude: birthLon
-        },
-        consentSnapshot: {
-          agreedAt: new Date().toISOString(),
-          version: 'v2.4',
-          disclaimerAcknowledged: true
-        },
-        meetingUrl: `https://meet.purvaphalguni.com/sanctuary-room-${Date.now().toString(36)}`,
-        hasSummaryShared: false,
-        createdAt: new Date().toISOString()
-      };
-
-      const existingBookings = PracticeStore.getBookings();
-      PracticeStore.saveBookings([newBooking, ...existingBookings]);
-
-      // Audit Log
-      PracticeStore.logAction(
-        'user-client-1',
-        clientName,
-        'client',
-        'LOGIN',
-        `Booked session ${selectedService.name} with ${selectedPractitioner.name} for ${bookingDate}.`,
-        false
-      );
-
-      setCreatedBooking(newBooking);
-      setIsProcessingPayment(false);
-      setCurrentStep(9);
-      onBookingCompleted(newBooking);
-    }, 1200);
+    window.alert('Booking checkout is temporarily unavailable while secure payment and reservation verification are being connected. No payment has been taken.');
   };
 
   const handleDownloadCalendarIcs = () => {
