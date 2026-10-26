@@ -46,34 +46,32 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   // Form State
   const [selectedService, setSelectedService] = useState<ServicePlan>(preselectedService || services[0]);
   const [selectedPractitioner, setSelectedPractitioner] = useState<UserProfile>(practitioners[0] || null);
-  const [bookingDate, setBookingDate] = useState<string>('2026-10-18');
-  const [bookingTime, setBookingTime] = useState<string>('14:00 GMT');
+  const [bookingDate, setBookingDate] = useState<string>('');
+  const [bookingTime, setBookingTime] = useState<string>('');
 
   // Account / Client info (Fictional Demo Defaults)
-  const [clientName, setClientName] = useState<string>('Demo Client');
-  const [clientEmail, setClientEmail] = useState<string>('demo.client@example.com');
-  const [clientPhone, setClientPhone] = useState<string>('+1 (555) 010-0099');
+  const [clientName, setClientName] = useState<string>('');
+  const [clientEmail, setClientEmail] = useState<string>('');
+  const [clientPhone, setClientPhone] = useState<string>('');
 
   // Birth details (Fictional Demo Coordinates)
-  const [birthDate, setBirthDate] = useState<string>('2000-01-01');
-  const [birthTime, setBirthTime] = useState<string>('12:00');
-  const [birthCity, setBirthCity] = useState<string>('Example City');
-  const [birthLat, setBirthLat] = useState<number>(37.7749);
-  const [birthLon, setBirthLon] = useState<number>(-122.4194);
+  const [birthDate, setBirthDate] = useState<string>('');
+  const [birthTime, setBirthTime] = useState<string>('');
+  const [birthCity, setBirthCity] = useState<string>('');
+  const [birthLat, setBirthLat] = useState<number>(0);
+  const [birthLon, setBirthLon] = useState<number>(0);
 
   // Question/Intention
-  const [clientIntention, setClientIntention] = useState<string>(
-    'Inquiring into seasonal vitality rhythms and grounding my creative studio deliverables during autumn.'
-  );
+  const [clientIntention, setClientIntention] = useState<string>('');
 
   // Consent
   const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
   const [nonMedicalConfirmed, setNonMedicalConfirmed] = useState<boolean>(false);
 
   // Payment mock (Fictional Demo Placeholders)
-  const [cardNumber, setCardNumber] = useState<string>('0000 0000 0000 0000');
-  const [cardExp, setCardExp] = useState<string>('00/00');
-  const [cardCvc, setCardCvc] = useState<string>('000');
+  const [cardNumber, setCardNumber] = useState<string>('');
+  const [cardExp, setCardExp] = useState<string>('');
+  const [cardCvc, setCardCvc] = useState<string>('');
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
 
   // Completed booking reference
@@ -291,7 +289,7 @@ END:VCALENDAR`;
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                    <span className="text-lg font-serif font-bold text-[#0F172A]">${s.price}</span>
+                    <span className="text-lg font-serif font-bold text-[#0F172A]">₹{s.price === 0 || /cartomancy/i.test(s.name) && !/\+|medical/i.test(s.name) ? 'Free' : s.price}</span>
                   </div>
                   <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-2">{s.name}</h4>
                   <div className="flex items-center gap-1 text-[11px] text-[#78716C] mt-2">
@@ -477,7 +475,7 @@ END:VCALENDAR`;
                 </label>
                 <input
                   type="password"
-                  defaultValue="••••••••••••"
+                  placeholder="Create a password"
                   className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
                 />
               </div>
@@ -668,7 +666,7 @@ END:VCALENDAR`;
               <div className="text-right">
                 <span className="text-xs text-[#78716C]">Total Due:</span>
                 <div className="text-2xl font-serif font-bold text-[#0F172A]">
-                  ${selectedService.price} USD
+                  ₹{selectedService.price} INR
                 </div>
               </div>
             </div>
