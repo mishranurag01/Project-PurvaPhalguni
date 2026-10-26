@@ -120,12 +120,12 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   };
 
   return (
-    <div className="space-y-24 py-12">
+    <div className="space-y-20 py-8">
       {/*
         SECTION 1: THE OBSERVATORY INSTRUMENT (#observatory)
       */}
       <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="text-center max-w-4xl mx-auto mb-14">
+        <div className="text-center max-w-4xl mx-auto mb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <Orbit className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>SIDEREAL OBSERVATORY INSTRUMENTS</span>
@@ -141,16 +141,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </p>
         </div>
 
-        {/* Chart Type Selector */}
-        <div className="mb-8">
-          <ChartTypeSelector
-            selected={selectedChartType}
-            onChange={setSelectedChartType}
-            disabled={chartState.loading}
-          />
-        </div>
-
-        {/* Chart Status Display */}
+        {/* Chart Status Display */}}
         {chartState.result && (
           <ChartStatusDisplay
             location={chartState.result.location}
@@ -212,13 +203,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               reducedMotion={reducedMotion}
             />
 
-            {/* Disclaimer */}
-            <div className="bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl p-6">
-              <p className="text-sm text-[#526071] text-center italic">
-                ⚠️ This is the current sky at the selected location, not your personal birth chart.
-                Book a consultation to receive your natal chart analysis.
-              </p>
-            </div>
           </div>
         )}
       </section>
