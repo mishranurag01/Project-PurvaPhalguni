@@ -336,12 +336,13 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
                       {period.durationYears} yrs
                     </div>
                     <div className="text-[10px] text-[#94A3B8] mt-0.5">
-                      {period.startDate.slice(0, 4)}–{period.endDate.slice(0, 4)}
+                      {period.endDate || 'Date unavailable'}
                     </div>
                   </button>
                 );
               })}
             </div>
+            <p className="mt-3 text-[11px] text-[#64748B]">Dates shown on Dasha cards indicate when each period ends.</p>
           </div>
 
           {/* Expandable Vimshottari subperiods, calculated only when parent dates exist. */}
@@ -354,7 +355,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
               <div className="space-y-4">
                 <div className="rounded-xl border border-[#E8E2D8] p-4">
                   <h5 className="font-serif text-lg text-[#0F172A]">{selectedLord} Mahadasha — Antardasha periods</h5>
-                  {period?.startDate && period?.endDate && <p className="mt-1 text-xs text-[#64748B]">{period.startDate} – {period.endDate}</p>}
+                  {period?.startDate && period?.endDate && <p className="mt-1 text-xs text-[#64748B]">Ends {period.endDate}</p>}
                   {children.length ? (
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {children.map(child => (
@@ -362,7 +363,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
                           onClick={() => setSelectedSubperiod(child.lord)}
                           className={`rounded-lg border p-3 text-left text-xs transition-colors ${selectedSubperiod === child.lord ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8] hover:border-[#C59B4B]'}`}>
                           <span className="block font-semibold text-[#0F172A]">{child.lord}</span>
-                          <span className="mt-1 block text-[#64748B]">{child.startDate} – {child.endDate}</span>
+                          <span className="mt-1 block text-[#64748B]">Ends {child.endDate}</span>
                         </button>
                       ))}
                     </div>
