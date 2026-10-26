@@ -151,7 +151,7 @@ export interface UserProfile {
 
 export interface ServicePlan {
   id: string;
-  code: 'M+A' | 'M+C' | 'M+A+C';
+  code: 'C' | 'A' | 'M' | 'MA' | 'MCa' | 'MAC' | 'M+A' | 'M+C' | 'M+A+C';
   name: string;
   shortDesc: string;
   fullDesc: string;
@@ -163,6 +163,7 @@ export interface ServicePlan {
   preparationInstructions: string;
   isActive: boolean;
   isPopular?: boolean;
+  visionPricing?: import('../utils/visionPricing').VisionPriceConfig;
 }
 
 export interface BookingSession {
