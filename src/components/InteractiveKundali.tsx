@@ -60,6 +60,31 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
   const ascendant = currentDiv?.ascendant || null;
   const allBodies = currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets);
   const planetDetails = buildPlanetDetails(allBodies);
+  const [planetOrder, setPlanetOrder] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('purvaphalguni-planet-order');
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [editingPlanetOrder, setEditingPlanetOrder] = useState(false);
+  const [orderDraft, setOrderDraft] = useState('');
+  const orderedPlanetDetails = [...planetDetails].sort((a, b) => {
+    const ai = planetOrder.findIndex(name => name.toLowerCase() === a.name.toLowerCase());
+    const bi = planetOrder.findIndex(name => name.toLowerCase() === b.name.toLowerCase());
+    return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+  });
+  const savePlanetOrder = () => {
+    const names = orderDraft.split(/[,\\n]+/).map(name => name.trim()).filter(Boolean);
+    const available = planetDetails.map(p => p.name);
+    const unique = names.filter((name, index) =>
+      available.some(p => p.toLowerCase() === name.toLowerCase()) &&
+      names.findIndex(other => other.toLowerCase() === name.toLowerCase()) === index
+    );
+    const complete = [...unique, ...available.filter(name => !unique.some(n => n.toLowerCase() === name.toLowerCase()))];
+    setPlanetOrder(complete);
+    try { window.localStorage.setItem('purvaphalguni-planet-order', JSON.stringify(complete)); } catch {}
+    setEditingPlanetOrder(false);
+  };
 
   // Sign indices (1-12) for each house (1-12)
   // House 1 has sign ascendant.signNumber
@@ -398,9 +423,37 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
         {/* Planet Details */}
         <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h5 className="font-medium text-[#0F172A]">Planetary Positions</h5>
+            <button type="button" onClick={() => {
+              setOrderDraft(orderedPlanetDetails.map(p => p.name).join(', '));
+              setEditingPlanetOrder(value => !value);
+            }} className="rounded-lg border border-[#E8E2D8] px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:border-[#C59B4B]">
+              {editingPlanetOrder ? 'Close editor' : 'Rearrange planets'}
+            </button>
+          </div>
+          {editingPlanetOrder && (
+            <div className="mb-4 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] p-3">
+              <label htmlFor="planet-order-input" className="mb-2 block text-xs font-medium text-[#526071]">
+                Enter planet names in your preferred order, separated by commas or new lines.
+              </label>
+              <textarea id="planet-order-input" rows={3} value={orderDraft}
+                onChange={event => setOrderDraft(event.target.value)}
+                className="w-full rounded-lg border border-[#E8E2D8] bg-white p-3 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#C59B4B]"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={savePlanetOrder}
+                  className="rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white">Apply order</button>
+                <button type="button" onClick={() => {
+                  setPlanetOrder([]);
+                  try { window.localStorage.removeItem('purvaphalguni-planet-order'); } catch {}
+                  setEditingPlanetOrder(false);
+                }} className="rounded-lg border border-[#E8E2D8] px-4 py-2 text-xs">Reset default</button>
+              </div>
+            </div>
+          )}
           <div className="space-y-3 text-sm text-[#526071]">
-            {planetDetails.map((planet, pIdx) => (
+            {orderedPlanetDetails.map((planet, pIdx) => (
               <div key={pIdx} className="flex items-center gap-3">
                 <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
                 <span>
