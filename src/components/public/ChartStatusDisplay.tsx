@@ -26,6 +26,10 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   onRefresh,
   onChangeLocation,
 }) => {
+  const timeZone = typeof location.timezone === 'string' && location.timezone.trim()
+    ? location.timezone
+    : 'UTC';
+
   const sourceLabel = {
     browser: 'Browser Location',
     ip: 'IP Address',
@@ -72,10 +76,10 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
             {utcTime}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {new Intl.DateTimeFormat('en-IN', { timeZone: location.timezone || 'UTC', day: '2-digit', month: 'long', year: 'numeric' }).format(timestamp)}
+            {new Intl.DateTimeFormat('en-IN', { timeZone, day: '2-digit', month: 'long', year: 'numeric' }).format(timestamp)}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {new Intl.DateTimeFormat('en-IN', { timeZone: location.timezone || 'UTC', weekday: 'long' }).format(timestamp)}
+            {new Intl.DateTimeFormat('en-IN', { timeZone, weekday: 'long' }).format(timestamp)}
           </p>
         </div>
       </div>
