@@ -26,9 +26,13 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   onRefresh,
   onChangeLocation,
 }) => {
-  const timeZone = typeof location.timezone === 'string' && location.timezone.trim()
-    ? location.timezone
-    : 'UTC';
+  // LocationResult.timezone is a numeric UTC offset in hours, not an IANA zone.
+  const offsetMinutes = Math.round(location.timezone * 60);
+  const offsetSign = offsetMinutes < 0 ? '-' : '+';
+  const offsetHours = String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0');
+  const offsetMins = String(Math.abs(offsetMinutes) % 60).padStart(2, '0');
+  const timeZone = `UTC${offsetSign}${offsetHours}:${offsetMins}`;
+  const localDate = new Date(timestamp.getTime() + offsetMinutes * 60_000);
 
   const sourceLabel = {
     browser: 'Browser Location',
@@ -64,7 +68,7 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
             {localTime}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {location.timezone || 'Unknown timezone'}
+            {timeZone}
           </p>
         </div>
 
@@ -76,10 +80,10 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
             {utcTime}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {new Intl.DateTimeFormat('en-IN', { timeZone, day: '2-digit', month: 'long', year: 'numeric' }).format(timestamp)}
+            {new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'long', year: 'numeric' }).format(localDate)}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {new Intl.DateTimeFormat('en-IN', { timeZone, weekday: 'long' }).format(timestamp)}
+            {new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'long' }).format(localDate)}
           </p>
         </div>
       </div>
