@@ -38,9 +38,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <span className="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#C59B4B]/70" />
           </div>
           <p className="mb-3 text-[10px] sm:text-xs uppercase tracking-[0.35em] text-[#9A763B] font-semibold">A private celestial observatory</p>
-          <h2 className="font-serif text-[clamp(2.9rem,8vw,6.5rem)] leading-[0.98] font-medium tracking-[0.025em] text-[#0F172A]"
+          <h2 className="font-serif whitespace-nowrap text-[clamp(1.25rem,5.2vw,4.7rem)] leading-[1.12] font-medium tracking-[-0.025em] sm:tracking-[0.005em] text-[#0F172A]"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
-            PURVA <span className="text-[#A87F32]">PHALGUNI</span>
+            PURVA&nbsp;<span className="text-[#A87F32]">PHALGUNI</span>
           </h2>
           <div className="mx-auto mt-7 mb-8 h-px w-32 bg-gradient-to-r from-transparent via-[#C59B4B] to-transparent" aria-hidden="true" />
         </div>
@@ -49,25 +49,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           Where celestial patterns meet the language of health and <span className="pp-gradient-text">human experience.</span>
         </h1>
 
-        {/* 
-          Main Headline — Mandated by Directive:
-          "Where celestial patterns meet the language of health and <span className="pp-gradient-text">human experience.</span>"
-        */}
-        <h1
-          className="text-3xl sm:text-5xl md:text-6xl lg:text-[4rem] font-serif font-light text-[#0F172A] tracking-tight leading-[1.12] w-full max-w-5xl mx-auto mt-6"
-          style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-        >
-          Where celestial patterns meet the language of health and <span className="pp-gradient-text">human experience.</span>
-        </h1>
-
-        {/* 
-          Supporting Copy — Explaining:
-          - medical astrology
-          - astronomical symbolism
-          - cartomancy
-          - structured interpretation
-          - reflective insight
-        */}
         <p className="mt-6 text-sm sm:text-base text-[#526071] max-w-2xl mx-auto font-sans leading-relaxed">
           PURVAPHALGUNI unites sidereal astronomical precision, classical medical astrology, and hermetic cartomancy into a structured interpretive framework. Through high-fidelity ephemeris calculations and symbolic archetype synthesis, we offer reflective insight into constitutional vitality, somatic pacing, and circadian rhythm.
         </p>
