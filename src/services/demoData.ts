@@ -260,8 +260,8 @@ export const DEMO_SERVICES: ServicePlan[] = [
       'Utilizing symbolic cartomancy decks, this reading reflects internal tension, emotional weight, and intuitive patterns affecting your sense of daily equilibrium.',
     duration: '45 min',
     durationMinutes: 45,
-    price: 210,
-    currency: 'USD',
+    price: 0,
+    currency: 'INR',
     includes: [
       'Four-Body Elemental Spread (Physical, Emotional, Mental, Spiritual)',
       'Exploration of Subconscious Stressors',
