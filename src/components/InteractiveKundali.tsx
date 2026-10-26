@@ -56,16 +56,22 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
     ? normalized.divisionalCharts.d9
     : normalized.divisionalCharts.d6;
 
-  const activePlanets = currentDiv?.planets || [];
+  // Cache derived planet details until the selected divisional chart changes.
+  // House selection and other UI interactions should not rebuild/sort the matrix.
+  const activePlanets = useMemo(() => currentDiv?.planets || [], [currentDiv]);
   const ascendant = currentDiv?.ascendant || null;
-  const allBodies = currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets);
-  const planetDetails = buildPlanetDetails(allBodies);
-  const planetOrder = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
-  const orderedPlanetDetails = [...planetDetails].sort((a, b) => {
-    const aIndex = planetOrder.indexOf(a.name);
-    const bIndex = planetOrder.indexOf(b.name);
-    return (aIndex < 0 ? planetOrder.length : aIndex) - (bIndex < 0 ? planetOrder.length : bIndex);
-  });
+  const allBodies = useMemo(
+    () => currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets),
+    [currentDiv, ascendant, activePlanets]
+  );
+  const orderedPlanetDetails = useMemo(() => {
+    const planetOrder = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+    return [...buildPlanetDetails(allBodies)].sort((a, b) => {
+      const aIndex = planetOrder.indexOf(a.name);
+      const bIndex = planetOrder.indexOf(b.name);
+      return (aIndex < 0 ? planetOrder.length : aIndex) - (bIndex < 0 ? planetOrder.length : bIndex);
+    });
+  }, [allBodies]);
 
   // Sign indices (1-12) for each house (1-12)
   // House 1 has sign ascendant.signNumber
