@@ -141,7 +141,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </p>
         </div>
 
-        {/* Chart Status Display */}}
+        {/* Chart Status Display */}
         {chartState.result && (
           <ChartStatusDisplay
             location={chartState.result.location}
