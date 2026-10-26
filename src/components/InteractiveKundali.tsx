@@ -414,57 +414,6 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
         </div>
 
-        {/* Moon / Current Planet Highlight Panel */}
-        <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Current Planet Highlights</h5>
-          <div className="space-y-4">
-            {/* Moon position (most relevant to current sky) */}
-            {planetDetails.find(p => p.name?.toLowerCase() === 'moon') && (
-              (() => {
-                const moon = planetDetails.find(p => p.name?.toLowerCase() === 'moon');
-                return moon ? (
-                  <div className="bg-[#FAF3E3] rounded-xl border border-[#C59B4B]/30 p-4">
-                    <h6 className="text-sm font-bold text-[#C59B4B] mb-1">Moon (Chandra)</h6>
-                    <div className="text-xs text-[#526071] space-y-0.5">
-                      <p><span className="font-medium text-[#0F172A]">Sign:</span> {moon.sign}</p>
-                      <p><span className="font-medium text-[#0F172A]">Degree:</span> {moon.degreeDisplay}</p>
-                      {moon.nakshatra && (
-                        <p><span className="font-medium text-[#0F172A]">Nakshatra:</span> {moon.nakshatra} {moon.pada ? `(Pada ${moon.pada})` : ''}</p>
-                      )}
-                      <p className="text-[11px] text-[#78716C] mt-1 italic">
-                        The Moon governs emotional flow, sleep patterns, and subconscious rhythms in classical astrology.
-                      </p>
-                    </div>
-                  </div>
-                ) : null;
-              })()
-            )}
-
-            {/* Sun position */}
-            {planetDetails.find(p => p.name?.toLowerCase() === 'sun') && (
-              (() => {
-                const sun = planetDetails.find(p => p.name?.toLowerCase() === 'sun');
-                return sun ? (
-                  <div className="bg-[#FCFBF9] rounded-xl border border-[#E8E2D8] p-4">
-                    <h6 className="text-sm font-bold text-[#C59B4B] mb-1">Sun (Surya)</h6>
-                    <div className="text-xs text-[#526071] space-y-0.5">
-                      <p><span className="font-medium text-[#0F172A]">Sign:</span> {sun.sign}</p>
-                      <p><span className="font-medium text-[#0F172A]">Degree:</span> {sun.degreeDisplay}</p>
-                    </div>
-                  </div>
-                ) : null;
-              })()
-            )}
-          </div>
-        </div>
-
-        {/* Aspects */}
-        <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Major Aspects</h5>
-          <p className="text-sm text-[#526071] italic">
-            Aspect analysis will appear here based on planetary positions and Vedic astrological rules.
-          </p>
-        </div>
       </div>
     </div>
   </div>
