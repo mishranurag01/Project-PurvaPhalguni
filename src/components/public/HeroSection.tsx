@@ -30,7 +30,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       </div>
 
       <div className="text-center max-w-5xl xl:max-w-6xl mx-auto relative z-10">
-        {/* Brand Identity Wordmark */}}
+        {/* Brand Identity Wordmark */}
         <div className="mb-4">
           <h2
             className="text-3xl sm:text-4xl md:text-5xl font-light tracking-[0.18em] text-[#0F172A] mt-1 font-serif"
