@@ -386,7 +386,20 @@ export class PracticeStore {
   }
 
   static getServices(): ServicePlan[] {
-    return this.load('services', DEMO_SERVICES);
+    const stored = this.load('services', DEMO_SERVICES);
+    // Migrate the retired three-plan prototype catalog to the six-plan VISION catalog.
+    // Do not silently overwrite a six-plan catalog customized by an administrator.
+    if (!Array.isArray(stored) || stored.some(service => ['M+A', 'M+C', 'M+A+C'].includes(service.code))) {
+      this.save('services', DEMO_SERVICES);
+      return DEMO_SERVICES;
+    }
+    const missing = DEMO_SERVICES.filter(service => !stored.some(item => item.id === service.id));
+    if (missing.length) {
+      const merged = [...stored, ...missing];
+      this.save('services', merged);
+      return merged;
+    }
+    return stored;
   }
 
   static saveServices(services: ServicePlan[]): void {
