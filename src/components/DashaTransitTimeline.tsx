@@ -90,11 +90,33 @@ function normalizeDasha(raw: any): any | null {
   };
 }
 
+const DASHA_ORDER = ['Ketu', 'Venus', 'Sun', 'Moon', 'Mars', 'Rahu', 'Jupiter', 'Saturn', 'Mercury'] as const;
+const DASHA_YEARS: Record<string, number> = { Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17 };
+
+type PeriodNode = { lord: string; startDate: string; endDate: string };
+function nestedPeriods(parent: PeriodNode): PeriodNode[] {
+  const start = Date.parse(parent.startDate);
+  const end = Date.parse(parent.endDate);
+  const index = DASHA_ORDER.findIndex(lord => lord.toLowerCase() === String(parent.lord).toLowerCase());
+  if (index < 0 || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+  const result: PeriodNode[] = [];
+  let cursor = start;
+  for (let i = 0; i < 9; i++) {
+    const lord = DASHA_ORDER[(index + i) % 9];
+    // Subperiod duration is the parent's span weighted by Vimshottari years / 120.
+    const boundary = i === 8 ? end : Math.min(end, cursor + (end - start) * DASHA_YEARS[lord] / 120);
+    result.push({ lord, startDate: new Date(cursor).toISOString().slice(0, 10), endDate: new Date(boundary).toISOString().slice(0, 10) });
+    cursor = boundary;
+  }
+  return result;
+}
+
 export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
   data,
   reducedMotion = false
 }) => {
   const [activeTab, setActiveTab] = useState<'dasha' | 'transits'>('dasha');
+  const [selectedSubperiod, setSelectedSubperiod] = useState<string | null>(null);
 
   // Normalize full chart payload via typed normalization layer
   const normalized: NormalizedHoroscope | null = useMemo(() => {
@@ -295,7 +317,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
                 return (
                   <button
                     key={period.lord}
-                    onClick={() => setSelectedLord(period.lord)}
+                    onClick={() => { setSelectedLord(period.lord); setSelectedSubperiod(null); }}
                     className={`text-left p-3 rounded-xl border transition-all duration-200 cursor-pointer ${
                       period.isCurrent
                         ? 'bg-[#FCFBF9] border-[#C59B4B] ring-1 ring-[#C59B4B]'
@@ -322,18 +344,46 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
             </div>
           </div>
 
-          {/* Selected Lord Deep-Dive */}
-          {selectedLord && (
-            <div className="bg-[#FCFBF9] rounded-xl border border-[#E8E2D8] p-4 text-xs">
-              <div className="flex items-center gap-2 text-[#0F172A] font-serif text-base font-semibold">
-                <Info className="w-4 h-4 text-[#C59B4B]" />
-                <span>Signification of {selectedLord} Dasha Archetype</span>
+          {/* Expandable Vimshottari subperiods, calculated only when parent dates exist. */}
+          {selectedLord && (() => {
+            const period = timeline.find((item: any) => item.lord === selectedLord);
+            const children = period ? nestedPeriods(period) : [];
+            const chosen = children.find(item => item.lord === selectedSubperiod);
+            const grandchildren = chosen ? nestedPeriods(chosen) : [];
+            return (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[#E8E2D8] p-4">
+                  <h5 className="font-serif text-lg text-[#0F172A]">{selectedLord} Mahadasha — Antardasha periods</h5>
+                  {period?.startDate && period?.endDate && <p className="mt-1 text-xs text-[#64748B]">{period.startDate} – {period.endDate}</p>}
+                  {children.length ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {children.map(child => (
+                        <button type="button" key={child.lord} aria-pressed={selectedSubperiod === child.lord}
+                          onClick={() => setSelectedSubperiod(child.lord)}
+                          className={`rounded-lg border p-3 text-left text-xs transition-colors ${selectedSubperiod === child.lord ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8] hover:border-[#C59B4B]'}`}>
+                          <span className="block font-semibold text-[#0F172A]">{child.lord}</span>
+                          <span className="mt-1 block text-[#64748B]">{child.startDate} – {child.endDate}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="mt-3 text-xs text-[#64748B]">Exact Mahadasha dates are unavailable from the current chart response.</p>}
+                </div>
+                {chosen && (
+                  <div className="rounded-xl border border-[#E8E2D8] p-4">
+                    <h5 className="font-serif text-lg text-[#0F172A]">{selectedLord} / {chosen.lord} — Pratyantardasha periods</h5>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {grandchildren.map(child => (
+                        <div key={child.lord} className="rounded-lg border border-[#E8E2D8] bg-[#FCFBF9] p-3 text-xs">
+                          <span className="block font-semibold text-[#0F172A]">{child.lord}</span>
+                          <span className="mt-1 block text-[#64748B]">{child.startDate} – {child.endDate}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-              <p className="mt-2 text-[#526071] leading-relaxed">
-                {(dashaDescriptions as any)[selectedLord] || 'A sacred cycle for integrating internal spiritual momentum with external vocational manifestation.'}
-              </p>
-            </div>
-          )}
+            );
+          })()}
         </div>
       ) : (
         /* Transits (Gochara) View */
