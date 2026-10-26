@@ -25,6 +25,8 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const still = reducedMotion || !!systemReduced;
   const [active, setActive] = useState(0);
   const [hovered, setHovered] = useState(false);
+  const [lastInteraction, setLastInteraction] = useState(0);
+  const markInteraction = () => setLastInteraction(Date.now());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
   const mouseStart = useRef<{ x: number; y: number } | null>(null);
@@ -33,9 +35,15 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
 
   useEffect(() => {
     if (still || hovered || count < 2) return;
-    const timer = window.setInterval(() => setActive(index => (index + 1) % count), 1800);
-    return () => window.clearInterval(timer);
-  }, [still, hovered, count]);
+    // Preserve the normal 1.8-second autoplay cadence, but wait at least
+    // five seconds after the most recent manual interaction.
+    const remaining = Math.max(0, lastInteraction + 5000 - Date.now());
+    const timer = window.setTimeout(() => {
+      setActive(index => (index + 1) % count);
+      // Once the inactivity window has elapsed, autoplay uses its usual cadence.
+    }, Math.max(1800, remaining));
+    return () => window.clearTimeout(timer);
+  }, [still, hovered, count, lastInteraction, active]);
 
   useEffect(() => { setActive(index => count ? index % count : 0); }, [count]);
   if (!count) return null;
@@ -45,11 +53,17 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
     return raw > count / 2 ? raw - count : raw;
   };
 
-  const step = (direction: number) => setActive(index => (index + direction + count) % count);
+  const step = (direction: number) => {
+    markInteraction();
+    setActive(index => (index + direction + count) % count);
+  };
   const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    markInteraction();
     touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
   };
+  const onTouchMove = () => markInteraction();
   const onTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    markInteraction();
     if (!touchStart.current) return;
     const dx = event.changedTouches[0].clientX - touchStart.current.x;
     const dy = event.changedTouches[0].clientY - touchStart.current.y;
@@ -65,15 +79,21 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
     const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
     const delta = horizontal ? event.deltaX : event.deltaY;
     if (Math.abs(delta) < 8 || count < 2) return;
+    markInteraction();
     const now = Date.now();
     if (now - lastWheelAt.current < 500) return;
     lastWheelAt.current = now;
     step(delta > 0 ? 1 : -1);
   };
   const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.button === 0) mouseStart.current = { x: event.clientX, y: event.clientY };
+    if (event.button === 0) {
+      markInteraction();
+      mouseStart.current = { x: event.clientX, y: event.clientY };
+    }
   };
+  const onMouseMove = () => { if (mouseStart.current) markInteraction(); };
   const onMouseUp = (event: React.MouseEvent<HTMLDivElement>) => {
+    markInteraction();
     if (!mouseStart.current) return;
     const dx = event.clientX - mouseStart.current.x;
     const dy = event.clientY - mouseStart.current.y;
@@ -93,7 +113,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. One Sanctuary.</h2>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
-      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
+      <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
         {services.map((service, index) => {
           const delta = offset(index);
           const distance = Math.abs(delta);
@@ -119,7 +139,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
               className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border ${premium ? 'border-[#b58b40] bg-gradient-to-b from-[#fff9e9] via-[#fffdfa] to-[#f4e8cc] shadow-[0_26px_75px_rgba(142,103,36,.30)]' : 'border-[#c7b695] bg-[#fffdfa] shadow-[0_24px_65px_rgba(87,70,40,.16)]'} text-[#263149] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; focus && service.isActive ? onBookService(service) : setActive(index); }} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && service.isActive ? onBookService(service) : setActive(index); }} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
                 <div className="w-full">
                   {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#967747]">{motif.caption}</p>}
                   {service.code !== "C" && <div className="mx-auto mt-3 h-px w-16 bg-[#c9a86d]/70" />}
