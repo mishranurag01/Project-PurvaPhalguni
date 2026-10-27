@@ -164,16 +164,9 @@ function MainSanctuaryLayout() {
                 <ObservatorySystemSection
                   onEnterObservatory={() => setPublicTab('booking')}
                   onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
+                  onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
                   reducedMotion={reducedMotion}
                 />
-
-                {/* Discreet free discovery tab, separate from consultation services. */}
-                <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 xl:px-12 mt-10">
-                  <button type="button" onClick={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }} className="w-full flex items-center justify-between gap-4 text-left rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-4 sm:px-7 sm:py-5 hover:border-[#C59B4B] hover:shadow-md transition-all group">
-                    <span className="flex items-center gap-3 min-w-0"><span className="text-[#C59B4B] text-xl" aria-hidden="true">✿</span><span><span className="block font-serif text-lg sm:text-xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span><span className="block text-xs text-[#64748B] mt-1">मन में प्रश्न रखें, एक अक्षर चुनें। · Free devotional reflection</span></span></span>
-                    <span className="text-[#A87F32] text-xl group-hover:translate-x-1 transition-transform" aria-hidden="true">↗</span>
-                  </button>
-                </div>
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
                 <div className="mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
