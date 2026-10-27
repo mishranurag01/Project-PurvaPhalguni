@@ -99,12 +99,6 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
         </button>
       </div>
 
-      {/* Disclaimer */}
-      <div className="mt-4 p-3 bg-white rounded-lg border border-[#E8E2D8]">
-        <p className="text-xs text-[#526071] italic text-center">
-          ⚠️ This is the current sky at the selected location, not your personal birth chart.
-        </p>
-      </div>
     </div>
   );
 };
