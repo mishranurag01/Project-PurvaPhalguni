@@ -178,8 +178,15 @@ export interface BookingSession {
   serviceName: string;
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "14:00 GMT"
-  status: 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
+  status: 'pending_verification' | 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
   paymentStatus: 'paid' | 'pending' | 'refunded';
+  manualPayment?: {
+    reference?: string;
+    decision: 'pending' | 'approved' | 'rejected';
+    reviewedBy?: string;
+    reviewedAt?: string;
+    reason?: string;
+  };
   amount: number;
   clientIntention: string;
   birthDetailsSnapshot: {
