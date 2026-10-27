@@ -678,23 +678,20 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </div>
             </div>
 
+            {/*
+              RELEASE SAFETY MASK — TODO(remove only after verified payment integration):
+              The temporary ₹9 UPI QR, recipient details and deep link are intentionally
+              NOT rendered. Keep payment collection disabled until Razorpay (or an
+              independently verified, persistent manual UPI backend) is connected,
+              admin reconciliation and consent/booking checks pass, and production
+              tests confirm no unverified booking can be marked paid or confirmed.
+              Do not remove this mask merely because VISION is merged or deployed.
+            */}
             {selectedService.code === 'A' && selectedService.price === 9 && (
-              <section className="rounded-2xl border border-[#C59B4B]/50 bg-[#FAF8F5] p-5 space-y-4" aria-label="Temporary nine rupee UPI payment options">
-                <div>
-                  <h4 className="font-serif text-lg text-[#0F172A]">Astrology preview · ₹9 UPI</h4>
-                  <p className="mt-1 text-xs text-[#526071]">Temporary manual-verification payment. Paying does not automatically confirm an appointment or unlock a consultation.</p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 sm:items-center">
-                  <div className="rounded-xl bg-white p-4 border border-[#E8E2D8] flex justify-center">
-                    <img src="/vision-astrology-9-upi.svg" alt="Fixed nine rupee UPI QR for Anurag Mishra" width={196} height={196} className="w-48 h-48" />
-                  </div>
-                  <div className="space-y-3 text-sm">
-                    <p className="text-[#526071]">Scan the QR using another device, or tap below on your phone to choose a UPI app.</p>
-                    <a href="upi://pay?pa=mishranurag01@okicici&pn=Anurag%20Mishra&am=9.00&cu=INR&aid=uGICAgIC3_qyaDw" className="block rounded-xl bg-[#151923] px-4 py-3 text-center font-semibold text-[#F6E7C8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C59B4B]">Pay ₹9 with UPI</a>
-                    <p className="text-xs text-[#526071]">Payee: Anurag Mishra · mishranurag01@okicici</p>
-                    <p className="text-xs text-amber-800">Verify the recipient and ₹9 amount in your UPI app. Keep your transaction reference. Manual verification is required; this page cannot check whether payment succeeded.</p>
-                  </div>
-                </div>
+              <section className="rounded-2xl border border-[#C59B4B]/50 bg-[#FAF8F5] p-5 space-y-3" aria-label="Astrology preview payment temporarily unavailable">
+                <h4 className="font-serif text-lg text-[#0F172A]">Astrology preview · ₹9</h4>
+                <p className="text-sm text-[#526071]">Payment is temporarily unavailable while secure verification is being prepared. Please do not send a UPI transfer for this booking.</p>
+                <p className="text-xs text-[#64748B]">This is a preview only. No appointment is confirmed and no payment is collected here.</p>
               </section>
             )}
 
