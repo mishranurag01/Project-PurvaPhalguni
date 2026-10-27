@@ -29,6 +29,19 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Public footer contact details: public read, authenticated admins only write.
+    // Only explicitly public contact fields may be stored here; no private settings.
+    match /publicSettings/contact {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['contactEmail', 'contactPhone', 'officeLocation']) &&
+        request.resource.data.keys().hasAll(['contactEmail', 'contactPhone', 'officeLocation']) &&
+        request.resource.data.contactEmail is string && request.resource.data.contactEmail.size() <= 256 &&
+        request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 40 &&
+        request.resource.data.officeLocation is string && request.resource.data.officeLocation.size() <= 300;
+    }
+
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
