@@ -233,13 +233,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }, 3500);
   };
 
-  const handleSaveWebsiteContent = (e: React.FormEvent) => {
+  const handleSaveWebsiteContent = async (e: React.FormEvent) => {
     e.preventDefault();
-    soundSynth.playCelestialChime();
-    PracticeStore.saveSettings(settings);
-    onUpdateSettings(settings);
-    setSettingsSavedMsg(true);
-    setTimeout(() => setSettingsSavedMsg(false), 2500);
+    try {
+      await onUpdateSettings(settings);
+      soundSynth.playCelestialChime();
+      setSettingsSavedMsg(true);
+      setTimeout(() => setSettingsSavedMsg(false), 2500);
+    } catch {
+      setSettingsSavedMsg(false);
+      // Context displays a failure toast; do not claim global publication.
+    }
   };
 
   // Admin Password Management State
