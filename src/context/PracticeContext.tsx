@@ -140,7 +140,13 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Sync state from PracticeStore event bus
   const refreshState = useCallback(() => {
     try {
-      setSettings(PracticeStore.getSettings());
+      // Preserve live Firestore footer values when unrelated in-memory data syncs.
+      setSettings(previous => ({
+        ...PracticeStore.getSettings(),
+        contactEmail: previous.contactEmail,
+        contactPhone: previous.contactPhone,
+        officeLocation: previous.officeLocation
+      }));
       setServices(PracticeStore.getServices());
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
