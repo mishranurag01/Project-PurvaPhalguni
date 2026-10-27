@@ -178,9 +178,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
       </div>
 
       {/* Main Chart Canvas with subtle drawing animation */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 items-start">
         {/* SVG Chart Graphic */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col items-center justify-center relative">
+        <div className="min-w-0 flex flex-col items-center justify-start relative">
           {isCalculating && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-xs z-20 flex flex-col items-center justify-center rounded-xl">
               <RefreshCw className="w-8 h-8 text-[#C59B4B] animate-spin mb-2" />
@@ -388,7 +388,25 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
 
         {/* House Details Sidebar */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="min-w-0 space-y-6">
+        {/* Planet Details */}
+        <div>
+          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+          <div className="space-y-3 text-sm text-[#526071]">
+            {orderedPlanetDetails.map((planet, pIdx) => (
+              <div key={pIdx} className="flex items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
+                <span>
+                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
+                  {planet.nakshatra && (
+                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Selected House Information */}
         <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
           <h4 className="font-semibold text-[#0F172A] mb-1">
@@ -406,24 +424,6 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
               ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
               : 'None'}
           </p>
-        </div>
-
-        {/* Planet Details */}
-        <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
-          <div className="space-y-3 text-sm text-[#526071]">
-            {orderedPlanetDetails.map((planet, pIdx) => (
-              <div key={pIdx} className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
-                <span>
-                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
-                  {planet.nakshatra && (
-                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Moon / Current Planet Highlight Panel */}
