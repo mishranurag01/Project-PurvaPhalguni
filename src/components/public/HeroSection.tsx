@@ -16,9 +16,9 @@ const stars = [
   [206, 32], [378, 248], [34, 168], [285, 370], [115, 113], [288, 106],
 ];
 
-function CelestialInstrument() {
+function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
   return (
-    <div className="relative w-full max-w-[520px] mx-auto aspect-square select-none" aria-label="Decorative illustration of a twelve-house celestial observatory instrument" role="img">
+    <div className={`relative w-full max-w-[520px] mx-auto aspect-square select-none ${reducedMotion ? "" : "pp-celestial-float"}`} aria-label="Decorative illustration of a twelve-house celestial observatory instrument" role="img">
       <div className="absolute inset-[7%] rounded-full border border-[#C59B4B]/25" />
       <div className="absolute inset-[13%] rounded-full border border-[#C59B4B]/15" />
       <svg viewBox="0 0 420 420" className="w-full h-full" fill="none" aria-hidden="true">
@@ -80,8 +80,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </MagneticButton>
           </div>
         </div>
-        <div className="relative lg:-mr-6 xl:-mr-10 motion-safe:animate-[pp-atlas-arrive_1.2s_ease-out_both]">
-          <CelestialInstrument />
+        <div className="relative lg:-mr-6 xl:-mr-10">
+          <CelestialInstrument reducedMotion={reducedMotion} />
         </div>
       </div>
     </div>
