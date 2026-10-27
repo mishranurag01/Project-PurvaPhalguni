@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { WebsiteSettings, UserRole } from '../../types/practice';
 import { Sparkles, Shield, HeartPulse, Lock, Mail, Phone, MapPin, X } from 'lucide-react';
 
@@ -13,7 +13,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
   onOpenSignIn,
   onNavigate
 }) => {
-  const [activeModal, setActiveModal] = useState<'privacy' | 'terms' | 'consent' | 'disclaimer' | null>(null);
+  const openPolicy = (type: string) => { window.history.pushState({}, '', `/policy?document=${type}`); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
 
   return (
     <footer className="bg-[#0F172A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#1E293B]">
@@ -142,72 +142,25 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
           <p>© {new Date().getFullYear()} PURVAPHALGUNI. All rights reserved.</p>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px]">
-            <button onClick={() => setActiveModal('privacy')} className="hover:text-[#CBD5E1] transition-colors">
+            <button onClick={() => openPolicy('privacy')} className="hover:text-[#CBD5E1] transition-colors">
               Privacy Policy
             </button>
             <span>·</span>
-            <button onClick={() => setActiveModal('terms')} className="hover:text-[#CBD5E1] transition-colors">
+            <button onClick={() => openPolicy('terms')} className="hover:text-[#CBD5E1] transition-colors">
               Terms of Service
             </button>
             <span>·</span>
-            <button onClick={() => setActiveModal('consent')} className="hover:text-[#CBD5E1] transition-colors">
+            <button onClick={() => openPolicy('consent')} className="hover:text-[#CBD5E1] transition-colors">
               Consent Policy
             </button>
             <span>·</span>
-            <button onClick={() => setActiveModal('disclaimer')} className="hover:text-[#CBD5E1] transition-colors">
+            <button onClick={() => openPolicy('disclaimer')} className="hover:text-[#CBD5E1] transition-colors">
               Legal Disclaimer
             </button>
           </div>
         </div>
       </div>
 
-      {/* Policy Dialog Modals */}
-      {activeModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/70 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 text-[#0F172A] relative shadow-2xl border border-[#E8E2D8]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]">
-              <h4 className="font-serif text-xl font-bold text-[#0F172A] capitalize">
-                {activeModal} Document
-              </h4>
-              <button
-                onClick={() => setActiveModal(null)}
-                className="text-[#94A3B8] hover:text-[#0F172A] text-lg font-mono p-1"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-4 text-xs text-[#526071] leading-relaxed max-h-80 overflow-y-auto space-y-3">
-              {activeModal === 'privacy' && <p>{settings.privacyPolicyText}</p>}
-              {activeModal === 'terms' && <p>{settings.termsText}</p>}
-              {activeModal === 'consent' && <p>{settings.consentPolicyText}</p>}
-              {activeModal === 'disclaimer' && (
-                <div className="space-y-2">
-                  <p className="font-semibold text-[#0F172A]">{settings.requiredDisclaimer}</p>
-                  <p>
-                    All cartomancy readings, astrological charts, transit evaluations, and practitioner notes reflect symbolic archetypes and spiritual philosophies. Clients retain full autonomy and are advised to maintain active relationships with board-certified physicians, therapists, and healthcare specialists.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 pt-3 border-t border-[#E8E2D8] text-right">
-              <button
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 bg-[#0F172A] text-white rounded-lg text-xs font-medium hover:bg-[#1E293B]"
-              >
-                Close Window
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </footer>
   );
 };
