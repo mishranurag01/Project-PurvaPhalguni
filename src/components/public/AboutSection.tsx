@@ -21,7 +21,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-serif font-normal text-[#0F172A] leading-tight">
-            Medical Astrology & Cartomancy as Reflective Spiritual Practices
+            Medical Astrology & Cartomancy as <em className="text-[#A66C4E]">Reflective Practices</em>
           </h2>
 
           <p className="text-sm sm:text-base text-[#526071] leading-relaxed">
