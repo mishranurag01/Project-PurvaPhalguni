@@ -19,7 +19,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews }) => {
           Client Reflections
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
-          Reflections from the Sanctuary
+          Reflections from the <em className="text-[#A66C4E]">Sanctuary</em>
         </h2>
         <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
           Honest experiences from leaders, creators, and practitioners seeking quiet discernment without superstition or medical claims.
