@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+
 @layer base {
   :root {
     --ink: #05060d;
@@ -44,12 +51,25 @@
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     overflow-x: hidden;
   }
 
-  h1, h2, h3, .font-serif {
-    font-family: "Cormorant Garamond", Georgia, serif;
+  :is(h1, h2, h3, h4, h5, h6, .font-serif) {
+    font-family: var(--font-serif);
+  }
+  :is(h1, h2, h3) {
+    letter-spacing: -0.025em;
+    line-height: 1.13;
+  }
+  :is(button, input, textarea, select, label, table) {
+    font-family: var(--font-sans);
+  }
+  .font-mono, code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+  :lang(hi), :lang(sa) {
+    font-family: "Noto Serif Devanagari", "Noto Sans Devanagari", serif;
   }
 }
 
@@ -749,4 +769,22 @@
 }
 @media (min-width: 1024px) {
   .pp-admin-fullscreen .pp-admin-shell { grid-template-columns: 205px minmax(0,1fr); }
+}
+
+/* Consistent editorial typography across the full experience. */
+:where(main, section, article) :is(h1, h2, h3, h4) { text-wrap: balance; }
+:where(main, section, article) p { text-wrap: pretty; }
+:where(main, section, article) :is(h1, h2) em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+/* Dense admin data remains compact and sans-serif. */
+.pp-admin-console :is(h1, h2, h3, h4, h5, h6, .font-serif) {
+  font-family: var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1, h2, h3, h4, h5, h6) {
+  font-family: Arial, Helvetica, sans-serif;
+  letter-spacing: normal;
 }
