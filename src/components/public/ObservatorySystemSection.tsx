@@ -220,11 +220,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       )}
 
       {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
-      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-12 sm:pt-16 pb-12 sm:pb-16">
+      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-5 sm:pt-7 pb-5 sm:pb-7">
         <button
           type="button"
           onClick={onOpenRamShalaka}
-          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-5 sm:px-8 sm:py-7 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
+          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
         >
           <span className="flex min-w-0 items-center gap-4">
             <span className="shrink-0 text-2xl text-[#C59B4B]" aria-hidden="true">✿</span>
@@ -243,7 +243,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="medical-astrology"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-10 sm:pt-14"
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
