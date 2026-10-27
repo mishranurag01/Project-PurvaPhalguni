@@ -47,7 +47,7 @@ interface PracticeContextType {
   setPublicTab: (tab: 'home' | 'services' | 'about' | 'booking') => void;
   selectServiceForBooking: (service: ServicePlan) => void;
   clearPreselectedService: () => void;
-  updateSettings: (newSettings: Partial<WebsiteSettings>) => void;
+  updateSettings: (newSettings: Partial<WebsiteSettings>) => Promise<void>;
   addBooking: (booking: BookingSession) => void;
   showToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
