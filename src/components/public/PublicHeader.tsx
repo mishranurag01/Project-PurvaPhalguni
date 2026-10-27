@@ -71,7 +71,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      <div className="w-full mx-auto px-5 sm:px-8 lg:px-10 2xl:px-16 h-20 flex items-center justify-between gap-4 xl:gap-8">
+      <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <div
           onClick={() => {
@@ -118,10 +118,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Insights
           - About
         */}
-        <nav className="hidden lg:flex flex-1 min-w-0 items-center justify-evenly gap-2 xl:gap-4 2xl:gap-7 text-[11px] xl:text-xs uppercase tracking-[0.1em] xl:tracking-[0.14em] font-medium text-[#526071]">
+        <nav className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <button
             onClick={() => handleNavClick('observatory')}
-            className={`px-2 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'observatory'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -132,7 +132,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('medical-astrology')}
-            className={`px-2 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'medical-astrology'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -143,7 +143,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('cartomancy')}
-            className={`px-2 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'cartomancy'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -154,7 +154,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('insights')}
-            className={`px-2 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'insights'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -165,7 +165,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('about-section', 'about')}
-            className={`px-2 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'about-section'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
