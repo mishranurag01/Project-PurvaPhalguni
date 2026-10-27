@@ -17,8 +17,8 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
 
   return (
     <footer className="bg-[#0F172A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#1E293B]">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-[#1E293B]">
+      <div className="w-full mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 xl:gap-16 pb-12 border-b border-[#1E293B]">
           {/* Brand & Purpose Column */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-2">
@@ -72,7 +72,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
-                  Services & Plans (M+A, M+C, M+A+C)
+                  Services & Plans
                 </button>
               </li>
               <li>
@@ -108,15 +108,15 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
             <div className="space-y-2 text-xs text-[#94A3B8] mb-4">
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-[#C59B4B]" />
-                <span>{settings.contactEmail}</span>
+                <span>{settings.contactEmail && !/example\.com|demo@/i.test(settings.contactEmail) ? settings.contactEmail : "Email address to be announced"}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#C59B4B]" />
-                <span>{settings.contactPhone}</span>
+                <span>{settings.contactPhone && !/555|010-0000|example/i.test(settings.contactPhone) ? settings.contactPhone : "Indian contact number (+91) to be announced"}</span>
               </div>
               <div className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[#C59B4B] shrink-0 mt-0.5" />
-                <span>{settings.officeLocation}</span>
+                <span>{settings.officeLocation && !/prototype|example|suite 100/i.test(settings.officeLocation) ? settings.officeLocation : "Location to be announced"}</span>
               </div>
             </div>
 
