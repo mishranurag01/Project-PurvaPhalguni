@@ -71,7 +71,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 h-20 flex items-center justify-between">
+      <div className="w-full mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 h-20 flex items-center justify-between">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <div
           onClick={() => {
