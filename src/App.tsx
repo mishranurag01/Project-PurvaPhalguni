@@ -157,7 +157,6 @@ function MainSanctuaryLayout() {
                       setPublicTab('services');
                     }
                   }}
-                  onReplayIntro={() => setShowIntro(true)}
                   reducedMotion={reducedMotion}
                 />
 
