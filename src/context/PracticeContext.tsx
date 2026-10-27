@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db, auth } from '../services/firebase';
 import { loadVisionCatalog } from '../services/visionServiceCatalog';
 import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
