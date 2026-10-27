@@ -170,6 +170,18 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-6xl xl:max-w-7xl mx-auto">
+      {/* Obvious return path for visitors exploring the booking flow. */}
+      <div className="mb-5 flex items-center justify-start">
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Back to home page"
+          className="group inline-flex min-h-11 items-center gap-2.5 rounded-full border border-[#E8E2D8] bg-white px-4 py-2.5 text-sm font-medium text-[#171B2D] shadow-sm transition-colors hover:border-[#A66C4E]/50 hover:bg-[#F4ECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A66C4E]"
+        >
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
+          <span>Back to home</span>
+        </button>
+      </div>
       {/* Wizard Header Progress */}
       <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm mb-8">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
@@ -178,7 +190,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               Reservation Flow
             </span>
             <h2 className="text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
-              Book a Confidential Consultation
+              Book a <em className="text-[#A66C4E]">Confidential Consultation</em>
             </h2>
           </div>
           <div className="text-xs font-mono text-[#78716C] bg-[#FAF8F5] px-3 py-1.5 rounded-lg border border-[#E8E2D8]">

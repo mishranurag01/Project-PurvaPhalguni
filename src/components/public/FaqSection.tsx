@@ -55,7 +55,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
           Transparency & Clarity
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
-          Frequently Asked Questions
+          Frequently Asked <em className="text-[#A66C4E]">Questions</em>
         </h2>
         <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
           Consultation Methods & Ethics of Medical Astrology and Cartomancy
