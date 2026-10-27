@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DevRolePreview } from './components/common/DevRolePreview';
-import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
+const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
@@ -12,16 +12,15 @@ import { HowItWorksSection } from './components/public/HowItWorksSection';
 import { ReviewsSection } from './components/public/ReviewsSection';
 import { FaqSection } from './components/public/FaqSection';
 import { PublicFooter } from './components/public/PublicFooter';
-import { ServicesPage } from './components/public/ServicesPage';
+const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 import { SixfoldJourney } from './components/public/SixfoldJourney';
-import { AboutPage } from './components/public/AboutPage';
-import { BookingWizard } from './components/public/BookingWizard';
-import { ClientPortal } from './components/client/ClientPortal';
-import { AffiliatePortal } from './components/affiliate/AffiliatePortal';
-import { AdminPortal } from './components/admin/AdminPortal';
+const AboutPage = lazy(() => import('./components/public/AboutPage').then(module => ({ default: module.AboutPage })));
+const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
+const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
+const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
+const AdminPortal = lazy(() => import('./components/admin/AdminPortal').then(module => ({ default: module.AdminPortal })));
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
-import { CursorSpotlight } from './components/CursorSpotlight';
 import { CelestialBackdrop } from './components/CelestialOrb';
 import { IntroSequence } from './components/intro/IntroSequence';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
@@ -76,16 +75,14 @@ function MainSanctuaryLayout() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
-      {/* Soft Ambient Cursor Spotlight */}
-      <CursorSpotlight reducedMotion={reducedMotion} />
-
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
 
       {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
         <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
-          <UnifiedLoginPage
+          <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+              <UnifiedLoginPage
             onSuccessRedirect={(role) => {
               if (role === 'admin') navigateTo('/admin');
               else if (role === 'affiliate') navigateTo('/affiliate');
@@ -93,6 +90,7 @@ function MainSanctuaryLayout() {
             }}
             onCancel={returnFromSignIn}
           />
+              </Suspense>
         </main>
       )}
 
@@ -178,6 +176,7 @@ function MainSanctuaryLayout() {
 
             {/* SERVICES PAGE */}
             {publicTab === 'services' && (
+              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <ServicesPage
                 services={services}
                 settings={settings}
@@ -185,15 +184,19 @@ function MainSanctuaryLayout() {
                 reducedMotion={reducedMotion}
                 showJourney={false}
               />
+              </Suspense>
             )}
 
             {/* ABOUT PAGE */}
             {publicTab === 'about' && (
+              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <AboutPage settings={settings} />
+              </Suspense>
             )}
 
             {/* BOOKING PAGE / WIZARD */}
             {publicTab === 'booking' && (
+              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <BookingWizard
                 services={services}
                 practitioners={users.filter((u) => u.role === 'affiliate')}
@@ -205,6 +208,7 @@ function MainSanctuaryLayout() {
                 onCancel={() => setPublicTab('home')}
                 reducedMotion={reducedMotion}
               />
+              </Suspense>
             )}
           </main>
 
@@ -229,12 +233,14 @@ function MainSanctuaryLayout() {
                 onSwitchAccount={() => navigateTo('/login')}
               />
             ) : (
+              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <ClientPortal
                 client={currentUser}
                 settings={settings}
                 onExitPortal={() => signOut()}
                 reducedMotion={reducedMotion}
               />
+              </Suspense>
             )
           ) : currentUser && currentUser.role !== 'client' ? (
             <PermissionDenied
@@ -265,12 +271,14 @@ function MainSanctuaryLayout() {
                 onSwitchAccount={() => navigateTo('/login')}
               />
             ) : (
+              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <AffiliatePortal
                 affiliate={currentUser}
                 settings={settings}
                 onExitPortal={() => signOut()}
                 reducedMotion={reducedMotion}
               />
+              </Suspense>
             )
           ) : currentUser && currentUser.role !== 'affiliate' ? (
             <PermissionDenied
@@ -293,13 +301,15 @@ function MainSanctuaryLayout() {
       {currentRoute === '/admin' && (
         <div className="relative z-10">
           {currentUser && currentUser.role === 'admin' ? (
-            <AdminPortal
+            <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+              <AdminPortal
               admin={currentUser}
               settings={settings}
               onUpdateSettings={updateSettings}
               onExitPortal={() => signOut()}
               reducedMotion={reducedMotion}
             />
+              </Suspense>
           ) : currentUser && currentUser.role !== 'admin' ? (
             <PermissionDenied
               requiredRoleName="Practice Administrators"
