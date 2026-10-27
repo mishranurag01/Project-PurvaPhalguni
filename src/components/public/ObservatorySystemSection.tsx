@@ -49,41 +49,43 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   // Medical Astrology Active Humor
   const [activeHumor, setActiveHumor] = useState<'pitta' | 'vata' | 'kapha'>('pitta');
 
-  // Cartomancy Active Decanate Card
-  const [activeCardIndex, setActiveCardIndex] = useState<number>(0);
-
-  const cartomancyDeck = [
-    {
-      card: 'Six of Wands (Bhaga Ascendant)',
-      degreeSpan: 'Leo 13°20′ – 23°20′ (Purvaphalguni 2nd Pada)',
-      planetLord: 'Venus · Jupiterian Aspect',
-      humorVector: 'Pitta-Vata Dynamic',
-      symbolicArchetype: 'The Sovereign Victor Resting in Ease',
-      reflection:
-        'Indicates a critical transition from ambitious creative striving to protected physical restoration. The body requires celebration and unhurried hospitality rather than perpetual urgency.',
-      remedy: 'Schedule unnegotiable twilight stillness; cease analytical work after sunset.'
-    },
-    {
-      card: 'Four of Swords (The Sanctuary Bed)',
-      degreeSpan: 'Libra 10°00′ – 20°00′ (Swati Nakshatra)',
-      planetLord: 'Rahu / Saturn Aspect',
-      humorVector: 'Vata Excess / Nervous Depletion',
-      symbolicArchetype: 'The Knight in Voluntary Recumbency',
-      reflection:
-        'Reflects subtle mental agitation and electromagnetic overstimulation. When Mars transits this degree, somatic restlessness mimics true vitality, masking cellular fatigue.',
-      remedy: 'Somatic grounding with warm sesame oil; reduction of sensory input before sleep.'
-    },
-    {
-      card: 'Queen of Cups (The Lunar Rejuvenator)',
-      degreeSpan: 'Cancer 20°00′ – 30°00′ (Ashlesha Nakshatra)',
-      planetLord: 'Mercury / Moon Sanctuary',
-      humorVector: 'Kapha-Pitta Modulation',
-      symbolicArchetype: 'The Alchemical Vessel of Lymphatic Calm',
-      reflection:
-        'Highlights deep emotional assimilation and fluid equilibrium. Emotional retention directly mirrors digestive tempo and lymphatic circulation.',
-      remedy: 'Gentle hydration with warm ginger-coriander infusions; intentional solitude.'
-    }
+  // Shared daily card: deterministic by India calendar day beginning at 04:00 IST.
+  const dailyCardIndex = () => {
+    const day = Math.floor((Date.now() + 330 * 60_000 - 4 * 3_600_000) / 86_400_000);
+    return ((day * 37 + 11) % 78 + 78) % 78;
+  };
+  const [cardIndex, setCardIndex] = useState(dailyCardIndex);
+  useEffect(() => {
+    const refresh = () => setCardIndex(dailyCardIndex());
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); };
+  }, []);
+  const suits = ['Wands', 'Cups', 'Swords', 'Pentacles'];
+  const ranks = ['Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Page', 'Knight', 'Queen', 'King'];
+  const majors = ['The Fool', 'The Magician', 'The High Priestess', 'The Empress', 'The Emperor', 'The Hierophant', 'The Lovers', 'The Chariot', 'Strength', 'The Hermit', 'Wheel of Fortune', 'Justice', 'The Hanged Man', 'Death', 'Temperance', 'The Devil', 'The Tower', 'The Star', 'The Moon', 'The Sun', 'Judgement', 'The World'];
+  const suitThemes = [
+    { theme: 'Creativity · courage · initiative', meaning: 'Reflect on what inspires action and where your energy deserves attention.' },
+    { theme: 'Emotion · connection · intuition', meaning: 'Notice your feelings, relationships, and need for emotional space.' },
+    { theme: 'Thought · clarity · decisions', meaning: 'Consider the stories you tell yourself and the choices requiring discernment.' },
+    { theme: 'Grounding · resources · routine', meaning: 'Focus on practical priorities, stability, and sustainable daily habits.' }
   ];
+  const majorThemes = [
+    'Beginnings · openness', 'Agency · skill', 'Intuition · mystery', 'Nurture · abundance',
+    'Structure · leadership', 'Learning · tradition', 'Values · connection', 'Direction · resolve',
+    'Courage · compassion', 'Solitude · insight', 'Change · cycles', 'Balance · accountability',
+    'Perspective · surrender', 'Transition · renewal', 'Moderation · harmony', 'Attachment · awareness',
+    'Disruption · truth', 'Hope · inspiration', 'Uncertainty · dreams', 'Joy · illumination',
+    'Reflection · awakening', 'Completion · integration'
+  ];
+  const isMajor = cardIndex < 22;
+  const suitIndex = isMajor ? 0 : Math.floor((cardIndex - 22) / 14);
+  const rankIndex = isMajor ? 0 : (cardIndex - 22) % 14;
+  const cardName = isMajor ? majors[cardIndex] : `${ranks[rankIndex]} of ${suits[suitIndex]}`;
+  const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
+  const cardMeaning = isMajor
+    ? `This archetype invites reflection on ${majorThemes[cardIndex].toLowerCase()}. Consider how this theme appears in your life today.`
+    : suitThemes[suitIndex].meaning;
 
   // Load current sky chart on mount
   useEffect(() => {
@@ -412,75 +414,32 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             Cartomancy for Somatic Reflection
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
-            Navigating physical health through symbolic cartomancy anchored in Tarot decanates (10° zodiac spans) and hermetic planetary rulers. Each card corresponds to specific natal degree zones, offering archetypal somatic counsel and metaphorical patterns.
+            Explore a daily Tarot archetype as a gentle prompt for reflection. Each card highlights simple themes and meanings without making claims about physical health.
           </p>
         </div>
 
-        {/* Decanate Card Selector */}
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-          {cartomancyDeck.map((card, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveCardIndex(idx)}
-              className={`px-5 py-2.5 rounded-xl text-xs font-medium transition-all duration-300 transform cursor-pointer active:scale-95 ${
-                activeCardIndex === idx
-                  ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-105 shadow-md border border-[#C59B4B] ring-2 ring-[#C59B4B]/30'
-                  : 'bg-white text-[#64748B] hover:text-[#0F172A] hover:bg-[#FCFBF9] hover:scale-102 border border-[#E8E2D8]'
-              }`}
-            >
-              {card.card.split('(')[0].trim()}
-            </button>
-          ))}
-        </div>
-
-        {/* Active Card Display */}
-        <div className="bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-start gap-6 pb-6 border-b border-[#E8E2D8]/60">
-            <div className="w-16 h-16 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0">
+        {/* One shared daily card, refreshed at 04:00 India Standard Time */}
+        <div className="mx-auto max-w-3xl bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
+          <div className="flex items-center gap-5 pb-6 border-b border-[#E8E2D8]">
+            <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
               <Sparkles className="w-8 h-8" />
             </div>
-            <div className="flex-1">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Hermetic Decanate Card
-              </span>
-              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                {cartomancyDeck[activeCardIndex].card}
-              </h3>
-              <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-[#64748B]">
-                <span className="flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-[#C59B4B]" />
-                  {cartomancyDeck[activeCardIndex].degreeSpan}
-                </span>
-                <span>·</span>
-                <span>{cartomancyDeck[activeCardIndex].planetLord}</span>
-              </div>
+            <div>
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">Card of the Day</span>
+              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">{cardName}</h3>
+              <p className="mt-2 text-xs text-[#64748B]">A new card every day at 4:00 AM IST</p>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
-                Symbolic Archetype
-              </span>
-              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
-                {cartomancyDeck[activeCardIndex].symbolicArchetype}
-              </p>
-              <p className="text-xs text-[#526071] leading-relaxed">
-                {cartomancyDeck[activeCardIndex].reflection}
-              </p>
+          <div className="mt-6 space-y-5">
+            <div>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Themes</h4>
+              <p className="text-sm font-serif font-semibold text-[#0F172A]">{cardThemes}</p>
             </div>
-
-            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
-                Humoral Remedy
-              </span>
-              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
-                {cartomancyDeck[activeCardIndex].humorVector}
-              </p>
-              <p className="text-xs text-[#526071] leading-relaxed">
-                {cartomancyDeck[activeCardIndex].remedy}
-              </p>
+            <div>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Meaning & Reflection</h4>
+              <p className="text-sm text-[#526071] leading-relaxed">{cardMeaning}</p>
             </div>
+            <p className="text-xs text-[#64748B] border-t border-[#E8E2D8] pt-4">A symbolic prompt for personal reflection, not medical guidance or a prediction.</p>
           </div>
         </div>
       </section>
