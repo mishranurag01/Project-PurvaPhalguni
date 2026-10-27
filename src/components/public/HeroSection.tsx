@@ -57,7 +57,6 @@ function CelestialInstrument() {
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
-  settings,
   onBookClick,
   onExploreServices,
   onReplayIntro,
@@ -66,8 +65,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   <section className="relative isolate overflow-hidden bg-[#171B2D] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
     <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-16 pb-16 lg:pt-24 lg:pb-20">
-      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-12 xl:gap-20">
-        <div className="relative z-10">
+      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-12 xl:gap-20 text-left">
+        <div className="relative z-10 text-left">
           <div className="flex items-center gap-3 mb-9">
             <span className="w-9 h-px bg-[#D9A87B]" />
             <span className="font-mono text-[10px] sm:text-xs tracking-[.24em] uppercase text-[#E5B78B]">Medical astrology & cartomancy</span>
