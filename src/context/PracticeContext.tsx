@@ -121,6 +121,22 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Footer contact details are shared across visitors and admin sessions through
+  // Firestore. Do not treat session-only PracticeStore settings as globally saved.
+  useEffect(() => {
+    const unsubscribe = onSnapshot(doc(db, 'publicSettings', 'contact'), (snapshot) => {
+      if (!snapshot.exists()) return;
+      const data = snapshot.data();
+      const contact = {
+        contactEmail: typeof data.contactEmail === 'string' ? data.contactEmail : '',
+        contactPhone: typeof data.contactPhone === 'string' ? data.contactPhone : '',
+        officeLocation: typeof data.officeLocation === 'string' ? data.officeLocation : ''
+      };
+      setSettings(previous => ({ ...previous, ...contact }));
+    }, (error) => logError(error, 'public contact settings subscription'));
+    return unsubscribe;
+  }, []);
+
   // Sync state from PracticeStore event bus
   const refreshState = useCallback(() => {
     try {
