@@ -565,7 +565,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {settingsSavedMsg && (
                 <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl text-xs flex items-center gap-2 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Website content changes published globally.</span>
+                  <span>Footer contact details published globally. Other content settings are session-only.</span>
                 </div>
               )}
 
