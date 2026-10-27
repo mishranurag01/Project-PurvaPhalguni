@@ -76,7 +76,7 @@ import { PermissionDenied } from '../common/PermissionDenied';
 interface AdminPortalProps {
   admin: UserProfile;
   settings: WebsiteSettings;
-  onUpdateSettings: (newSettings: WebsiteSettings) => void;
+  onUpdateSettings: (newSettings: WebsiteSettings) => Promise<void>;
   onExitPortal: () => void;
   reducedMotion?: boolean;
 }
