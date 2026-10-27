@@ -12,36 +12,36 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const reading = selected === null ? null : READINGS[selected % 9];
 
   return (
-    <main className="max-w-5xl mx-auto px-3 sm:px-6 py-10 sm:py-16">
+    <main className="max-w-5xl mx-auto px-3 sm:px-6 py-8 sm:py-16">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs text-[#64748B] hover:text-[#A87F32] mb-9">
         <ArrowLeft className="w-4 h-4" /> Back to Observatory
       </button>
-      <header className="text-center mb-9">
+      <header className="text-center mb-8 sm:mb-11">
         <Flower2 className="w-9 h-9 mx-auto mb-4 text-[#C59B4B]" strokeWidth={1.3} />
         <p className="text-[11px] uppercase tracking-[0.22em] text-[#A87F32] mb-3">Shri Ramcharitmanas · Traditional Devotional Reflection</p>
-        <h1 className="font-serif text-3xl sm:text-5xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</h1>
+        <h1 className="font-serif text-[clamp(1.65rem,5vw,3rem)] leading-tight text-[#0F172A]">श्री राम शलाका प्रश्नावली</h1>
         <p className="mt-3 text-sm text-[#64748B]">Shri Ram Shalaka Prashnavali</p>
         <p className="max-w-xl mx-auto mt-5 text-sm leading-relaxed text-[#526071]">मन में श्रीराम का स्मरण करें, अपना प्रश्न सोचें और किसी एक अक्षर को स्पर्श करें। प्रश्न लिखने की आवश्यकता नहीं है।</p>
       </header>
-      <section className="rounded-2xl border border-[#E8E2D8] bg-white p-2 sm:p-6 shadow-sm">
-        <div className="grid grid-cols-15 gap-px sm:gap-1" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }} aria-label="Traditional 15 by 15 Shalaka letter grid">
+      <section className="rounded-2xl border border-[#E8E2D8] bg-white p-2.5 sm:p-6 shadow-sm overflow-hidden">
+        <div className="grid gap-[2px] sm:gap-1" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }} aria-label="Traditional 15 by 15 Shalaka letter grid">
           {CELLS.map((letter, index) => (
             <button type="button" key={index} onClick={() => setSelected(index)}
               aria-label={`Select cell ${index + 1}: ${letter}`}
               aria-pressed={selected === index}
-              className={`aspect-square min-w-0 flex items-center justify-center rounded-[3px] sm:rounded-md border text-[9px] sm:text-sm md:text-base leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C59B4B] transition-colors ${selected === index ? 'bg-[#C59B4B] border-[#A87F32] text-white' : selected !== null && path.includes(index) ? 'bg-[#FAF3E3] border-[#EBDAB5] text-[#7A5B20]' : 'bg-[#FCFBF9] border-[#E8E2D8] text-[#334155] hover:bg-[#FAF3E3]'}`}
+              className={`aspect-square min-w-0 flex items-center justify-center rounded-[3px] sm:rounded-md border text-[clamp(7px,1.75vw,12px)] sm:text-sm md:text-base font-medium leading-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C59B4B] transition-colors ${selected === index ? 'bg-[#C59B4B] border-[#A87F32] text-white' : selected !== null && path.includes(index) ? 'bg-[#FAF3E3] border-[#EBDAB5] text-[#7A5B20]' : 'bg-[#FCFBF9] border-[#E8E2D8] text-[#334155] hover:bg-[#FAF3E3]'}`}
             >{letter}</button>
           ))}
         </div>
         <p className="mt-4 text-center text-[11px] text-[#78716C]">15 × 15 · 225 अक्षर · प्रत्येक नौवाँ अक्षर स्वतः चुना जाता है।</p>
       </section>
       {reading && (
-        <section aria-live="polite" className="mt-8 rounded-2xl border border-[#EBDAB5] bg-[#FAF8F5] p-5 sm:p-8 text-center">
+        <section aria-live="polite" className="mt-8 rounded-2xl border border-[#EBDAB5] bg-[#FAF8F5] p-5 sm:p-10 text-center shadow-sm">
           <p className="text-[11px] uppercase tracking-[0.2em] text-[#A87F32] mb-4">श्रीरामचरितमानस · {reading.source}</p>
-          <h2 className="font-serif text-xl sm:text-3xl leading-relaxed text-[#0F172A]">{reading.verse}</h2>
-          <p className="mt-5 text-base font-medium text-[#7A5B20]">{reading.hindi}</p>
+          <div className="mx-auto mb-5 h-px w-16 bg-[#C59B4B]/60" /><h2 className="font-serif text-xl sm:text-3xl leading-[1.9] text-[#0F172A] whitespace-pre-line">{reading.verse}</h2>
+          <p className="mt-6 text-sm sm:text-base font-medium leading-relaxed text-[#7A5B20]">{reading.hindi}</p>
           <p className="mt-2 text-sm text-[#526071]">{reading.english}</p>
-          <p className="mt-5 text-xs text-[#64748B]">Selected square: {selected! + 1} · Every ninth square is highlighted. The traditional result is based on the selected cell, not on a stored question.</p>
+          <p className="mt-6 text-[11px] leading-relaxed text-[#64748B]">Selected square: {selected! + 1} · Every ninth square is highlighted. The traditional result is based on the selected cell, not on a stored question.</p>
           <button type="button" onClick={() => setSelected(null)} className="mt-6 inline-flex items-center gap-2 rounded-xl border border-[#C59B4B]/50 bg-white px-5 py-2.5 text-sm text-[#7A5B20] hover:bg-[#FAF3E3]"><RotateCcw className="w-4 h-4" /> पुनः प्रश्न करें</button>
         </section>
       )}
