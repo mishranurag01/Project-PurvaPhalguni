@@ -98,7 +98,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
   return (
     <div
-      className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40"
+      className="bg-white rounded-2xl border border-[#E8E2D8] p-3 sm:p-5 lg:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40"
     >
       {/* Chart Top Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E8E2D8]/60">
@@ -116,12 +116,12 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
 
         {/* Segmented Controls for Chart Style and Division */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2 w-full lg:w-auto">
           {/* Division Selector */}
-          <div className="inline-flex p-1 bg-[#F5F2EB] rounded-xl text-xs font-medium border border-[#E8E2D8]/60">
+          <div className="flex flex-wrap sm:inline-flex max-w-full p-1 bg-[#F5F2EB] rounded-xl text-[11px] sm:text-xs font-medium border border-[#E8E2D8]/60">
             <button
               onClick={() => setDivision('d1')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd1'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -131,7 +131,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setDivision('d9')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd9'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -141,7 +141,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setDivision('d6')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd6'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -152,10 +152,10 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
 
           {/* Style Selector */}
-          <div className="inline-flex p-1 bg-[#F5F2EB] rounded-xl text-xs font-medium border border-[#E8E2D8]/60">
+          <div className="flex flex-wrap sm:inline-flex max-w-full p-1 bg-[#F5F2EB] rounded-xl text-[11px] sm:text-xs font-medium border border-[#E8E2D8]/60">
             <button
               onClick={() => setChartType('north')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 chartType === 'north'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -165,7 +165,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setChartType('south')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 chartType === 'south'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -178,7 +178,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
       </div>
 
       {/* Main Chart Canvas with subtle drawing animation */}
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 items-start">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-start">
         {/* SVG Chart Graphic */}
         <div className="min-w-0 flex flex-col items-center justify-start relative">
           {isCalculating && (
@@ -188,7 +188,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </div>
           )}
 
-          <div className="w-full max-w-[500px] aspect-square relative select-none">
+          <div className="w-full max-w-[500px] aspect-square relative select-none mx-auto">
             {chartType === 'north' ? (
               /* North Indian Diamond Kundali (Authentic Geometric Construction) */
               <svg
@@ -388,7 +388,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
 
         {/* House Details Sidebar */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 w-full space-y-6">
         {/* Planet Details */}
         <div>
           <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
