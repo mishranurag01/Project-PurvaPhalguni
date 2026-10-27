@@ -76,6 +76,9 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                 </button>
               </li>
               <li>
+                <a href="/ram-shalaka" className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">राम शलाका प्रश्नावली · Free</a>
+              </li>
+              <li>
                 <button
                   onClick={() => {
                     onNavigate('about');
