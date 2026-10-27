@@ -6,21 +6,7 @@ interface CelestialOrbsProps {
 
 export const CelestialBackdrop: React.FC<CelestialOrbsProps> = ({ reducedMotion = false }) => {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {/* Soft warm ivory / celestial gradients in corners */}
-      <div 
-        className="absolute -top-32 -right-32 w-96 h-96 rounded-full opacity-40 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #F2E7D5 0%, rgba(250, 248, 245, 0) 70%)' }}
-      />
-      <div 
-        className="absolute top-1/3 -left-40 w-96 h-96 rounded-full opacity-30 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #EAE5F5 0%, rgba(250, 248, 245, 0) 70%)' }}
-      />
-      <div 
-        className="absolute bottom-10 right-10 w-80 h-80 rounded-full opacity-30 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #F8EFE4 0%, rgba(250, 248, 245, 0) 70%)' }}
-      />
-
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
       {/* Delicate fine orbit rings and constellation star line vector */}
       <svg 
         className={`absolute top-12 right-6 md:right-24 w-[360px] md:w-[480px] h-[360px] md:h-[480px] opacity-25 ${reducedMotion ? '' : 'animate-celestial-spin'}`}
