@@ -18,10 +18,10 @@ const stars = [
 
 function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
   return (
-    <div className={`relative w-full max-w-[520px] mx-auto aspect-square select-none ${reducedMotion ? "" : "pp-celestial-float"}`} aria-label="Decorative illustration of a twelve-house celestial observatory instrument" role="img">
+    <div className="relative w-full max-w-[520px] mx-auto aspect-square select-none" aria-label="Decorative illustration of a twelve-house celestial observatory instrument" role="img">
       <div className="absolute inset-[7%] rounded-full border border-[#C59B4B]/25" />
       <div className="absolute inset-[13%] rounded-full border border-[#C59B4B]/15" />
-      <svg viewBox="0 0 420 420" className="w-full h-full" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 420 420" className={`w-full h-full ${reducedMotion ? "" : "animate-celestial-spin"}`} fill="none" aria-hidden="true">
         <circle cx="210" cy="210" r="188" stroke="#D6BFA9" strokeWidth=".8" strokeDasharray="2 8" />
         <circle cx="210" cy="210" r="169" stroke="#E1B58D" strokeWidth="1.1" />
         <circle cx="210" cy="210" r="145" stroke="#D9C9AB" strokeWidth=".8" />
