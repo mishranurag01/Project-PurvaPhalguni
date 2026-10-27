@@ -369,24 +369,32 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     setPreselectedService(null);
   }, []);
 
-  const updateSettings = useCallback((newSettings: Partial<WebsiteSettings>) => {
+  const updateSettings = useCallback(async (newSettings: Partial<WebsiteSettings>) => {
     try {
+      if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
       const current = PracticeStore.getSettings();
       const updated = { ...current, ...newSettings };
+      // Publish before displaying success. Firestore rules verify admin identity.
+      await setDoc(doc(db, 'publicSettings', 'contact'), {
+        contactEmail: updated.contactEmail.trim(),
+        contactPhone: updated.contactPhone.trim(),
+        officeLocation: updated.officeLocation.trim()
+      });
       PracticeStore.saveSettings(updated);
       setSettings(updated);
       showToast({
         type: 'success',
-        title: 'Settings Saved',
-        message: 'Sanctuary configurations have been securely synchronized.'
+        title: 'Contact details published',
+        message: 'Footer contact details are now shared through Firestore. Other website settings remain session-only.'
       });
     } catch (err) {
       logError(err, 'updateSettings');
       showToast({
         type: 'error',
         title: 'Update Failed',
-        message: 'Could not record settings updates.'
+        message: 'Contact details were not published. Check admin permissions and Firestore rules.'
       });
+      throw err;
     }
   }, [showToast]);
 
