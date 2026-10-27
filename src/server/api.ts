@@ -439,7 +439,8 @@ apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => 
     serviceName: service.name,
     date,
     timeSlot,
-    status: 'confirmed',
+    status: 'pending_verification',
+    manualPayment: { decision: 'pending' },
     // Payment must be verified by a trusted payment provider; never trust the browser.
     paymentStatus: 'pending',
     amount: service.price,
@@ -575,6 +576,62 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
     data: updatedBooking,
     timestamp: Date.now()
   });
+});
+
+/**
+ * Temporary manual UPI reconciliation (development server only).
+ * Production stays fail-closed until Firebase Admin persistence and identity
+ * verification are deployed on a trusted backend.
+ */
+apiRouter.post('/admin/bookings/:id/manual-payment', authenticateToken, requireAdmin, (req: Request, res: Response) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({ success: false, error: { code: 'PAYMENT_BACKEND_NOT_CONFIGURED', message: 'Trusted payment verification backend is not deployed.' } });
+    return;
+  }
+  const { decision, reference, reason, slotConfirmed } = req.body || {};
+  if (decision !== 'approve' && decision !== 'reject') {
+    res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Decision must be approve or reject.' } });
+    return;
+  }
+  const all = PracticeStore.getBookings();
+  const booking = all.find(b => b.id === req.params.id);
+  if (!booking) {
+    res.status(404).json({ success: false, error: { code: 'RESOURCE_NOT_FOUND', message: 'Booking not found.' } });
+    return;
+  }
+  if (booking.paymentStatus !== 'pending' || booking.manualPayment?.decision === 'approved' || booking.status === 'cancelled') {
+    res.status(409).json({ success: false, error: { code: 'INVALID_PAYMENT_STATE', message: 'This booking cannot be reviewed again.' } });
+    return;
+  }
+  const cleanReference = typeof reference === 'string' ? reference.trim().toUpperCase() : '';
+  const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+  if (decision === 'approve') {
+    if (!/^[A-Z0-9-]{6,40}$/.test(cleanReference) || slotConfirmed !== true ||
+        !booking.consentSnapshot?.disclaimerAcknowledged || !booking.consentSnapshot?.agreedAt ||
+        !Number.isFinite(booking.amount) || booking.amount <= 0) {
+      res.status(400).json({ success: false, error: { code: 'VERIFICATION_REQUIRED', message: 'Provide a valid bank reference, independently confirm receipt and appointment slot, and ensure consent is recorded.' } });
+      return;
+    }
+    if (all.some(b => b.id !== booking.id && b.manualPayment?.decision === 'approved' && b.manualPayment.reference === cleanReference)) {
+      res.status(409).json({ success: false, error: { code: 'DUPLICATE_TRANSACTION', message: 'This transaction reference is already used.' } });
+      return;
+    }
+  } else if (!cleanReason) {
+    res.status(400).json({ success: false, error: { code: 'REASON_REQUIRED', message: 'A rejection reason is required.' } });
+    return;
+  }
+  const approved = decision === 'approve';
+  const updated: BookingSession = {
+    ...booking,
+    status: approved ? 'confirmed' : 'pending_verification',
+    paymentStatus: approved ? 'paid' : 'pending',
+    manualPayment: { decision: approved ? 'approved' : 'rejected', reference: approved ? cleanReference : undefined,
+      reason: approved ? undefined : cleanReason, reviewedBy: req.session!.userId, reviewedAt: new Date().toISOString() }
+  };
+  PracticeStore.saveBookings(all.map(b => b.id === booking.id ? updated : b));
+  PracticeStore.logAction(req.session!.userId, req.session!.name, req.session!.role,
+    'MANUAL_UPI_REVIEW', `Booking ${booking.id}: ${decision}; reference ${approved ? cleanReference : 'not accepted'}`);
+  res.status(200).json({ success: true, data: updated });
 });
 
 // ============================================================================
