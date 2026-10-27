@@ -1,13 +1,12 @@
 import React from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
-import { ArrowRight, Compass, ShieldCheck, Orbit, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Compass, Orbit } from 'lucide-react';
 
 interface HeroSectionProps {
   settings: WebsiteSettings;
   onBookClick: () => void;
   onExploreServices: () => void;
-  onReplayIntro?: () => void;
   reducedMotion?: boolean;
 }
 
@@ -59,23 +58,17 @@ function CelestialInstrument() {
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onBookClick,
   onExploreServices,
-  onReplayIntro,
   reducedMotion = false
 }) => (
   <section className="relative isolate overflow-hidden bg-[#171B2D] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
-    <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-16 pb-16 lg:pt-24 lg:pb-20">
-      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-12 xl:gap-20 text-left">
-        <div className="relative z-10 text-left">
-          <div className="flex items-center gap-3 mb-9">
-            <span className="w-9 h-px bg-[#D9A87B]" />
-            <span className="font-mono text-[10px] sm:text-xs tracking-[.24em] uppercase text-[#E5B78B]">Medical astrology & cartomancy</span>
-          </div>
-          <p className="text-[#B6B9CA] uppercase font-mono text-[10px] tracking-[.32em] mb-4">PurvaPhalguni · An interpretive observatory</p>
+    <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
+      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-6 lg:gap-10 xl:gap-14 text-left">
+        <div className="relative z-10 text-left lg:-translate-y-4">
           <h1 id="pp-hero-heading" className="font-serif text-[#F8F1E7] text-[clamp(3.1rem,5.3vw,6.6rem)] leading-[.98] tracking-[-.035em] max-w-[850px]" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
             The sky is a map.<br /><em className="font-light text-[#E5B78B]">Not a verdict.</em>
           </h1>
-          <p className="mt-8 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
+          <p className="mt-6 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
             Explore celestial patterns, classical traditions, and the language of symbolism through a considered, reflective experience. An observatory for curiosity, perspective, and the human story.
           </p>
           <div className="flex flex-wrap gap-3 mt-9">
@@ -86,19 +79,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <Orbit className="w-4 h-4" /><span>Explore the services</span>
             </MagneticButton>
           </div>
-          <div className="mt-12 pt-6 border-t border-white/15 flex flex-wrap items-center gap-x-8 gap-y-3 text-[11px] text-[#D2D2DC] tracking-wide">
-            <span className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#E5B78B]" /> Reflective, not diagnostic</span>
-            <span className="flex items-center gap-2"><ArrowUpRight className="w-4 h-4 text-[#E5B78B]" /> Classical ideas, modern presentation</span>
-            {onReplayIntro && <button onClick={onReplayIntro} className="underline underline-offset-4 hover:text-[#E5B78B] transition-colors">Replay introduction</button>}
-          </div>
         </div>
-        <div className="relative lg:-mr-6 xl:-mr-10">
+        <div className="relative lg:-mr-6 xl:-mr-10 motion-safe:animate-[pp-atlas-arrive_1.2s_ease-out_both]">
           <CelestialInstrument />
         </div>
-      </div>
-      <div className="mt-12 lg:mt-16 pt-6 border-t border-white/15 flex flex-col sm:flex-row gap-3 sm:items-start sm:justify-between">
-        <div className="flex items-center gap-3"><span className="text-[#E5B78B] text-lg">✳</span><span className="text-[10px] uppercase tracking-[.22em] font-mono text-[#E5B78B]">A note on interpretation</span></div>
-        <p className="text-xs leading-relaxed text-[#BCC0D0] max-w-[770px]">Astrology and cartomancy here are symbolic and educational frameworks, not medical diagnoses, tests, or treatment advice. For health concerns, consult a qualified healthcare professional.</p>
       </div>
     </div>
   </section>
