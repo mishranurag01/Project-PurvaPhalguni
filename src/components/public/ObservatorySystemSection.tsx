@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { DashaTransitTimeline } from '../DashaTransitTimeline';
 import { MagneticButton } from '../MagneticButton';
-import { ChartTypeSelector, type ChartType } from './ChartTypeSelector';
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
@@ -45,7 +44,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     result: ChartResult | null;
   }>({ loading: true, error: null, result: null });
 
-  const [selectedChartType, setSelectedChartType] = useState<ChartType>('D1');
   const [showLocationSelector, setShowLocationSelector] = useState(false);
 
   // Medical Astrology Active Humor
@@ -145,15 +143,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </p>
         </div>
 
-        {/* Chart Type Selector */}
-        <div className="mb-8">
-          <ChartTypeSelector
-            selected={selectedChartType}
-            onChange={setSelectedChartType}
-            disabled={chartState.loading}
-          />
-        </div>
-
         {/* Chart Status Display */}
         {chartState.result && (
           <ChartStatusDisplay
@@ -208,7 +197,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div className="space-y-8">
             <InteractiveKundali
               data={chartState.result.chart}
-              chartType={selectedChartType}
               reducedMotion={reducedMotion}
             />
             <DashaTransitTimeline
@@ -216,13 +204,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               reducedMotion={reducedMotion}
             />
 
-            {/* Disclaimer */}
-            <div className="bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl p-6">
-              <p className="text-sm text-[#526071] text-center italic">
-                ⚠️ This is the current sky at the selected location, not your personal birth chart.
-                Book a consultation to receive your natal chart analysis.
-              </p>
-            </div>
           </div>
         )}
       </section>
