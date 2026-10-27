@@ -101,7 +101,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
 
     const numericAmount = parseFloat(amount);
     if (!numericAmount || numericAmount <= 0) {
-      setErrorMsg('Please enter a valid disbursement amount greater than $0.');
+      setErrorMsg('Please enter a valid disbursement amount greater than ₹0.');
       return;
     }
 
@@ -115,7 +115,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       affiliateName: currentPartner.name,
       affiliateEmail: currentPartner.email,
       amount: numericAmount,
-      currency: 'USD',
+      currency: 'INR',
       method,
       methodDetails: methodDetails.trim() || `${currentPartner.name} Account`,
       referenceId: referenceId.trim(),
@@ -176,7 +176,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
                 );
                 return (
                   <option key={aff.id} value={aff.id}>
-                    {aff.name} ({aff.specialty}) — Pending Due: ${metric?.pendingPayout || 0} USD
+                    {aff.name} ({aff.specialty}) — Pending Due: ₹${metric?.pendingPayout || 0}
                   </option>
                 );
               })}
@@ -189,7 +189,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
               <div>
                 <span className="text-[#64748B]">Current Unpaid Liability:</span>
                 <span className="ml-1.5 font-mono font-bold text-[#0F172A] text-sm">
-                  ${currentMetric.pendingPayout.toLocaleString()} USD
+                  ₹${currentMetric.pendingPayout.toLocaleString("en-IN")}
                 </span>
               </div>
               <div className="text-[11px] text-[#78716C]">
@@ -202,7 +202,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-                Disbursement Amount (USD) *
+                Disbursement Amount (INR) *
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 font-bold text-[#64748B]">$</span>
@@ -231,7 +231,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
                 <option value="bank_wire">Direct Wire / ACH / SEPA Bank Transfer</option>
                 <option value="stripe">Stripe Connect Instant Payout</option>
                 <option value="paypal">PayPal Mass Payouts / Business</option>
-                <option value="crypto">USDC / Digital Dollar Escrow</option>
+                <option value="crypto">Digital payout (not configured)</option>
                 <option value="check">Certified Practice Check</option>
               </select>
             </div>
@@ -310,7 +310,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
               className="px-5 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors flex items-center gap-2"
             >
               <Send className="w-4 h-4" />
-              <span>Confirm & Send ${amount} USD Payout</span>
+              <span>Confirm & Send ₹${amount} Payout</span>
             </button>
           </div>
         </form>

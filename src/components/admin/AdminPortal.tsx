@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { VISION_INITIAL_PRICES, visionPriceDisplay, formatVisionINR, type VisionPriceConfig } from '../../utils/visionPricing';
 import {
   UserProfile,
   ServicePlan,
@@ -16,6 +17,7 @@ import {
   BulletinPriority
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
+import { saveVisionCatalogService } from '../../services/visionServiceCatalog';
 import { JHoraService } from '../../services/jhoraService';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { PlanetaryMatrix } from '../PlanetaryMatrix';
@@ -74,7 +76,7 @@ import { PermissionDenied } from '../common/PermissionDenied';
 interface AdminPortalProps {
   admin: UserProfile;
   settings: WebsiteSettings;
-  onUpdateSettings: (newSettings: WebsiteSettings) => void;
+  onUpdateSettings: (newSettings: WebsiteSettings) => Promise<void>;
   onExitPortal: () => void;
   reducedMotion?: boolean;
 }
@@ -90,7 +92,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     return (
       <PermissionDenied
         requiredRoleName="Practice Administrators"
-        customMessage="Only authorized practice administrators have permission to access the Executive Admin Suite."
+        customMessage="Only authorized practice administrators have permission to access the Admin."
         onReturnHome={onExitPortal}
         onSwitchAccount={onExitPortal}
       />
@@ -120,6 +122,39 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Data Collections
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [services, setServices] = useState<ServicePlan[]>([]);
+  // Pricing changes stay in the editor until the administrator explicitly saves.
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, VisionPriceConfig>>({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const getPriceDraft = (service: ServicePlan): VisionPriceConfig =>
+    priceDrafts[service.id] ?? service.visionPricing ?? VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES] ?? {
+      original: service.price, discounted: service.price, festive: service.price,
+      showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
+    };
+  const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+    setPriceDrafts(previous => ({
+      ...previous,
+      [service.id]: { ...(previous[service.id] ?? getPriceDraft(service)), ...patch }
+    }));
+  };
+  const saveVisionPrice = async (service: ServicePlan) => {
+    const next = getPriceDraft(service);
+    if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) {
+      setActionNotification('Please enter valid non-negative prices before saving.');
+      return;
+    }
+    setSavingPriceId(service.id);
+    try {
+      await saveVisionCatalogService({ ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
+      setServices(PracticeStore.getServices());
+      setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+      setActionNotification('Pricing saved to Firestore.');
+    } catch (error) {
+      setActionNotification(error instanceof Error ? `Price update failed: ${error.message}` : 'Price update failed.');
+    } finally {
+      setSavingPriceId(null);
+    }
+  };
+
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [knowledgeNotes, setKnowledgeNotes] = useState<KnowledgeNote[]>([]);
@@ -150,6 +185,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newNoteContent, setNewNoteContent] = useState('');
   const [newNoteCategory, setNewNoteCategory] = useState<KnowledgeNote['category']>('Medical Astrology Principles');
   const [searchAudit, setSearchAudit] = useState('');
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [bookingFilter, setBookingFilter] = useState('all');
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   // Universal Astrology Workspace State
   const [astrologyClientId, setAstrologyClientId] = useState<string>('user-client-1');
@@ -164,6 +202,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!selectedBookingId) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedBookingId(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [selectedBookingId]);
+  const isUnassigned = (b: BookingSession) => !b.affiliateId || b.affiliateId === 'unassigned';
+  const needsReview = (b: BookingSession) => b.paymentStatus === 'pending' || (b.status === 'confirmed' && isUnassigned(b));
 
   const loadAllData = () => {
     setUsers(PracticeStore.getUsers());
@@ -186,13 +233,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }, 3500);
   };
 
-  const handleSaveWebsiteContent = (e: React.FormEvent) => {
+  const handleSaveWebsiteContent = async (e: React.FormEvent) => {
     e.preventDefault();
-    soundSynth.playCelestialChime();
-    PracticeStore.saveSettings(settings);
-    onUpdateSettings(settings);
-    setSettingsSavedMsg(true);
-    setTimeout(() => setSettingsSavedMsg(false), 2500);
+    try {
+      await onUpdateSettings(settings);
+      soundSynth.playCelestialChime();
+      setSettingsSavedMsg(true);
+      setTimeout(() => setSettingsSavedMsg(false), 2500);
+    } catch {
+      setSettingsSavedMsg(false);
+      // Context displays a failure toast; do not claim global publication.
+    }
   };
 
   // Admin Password Management State
@@ -276,15 +327,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     if (updated) {
       setServices(PracticeStore.getServices());
       setActionNotification(`Service "${updated.name}" is now ${updated.isActive ? 'Active' : 'Archived'}. Event broadcasted.`);
-      setTimeout(() => setActionNotification(null), 4000);
-    }
-  };
-
-  const handleUpdateServicePrice = (serviceId: string, newPrice: number) => {
-    const updated = PracticeStore.updateService(serviceId, { price: newPrice });
-    if (updated) {
-      setServices(PracticeStore.getServices());
-      setActionNotification(`Updated "${updated.name}" price to $${newPrice} USD. Event broadcasted to Affiliate & Client portals.`);
       setTimeout(() => setActionNotification(null), 4000);
     }
   };
@@ -419,9 +461,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   );
 
   return (
-    <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="pp-portal pp-admin-console pp-admin-fullscreen">
       {/* Top Banner */}
-      <div className="bg-[#0F172A] text-white rounded-3xl p-6 sm:p-8 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4 border border-[#1E293B]">
+      <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C59B4B] animate-pulse" />
@@ -429,11 +471,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               Executive Admin Suite
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white mt-1">
-            Governance & Practice Administration
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+            Administration
           </h1>
           <p className="text-xs text-[#94A3B8] mt-0.5">
-            Full authority over services, bookings, research protocols, and ethical governance.
+            
           </p>
         </div>
 
@@ -446,254 +488,65 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </button>
       </div>
 
+      
       {/* Main Grid: Navigation Tabs + Workspace Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="pp-admin-shell">
         {/* Navigation Sidebar */}
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-[#E8E2D8] p-3 shadow-xs space-y-1.5">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'dashboard'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4 text-[#C59B4B]" />
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('content')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'content'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Edit3 className="w-4 h-4 text-[#C59B4B]" />
-            <span>Website Content & Brand</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('reviews')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'reviews'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Star className="w-4 h-4 text-[#C59B4B]" />
-            <span>Client Reviews ({reviews.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('services')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'services'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <FileText className="w-4 h-4 text-[#C59B4B]" />
-            <span>Services & Pricing</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('bookings')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'bookings'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Calendar className="w-4 h-4 text-[#C59B4B]" />
-            <span>Bookings & Refunds ({bookings.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('clients')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'clients'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Users className="w-4 h-4 text-[#C59B4B]" />
-            <span>Clients & Assignments</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('affiliates')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'affiliates'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-[#C59B4B]" />
-              <span>Affiliate Practitioners</span>
-            </div>
-            {workloadSummary.totalPendingWorks > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-[9px] font-bold">
-                {workloadSummary.totalPendingWorks} pending
-              </span>
-            ) : (
-              <span className="font-mono text-[10px] text-[#A87F32]">
-                {users.filter((u) => u.role === 'affiliate').length}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('payments')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'payments'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <DollarSign className="w-4 h-4 text-[#C59B4B]" />
-            <span>Payments & Payouts</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('astrology')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'astrology'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-[#C59B4B]" />
-            <span>Full Astrology Workspace</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('knowledge')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'knowledge'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-[#C59B4B]" />
-            <span>Knowledge Centre</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('research')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'research'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Activity className="w-4 h-4 text-[#8E7CC3]" />
-            <span>Research Workspace</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('audit')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'audit'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Lock className="w-4 h-4 text-[#C59B4B]" />
-            <span>Security Audit Log</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-200 transform cursor-pointer active:scale-95 ${
-              activeTab === 'settings'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-[1.03] shadow-xs ring-1 ring-[#C59B4B]/40 translate-x-1'
-                : 'text-[#64748B] hover:bg-[#FAF8F5] hover:text-[#0F172A] hover:scale-[1.015]'
-            }`}
-          >
-            <Key className="w-4 h-4 text-[#C59B4B]" />
-            <span>Admin Password & Security</span>
-          </button>
-        </div>
+        <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2"><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Overview</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
+<button type="button" onClick={() => setActiveTab('bookings')} aria-current={activeTab === 'bookings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'bookings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Calendar className="w-4 h-4 shrink-0" /><span>Bookings & Consultations</span></button>
+<button type="button" onClick={() => setActiveTab('clients')} aria-current={activeTab === 'clients' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'clients' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Users className="w-4 h-4 shrink-0" /><span>Clients & Assignments</span></button></section>
+<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Management</h2><button type="button" onClick={() => setActiveTab('services')} aria-current={activeTab === 'services' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'services' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><FileText className="w-4 h-4 shrink-0" /><span>Services & Pricing</span></button>
+<button type="button" onClick={() => setActiveTab('payments')} aria-current={activeTab === 'payments' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'payments' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><DollarSign className="w-4 h-4 shrink-0" /><span>Payments & Refunds</span></button>
+<button type="button" onClick={() => setActiveTab('affiliates')} aria-current={activeTab === 'affiliates' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'affiliates' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><ShieldCheck className="w-4 h-4 shrink-0" /><span>Affiliate Practitioners</span></button></section>
+<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Website & Community</h2><button type="button" onClick={() => setActiveTab('content')} aria-current={activeTab === 'content' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'content' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Edit3 className="w-4 h-4 shrink-0" /><span>Website Content & Brand</span></button>
+<button type="button" onClick={() => setActiveTab('reviews')} aria-current={activeTab === 'reviews' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'reviews' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Star className="w-4 h-4 shrink-0" /><span>Client Reviews</span></button></section>
+<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Professional Workspace</h2><button type="button" onClick={() => setActiveTab('astrology')} aria-current={activeTab === 'astrology' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'astrology' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Sparkles className="w-4 h-4 shrink-0" /><span>Astrology Workspace</span></button>
+<button type="button" onClick={() => setActiveTab('knowledge')} aria-current={activeTab === 'knowledge' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'knowledge' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><BookOpen className="w-4 h-4 shrink-0" /><span>Knowledge Centre</span></button>
+<button type="button" onClick={() => setActiveTab('research')} aria-current={activeTab === 'research' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'research' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Activity className="w-4 h-4 shrink-0" /><span>Research Workspace</span></button></section>
+<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">System Administration</h2><button type="button" onClick={() => setActiveTab('audit')} aria-current={activeTab === 'audit' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'audit' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Lock className="w-4 h-4 shrink-0" /><span>Security & Audit Logs</span></button>
+<button type="button" onClick={() => setActiveTab('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'settings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Key className="w-4 h-4 shrink-0" /><span>Settings & Admin Account</span></button></section></nav>
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
-        <div key={activeTab} className="lg:col-span-9 space-y-6 animate-fade-in-up">
+        <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
           {/* TAB 1: DASHBOARD */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-6">
-              {/* Metrics Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
-                  <span className="text-xs text-[#78716C]">Gross Platform Revenue</span>
-                  <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${totalRevenue.toLocaleString()} USD
-                  </div>
-                  <span className="text-[11px] text-emerald-700">All services accounted</span>
-                </div>
-
-                <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
-                  <span className="text-xs text-[#78716C]">Total Active Bookings</span>
-                  <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    {bookings.length}
-                  </div>
-                  <span className="text-[11px] text-[#A87F32]">
-                    {bookings.filter((b) => b.status === 'confirmed').length} upcoming
-                  </span>
-                </div>
-
-                <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
-                  <span className="text-xs text-[#78716C]">Total Client Roster</span>
-                  <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    {users.filter((u) => u.role === 'client').length}
-                  </div>
-                  <span className="text-[11px] text-[#78716C]">Consents verified</span>
-                </div>
-
-                <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
-                  <span className="text-xs text-[#78716C]">Active Practitioners</span>
-                  <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    {users.filter((u) => u.role === 'affiliate').length}
-                  </div>
-                  <span className="text-[11px] text-[#78716C]">Licensed affiliate cohort</span>
-                </div>
+            <div className="space-y-5">
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <div><h2 className="text-xl font-bold text-[#183039]">Overview</h2><p className="text-xs text-[#607982]">Welcome, {admin.name}. Your practice at a glance.</p></div>
+                <button type="button" onClick={loadAllData} className="rounded-lg border border-[#c9dfdf] px-4 py-2 text-xs font-semibold text-[#087e80] hover:bg-[#eaf6f5]">Refresh</button>
               </div>
-
-              {/* Quick Actions / Recent Bookings */}
-              <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm">
-                <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]">
-                  <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                    Recent Global Consultations
-                  </h3>
-                  <button
-                    onClick={() => setActiveTab('bookings')}
-                    className="text-xs text-[#C59B4B] hover:underline font-medium"
-                  >
-                    View All Bookings →
-                  </button>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {bookings.slice(0, 4).map((b) => (
-                    <div
-                      key={b.id}
-                      className="p-4 bg-[#FCFBF9] rounded-xl border border-[#E8E2D8] flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <div className="font-semibold text-[#0F172A]">{b.clientName}</div>
-                        <div className="text-[#64748B]">
-                          {b.serviceName} · {b.date} ({b.affiliateName})
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-bold text-[#0F172A]">${b.amount} USD</span>
-                        <div className="text-[10px] text-emerald-700 font-mono">{b.status}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="pp-admin-kpis grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[
+                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
+                  { label: 'Total Bookings', value: String(bookings.length), note: 'All recorded bookings', tab: 'bookings' as const, Icon: Calendar },
+                  { label: 'Registered Clients', value: String(users.filter(u => u.role === 'client').length), note: 'Client accounts', tab: 'clients' as const, Icon: Users },
+                  { label: 'Active Practitioners', value: String(users.filter(u => u.role === 'affiliate').length), note: 'All affiliate accounts', tab: 'affiliates' as const, Icon: ShieldCheck }
+                ].map(item => <button key={item.tab} type="button" onClick={() => setActiveTab(item.tab)} className="pp-admin-kpi text-left bg-white p-5 rounded-2xl border border-[#dce9e9] hover:border-[#087e80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087e80] transition-colors">
+                  <div className="flex items-center justify-between"><span className="text-xs text-[#5a737d]">{item.label}</span><item.Icon className="w-4 h-4 text-[#087e80]"/></div>
+                  <div className="text-2xl font-bold text-[#183039] mt-3">{item.value}</div>
+                  <div className="flex justify-between items-center text-[11px] text-[#63838a] mt-2"><span>{item.note}</span><ArrowUpRight className="w-3.5 h-3.5"/></div>
+                </button>)}
               </div>
+              <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
+                <h3 className="text-sm font-bold text-[#183039] flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-[#087e80]"/>Attention Required</h3>
+                <div className="mt-3 space-y-2">
+                  {bookings.some(b => b.paymentStatus === 'pending') && (
+                    <button type="button" onClick={() => { setBookingFilter('pending'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Check the bank/UPI receipt before approving any payment.
+                    </button>
+                  )}
+                  {bookings.some(b => b.status === 'confirmed' && isUnassigned(b)) && (
+                    <button type="button" onClick={() => { setBookingFilter('unassigned'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                      {bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length} confirmed bookings need practitioner assignment.
+                    </button>
+                  )}
+                  {!bookings.some(needsReview) && <p className="text-xs text-[#63838a]">No pending payments or unassigned confirmed bookings in loaded records. Other exceptions require backend verification.</p>}
+                </div>
+              </section>
+              <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
+                <div className="flex justify-between items-center gap-3"><h3 className="text-sm font-bold text-[#183039]">Recent Bookings</h3><button type="button" onClick={() => setActiveTab('bookings')} className="text-xs font-semibold text-[#087e80]">View All →</button></div>
+                <div className="mt-3 divide-y divide-[#e7eeee]">{[...bookings].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,3).map(b => <div key={b.id} className="py-3 flex justify-between gap-3 items-start text-xs"><div><div className="font-semibold text-[#183039]">{b.clientName}</div><div className="text-[#607982] mt-1">{b.serviceName} · {b.date} · {b.timeSlot}</div></div><span className="capitalize text-[#087e80] font-semibold">{b.status}</span></div>)}{bookings.length === 0 && <p className="py-4 text-xs text-[#63838a]">No bookings yet.</p>}</div>
+              </section>
             </div>
           )}
 
@@ -701,7 +554,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'content' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div>
-                <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                <h3 className="text-base font-semibold text-black">
                   Public Website Content & Brand Configuration
                 </h3>
                 <p className="text-xs text-[#64748B] mt-0.5">
@@ -712,7 +565,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {settingsSavedMsg && (
                 <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl text-xs flex items-center gap-2 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Website content changes published globally.</span>
+                  <span>Footer contact details published globally. Other content settings are session-only.</span>
                 </div>
               )}
 
@@ -832,7 +685,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E8E2D8]">
                 <div>
-                  <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold text-black">
                     Client Reviews Governance
                   </h3>
                   <p className="text-xs text-[#64748B]">
@@ -915,28 +768,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D8]">
                 <div>
-                  <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-                    Services, Plans & Pricing Configuration
+                  <h3 className="text-base font-semibold text-black">
+                    Services & Pricing
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    Modifications to service rates, duration, or active status are broadcast in real-time across all portals.
-                  </p>
+                  
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-mono text-emerald-800 self-start sm:self-auto">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Real-time Event-Listener Active</span>
-                </div>
+                
               </div>
 
               <div className="space-y-6">
                 {services.map((s) => (
-                  <div key={s.id} className="p-6 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8] space-y-4">
+                  <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                        <h4 className="text-xl font-serif font-bold text-[#0F172A]">{s.name}</h4>
+                        <h4 className="text-sm font-semibold text-black">{s.name}</h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current: {s.duration} · ${s.price} USD</span>
+                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatVisionINR(s.price)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                             s.isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -965,40 +813,51 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </select>
                         </div>
 
-                        {/* Price Control */}
-                        <div className="flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
-                          <span className="text-[#64748B] font-medium">Rate:</span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={5}
-                            value={s.price}
-                            onChange={(e) => handleUpdateServicePrice(s.id, parseInt(e.target.value) || 0)}
-                            className="w-20 p-1 rounded border border-[#E8E2D8] bg-[#FCFBF9] font-mono text-xs font-bold text-right focus:border-[#C59B4B] focus:outline-none"
-                          />
-                          <span className="font-mono text-xs text-[#0F172A]">USD</span>
-                        </div>
-
-                        {/* Active Toggle */}
-                        <button
-                          onClick={() => handleToggleServiceActive(s.id)}
-                          className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
-                            s.isActive
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
-                              : 'bg-gray-200 text-gray-700 border-gray-300 hover:bg-gray-300'
-                          }`}
-                        >
-                          {s.isActive ? 'Active' : 'Archived'}
-                        </button>
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4">
+                      {(['original', 'discounted', 'festive'] as const).map(tier => {
+                        const pricing = getPriceDraft(s);
+                        return <label key={tier} className="text-xs font-semibold text-[#526071] capitalize">
+                          {tier} price (₹)
+                          <input aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing?.[tier] ?? s.price}
+                            onChange={e => updateVisionPrice(s, { [tier]: Number(e.target.value) })}
+                            className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2 text-[#0F172A]" />
+                          {tier !== 'festive' && <span className="flex gap-2 items-center mt-2 font-normal normal-case">
+                            <input type="checkbox" checked={tier === 'original' ? !!pricing?.showOriginal : !!pricing?.showDiscounted}
+                              onChange={e => updateVisionPrice(s, tier === 'original' ? { showOriginal: e.target.checked } : { showDiscounted: e.target.checked })} /> Strike through
+                          </span>}
+                        </label>;
+                      })}
+                      <label className="text-xs font-semibold text-[#526071]">Active selling price
+                        <select value={getPriceDraft(s).activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
+                          <option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option>
+                        </select>
+                      </label>
+                      <label className="text-xs font-semibold text-[#526071]">Booking button text
+                        <input value={getPriceDraft(s).buttonLabel}
+                          maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
+                          className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2" />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
+                        <input type="checkbox" checked={getPriceDraft(s).serviceEnabled}
+                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> Service enabled
+                      </label>
+                      
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                      {priceDrafts[s.id] && <span className="text-xs text-amber-700">Unsaved changes</span>}
+                      <button type="button" disabled={!priceDrafts[s.id] || savingPriceId !== null} onClick={() => saveVisionPrice(s)} className="rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#1E293B]">
+                        {savingPriceId === s.id ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
                     <p className="text-xs text-[#526071]">{s.shortDesc}</p>
 
                     <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px] text-[#78716C]">
                       <span>Includes: {s.includes.slice(0, 2).join(' · ')}...</span>
                       <span className="font-mono text-[10px] text-[#A87F32]">
-                        Event: SERVICES_UPDATED dispatches on edit
+                        Pricing is published only after Save Changes
                       </span>
                     </div>
                   </div>
@@ -1009,43 +868,31 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
           {/* TAB 5: BOOKINGS & REFUNDS */}
           {activeTab === 'bookings' && (
-            <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
-              <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Master Booking Roster & Payment Statuses
-              </h3>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
-                      <th className="py-3 px-3">Client</th>
-                      <th className="py-3 px-3">Service</th>
-                      <th className="py-3 px-3">Practitioner</th>
-                      <th className="py-3 px-3">Date/Time</th>
-                      <th className="py-3 px-3">Payment</th>
-                      <th className="py-3 px-3">Session Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8E2D8]/60">
-                    {bookings.map((b) => (
-                      <tr key={b.id} className="hover:bg-[#FAF8F5]">
-                        <td className="py-3 px-3 font-semibold text-[#0F172A]">{b.clientName}</td>
-                        <td className="py-3 px-3">{b.serviceCode}</td>
-                        <td className="py-3 px-3 text-[#A87F32]">{b.affiliateName}</td>
-                        <td className="py-3 px-3 text-[#64748B] font-mono">{b.date} · {b.timeSlot}</td>
-                        <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[10px]">
-                            ${b.amount} USD {b.paymentStatus}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="font-semibold text-[#0F172A]">{b.status}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
+                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2><p className="text-xs text-[#607982] mt-1">Review bookings and payment exceptions. During testing, payments use your supplied QR and require manual verification; Razorpay is planned for launch.</p></div>
+                <div className="grid grid-cols-3 gap-2">{[
+                  { label: 'Upcoming', count: bookings.filter(b => b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)).length },
+                  { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length },
+                  { label: 'Needs Action', count: bookings.filter(needsReview).length }
+                ].map(metric => <div key={metric.label} className="rounded-xl bg-[#f1f8f7] p-3"><div className="text-xl font-bold text-[#183039]">{metric.count}</div><div className="text-[11px] text-[#607982]">{metric.label}</div></div>)}</div>
+                <label className="block"><span className="sr-only">Search bookings</span><input value={bookingSearch} onChange={e => setBookingSearch(e.target.value)} placeholder="Search booking ID, client or service" className="w-full rounded-xl border border-[#c9dfdf] px-3 py-2.5 text-sm focus:outline-[#087e80]"/></label>
+                <div className="flex flex-wrap gap-2">{['all','upcoming','unassigned','pending','needs-action','completed','cancelled'].map(filter => <button type="button" key={filter} onClick={() => setBookingFilter(filter)} aria-pressed={bookingFilter === filter} className={`capitalize rounded-full px-3 py-1.5 text-xs font-semibold ${bookingFilter === filter ? 'bg-[#087e80] text-white' : 'bg-[#eaf5f4] text-[#49646c]'}`} >{filter === 'pending' ? 'Payment pending' : filter === 'needs-action' ? 'Needs action' : filter}</button>)}</div>
+                <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th className="p-3">Booking / Client</th><th className="p-3">Service</th><th className="p-3">Date / Time</th><th className="p-3">Practitioner</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
+                  const q = bookingSearch.trim().toLowerCase();
+                  const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
+                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending') || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
+                  return matchesSearch && matchesFilter;
+                }).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(b => <tr key={b.id} className="hover:bg-[#f5faf9]"><td className="p-3"><div className="font-semibold">{b.clientName}</div><div className="text-[10px] text-[#607982]">{b.id}</div></td><td className="p-3">{b.serviceName}</td><td className="p-3">{b.date} · {b.timeSlot}</td><td className="p-3">{isUnassigned(b) ? 'Unassigned' : b.affiliateName}</td><td className="p-3 capitalize">{b.paymentStatus}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><button type="button" onClick={() => setSelectedBookingId(b.id)} className="font-semibold text-[#087e80] hover:underline">View</button></td></tr>)}</tbody></table></div>
               </div>
+              {selectedBookingId && (() => {
+                const b = bookings.find(item => item.id === selectedBookingId);
+                return b ? <div role="dialog" aria-modal="true" aria-label="Booking details" className="fixed inset-0 z-50 flex justify-end bg-[#102f35]/50"><div className="bg-white h-full w-full sm:max-w-lg overflow-y-auto shadow-2xl p-6 space-y-5">
+                  <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-[#183039]">Booking Details</h3><button type="button" onClick={() => setSelectedBookingId(null)} className="rounded-lg border px-3 py-1.5 text-xs">Close</button></div>
+                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + ' (currency unverified)'],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
+                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Testing mode: manual QR / UPI payments. Verify the receipt independently in the bank or UPI account; screenshots and transaction IDs alone are not proof. This view is read-only pending secure backend workflows.</p>
+                </div></div> : null;
+              })()}
             </div>
           )}
 
@@ -1168,15 +1015,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Gross Consultations Settled</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${totalRevenue.toLocaleString()} USD
+                    ₹${totalRevenue.toLocaleString("en-IN")}
                   </div>
-                  <span className="text-[11px] text-emerald-700">100% Client payments verified</span>
+                  <span className="text-[11px] text-emerald-700">Payment verification requires reconciliation</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Total Honoraria Disbursed</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${workloadSummary.totalPaidOut.toLocaleString()} USD
+                    ₹${workloadSummary.totalPaidOut.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-[#78716C]">Across all payout rails</span>
                 </div>
@@ -1184,7 +1031,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
                   <span className="text-xs text-amber-900 font-medium">Pending Payout Liabilities</span>
                   <div className="text-2xl font-serif font-bold text-amber-900 mt-1">
-                    ${workloadSummary.totalPendingPayouts.toLocaleString()} USD
+                    ₹${workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-amber-700">Due for completed readings</span>
                 </div>
@@ -1224,11 +1071,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             </td>
 
                             <td className="py-3 px-3 font-mono font-semibold text-[#0F172A]">
-                              ${m.earnedCommission} USD
+                              ₹${m.earnedCommission}
                             </td>
 
                             <td className="py-3 px-3 font-mono text-[#64748B]">
-                              ${m.paidOut} USD
+                              ₹${m.paidOut}
                             </td>
 
                             <td className="py-3 px-3">
@@ -1239,7 +1086,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                     : 'bg-gray-100 text-gray-700'
                                 }`}
                               >
-                                ${m.pendingPayout} USD
+                                ₹${m.pendingPayout}
                               </span>
                             </td>
 
@@ -1307,7 +1154,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </td>
 
                           <td className="py-3 px-3 font-mono font-bold text-emerald-800">
-                            ${p.amount.toLocaleString()} {p.currency}
+                            ₹${p.amount.toLocaleString()}
                           </td>
 
                           <td className="py-3 px-3">
@@ -1350,7 +1197,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     <span>Validated Sidereal Calculation Engine — Lahiri Ayanamsha</span>
                   </div>
-                  <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold text-black">
                     Master Astrology Workspace (Local Calculation Engine)
                   </h3>
                   <p className="text-xs text-[#64748B]">
@@ -1392,7 +1239,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E8E2D8]">
                 <div>
-                  <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold text-black">
                     Internal Shastric Library & Study Notes
                   </h3>
                   <p className="text-xs text-[#64748B]">
@@ -1555,7 +1402,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E8E2D8]">
                 <div>
-                  <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold text-black">
                     Security Audit & Consent Event Stream
                   </h3>
                   <p className="text-xs text-[#64748B]">
@@ -1626,19 +1473,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-800 self-start sm:self-auto">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Salted SHA-256 Active</span>
+                  <span>Security</span>
                 </div>
-              </div>
-
-              {/* Cryptographic Architecture Card */}
-              <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8] space-y-2 text-xs">
-                <div className="flex items-center gap-2 font-bold text-[#0F172A]">
-                  <Lock className="w-4 h-4 text-[#C59B4B]" />
-                  <span>How Passwords Are Protected</span>
-                </div>
-                <p className="text-[#526071] leading-relaxed">
-                  Passwords in Purva Phalguni are never stored in plain text. Whenever you set or change a password, a <strong>128-bit cryptographically secure random salt</strong> is generated via <code className="bg-[#FAF3E3] text-[#7A5B20] px-1.5 py-0.5 rounded font-mono text-[11px]">crypto.getRandomValues</code>, combined with your password, and digested through <strong>SHA-256</strong>. Credential verifications utilize constant-time string comparisons to prevent timing attacks.
-                </p>
               </div>
 
               {/* Success / Error Alerts */}
@@ -1815,7 +1651,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         }}
         onPayoutProcessed={(p) => {
           loadAllData();
-          showToast(`Disbursed $${p.amount} USD to ${p.affiliateName} (Ref: ${p.referenceId}).`);
+          showToast(`Disbursed $₹${p.amount} to ${p.affiliateName} (Ref: ${p.referenceId}).`);
         }}
       />
 

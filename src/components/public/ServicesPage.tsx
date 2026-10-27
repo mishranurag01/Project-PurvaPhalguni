@@ -1,4 +1,6 @@
 import React from 'react';
+import { SixfoldJourney } from './SixfoldJourney';
+import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
 import { ServicePlan, WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
 import { Clock, CheckCircle2, ShieldAlert, Sparkles, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
@@ -8,13 +10,15 @@ interface ServicesPageProps {
   settings: WebsiteSettings;
   onBookService: (service: ServicePlan) => void;
   reducedMotion?: boolean;
+  showJourney?: boolean;
 }
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({
   services,
   settings,
   onBookService,
-  reducedMotion = false
+  reducedMotion = false,
+  showJourney = true
 }) => {
   return (
     <div className="py-16 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto">
@@ -24,7 +28,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           Curated Offerings
         </span>
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] mt-2 leading-tight">
-          Consultation Modalities & Pricing Plans
+          Consultation Modalities & <em className="text-[#A66C4E]">Pricing Plans</em>
         </h1>
         <p className="text-sm sm:text-base md:text-lg text-[#526071] mt-4 leading-relaxed">
           Ground your creative, intellectual, and somatic rhythm through classical Parashari Jyotish and Hermetic Cartomancy. Every session is confidential, strictly non-diagnostic, and delivered with unhurried care.
@@ -39,15 +43,18 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
         </div>
       </div>
 
+      {showJourney && <div className="mb-12"><SixfoldJourney services={services} onBookService={onBookService} reducedMotion={reducedMotion} /></div>}
+
       {/* Deep-Dive Service Cards */}
       <div className="space-y-12">
-        {services.filter(s => s.isActive).map((service, idx) => (
+        {services.map((service, idx) => (
           <div
             key={service.id}
-            className={`bg-white rounded-3xl border p-8 sm:p-12 shadow-sm relative transition-all duration-300 hover:shadow-md ${
+            className={`bg-white rounded-3xl border p-8 sm:p-12 shadow-sm relative overflow-hidden transition-all duration-300 hover:shadow-md ${
               service.isPopular ? 'border-[#C59B4B] ring-1 ring-[#C59B4B]' : 'border-[#E8E2D8]'
             }`}
           >
+            {!service.isActive && <div className="absolute inset-0 bg-black/65 z-10 flex items-center justify-center" aria-label="Service coming soon"><span className="bg-black/80 text-[#F3E4C4] border border-[#C59B4B] rounded-full px-6 py-3 text-sm font-semibold tracking-widest uppercase">Coming Soon · Under Development</span></div>}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Left Column: Info & Description */}
               <div className="lg:col-span-7 space-y-5">
@@ -104,12 +111,17 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     Consultation Investment
                   </span>
                   <div className="text-4xl font-serif font-bold text-[#0F172A] mt-1">
-                    ${service.price}
+                    {formatVisionINR(service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price)}
                     <span className="text-sm font-sans font-normal text-[#64748B] ml-1.5">
-                      {service.currency}
+                      
                     </span>
                   </div>
 
+                  {service.visionPricing && <div className="flex flex-wrap gap-2 items-center mt-2 text-xs">
+                    {service.visionPricing.showOriginal && service.visionPricing.original > visionPriceDisplay(service.visionPricing).amount && <s>{formatVisionINR(service.visionPricing.original)}</s>}
+                    {service.visionPricing.showDiscounted && service.visionPricing.discounted > visionPriceDisplay(service.visionPricing).amount && <s>{formatVisionINR(service.visionPricing.discounted)}</s>}
+                    {visionPriceDisplay(service.visionPricing).percentOff !== null && <strong className="text-emerald-700">{visionPriceDisplay(service.visionPricing).percentOff}% OFF</strong>}
+                  </div>}
                   <div className="mt-4 flex items-center gap-2 text-xs text-[#526071] pb-4 border-b border-[#E8E2D8]">
                     <Clock className="w-4 h-4 text-[#C59B4B]" />
                     <span>Session Duration: <strong>{service.duration}</strong></span>
@@ -134,11 +146,11 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <div className="mt-8 pt-4 border-t border-[#E8E2D8]">
                   <MagneticButton
                     variant="primary"
-                    onClick={() => onBookService(service)}
+                    onClick={() => { if (service.isActive) onBookService(service); }}
                     reducedMotion={reducedMotion}
                     className="w-full py-3 text-xs"
                   >
-                    <span>Book {service.code} Now</span>
+                    <span>{service.visionPricing?.buttonLabel || `Book ${service.code} Now`}</span>
                     <ArrowRight className="w-3.5 h-3.5 text-[#C59B4B]" />
                   </MagneticButton>
                 </div>

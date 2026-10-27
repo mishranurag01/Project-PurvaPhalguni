@@ -151,7 +151,8 @@ export interface UserProfile {
 
 export interface ServicePlan {
   id: string;
-  code: 'M+A' | 'M+C' | 'M+A+C';
+  code: 'C' | 'A' | 'M' | 'MA' | 'MCa' | 'MAC' | 'M+A' | 'M+C' | 'M+A+C';
+  visionPricing?: import('../utils/visionPricing').VisionPriceConfig;
   name: string;
   shortDesc: string;
   fullDesc: string;
@@ -173,12 +174,19 @@ export interface BookingSession {
   affiliateId: string;
   affiliateName: string;
   serviceId: string;
-  serviceCode: 'M+A' | 'M+C' | 'M+A+C';
+  serviceCode: ServicePlan['code'];
   serviceName: string;
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "14:00 GMT"
-  status: 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
+  status: 'pending_verification' | 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
   paymentStatus: 'paid' | 'pending' | 'refunded';
+  manualPayment?: {
+    reference?: string;
+    decision: 'pending' | 'approved' | 'rejected';
+    reviewedBy?: string;
+    reviewedAt?: string;
+    reason?: string;
+  };
   amount: number;
   clientIntention: string;
   birthDetailsSnapshot: {
@@ -330,6 +338,7 @@ export interface AuditLogEntry {
     | 'LOGOUT'
     | 'CREATE_BOOKING'
     | 'UPDATE_BOOKING_STATUS'
+    | 'MANUAL_UPI_REVIEW'
     | 'UPDATE_PROFILE'
     | 'ADD_PRACTITIONER_NOTE'
     | 'SAVE_READING_SUMMARY'

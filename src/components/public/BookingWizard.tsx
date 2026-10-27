@@ -1,3 +1,4 @@
+import { formatVisionINR } from '../../utils/visionPricing';
 import React, { useState, useEffect } from 'react';
 import { ServicePlan, UserProfile, BookingSession, WebsiteSettings } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -46,8 +47,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   // Form State
   const [selectedService, setSelectedService] = useState<ServicePlan>(preselectedService || services[0]);
   const [selectedPractitioner, setSelectedPractitioner] = useState<UserProfile>(practitioners[0] || null);
-  const [bookingDate, setBookingDate] = useState<string>('2026-10-18');
-  const [bookingTime, setBookingTime] = useState<string>('14:00 GMT');
+  const [bookingDate, setBookingDate] = useState<string>('');
+  const [bookingTime, setBookingTime] = useState<string>('');
 
   // Account / Client info (Fictional Demo Defaults)
   const [clientName, setClientName] = useState<string>('Demo Client');
@@ -70,10 +71,6 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
   const [nonMedicalConfirmed, setNonMedicalConfirmed] = useState<boolean>(false);
 
-  // Payment mock (Fictional Demo Placeholders)
-  const [cardNumber, setCardNumber] = useState<string>('0000 0000 0000 0000');
-  const [cardExp, setCardExp] = useState<string>('00/00');
-  const [cardCvc, setCardCvc] = useState<string>('000');
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
 
   // Completed booking reference
@@ -93,6 +90,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     }
   }, [services, selectedService]);
 
+  // Illustrative only: never represent these as real-time availability.
   const availableTimeSlots = [
     '09:30 GMT (Morning Quiet)',
     '11:00 GMT (Solar Ascent)',
@@ -112,6 +110,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   };
 
   const handleProcessPayment = () => {
+    if (!import.meta.env.DEV || !selectedService.isActive || !bookingDate || !bookingTime) return;
     setIsProcessingPayment(true);
     soundSynth.playCelestialChime();
 
@@ -129,7 +128,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         date: bookingDate,
         timeSlot: bookingTime,
         status: 'confirmed',
-        paymentStatus: 'paid',
+        paymentStatus: 'pending',
         amount: selectedService.price,
         clientIntention,
         birthDetailsSnapshot: {
@@ -144,7 +143,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           version: 'v2.4',
           disclaimerAcknowledged: true
         },
-        meetingUrl: `https://meet.purvaphalguni.com/sanctuary-room-${Date.now().toString(36)}`,
+        meetingUrl: undefined,
         hasSummaryShared: false,
         createdAt: new Date().toISOString()
       };
@@ -169,31 +168,20 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     }, 1200);
   };
 
-  const handleDownloadCalendarIcs = () => {
-    if (!createdBooking) return;
-    const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//${settings.brandName}//Medical Astrology Session//EN
-BEGIN:VEVENT
-SUMMARY:${createdBooking.serviceName} - ${settings.brandName}
-DESCRIPTION:${createdBooking.clientIntention} \\nSanctuary Link: ${createdBooking.meetingUrl}
-DTSTART:20261018T140000Z
-DTEND:20261018T153000Z
-STATUS:CONFIRMED
-END:VEVENT
-END:VCALENDAR`;
-
-    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = window.URL.createObjectURL(blob);
-    link.setAttribute('download', `Sanctuary_Reading_${createdBooking.id}.ics`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-6xl xl:max-w-7xl mx-auto">
+      {/* Obvious return path for visitors exploring the booking flow. */}
+      <div className="mb-5 flex items-center justify-start">
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Back to home page"
+          className="group inline-flex min-h-11 items-center gap-2.5 rounded-full border border-[#E8E2D8] bg-white px-4 py-2.5 text-sm font-medium text-[#171B2D] shadow-sm transition-colors hover:border-[#A66C4E]/50 hover:bg-[#F4ECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A66C4E]"
+        >
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
+          <span>Back to home</span>
+        </button>
+      </div>
       {/* Wizard Header Progress */}
       <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm mb-8">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
@@ -202,7 +190,7 @@ END:VCALENDAR`;
               Reservation Flow
             </span>
             <h2 className="text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
-              Book a Confidential Consultation
+              Book a <em className="text-[#A66C4E]">Confidential Consultation</em>
             </h2>
           </div>
           <div className="text-xs font-mono text-[#78716C] bg-[#FAF8F5] px-3 py-1.5 rounded-lg border border-[#E8E2D8]">
@@ -291,7 +279,7 @@ END:VCALENDAR`;
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                    <span className="text-lg font-serif font-bold text-[#0F172A]">${s.price}</span>
+                    <span className="text-lg font-serif font-bold text-[#0F172A]">{formatVisionINR(s.price)}</span>
                   </div>
                   <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-2">{s.name}</h4>
                   <div className="flex items-center gap-1 text-[11px] text-[#78716C] mt-2">
@@ -377,10 +365,11 @@ END:VCALENDAR`;
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
               <div>
                 <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Preferred Calendar Date
+                  Preferred Calendar Date (request only)
                 </label>
                 <input
                   type="date"
+                  min={new Date().toISOString().slice(0, 10)}
                   value={bookingDate}
                   onChange={(e) => setBookingDate(e.target.value)}
                   className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs font-mono focus:border-[#C59B4B] focus:outline-none"
@@ -389,7 +378,7 @@ END:VCALENDAR`;
 
               <div>
                 <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Available Sanctuary Slot
+                  Preferred time (unverified)
                 </label>
                 <div className="space-y-2">
                   {availableTimeSlots.map((slot) => (
@@ -663,12 +652,12 @@ END:VCALENDAR`;
                 <h3 className="text-xl font-serif font-bold text-[#0F172A]">
                   8. Complete Payment
                 </h3>
-                <p className="text-xs text-[#64748B]">Demonstration checkout — no real payment card is charged.</p>
+                <p className="text-xs text-[#64748B]">Demonstration only — no real payment, verified appointment, or confirmed purchase.</p>
               </div>
               <div className="text-right">
                 <span className="text-xs text-[#78716C]">Total Due:</span>
                 <div className="text-2xl font-serif font-bold text-[#0F172A]">
-                  ${selectedService.price} USD
+                  {formatVisionINR(selectedService.price)}
                 </div>
               </div>
             </div>
@@ -689,47 +678,25 @@ END:VCALENDAR`;
               </div>
             </div>
 
-            {/* Mock Card Form */}
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Card Number
-                </label>
-                <div className="relative">
-                  <CreditCard className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-              </div>
+            {/*
+              RELEASE SAFETY MASK — TODO(remove only after verified payment integration):
+              The temporary ₹9 UPI QR, recipient details and deep link are intentionally
+              NOT rendered. Keep payment collection disabled until Razorpay (or an
+              independently verified, persistent manual UPI backend) is connected,
+              admin reconciliation and consent/booking checks pass, and production
+              tests confirm no unverified booking can be marked paid or confirmed.
+              Do not remove this mask merely because VISION is merged or deployed.
+            */}
+            {selectedService.code === 'A' && selectedService.price === 9 && (
+              <section className="rounded-2xl border border-[#C59B4B]/50 bg-[#FAF8F5] p-5 space-y-3" aria-label="Astrology preview payment temporarily unavailable">
+                <h4 className="font-serif text-lg text-[#0F172A]">Astrology preview · ₹9</h4>
+                <p className="text-sm text-[#526071]">Payment is temporarily unavailable while secure verification is being prepared. Please do not send a UPI transfer for this booking.</p>
+                <p className="text-xs text-[#64748B]">This is a preview only. No appointment is confirmed and no payment is collected here.</p>
+              </section>
+            )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                    Expires (MM/YY)
-                  </label>
-                  <input
-                    type="text"
-                    value={cardExp}
-                    onChange={(e) => setCardExp(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-                <div>
-                  <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                    CVC Code
-                  </label>
-                  <input
-                    type="text"
-                    value={cardCvc}
-                    onChange={(e) => setCardCvc(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono focus:outline-none focus:border-[#C59B4B]"
-                  />
-                </div>
-              </div>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
+              This is a booking-request demonstration only. Times are preferences, not confirmed availability. No payment is collected. Production booking remains disabled until a live scheduling provider and verified payment gateway are connected.
             </div>
 
             <div className="pt-6 flex items-center justify-between">
@@ -740,11 +707,11 @@ END:VCALENDAR`;
               <MagneticButton
                 variant="gold"
                 onClick={handleProcessPayment}
-                disabled={isProcessingPayment}
+                disabled={isProcessingPayment || !import.meta.env.DEV || !bookingDate || !bookingTime || !selectedService.isActive}
                 reducedMotion={reducedMotion}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Complete Demo Booking ($${selectedService.price} USD)`}</span>
+                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Record Demo Request (${formatVisionINR(selectedService.price)})`}</span>
               </MagneticButton>
             </div>
           </div>
@@ -759,13 +726,13 @@ END:VCALENDAR`;
 
             <div>
               <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Session Confirmed
+                Demo Request Recorded
               </span>
               <h3 className="text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                Your Sanctuary Reservation Is Confirmed
+                Your Demo Booking Request Was Recorded
               </h3>
               <p className="text-xs sm:text-sm text-[#526071] mt-2 max-w-md mx-auto leading-relaxed">
-                Confirmation receipt and calendar invitation dispatched to <strong>{createdBooking.clientEmail}</strong>.
+                No email or calendar invitation was sent to <strong>{createdBooking.clientEmail}</strong>.
               </p>
             </div>
 
@@ -784,26 +751,17 @@ END:VCALENDAR`;
                 <span className="font-semibold text-[#0F172A]">{createdBooking.affiliateName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Date & Time:</span>
+                <span className="text-[#64748B]">Requested date & time (unconfirmed):</span>
                 <span className="font-semibold text-[#0F172A]">{createdBooking.date} at {createdBooking.timeSlot}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-[#E8E2D8]/60">
-                <span className="text-[#64748B]">Video Haven:</span>
-                <span className="text-[#C59B4B] font-mono truncate max-w-xs">{createdBooking.meetingUrl}</span>
+                <span className="text-[#64748B]">Payment:</span>
+                <span className="text-[#C59B4B]">Not collected · Demo only</span>
               </div>
             </div>
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <MagneticButton
-                variant="secondary"
-                onClick={handleDownloadCalendarIcs}
-                reducedMotion={reducedMotion}
-              >
-                <Download className="w-3.5 h-3.5 text-[#C59B4B]" />
-                <span>Add to Calendar (.ics)</span>
-              </MagneticButton>
-
               <MagneticButton
                 variant="primary"
                 onClick={onCancel}

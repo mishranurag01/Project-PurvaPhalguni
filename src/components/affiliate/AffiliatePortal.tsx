@@ -162,7 +162,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
         const updated = event.payload?.updatedService;
         if (updated) {
           setServiceNotice(
-            `Director Update: Service "${updated.name}" updated to ${updated.duration} ($${updated.price} USD · Your Honorarium: $${Math.round(updated.price * (affiliate.payoutSplitPercentage || 60) / 100)} USD).`
+            `Director Update: Service "${updated.name}" updated to ${updated.duration} ($₹${updated.price} · Your Honorarium: $₹${Math.round(updated.price * (affiliate.payoutSplitPercentage || 60) / 100)}).`
           );
         } else {
           setServiceNotice('Director Update: Consultation catalog & rates updated in real time.');
@@ -579,10 +579,10 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                       <DollarSign className="w-4 h-4 text-[#A87F32]" />
                     </div>
                     <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-                      ${pendingPayout.toLocaleString()} USD
+                      ₹${pendingPayout.toLocaleString("en-IN")}
                     </div>
                     <div className="text-[11px] text-[#78716C] mt-0.5">
-                      Total earned: ${earnedHonoraria} USD
+                      Total earned: ₹${earnedHonoraria}
                     </div>
                   </div>
                 </div>
@@ -774,7 +774,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                         </div>
                         <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px]">
                           <span className="text-[#64748B]">Your Honorarium ({splitPct}%):</span>
-                          <span className="font-mono font-bold text-emerald-700">${honorariumAmount} USD</span>
+                          <span className="font-mono font-bold text-emerald-700">₹${honorariumAmount}</span>
                         </div>
                       </div>
                     );
@@ -1175,10 +1175,10 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                             <span>Paced Duration: {matchingSvc?.duration || '60 min'}</span>
                           </span>
                           <span>·</span>
-                          <span>Client Fee: ${b.amount} USD</span>
+                          <span>Client Fee: ₹${b.amount}</span>
                           <span>·</span>
                           <span className="text-emerald-700 font-semibold font-mono">
-                            Your Honorarium ({splitPct}%): ${estimatedHonorarium} USD
+                            Your Honorarium ({splitPct}%): ₹${estimatedHonorarium}
                           </span>
                         </div>
                       </div>
@@ -1305,7 +1305,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                 <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
                   <span className="text-[#64748B]">Accumulated Honoraria</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-                    ${earnedHonoraria.toLocaleString()} USD
+                    ₹${earnedHonoraria.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-emerald-700">From completed consultations</span>
                 </div>
@@ -1313,7 +1313,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                 <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
                   <span className="text-[#64748B]">Disbursed Payouts</span>
                   <div className="text-2xl font-serif font-bold text-emerald-700 mt-1 font-mono">
-                    ${totalPaidOut.toLocaleString()} USD
+                    ₹${totalPaidOut.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-[#78716C]">{payouts.length} Settled disbursements</span>
                 </div>
@@ -1321,7 +1321,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                 <div className="p-4 bg-amber-50/50 rounded-2xl border border-amber-200 text-xs">
                   <span className="text-amber-900 font-semibold">Pending Next Disbursement</span>
                   <div className="text-2xl font-serif font-bold text-amber-900 mt-1 font-mono">
-                    ${pendingPayout.toLocaleString()} USD
+                    ₹${pendingPayout.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-amber-700">Processed bi-monthly by Admin</span>
                 </div>
@@ -1363,7 +1363,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                             </td>
 
                             <td className="py-3 px-3 font-mono font-bold text-emerald-800 text-sm">
-                              ${p.amount.toLocaleString()} {p.currency}
+                              ₹${p.amount.toLocaleString()}
                             </td>
 
                             <td className="py-3 px-3">

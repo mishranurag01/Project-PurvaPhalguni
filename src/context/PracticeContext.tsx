@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db, auth } from '../services/firebase';
+import { loadVisionCatalog } from '../services/visionServiceCatalog';
 import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
 import { logError } from '../errors/errorHandler';
@@ -44,7 +47,7 @@ interface PracticeContextType {
   setPublicTab: (tab: 'home' | 'services' | 'about' | 'booking') => void;
   selectServiceForBooking: (service: ServicePlan) => void;
   clearPreselectedService: () => void;
-  updateSettings: (newSettings: Partial<WebsiteSettings>) => void;
+  updateSettings: (newSettings: Partial<WebsiteSettings>) => Promise<void>;
   addBooking: (booking: BookingSession) => void;
   showToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -118,10 +121,32 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Footer contact details are shared across visitors and admin sessions through
+  // Firestore. Do not treat session-only PracticeStore settings as globally saved.
+  useEffect(() => {
+    const unsubscribe = onSnapshot(doc(db, 'publicSettings', 'contact'), (snapshot) => {
+      if (!snapshot.exists()) return;
+      const data = snapshot.data();
+      const contact = {
+        contactEmail: typeof data.contactEmail === 'string' ? data.contactEmail : '',
+        contactPhone: typeof data.contactPhone === 'string' ? data.contactPhone : '',
+        officeLocation: typeof data.officeLocation === 'string' ? data.officeLocation : ''
+      };
+      setSettings(previous => ({ ...previous, ...contact }));
+    }, (error) => logError(error, 'public contact settings subscription'));
+    return unsubscribe;
+  }, []);
+
   // Sync state from PracticeStore event bus
   const refreshState = useCallback(() => {
     try {
-      setSettings(PracticeStore.getSettings());
+      // Preserve live Firestore footer values when unrelated in-memory data syncs.
+      setSettings(previous => ({
+        ...PracticeStore.getSettings(),
+        contactEmail: previous.contactEmail,
+        contactPhone: previous.contactPhone,
+        officeLocation: previous.officeLocation
+      }));
       setServices(PracticeStore.getServices());
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
@@ -150,6 +175,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
+    void loadVisionCatalog().catch((error: Error) => logError(error, 'VISION catalog load'));
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
@@ -349,24 +375,32 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     setPreselectedService(null);
   }, []);
 
-  const updateSettings = useCallback((newSettings: Partial<WebsiteSettings>) => {
+  const updateSettings = useCallback(async (newSettings: Partial<WebsiteSettings>) => {
     try {
+      if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
       const current = PracticeStore.getSettings();
       const updated = { ...current, ...newSettings };
+      // Publish before displaying success. Firestore rules verify admin identity.
+      await setDoc(doc(db, 'publicSettings', 'contact'), {
+        contactEmail: updated.contactEmail.trim(),
+        contactPhone: updated.contactPhone.trim(),
+        officeLocation: updated.officeLocation.trim()
+      });
       PracticeStore.saveSettings(updated);
       setSettings(updated);
       showToast({
         type: 'success',
-        title: 'Settings Saved',
-        message: 'Sanctuary configurations have been securely synchronized.'
+        title: 'Contact details published',
+        message: 'Footer contact details are now shared through Firestore. Other website settings remain session-only.'
       });
     } catch (err) {
       logError(err, 'updateSettings');
       showToast({
         type: 'error',
         title: 'Update Failed',
-        message: 'Could not record settings updates.'
+        message: 'Contact details were not published. Check admin permissions and Firestore rules.'
       });
+      throw err;
     }
   }, [showToast]);
 

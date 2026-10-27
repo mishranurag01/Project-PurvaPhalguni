@@ -228,76 +228,12 @@ export const DEMO_USERS: UserProfile[] = [
 
 // Fictional Prototype Services
 export const DEMO_SERVICES: ServicePlan[] = [
-  {
-    id: 'service-ma',
-    code: 'M+A',
-    name: 'M + A: Medical Astrology Reading',
-    shortDesc: 'Reflective examination of your Natal Lagna, constitutional archetypes, and planetary vitality cycles.',
-    fullDesc:
-      'An in-depth astrological consultation focusing on constitutional predispositions, energy reserves, and planetary chronobiology. We analyze your sidereal natal chart, current dasha cycles, and transits to clarify periods of natural vitality versus necessary rest.',
-    duration: '60 min',
-    durationMinutes: 60,
-    price: 260,
-    currency: 'USD',
-    includes: [
-      'Comprehensive Sidereal Natal Chart (Lahiri Math)',
-      'Reflective Vitality & Resilience Overview',
-      'Vimshottari Dasha Chronobiology Review',
-      'Personalized Astrological Rest & Recovery Guide',
-      'Session Notes & Shared Reading Folio'
-    ],
-    preparationInstructions:
-      'Please verify your birth record for exact minute of birth. Have 1-2 reflective intentions prepared. Note: Do not bring medical lab results; this is a reflective spiritual session.',
-    isActive: true,
-    isPopular: false
-  },
-  {
-    id: 'service-mc',
-    code: 'M+C',
-    name: 'M + C: Medical Cartomancy Reading',
-    shortDesc: 'Contemplative card-reading focused on somatic-emotional pacing, psycho-spiritual reflections, and restorative inner archetypes.',
-    fullDesc:
-      'Utilizing symbolic cartomancy decks, this reading reflects internal tension, emotional weight, and intuitive patterns affecting your sense of daily equilibrium.',
-    duration: '45 min',
-    durationMinutes: 45,
-    price: 210,
-    currency: 'USD',
-    includes: [
-      'Four-Body Elemental Spread (Physical, Emotional, Mental, Spiritual)',
-      'Exploration of Subconscious Stressors',
-      'Archetypal Reflection Prompts & Contemplations',
-      'High-Resolution Spread Photography',
-      'Follow-Up Reflection Prompt'
-    ],
-    preparationInstructions:
-      'Find a quiet, uninterrupted space with a glass of water. Formulate an open-ended question about your present vitality or life transitions.',
-    isActive: true,
-    isPopular: false
-  },
-  {
-    id: 'service-mac',
-    code: 'M+A+C',
-    name: 'M + A + C: Complete Insight Reading',
-    shortDesc: 'Comprehensive synthesis combining sidereal medical astrology with archetypal cartomancy spreads.',
-    fullDesc:
-      'Our most comprehensive offering. The session begins with astrological chronobiology—charting planetary temperaments, dasha periods, and transits—and concludes with a tailored cartomantic spread that grounds celestial insights into daily reflective rhythms.',
-    duration: '90 min',
-    durationMinutes: 90,
-    price: 380,
-    currency: 'USD',
-    includes: [
-      '90-Minute Joint Synthesis Consultation',
-      'Full Sidereal Natal Kundali + Transits + Dashas',
-      'Constitutional Temperament & Elemental Breakdown',
-      'Live Cartomancy Spread for Immediate Grounding',
-      'Written Practitioner Reading Summary Document',
-      '30-Day Reflective Check-In via Client Portal'
-    ],
-    preparationInstructions:
-      'Verify birth coordinates and time. Dedicate 15 minutes before and after the call for quiet reflection. Review and sign the digital consent agreement.',
-    isActive: true,
-    isPopular: true
-  }
+  {"id":"service-c","code":"C","name":"Cartomancy","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"30 min","durationMinutes":30,"price":0,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":true,"isPopular":false,"visionPricing":{"original":499,"discounted":399,"festive":0,"showOriginal":false,"showDiscounted":false,"serviceEnabled":true,"buttonLabel":"Explore service"}},
+  {"id":"service-a","code":"A","name":"Astrology","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"40 min","durationMinutes":40,"price":499,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":true,"isPopular":false,"visionPricing":{"original":799,"discounted":499,"festive":499,"showOriginal":false,"showDiscounted":false,"serviceEnabled":true,"buttonLabel":"Explore service"}},
+  {"id":"service-m","code":"M","name":"Ayurveda","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"30 min","durationMinutes":30,"price":799,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":false,"isPopular":false,"visionPricing":{"original":999,"discounted":799,"festive":799,"showOriginal":false,"showDiscounted":false,"serviceEnabled":false,"buttonLabel":"Coming soon"}},
+  {"id":"service-ma","code":"MA","name":"Medicine + Astrology","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"70 min","durationMinutes":70,"price":1199,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":false,"isPopular":false,"visionPricing":{"original":4999,"discounted":1199,"festive":1199,"showOriginal":false,"showDiscounted":false,"serviceEnabled":false,"buttonLabel":"Coming soon"}},
+  {"id":"service-mca","code":"MCa","name":"Medicine + Cartomancy","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"60 min","durationMinutes":60,"price":999,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":false,"isPopular":false,"visionPricing":{"original":3999,"discounted":999,"festive":999,"showOriginal":false,"showDiscounted":false,"serviceEnabled":false,"buttonLabel":"Coming soon"}},
+  {"id":"service-mac","code":"MAC","name":"Complete Experience","shortDesc":"Consultation service","fullDesc":"Service details and scope are confirmed before booking.","duration":"100 min","durationMinutes":100,"price":1499,"currency":"INR","includes":["Private consultation"],"preparationInstructions":"Review service terms before booking.","isActive":false,"isPopular":true,"visionPricing":{"original":7999,"discounted":1499,"festive":1499,"showOriginal":false,"showDiscounted":false,"serviceEnabled":false,"buttonLabel":"Coming soon"}}
 ];
 
 // Fictional Prototype Bookings
@@ -777,7 +713,7 @@ export const DEMO_PAYOUTS: PartnerPayout[] = [
     affiliateName: 'Demo Affiliate 1',
     affiliateEmail: 'demo.affiliate1@example.com',
     amount: 650,
-    currency: 'USD',
+    currency: 'INR',
     method: 'wise',
     methodDetails: 'demo.affiliate1@example.com (Fictional Demo Account)',
     referenceId: 'DEMO-BATCH-2026-01',
@@ -792,7 +728,7 @@ export const DEMO_PAYOUTS: PartnerPayout[] = [
     affiliateName: 'Demo Affiliate 2',
     affiliateEmail: 'demo.affiliate2@example.com',
     amount: 420,
-    currency: 'USD',
+    currency: 'INR',
     method: 'bank_wire',
     methodDetails: 'Example Bank · Fictional Account (Demo Only)',
     referenceId: 'DEMO-WIRE-2026-02',

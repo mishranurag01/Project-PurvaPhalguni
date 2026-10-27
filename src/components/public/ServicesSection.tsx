@@ -56,8 +56,8 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
               {/* Price & Duration */}
               <div className="mt-4 flex items-baseline justify-between pb-4 border-b border-[#E8E2D8]/60">
                 <div className="text-3xl font-serif font-bold text-[#0F172A]">
-                  ${service.price}
-                  <span className="text-xs font-sans text-[#78716C] font-normal ml-1">USD</span>
+                  ₹{service.price}
+                  <span className="text-xs font-sans text-[#78716C] font-normal ml-1">INR</span>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-[#526071] bg-[#FAF8F5] px-2.5 py-1 rounded-md border border-[#E8E2D8]">
                   <Clock className="w-3.5 h-3.5 text-[#C59B4B]" />

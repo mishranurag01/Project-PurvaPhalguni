@@ -56,10 +56,40 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
     ? normalized.divisionalCharts.d9
     : normalized.divisionalCharts.d6;
 
-  const activePlanets = currentDiv?.planets || [];
+  // Memoize derived chart data so unrelated UI changes avoid recomputation.
+  const activePlanets = useMemo(() => currentDiv?.planets || [], [currentDiv]);
   const ascendant = currentDiv?.ascendant || null;
-  const allBodies = currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets);
-  const planetDetails = buildPlanetDetails(allBodies);
+  const allBodies = useMemo(
+    () => currentDiv?.allBodies || (ascendant ? [ascendant, ...activePlanets] : activePlanets),
+    [currentDiv, ascendant, activePlanets]
+  );
+  const planetDetails = useMemo(() => buildPlanetDetails(allBodies), [allBodies]);
+  const orderedPlanetDetails = useMemo(() => {
+    const order = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+    return [...planetDetails].sort((a, b) => {
+      const ai = order.findIndex(name => name.toLowerCase() === a.name?.toLowerCase());
+      const bi = order.findIndex(name => name.toLowerCase() === b.name?.toLowerCase());
+      return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi);
+    });
+  }, [planetDetails]);
+
+  // A reproducible symbolic indicator, not a prediction about an unspoken question.
+  // Only the current D1 sky is used; changing chart style or selected house won't alter it.
+  const celestialInclination = useMemo(() => {
+    const sky = normalized.divisionalCharts.d1;
+    const bodies = sky?.planets || [];
+    if (!sky?.ascendant || bodies.length === 0) return null;
+    const weighted = bodies.filter((body: any) =>
+      ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'].includes(String(body.name).toLowerCase()) &&
+      Number.isFinite(body.signNumber) && body.signNumber >= 1 && body.signNumber <= 12
+    );
+    if (weighted.length < 5) return null;
+    const supportiveSigns = new Set([1, 2, 4, 5, 7, 9, 11]);
+    const supportive = weighted.reduce((total: number, body: any) =>
+      total + (supportiveSigns.has(body.signNumber) ? 1 : 0), 0);
+    // Deliberately limited to 20–80: this scale isn't a probability or a yes/no verdict.
+    return Math.round(20 + (supportive / weighted.length) * 60);
+  }, [normalized]);
 
   // Sign indices (1-12) for each house (1-12)
   // House 1 has sign ascendant.signNumber
@@ -86,7 +116,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
   return (
     <div
-      className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40"
+      className="bg-white rounded-2xl border border-[#E8E2D8] p-3 sm:p-5 lg:p-7 shadow-sm transition-all duration-300 hover:shadow-md hover:border-[#C59B4B]/40"
     >
       {/* Chart Top Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E8E2D8]/60">
@@ -104,12 +134,12 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
 
         {/* Segmented Controls for Chart Style and Division */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2 w-full lg:w-auto">
           {/* Division Selector */}
-          <div className="inline-flex p-1 bg-[#F5F2EB] rounded-xl text-xs font-medium border border-[#E8E2D8]/60">
+          <div className="flex flex-wrap sm:inline-flex max-w-full p-1 bg-[#F5F2EB] rounded-xl text-[11px] sm:text-xs font-medium border border-[#E8E2D8]/60">
             <button
               onClick={() => setDivision('d1')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd1'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -119,7 +149,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setDivision('d9')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd9'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -129,7 +159,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setDivision('d6')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 division === 'd6'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -140,10 +170,10 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
 
           {/* Style Selector */}
-          <div className="inline-flex p-1 bg-[#F5F2EB] rounded-xl text-xs font-medium border border-[#E8E2D8]/60">
+          <div className="flex flex-wrap sm:inline-flex max-w-full p-1 bg-[#F5F2EB] rounded-xl text-[11px] sm:text-xs font-medium border border-[#E8E2D8]/60">
             <button
               onClick={() => setChartType('north')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 chartType === 'north'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -153,7 +183,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </button>
             <button
               onClick={() => setChartType('south')}
-              className={`px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
+              className={`px-2 sm:px-3 py-1.5 rounded-lg transition-all duration-200 transform active:scale-95 cursor-pointer ${
                 chartType === 'south'
                   ? 'bg-white text-[#0F172A] shadow-md font-semibold scale-105 ring-1 ring-[#C59B4B]/40'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:scale-105'
@@ -166,9 +196,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
       </div>
 
       {/* Main Chart Canvas with subtle drawing animation */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
         {/* SVG Chart Graphic */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col items-center justify-center relative">
+        <div className="min-w-0 flex flex-col items-center justify-start relative lg:col-start-1 lg:row-start-1">
           {isCalculating && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-xs z-20 flex flex-col items-center justify-center rounded-xl">
               <RefreshCw className="w-8 h-8 text-[#C59B4B] animate-spin mb-2" />
@@ -176,7 +206,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
             </div>
           )}
 
-          <div className="w-full max-w-[500px] aspect-square relative select-none">
+          <div className="w-full max-w-[500px] aspect-square relative select-none mx-auto">
             {chartType === 'north' ? (
               /* North Indian Diamond Kundali (Authentic Geometric Construction) */
               <svg
@@ -217,18 +247,18 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
 
                 {/* 12 House Polygons (Clickable & Color-Reactive) */}
                 {[
-                  { h: 1, points: '200,10 295,105 200,200 105,105', signX: 200, signY: 160, px: 200, py: 90 },
-                  { h: 2, points: '10,10 200,10 105,105', signX: 130, signY: 80, px: 105, py: 45 },
-                  { h: 3, points: '10,10 10,200 105,105', signX: 75, signY: 130, px: 45, py: 105 },
-                  { h: 4, points: '10,200 105,105 200,200 105,295', signX: 160, signY: 200, px: 85, py: 200 },
-                  { h: 5, points: '10,200 10,390 105,295', signX: 75, signY: 270, px: 45, py: 295 },
-                  { h: 6, points: '10,390 200,390 105,295', signX: 130, signY: 320, px: 105, py: 355 },
-                  { h: 7, points: '200,200 105,295 200,390 295,295', signX: 200, signY: 240, px: 200, py: 310 },
-                  { h: 8, points: '200,390 390,390 295,295', signX: 270, signY: 320, px: 295, py: 355 },
-                  { h: 9, points: '390,200 390,390 295,295', signX: 325, signY: 270, px: 355, py: 295 },
-                  { h: 10, points: '200,200 295,105 390,200 295,295', signX: 240, signY: 200, px: 315, py: 200 },
-                  { h: 11, points: '390,10 390,200 295,105', signX: 325, signY: 130, px: 355, py: 105 },
-                  { h: 12, points: '200,10 390,10 295,105', signX: 270, signY: 80, px: 295, py: 45 },
+                  { h: 1, points: '200,10 295,105 200,200 105,105', signX: 200, signY: 150, px: 200, py: 83 },
+                  { h: 2, points: '10,10 200,10 105,105', signX: 105, signY: 73, px: 105, py: 32 },
+                  { h: 3, points: '10,10 10,200 105,105', signX: 73, signY: 105, px: 32, py: 105 },
+                  { h: 4, points: '10,200 105,105 200,200 105,295', signX: 150, signY: 200, px: 83, py: 200 },
+                  { h: 5, points: '10,200 10,390 105,295', signX: 73, signY: 295, px: 32, py: 295 },
+                  { h: 6, points: '10,390 200,390 105,295', signX: 105, signY: 327, px: 105, py: 368 },
+                  { h: 7, points: '200,200 105,295 200,390 295,295', signX: 200, signY: 250, px: 200, py: 317 },
+                  { h: 8, points: '200,390 390,390 295,295', signX: 295, signY: 327, px: 295, py: 368 },
+                  { h: 9, points: '390,200 390,390 295,295', signX: 327, signY: 295, px: 368, py: 295 },
+                  { h: 10, points: '200,200 295,105 390,200 295,295', signX: 250, signY: 200, px: 317, py: 200 },
+                  { h: 11, points: '390,10 390,200 295,105', signX: 327, signY: 105, px: 368, py: 105 },
+                  { h: 12, points: '200,10 390,10 295,105', signX: 295, signY: 73, px: 295, py: 32 },
                 ].map((house) => {
                   const housePlanets = getHousePlanets(house.h);
                   const isSelected = selectedHouse === house.h;
@@ -375,45 +405,8 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
         </div>
 
-        {/* House Details Sidebar */}
-        <div className="lg:col-span-5 space-y-6">
-        {/* Selected House Information */}
-        <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
-          <h4 className="font-semibold text-[#0F172A] mb-1">
-            House {selectedHouseNum}: {currentHouseDetails?.sanskrit || `Bhava ${selectedHouseNum}`} ({currentHouseSign?.name || 'Zodiac Sign'})
-          </h4>
-          <p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold mb-2">
-            {currentHouseDetails?.theme || 'Theme & Focus'}
-          </p>
-          <p className="text-sm text-[#526071] leading-relaxed mb-3">
-            {currentHouseDetails?.significance?.join(' · ') || 'Life significance and karmic domain.'}
-          </p>
-          <p className="text-xs text-[#64748B]">
-            <strong>Planets in this house:</strong>{' '}
-            {currentHousePlanets.length > 0
-              ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
-              : 'None'}
-          </p>
-        </div>
-
-        {/* Planet Details */}
-        <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
-          <div className="space-y-3 text-sm text-[#526071]">
-            {planetDetails.map((planet, pIdx) => (
-              <div key={pIdx} className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
-                <span>
-                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
-                  {planet.nakshatra && (
-                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
+        {/* Highlights fill the space below the chart on desktop; stack after it on mobile. */}
+        <div className="min-w-0 w-full lg:col-start-1 lg:row-start-2">
         {/* Moon / Current Planet Highlight Panel */}
         <div>
           <h5 className="font-medium text-[#0F172A] mb-3">Current Planet Highlights</h5>
@@ -458,13 +451,64 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
         </div>
 
-        {/* Aspects */}
+        </div>
+
+        {/* House Details Sidebar */}
+        <div className="min-w-0 w-full space-y-6 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        {/* Planet Details */}
         <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Major Aspects</h5>
-          <p className="text-sm text-[#526071] italic">
-            Aspect analysis will appear here based on planetary positions and Vedic astrological rules.
+          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+          <div className="space-y-3 text-sm text-[#526071]">
+            {orderedPlanetDetails.map((planet, pIdx) => (
+              <div key={pIdx} className="flex items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
+                <span>
+                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
+                  {planet.nakshatra && (
+                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Selected House Information */}
+        <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
+          <h4 className="font-semibold text-[#0F172A] mb-1">
+            House {selectedHouseNum}: {currentHouseDetails?.sanskrit || `Bhava ${selectedHouseNum}`} ({currentHouseSign?.name || 'Zodiac Sign'})
+          </h4>
+          <p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold mb-2">
+            {currentHouseDetails?.theme || 'Theme & Focus'}
+          </p>
+          <p className="text-sm text-[#526071] leading-relaxed mb-3">
+            {currentHouseDetails?.significance?.join(' · ') || 'Life significance and karmic domain.'}
+          </p>
+          <p className="text-xs text-[#64748B]">
+            <strong>Planets in this house:</strong>{' '}
+            {currentHousePlanets.length > 0
+              ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
+              : 'None'}
           </p>
         </div>
+
+        {/* Symbolic current-sky inclination: no question is requested or recorded. */}
+        <section className="p-4 sm:p-5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9]" aria-label="Celestial yes-no inclination">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h4 className="font-serif text-lg text-[#0F172A]">Celestial Inclination</h4>
+            <span className="text-xs font-semibold text-[#9A7435]">{celestialInclination === null ? 'Unavailable' : `${celestialInclination}% toward Yes`}</span>
+          </div>
+          <p className="text-xs text-[#64748B] mb-4">Hold a question in your mind. No typing or sharing required.</p>
+          <div className="relative pt-1 pb-1" role="img" aria-label={celestialInclination === null ? 'Current sky inclination unavailable' : `Symbolic inclination: ${celestialInclination} percent toward Yes`}>
+            <div className="h-3 rounded-full bg-gradient-to-r from-[#A9B7CC] via-[#E8D9B9] to-[#C59B4B]" />
+            {celestialInclination !== null && (
+              <div className="absolute top-0 -translate-x-1/2 w-1 h-5 rounded-full bg-[#0F172A] ring-2 ring-white shadow-sm" style={{ left: `${celestialInclination}%` }} />
+            )}
+          </div>
+          <div className="flex justify-between mt-2 text-xs font-semibold text-[#526071]"><span>No · 0%</span><span>Yes · 100%</span></div>
+          <p className="text-[11px] leading-relaxed text-[#78716C] mt-3">A symbolic reading of the current D1 sky, not an answer to an unknown question or a statistical probability.</p>
+        </section>
+
       </div>
     </div>
   </div>

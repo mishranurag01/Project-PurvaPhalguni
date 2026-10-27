@@ -3,17 +3,17 @@
  */
 
 /**
- * Formats a currency value with standard USD or custom currency code
+ * Formats a currency value with INR or a specified currency code
  */
-export function formatCurrency(amount: number, currency = 'USD'): string {
+export function formatCurrency(amount: number, currency = 'INR'): string {
   try {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency,
       maximumFractionDigits: 0
     }).format(amount);
   } catch {
-    return `$${amount}`;
+    return `₹${amount}`;
   }
 }
 

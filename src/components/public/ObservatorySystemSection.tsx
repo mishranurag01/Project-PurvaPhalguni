@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { DashaTransitTimeline } from '../DashaTransitTimeline';
 import { MagneticButton } from '../MagneticButton';
-import { ChartTypeSelector, type ChartType } from './ChartTypeSelector';
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
@@ -29,12 +28,16 @@ import {
 
 interface ObservatorySystemSectionProps {
   onEnterObservatory: () => void;
+  onOpenRamShalaka: () => void;
   reducedMotion?: boolean;
+  onOpenDosha?: (dosha: 'kapha' | 'pitta' | 'vata') => void;
 }
 
 export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> = ({
   onEnterObservatory,
-  reducedMotion = false
+  onOpenRamShalaka,
+  reducedMotion = false,
+  onOpenDosha
 }) => {
   // Current Sky Chart State
   const [chartState, setChartState] = useState<{
@@ -43,47 +46,48 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     result: ChartResult | null;
   }>({ loading: true, error: null, result: null });
 
-  const [selectedChartType, setSelectedChartType] = useState<ChartType>('D1');
   const [showLocationSelector, setShowLocationSelector] = useState(false);
 
   // Medical Astrology Active Humor
   const [activeHumor, setActiveHumor] = useState<'pitta' | 'vata' | 'kapha'>('pitta');
 
-  // Cartomancy Active Decanate Card
-  const [activeCardIndex, setActiveCardIndex] = useState<number>(0);
-
-  const cartomancyDeck = [
-    {
-      card: 'Six of Wands (Bhaga Ascendant)',
-      degreeSpan: 'Leo 13°20′ – 23°20′ (Purvaphalguni 2nd Pada)',
-      planetLord: 'Venus · Jupiterian Aspect',
-      humorVector: 'Pitta-Vata Dynamic',
-      symbolicArchetype: 'The Sovereign Victor Resting in Ease',
-      reflection:
-        'Indicates a critical transition from ambitious creative striving to protected physical restoration. The body requires celebration and unhurried hospitality rather than perpetual urgency.',
-      remedy: 'Schedule unnegotiable twilight stillness; cease analytical work after sunset.'
-    },
-    {
-      card: 'Four of Swords (The Sanctuary Bed)',
-      degreeSpan: 'Libra 10°00′ – 20°00′ (Swati Nakshatra)',
-      planetLord: 'Rahu / Saturn Aspect',
-      humorVector: 'Vata Excess / Nervous Depletion',
-      symbolicArchetype: 'The Knight in Voluntary Recumbency',
-      reflection:
-        'Reflects subtle mental agitation and electromagnetic overstimulation. When Mars transits this degree, somatic restlessness mimics true vitality, masking cellular fatigue.',
-      remedy: 'Somatic grounding with warm sesame oil; reduction of sensory input before sleep.'
-    },
-    {
-      card: 'Queen of Cups (The Lunar Rejuvenator)',
-      degreeSpan: 'Cancer 20°00′ – 30°00′ (Ashlesha Nakshatra)',
-      planetLord: 'Mercury / Moon Sanctuary',
-      humorVector: 'Kapha-Pitta Modulation',
-      symbolicArchetype: 'The Alchemical Vessel of Lymphatic Calm',
-      reflection:
-        'Highlights deep emotional assimilation and fluid equilibrium. Emotional retention directly mirrors digestive tempo and lymphatic circulation.',
-      remedy: 'Gentle hydration with warm ginger-coriander infusions; intentional solitude.'
-    }
+  // Shared daily card: deterministic by India calendar day beginning at 04:00 IST.
+  const dailyCardIndex = () => {
+    const day = Math.floor((Date.now() + 330 * 60_000 - 4 * 3_600_000) / 86_400_000);
+    return ((day * 37 + 11) % 78 + 78) % 78;
+  };
+  const [cardIndex, setCardIndex] = useState(dailyCardIndex);
+  useEffect(() => {
+    const refresh = () => setCardIndex(dailyCardIndex());
+    const interval = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); };
+  }, []);
+  const suits = ['Wands', 'Cups', 'Swords', 'Pentacles'];
+  const ranks = ['Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Page', 'Knight', 'Queen', 'King'];
+  const majors = ['The Fool', 'The Magician', 'The High Priestess', 'The Empress', 'The Emperor', 'The Hierophant', 'The Lovers', 'The Chariot', 'Strength', 'The Hermit', 'Wheel of Fortune', 'Justice', 'The Hanged Man', 'Death', 'Temperance', 'The Devil', 'The Tower', 'The Star', 'The Moon', 'The Sun', 'Judgement', 'The World'];
+  const suitThemes = [
+    { theme: 'Creativity · courage · initiative', meaning: 'Reflect on what inspires action and where your energy deserves attention.' },
+    { theme: 'Emotion · connection · intuition', meaning: 'Notice your feelings, relationships, and need for emotional space.' },
+    { theme: 'Thought · clarity · decisions', meaning: 'Consider the stories you tell yourself and the choices requiring discernment.' },
+    { theme: 'Grounding · resources · routine', meaning: 'Focus on practical priorities, stability, and sustainable daily habits.' }
   ];
+  const majorThemes = [
+    'Beginnings · openness', 'Agency · skill', 'Intuition · mystery', 'Nurture · abundance',
+    'Structure · leadership', 'Learning · tradition', 'Values · connection', 'Direction · resolve',
+    'Courage · compassion', 'Solitude · insight', 'Change · cycles', 'Balance · accountability',
+    'Perspective · surrender', 'Transition · renewal', 'Moderation · harmony', 'Attachment · awareness',
+    'Disruption · truth', 'Hope · inspiration', 'Uncertainty · dreams', 'Joy · illumination',
+    'Reflection · awakening', 'Completion · integration'
+  ];
+  const isMajor = cardIndex < 22;
+  const suitIndex = isMajor ? 0 : Math.floor((cardIndex - 22) / 14);
+  const rankIndex = isMajor ? 0 : (cardIndex - 22) % 14;
+  const cardName = isMajor ? majors[cardIndex] : `${ranks[rankIndex]} of ${suits[suitIndex]}`;
+  const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
+  const cardMeaning = isMajor
+    ? `This archetype invites reflection on ${majorThemes[cardIndex].toLowerCase()}. Consider how this theme appears in your life today.`
+    : suitThemes[suitIndex].meaning;
 
   // Load current sky chart on mount
   useEffect(() => {
@@ -134,20 +138,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            The Celestial Observatory
+            The Celestial <em className="text-[#A66C4E]">Observatory</em>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
             High-precision sidereal calculations grounded in Parashari Jyotish and the Lahiri Ephemeris. Explore real-time planetary coordinates, rising signs (Lagna), and chronobiological timing cycles.
           </p>
-        </div>
-
-        {/* Chart Type Selector */}
-        <div className="mb-8">
-          <ChartTypeSelector
-            selected={selectedChartType}
-            onChange={setSelectedChartType}
-            disabled={chartState.loading}
-          />
         </div>
 
         {/* Chart Status Display */}
@@ -204,7 +199,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div className="space-y-8">
             <InteractiveKundali
               data={chartState.result.chart}
-              chartType={selectedChartType}
               reducedMotion={reducedMotion}
             />
             <DashaTransitTimeline
@@ -212,13 +206,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               reducedMotion={reducedMotion}
             />
 
-            {/* Disclaimer */}
-            <div className="bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl p-6">
-              <p className="text-sm text-[#526071] text-center italic">
-                ⚠️ This is the current sky at the selected location, not your personal birth chart.
-                Book a consultation to receive your natal chart analysis.
-              </p>
-            </div>
           </div>
         )}
       </section>
@@ -232,12 +219,31 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         />
       )}
 
+      {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
+      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-4 sm:pt-5 pb-4 sm:pb-5">
+        <button
+          type="button"
+          onClick={onOpenRamShalaka}
+          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
+        >
+          <span className="flex min-w-0 items-center gap-4">
+            <span className="shrink-0 text-2xl text-[#C59B4B]" aria-hidden="true">✿</span>
+            <span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A87F32] mb-1">A moment of devotion</span>
+              <span className="block font-serif text-xl sm:text-2xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span>
+              <span className="block mt-1.5 text-xs sm:text-sm leading-relaxed text-[#64748B]">मन में प्रश्न रखें, एक अक्षर चुनें। · Have a question? Explore Shri Ram’s Shalaka.</span>
+            </span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0 text-[#A87F32] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        </button>
+      </section>
+
       {/*
         SECTION 2: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
       <section
         id="medical-astrology"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-8 sm:pt-10"
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
@@ -248,7 +254,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            Medical Astrology & Humoral Rhythm
+            Medical Astrology & <em className="text-[#A66C4E]">Humoral Rhythm</em>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
             In classical astronomical philosophy, the micro-cosmos of human vitality responds to planetary weather. We examine constitutional predispositions, circadian metabolism, and somatic equilibrium through a strictly symbolic and non-diagnostic lens.
@@ -257,9 +263,38 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
         {/* Humoral Triad Selector */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          {/* Kapha (Water & Physical Stability) */}
+          <div
+            onClick={() => onOpenDosha?.('kapha')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("kapha"); } }}
+            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+              activeHumor === 'kapha'
+                ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
+                : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
+                Element: Water · Moon & Venus
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
+                <Droplets className="w-5 h-5" />
+              </div>
+            </div>
+            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
+              Kapha Constitution
+            </h3>
+            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
+              Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
+            </p>
+            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
+              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
+            </div>
+          </div>
           {/* Pitta (Fire & Transformation) */}
           <div
-            onClick={() => setActiveHumor('pitta')}
+            onClick={() => onOpenDosha?.('pitta')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("pitta"); } }}
             className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'pitta'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
@@ -287,7 +322,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
           {/* Vata (Air & Nervous Transmission) */}
           <div
-            onClick={() => setActiveHumor('vata')}
+            onClick={() => onOpenDosha?.('vata')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("vata"); } }}
             className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'vata'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
@@ -313,33 +349,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
           </div>
 
-          {/* Kapha (Water & Physical Stability) */}
-          <div
-            onClick={() => setActiveHumor('kapha')}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
-              activeHumor === 'kapha'
-                ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
-                : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
-                Element: Water · Moon & Venus
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
-                <Droplets className="w-5 h-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Kapha Constitution
-            </h3>
-            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-              Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
-            </p>
-            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
-              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
-            </div>
-          </div>
         </div>
 
         {/* The 12 Bhavas of Vitality Overview */}
@@ -409,78 +418,35 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            Cartomancy for Somatic Reflection
+            Cartomancy for <em className="text-[#A66C4E]">Somatic Reflection</em>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
-            Navigating physical health through symbolic cartomancy anchored in Tarot decanates (10° zodiac spans) and hermetic planetary rulers. Each card corresponds to specific natal degree zones, offering archetypal somatic counsel and metaphorical patterns.
+            Explore a daily Tarot archetype as a gentle prompt for reflection. Each card highlights simple themes and meanings without making claims about physical health.
           </p>
         </div>
 
-        {/* Decanate Card Selector */}
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-          {cartomancyDeck.map((card, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveCardIndex(idx)}
-              className={`px-5 py-2.5 rounded-xl text-xs font-medium transition-all duration-300 transform cursor-pointer active:scale-95 ${
-                activeCardIndex === idx
-                  ? 'bg-[#FAF3E3] text-[#0F172A] font-bold scale-105 shadow-md border border-[#C59B4B] ring-2 ring-[#C59B4B]/30'
-                  : 'bg-white text-[#64748B] hover:text-[#0F172A] hover:bg-[#FCFBF9] hover:scale-102 border border-[#E8E2D8]'
-              }`}
-            >
-              {card.card.split('(')[0].trim()}
-            </button>
-          ))}
-        </div>
-
-        {/* Active Card Display */}
-        <div className="bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-start gap-6 pb-6 border-b border-[#E8E2D8]/60">
-            <div className="w-16 h-16 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0">
+        {/* One shared daily card, refreshed at 04:00 India Standard Time */}
+        <div className="mx-auto max-w-3xl bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
+          <div className="flex items-center gap-5 pb-6 border-b border-[#E8E2D8]">
+            <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
               <Sparkles className="w-8 h-8" />
             </div>
-            <div className="flex-1">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Hermetic Decanate Card
-              </span>
-              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                {cartomancyDeck[activeCardIndex].card}
-              </h3>
-              <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-[#64748B]">
-                <span className="flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-[#C59B4B]" />
-                  {cartomancyDeck[activeCardIndex].degreeSpan}
-                </span>
-                <span>·</span>
-                <span>{cartomancyDeck[activeCardIndex].planetLord}</span>
-              </div>
+            <div>
+              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">Card of the Day</span>
+              <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">{cardName}</h3>
+              <p className="mt-2 text-xs text-[#64748B]">A new card every day at 4:00 AM IST</p>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
-                Symbolic Archetype
-              </span>
-              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
-                {cartomancyDeck[activeCardIndex].symbolicArchetype}
-              </p>
-              <p className="text-xs text-[#526071] leading-relaxed">
-                {cartomancyDeck[activeCardIndex].reflection}
-              </p>
+          <div className="mt-6 space-y-5">
+            <div>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Themes</h4>
+              <p className="text-sm font-serif font-semibold text-[#0F172A]">{cardThemes}</p>
             </div>
-
-            <div className="p-5 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold block mb-2">
-                Humoral Remedy
-              </span>
-              <p className="text-sm font-serif font-semibold text-[#0F172A] mb-2">
-                {cartomancyDeck[activeCardIndex].humorVector}
-              </p>
-              <p className="text-xs text-[#526071] leading-relaxed">
-                {cartomancyDeck[activeCardIndex].remedy}
-              </p>
+            <div>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Meaning & Reflection</h4>
+              <p className="text-sm text-[#526071] leading-relaxed">{cardMeaning}</p>
             </div>
+            <p className="text-xs text-[#64748B] border-t border-[#E8E2D8] pt-4">A symbolic prompt for personal reflection, not medical guidance or a prediction.</p>
           </div>
         </div>
       </section>

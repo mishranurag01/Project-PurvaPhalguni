@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+
 @layer base {
   :root {
     --ink: #05060d;
@@ -44,12 +51,25 @@
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     overflow-x: hidden;
   }
 
-  h1, h2, h3, .font-serif {
-    font-family: "Cormorant Garamond", Georgia, serif;
+  :is(h1, h2, h3, h4, h5, h6, .font-serif) {
+    font-family: var(--font-serif);
+  }
+  :is(h1, h2, h3) {
+    letter-spacing: -0.025em;
+    line-height: 1.13;
+  }
+  :is(button, input, textarea, select, label, table) {
+    font-family: var(--font-sans);
+  }
+  .font-mono, code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+  :lang(hi), :lang(sa) {
+    font-family: "Noto Serif Devanagari", "Noto Sans Devanagari", serif;
   }
 }
 
@@ -237,7 +257,7 @@
 
 #sub {
   margin-top: 1.5rem;
-  font-family: Italiana, "Cormorant Garamond", serif;
+  font-family: var(--font-serif);
   font-size: clamp(0.85rem, 2.6vw, 1.2rem);
   letter-spacing: 0.42em;
   margin-right: -0.42em;
@@ -350,7 +370,7 @@
   border-radius: 9999px;
   background: rgba(0, 82, 255, 0.045);
   color: var(--color-accent, #0052FF);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   line-height: 1.5;
@@ -431,4 +451,350 @@
     padding-top: 1.25rem;
     padding-bottom: 2rem;
   }
+}
+
+
+/* Stark admin-only visual system — intentionally isolated from public/client/affiliate UI. */
+.pp-admin-console {
+  --admin-teal: #087e80;
+  --admin-teal-dark: #08676a;
+  --admin-mint: #e6f6f5;
+  --admin-line: #dbe8e8;
+  --admin-ink: #183039;
+  --admin-muted: #647b84;
+  color: var(--admin-ink);
+  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.pp-admin-console .font-serif,
+.pp-admin-console h1,
+.pp-admin-console h2,
+.pp-admin-console h3 {
+  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.pp-admin-console .pp-admin-header {
+  background: linear-gradient(115deg, #0a666c 0%, #087e80 60%, #18a7a1 100%);
+  border: 1px solid rgba(9, 118, 121, .35);
+  box-shadow: 0 12px 32px rgba(6, 88, 94, .13);
+}
+.pp-admin-console .pp-admin-header p { color: #d7f3f1; }
+.pp-admin-console .pp-admin-header span { color: #e0f6f3; }
+.pp-admin-console .pp-admin-header button { border-color: rgba(255,255,255,.38); color: white; }
+.pp-admin-console .pp-admin-sidebar {
+  border-color: var(--admin-line);
+  box-shadow: 0 6px 22px rgba(20, 70, 76, .055);
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b5d8d8 transparent;
+}
+.pp-admin-console .pp-admin-sidebar > button {
+  border-radius: 10px;
+  min-height: 38px;
+  font-size: 12px;
+  transform: none;
+}
+.pp-admin-console .pp-admin-sidebar > button:hover {
+  background: #eaf7f6;
+  color: var(--admin-teal-dark);
+  transform: none;
+}
+.pp-admin-console .pp-admin-sidebar > button[class*="bg-[#FAF3E3]"] {
+  background: var(--admin-teal) !important;
+  color: white !important;
+  box-shadow: 0 5px 14px rgba(8,126,128,.17);
+  transform: none;
+  --tw-ring-color: transparent;
+}
+.pp-admin-console .pp-admin-sidebar > button[class*="bg-[#FAF3E3]"] svg { color: white; }
+.pp-admin-console .pp-admin-sidebar > button:not([class*="bg-[#FAF3E3]"]) svg { color: var(--admin-teal); }
+.pp-admin-console .pp-admin-workspace > div > .bg-white,
+.pp-admin-console .pp-admin-workspace .pp-admin-kpi,
+.pp-admin-console .pp-admin-workspace .bg-white.rounded-3xl {
+  border-color: var(--admin-line);
+  box-shadow: 0 3px 12px rgba(27, 77, 83, .06);
+}
+.pp-admin-console .pp-admin-kpi {
+  background: linear-gradient(145deg, #ffffff 48%, #effaf9 100%);
+  border-radius: 15px;
+  min-height: 122px;
+  position: relative;
+  overflow: hidden;
+}
+.pp-admin-console .pp-admin-kpi::after {
+  content: "";
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  right: -15px;
+  bottom: -24px;
+  border: 12px solid rgba(11, 158, 153, .10);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.pp-admin-console .pp-admin-kpi:nth-child(2)::after { border-color: rgba(245, 163, 61, .14); }
+.pp-admin-console .pp-admin-kpi:nth-child(3)::after { border-color: rgba(25, 175, 118, .12); }
+.pp-admin-console .pp-admin-kpi:nth-child(4)::after { border-color: rgba(91, 97, 226, .12); }
+.pp-admin-console input:not([type="checkbox"]):not([type="radio"]),
+.pp-admin-console select,
+.pp-admin-console textarea {
+  border: 1px solid #d5e5e5;
+  border-radius: 9px;
+  background-color: #fbfefe;
+  color: var(--admin-ink);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.pp-admin-console input:focus-visible,
+.pp-admin-console select:focus-visible,
+.pp-admin-console textarea:focus-visible {
+  outline: none;
+  border-color: var(--admin-teal);
+  box-shadow: 0 0 0 3px rgba(8,126,128,.13);
+}
+.pp-admin-console table { border-collapse: separate; border-spacing: 0; }
+.pp-admin-console th {
+  background: #edf8f7;
+  color: #365c61;
+  font-weight: 700;
+}
+.pp-admin-console tbody tr:hover { background: #f0faf9; }
+.pp-admin-console button { transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.pp-admin-console button:focus-visible {
+  outline: 2px solid var(--admin-teal);
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  .pp-admin-console .pp-admin-sidebar {
+    position: static;
+    max-height: none;
+    /* Visibility is controlled by the mobile navigation toggle in React. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-admin-console *, .pp-admin-console *::before, .pp-admin-console *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+
+
+/* Stark admin refinement: scoped, responsive, and reduced-motion aware. */
+.pp-admin-console {
+  color: #183039;
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.pp-admin-console h1,
+.pp-admin-console h2,
+.pp-admin-console h3 {
+  font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+.pp-admin-console .pp-admin-sidebar {
+  box-shadow: 0 5px 20px rgba(24, 48, 57, .035);
+}
+.pp-admin-console .pp-admin-sidebar button {
+  min-height: 40px;
+}
+.pp-admin-console .pp-admin-workspace > div > .bg-white,
+.pp-admin-console .pp-admin-workspace section.bg-white {
+  box-shadow: 0 5px 20px rgba(24, 48, 57, .035);
+}
+.pp-admin-console input:focus-visible,
+.pp-admin-console select:focus-visible,
+.pp-admin-console textarea:focus-visible,
+.pp-admin-console button:focus-visible {
+  outline: 2px solid #087e80;
+  outline-offset: 2px;
+}
+.pp-admin-console table th {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.pp-admin-console table td {
+  vertical-align: middle;
+}
+@media (min-width: 1024px) {
+  .pp-admin-console .pp-admin-sidebar {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 640px) {
+  .pp-admin-console .pp-admin-workspace {
+    min-width: 0;
+  }
+  .pp-admin-console .pp-admin-workspace table {
+    min-width: 660px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-admin-console *,
+  .pp-admin-console *::before,
+  .pp-admin-console *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* Stark full-screen application layout: persistent left navigation and content pane. */
+.pp-admin-console.pp-admin-fullscreen {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: #f4f8f8;
+}
+.pp-admin-fullscreen > .pp-admin-header {
+  margin: 0;
+  border-radius: 0;
+  padding: 14px clamp(16px, 2vw, 36px);
+}
+.pp-admin-fullscreen .pp-admin-shell {
+  display: grid;
+  grid-template-columns: clamp(230px, 18vw, 290px) minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - 90px);
+}
+.pp-admin-fullscreen .pp-admin-sidebar {
+  display: block;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 10;
+  scrollbar-width: thin;
+}
+.pp-admin-fullscreen .pp-admin-workspace {
+  min-width: 0;
+  width: 100%;
+  padding: clamp(14px, 2vw, 32px);
+}
+@media (max-width: 767px) {
+  .pp-admin-fullscreen .pp-admin-shell {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar {
+    padding: 8px 5px;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar h2 {
+    padding: 12px 5px 5px;
+    font-size: 9px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar button {
+    padding: 10px 5px;
+    gap: 5px;
+    font-size: 10px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .pp-admin-fullscreen .pp-admin-sidebar button svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .pp-admin-fullscreen .pp-admin-workspace {
+    padding: 12px 8px;
+  }
+}
+
+
+/* Production admin visual language: compact, crisp, consistent. */
+.pp-admin-console.pp-admin-fullscreen {
+  background: #f7f7f7;
+  color: #111111;
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1,h2,h3,h4,h5,h6,p,label,th,td,span) {
+  font-family: inherit;
+  text-shadow: none;
+  filter: none;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1,h2,h3,h4,h5,h6) {
+  font-weight: 700;
+  letter-spacing: normal;
+}
+.pp-admin-console.pp-admin-fullscreen h1 { font-size: 18px; line-height: 1.3; }
+.pp-admin-console.pp-admin-fullscreen h2 { font-size: 15px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen h3 { font-size: 14px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen h4 { font-size: 13px; line-height: 1.35; }
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar {
+  background: #fff;
+  box-shadow: none;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar button {
+  min-height: 32px;
+  border-radius: 6px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 11px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-sidebar h2 {
+  font-size: 10px;
+  letter-spacing: normal;
+  color: #111;
+  padding-top: 10px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace {
+  padding: 16px;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace :is(p,label,td,th,span) {
+  font-size: inherit;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace :is(.text-\\[\\#64748B\\],.text-\\[\\#526071\\]) {
+  color: #111;
+}
+.pp-admin-console.pp-admin-fullscreen :is(.backdrop-blur,.backdrop-blur-sm,.backdrop-blur-md,.blur,.blur-sm) {
+  backdrop-filter: none;
+  filter: none;
+}
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace > div > .bg-white,
+.pp-admin-console.pp-admin-fullscreen .pp-admin-workspace section.bg-white {
+  box-shadow: none;
+}
+@media (min-width: 1024px) {
+  .pp-admin-fullscreen .pp-admin-shell { grid-template-columns: 205px minmax(0,1fr); }
+}
+
+/* Consistent editorial typography across the full experience. */
+:where(main, section, article) :is(h1, h2, h3, h4) { text-wrap: balance; }
+:where(main, section, article) p { text-wrap: pretty; }
+:where(main, section, article) :is(h1, h2) em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+/* Dense admin data remains compact and sans-serif. */
+.pp-admin-console :is(h1, h2, h3, h4, h5, h6, .font-serif) {
+  font-family: var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.pp-admin-console.pp-admin-fullscreen :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+}
+
+/* Gentle celestial movement: transform only, no scroll or pointer listeners. */
+@keyframes pp-celestial-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.pp-celestial-float { animation: pp-celestial-float 9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pp-celestial-float { animation: none; }
 }

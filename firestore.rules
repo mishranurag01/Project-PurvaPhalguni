@@ -29,6 +29,19 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Public footer contact details: public read, authenticated admins only write.
+    // Only explicitly public contact fields may be stored here; no private settings.
+    match /publicSettings/contact {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['contactEmail', 'contactPhone', 'officeLocation']) &&
+        request.resource.data.keys().hasAll(['contactEmail', 'contactPhone', 'officeLocation']) &&
+        request.resource.data.contactEmail is string && request.resource.data.contactEmail.size() <= 256 &&
+        request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 40 &&
+        request.resource.data.officeLocation is string && request.resource.data.officeLocation.size() <= 300;
+    }
+
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
@@ -124,21 +137,9 @@ service cloud.firestore {
         resource.data.clientId == request.auth.uid ||
         resource.data.affiliateId == request.auth.uid
       );
-      allow create: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming()) && (
-        isAdmin() ||
-        (incoming().clientId == request.auth.uid && incoming().status == 'confirmed')
-      );
-      allow update: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming()) && (
-        isAdmin() ||
-        (
-          incoming().id == existing().id &&
-          incoming().clientId == existing().clientId &&
-          incoming().affiliateId == existing().affiliateId &&
-          (resource.data.clientId == request.auth.uid || resource.data.affiliateId == request.auth.uid) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientIntention'])
-        )
-      );
-      allow delete: if isValidId(bookingId) && isAdmin();
+      // Booking writes are performed only by trusted server-side services.
+      // Client SDK requests cannot establish payment verification or consent.
+      allow create, update, delete: if false;
     }
 
     // 3. Reading Summaries Collection
@@ -220,6 +221,17 @@ service cloud.firestore {
         )
       );
       allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // VISION public pricing: public read, admin-only writes, no customer price tampering.
+    match /publicCatalog/vision {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['services']) &&
+        request.resource.data.keys().hasAll(['services']) &&
+        request.resource.data.services is list &&
+        request.resource.data.services.size() == 6;
     }
 
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin

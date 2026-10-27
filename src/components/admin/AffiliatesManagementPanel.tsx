@@ -268,7 +268,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             <CreditCard className="w-4 h-4 text-[#A87F32]" />
           </div>
           <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-            ${workloadSummary.totalPendingPayouts.toLocaleString()} USD
+            ₹${workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
           </div>
           <span className="text-[11px] text-emerald-700 mt-0.5 block">
             ${workloadSummary.totalPaidOut.toLocaleString()} Settled
@@ -677,7 +677,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                             Unpaid Due
                           </span>
                           <div className="font-bold text-[#0F172A] text-sm mt-0.5 font-mono">
-                            ${metric.pendingPayout.toLocaleString()} USD
+                            ₹${metric.pendingPayout.toLocaleString("en-IN")}
                           </div>
                           <span className="text-[10px] text-[#78716C]">
                             Total paid: ${metric.paidOut}

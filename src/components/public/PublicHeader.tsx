@@ -71,14 +71,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 h-20 flex items-center justify-between">
+      <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <div
           onClick={() => {
             onNavigate('home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="cursor-pointer select-none group flex items-center gap-3 transition-transform duration-300 active:scale-95"
+          className="cursor-pointer select-none group flex shrink-0 items-center gap-3 transition-transform duration-300 active:scale-95"
           role="button"
           aria-label="PURVAPHALGUNI Home"
         >
@@ -118,10 +118,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Insights
           - About
         */}
-        <nav className="hidden lg:flex items-center gap-1.5 text-xs uppercase tracking-[0.14em] font-medium text-[#526071]">
+        <nav className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <button
             onClick={() => handleNavClick('observatory')}
-            className={`px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'observatory'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -132,7 +132,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('medical-astrology')}
-            className={`px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'medical-astrology'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -143,7 +143,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('cartomancy')}
-            className={`px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'cartomancy'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -154,7 +154,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('insights')}
-            className={`px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'insights'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -165,7 +165,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('about-section', 'about')}
-            className={`px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'about-section'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -176,7 +176,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </nav>
 
         {/* Right: Actions */}
-        <div className="hidden sm:flex items-center gap-3">
+        <div className="hidden sm:flex shrink-0 items-center gap-2 xl:gap-3">
           {/* Replay Cinematic Ignition Button */}
           {onReplayIntro && (
             <button
