@@ -174,12 +174,53 @@ test('An unrelated client cannot read another booking', async () => {
   await assertFails(getDoc(doc(dbFor('client2'), 'bookings/booking1')));
 });
 
-test('A client can create their own confirmed booking', async () => {
-  await assertSucceeds(
+test('A client cannot create a confirmed booking directly', async () => {
+  await assertFails(
     setDoc(doc(dbFor('client1'), 'bookings/bookingNew'), {
       ...booking,
       id: 'bookingNew',
     }),
+  );
+});
+
+test('A client cannot spoof verified payment and consent to confirm a booking', async () => {
+  await assertFails(
+    setDoc(doc(dbFor('client1'), 'bookings/bookingPaidSpoof'), {
+      ...booking,
+      id: 'bookingPaidSpoof',
+      paymentStatus: 'paid',
+      consentSnapshot: { agreedAt: '2026-10-27T00:00:00Z', disclaimerAcknowledged: true },
+    }),
+  );
+});
+
+test('An affiliate cannot create a confirmed booking directly', async () => {
+  await assertFails(
+    setDoc(doc(dbFor('affiliate1'), 'bookings/bookingAffiliate'), {
+      ...booking,
+      id: 'bookingAffiliate',
+    }),
+  );
+});
+
+test('An admin client SDK cannot create a confirmed booking directly', async () => {
+  await assertFails(
+    setDoc(doc(dbFor('admin1'), 'bookings/bookingAdmin'), {
+      ...booking,
+      id: 'bookingAdmin',
+    }),
+  );
+});
+
+test('An admin client SDK cannot mark a booking as paid', async () => {
+  await assertFails(
+    updateDoc(doc(dbFor('admin1'), 'bookings/booking1'), { paymentStatus: 'paid' }),
+  );
+});
+
+test('An affiliate cannot change a booking status directly', async () => {
+  await assertFails(
+    updateDoc(doc(dbFor('affiliate1'), 'bookings/booking1'), { status: 'completed' }),
   );
 });
 
