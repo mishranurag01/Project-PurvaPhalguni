@@ -26,6 +26,10 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   onRefresh,
   onChangeLocation,
 }) => {
+  const offset = typeof location.timezone === 'number' && Number.isFinite(location.timezone) && Math.abs(location.timezone) <= 14 ? Math.round(location.timezone * 60) : null;
+  const timezoneLabel = offset === null ? 'Unknown timezone' : `UTC${offset < 0 ? '-' : '+'}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')}:${String(Math.abs(offset) % 60).padStart(2, '0')}`;
+  const localDate = offset === null ? null : new Date(timestamp.getTime() + offset * 60_000);
+  const localDateLabel = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'long', year: 'numeric' }).format(localDate) : null;
   const sourceLabel = {
     browser: 'Browser Location',
     ip: 'IP Address',
@@ -60,7 +64,7 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
             {localTime}
           </p>
           <p className="text-xs text-[#526071] mt-1">
-            {location.timezone || 'Unknown timezone'}
+            {timezoneLabel}{localDateLabel ? ` · ${localDateLabel}` : ''}
           </p>
         </div>
 
