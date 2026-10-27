@@ -338,6 +338,7 @@ export interface AuditLogEntry {
     | 'LOGOUT'
     | 'CREATE_BOOKING'
     | 'UPDATE_BOOKING_STATUS'
+    | 'MANUAL_UPI_REVIEW'
     | 'UPDATE_PROFILE'
     | 'ADD_PRACTITIONER_NOTE'
     | 'SAVE_READING_SUMMARY'
