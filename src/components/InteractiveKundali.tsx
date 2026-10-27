@@ -178,9 +178,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
       </div>
 
       {/* Main Chart Canvas with subtle drawing animation */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-start">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
         {/* SVG Chart Graphic */}
-        <div className="min-w-0 flex flex-col items-center justify-start relative">
+        <div className="min-w-0 flex flex-col items-center justify-start relative lg:col-start-1 lg:row-start-1">
           {isCalculating && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-xs z-20 flex flex-col items-center justify-center rounded-xl">
               <RefreshCw className="w-8 h-8 text-[#C59B4B] animate-spin mb-2" />
@@ -387,45 +387,8 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
         </div>
 
-        {/* House Details Sidebar */}
-        <div className="min-w-0 w-full space-y-6">
-        {/* Planet Details */}
-        <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
-          <div className="space-y-3 text-sm text-[#526071]">
-            {orderedPlanetDetails.map((planet, pIdx) => (
-              <div key={pIdx} className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
-                <span>
-                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
-                  {planet.nakshatra && (
-                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Selected House Information */}
-        <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
-          <h4 className="font-semibold text-[#0F172A] mb-1">
-            House {selectedHouseNum}: {currentHouseDetails?.sanskrit || `Bhava ${selectedHouseNum}`} ({currentHouseSign?.name || 'Zodiac Sign'})
-          </h4>
-          <p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold mb-2">
-            {currentHouseDetails?.theme || 'Theme & Focus'}
-          </p>
-          <p className="text-sm text-[#526071] leading-relaxed mb-3">
-            {currentHouseDetails?.significance?.join(' · ') || 'Life significance and karmic domain.'}
-          </p>
-          <p className="text-xs text-[#64748B]">
-            <strong>Planets in this house:</strong>{' '}
-            {currentHousePlanets.length > 0
-              ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
-              : 'None'}
-          </p>
-        </div>
-
+        {/* Highlights fill the space below the chart on desktop; stack after it on mobile. */}
+        <div className="min-w-0 w-full lg:col-start-1 lg:row-start-2">
         {/* Moon / Current Planet Highlight Panel */}
         <div>
           <h5 className="font-medium text-[#0F172A] mb-3">Current Planet Highlights</h5>
@@ -470,13 +433,47 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
           </div>
         </div>
 
-        {/* Aspects */}
+        </div>
+
+        {/* House Details Sidebar */}
+        <div className="min-w-0 w-full space-y-6 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        {/* Planet Details */}
         <div>
-          <h5 className="font-medium text-[#0F172A] mb-3">Major Aspects</h5>
-          <p className="text-sm text-[#526071] italic">
-            Aspect analysis will appear here based on planetary positions and Vedic astrological rules.
+          <h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+          <div className="space-y-3 text-sm text-[#526071]">
+            {orderedPlanetDetails.map((planet, pIdx) => (
+              <div key={pIdx} className="flex items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-[#C59B4B]" />
+                <span>
+                  <strong>{planet.name}</strong> in {planet.sign} — {planet.degreeDisplay}
+                  {planet.nakshatra && (
+                    <span className="text-[#C59B4B]"> ({planet.nakshatra} {planet.pada ? `Pada ${planet.pada}` : ''})</span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Selected House Information */}
+        <div className="p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
+          <h4 className="font-semibold text-[#0F172A] mb-1">
+            House {selectedHouseNum}: {currentHouseDetails?.sanskrit || `Bhava ${selectedHouseNum}`} ({currentHouseSign?.name || 'Zodiac Sign'})
+          </h4>
+          <p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold mb-2">
+            {currentHouseDetails?.theme || 'Theme & Focus'}
+          </p>
+          <p className="text-sm text-[#526071] leading-relaxed mb-3">
+            {currentHouseDetails?.significance?.join(' · ') || 'Life significance and karmic domain.'}
+          </p>
+          <p className="text-xs text-[#64748B]">
+            <strong>Planets in this house:</strong>{' '}
+            {currentHousePlanets.length > 0
+              ? currentHousePlanets.map((p: any) => `${p.name}${p.isRetrograde ? ' (℞)' : ''}`).join(', ')
+              : 'None'}
           </p>
         </div>
+
       </div>
     </div>
   </div>
