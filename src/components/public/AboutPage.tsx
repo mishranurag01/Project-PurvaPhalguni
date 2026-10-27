@@ -15,7 +15,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
           Lineage & Ethics
         </span>
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] mt-2 leading-tight">
-          The Reflective Tradition of Medical Astrology
+          The Reflective Tradition of <em className="text-[#A66C4E]">Medical Astrology</em>
         </h1>
         <p className="text-sm sm:text-base md:text-lg text-[#526071] mt-4 leading-relaxed">
           Reclaiming the intellectual rigor, sacred geometry, and somatic pacing of ancient Iatromathematics in a modern, ethical, and private sanctuary.
@@ -35,7 +35,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-semibold text-[#0F172A] leading-tight">
-                Bridging Astronomy, Soul & Somatics
+                Bridging Astronomy, <em className="text-[#A66C4E]">Soul & Somatics</em>
               </h2>
               <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] text-xs sm:text-sm text-[#78716C] italic font-serif leading-relaxed">
                 "A physician without a knowledge of astrology has no right to call himself a physician."
