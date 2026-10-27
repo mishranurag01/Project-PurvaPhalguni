@@ -73,6 +73,24 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
     });
   }, [planetDetails]);
 
+  // A reproducible symbolic indicator, not a prediction about an unspoken question.
+  // Only the current D1 sky is used; changing chart style or selected house won't alter it.
+  const celestialInclination = useMemo(() => {
+    const sky = normalized.divisionalCharts.d1;
+    const bodies = sky?.planets || [];
+    if (!sky?.ascendant || bodies.length === 0) return null;
+    const weighted = bodies.filter((body: any) =>
+      ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'].includes(String(body.name).toLowerCase()) &&
+      Number.isFinite(body.signNumber) && body.signNumber >= 1 && body.signNumber <= 12
+    );
+    if (weighted.length < 5) return null;
+    const supportiveSigns = new Set([1, 2, 4, 5, 7, 9, 11]);
+    const supportive = weighted.reduce((total: number, body: any) =>
+      total + (supportiveSigns.has(body.signNumber) ? 1 : 0), 0);
+    // Deliberately limited to 20–80: this scale isn't a probability or a yes/no verdict.
+    return Math.round(20 + (supportive / weighted.length) * 60);
+  }, [normalized]);
+
   // Sign indices (1-12) for each house (1-12)
   // House 1 has sign ascendant.signNumber
   const getHouseSignNumber = (houseNum: number): number => {
@@ -473,6 +491,23 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
               : 'None'}
           </p>
         </div>
+
+        {/* Symbolic current-sky inclination: no question is requested or recorded. */}
+        <section className="p-4 sm:p-5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9]" aria-label="Celestial yes-no inclination">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h4 className="font-serif text-lg text-[#0F172A]">Celestial Inclination</h4>
+            <span className="text-xs font-semibold text-[#9A7435]">{celestialInclination === null ? 'Unavailable' : `${celestialInclination}% toward Yes`}</span>
+          </div>
+          <p className="text-xs text-[#64748B] mb-4">Hold a question in your mind. No typing or sharing required.</p>
+          <div className="relative pt-1 pb-1" role="img" aria-label={celestialInclination === null ? 'Current sky inclination unavailable' : `Symbolic inclination: ${celestialInclination} percent toward Yes`}>
+            <div className="h-3 rounded-full bg-gradient-to-r from-[#A9B7CC] via-[#E8D9B9] to-[#C59B4B]" />
+            {celestialInclination !== null && (
+              <div className="absolute top-0 -translate-x-1/2 w-1 h-5 rounded-full bg-[#0F172A] ring-2 ring-white shadow-sm" style={{ left: `${celestialInclination}%` }} />
+            )}
+          </div>
+          <div className="flex justify-between mt-2 text-xs font-semibold text-[#526071]"><span>No · 0%</span><span>Yes · 100%</span></div>
+          <p className="text-[11px] leading-relaxed text-[#78716C] mt-3">A symbolic reading of the current D1 sky, not an answer to an unknown question or a statistical probability.</p>
+        </section>
 
       </div>
     </div>
