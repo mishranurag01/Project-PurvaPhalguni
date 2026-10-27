@@ -124,21 +124,9 @@ service cloud.firestore {
         resource.data.clientId == request.auth.uid ||
         resource.data.affiliateId == request.auth.uid
       );
-      allow create: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming()) && (
-        isAdmin() ||
-        (incoming().clientId == request.auth.uid && incoming().status == 'confirmed')
-      );
-      allow update: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming()) && (
-        isAdmin() ||
-        (
-          incoming().id == existing().id &&
-          incoming().clientId == existing().clientId &&
-          incoming().affiliateId == existing().affiliateId &&
-          (resource.data.clientId == request.auth.uid || resource.data.affiliateId == request.auth.uid) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientIntention'])
-        )
-      );
-      allow delete: if isValidId(bookingId) && isAdmin();
+      // Booking writes are performed only by trusted server-side services.
+      // Client SDK requests cannot establish payment verification or consent.
+      allow create, update, delete: if false;
     }
 
     // 3. Reading Summaries Collection
