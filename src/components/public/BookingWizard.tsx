@@ -178,7 +178,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               Reservation Flow
             </span>
             <h2 className="text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
-              Book a Confidential Consultation
+              Book a <em className="text-[#A66C4E]">Confidential Consultation</em>
             </h2>
           </div>
           <div className="text-xs font-mono text-[#78716C] bg-[#FAF8F5] px-3 py-1.5 rounded-lg border border-[#E8E2D8]">
