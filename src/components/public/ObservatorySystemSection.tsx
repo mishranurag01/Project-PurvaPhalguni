@@ -30,11 +30,13 @@ import {
 interface ObservatorySystemSectionProps {
   onEnterObservatory: () => void;
   reducedMotion?: boolean;
+  onOpenDosha?: (dosha: 'kapha' | 'pitta' | 'vata') => void;
 }
 
 export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> = ({
   onEnterObservatory,
-  reducedMotion = false
+  reducedMotion = false,
+  onOpenDosha
 }) => {
   // Current Sky Chart State
   const [chartState, setChartState] = useState<{
@@ -259,9 +261,38 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
         {/* Humoral Triad Selector */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          {/* Kapha (Water & Physical Stability) */}
+          <div
+            onClick={() => onOpenDosha?.('kapha')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("kapha"); } }}
+            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+              activeHumor === 'kapha'
+                ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
+                : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
+                Element: Water · Moon & Venus
+              </span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
+                <Droplets className="w-5 h-5" />
+              </div>
+            </div>
+            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
+              Kapha Constitution
+            </h3>
+            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
+              Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
+            </p>
+            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
+              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
+            </div>
+          </div>
           {/* Pitta (Fire & Transformation) */}
           <div
-            onClick={() => setActiveHumor('pitta')}
+            onClick={() => onOpenDosha?.('pitta')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("pitta"); } }}
             className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'pitta'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
@@ -289,7 +320,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
           {/* Vata (Air & Nervous Transmission) */}
           <div
-            onClick={() => setActiveHumor('vata')}
+            onClick={() => onOpenDosha?.('vata')}
+            role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("vata"); } }}
             className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'vata'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
@@ -315,33 +347,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
           </div>
 
-          {/* Kapha (Water & Physical Stability) */}
-          <div
-            onClick={() => setActiveHumor('kapha')}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
-              activeHumor === 'kapha'
-                ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
-                : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
-                Element: Water · Moon & Venus
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
-                <Droplets className="w-5 h-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Kapha Constitution
-            </h3>
-            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-              Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
-            </p>
-            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
-              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
-            </div>
-          </div>
         </div>
 
         {/* The 12 Bhavas of Vitality Overview */}
