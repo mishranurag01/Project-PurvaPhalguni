@@ -42,7 +42,7 @@ export const HowItWorksSection: React.FC = () => {
           Seamless Journey
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
-          How It Works
+          How It <em className="text-[#A66C4E]">Works</em>
         </h2>
         <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
           Five deliberate steps toward reflective clarity, ethical consent, and restorative pacing.
