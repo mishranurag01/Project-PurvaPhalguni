@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { InteractiveKundali } from '../InteractiveKundali';
-import { DashaTransitTimeline } from '../DashaTransitTimeline';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+
+// Keep the Observatory high-priority: begin fetching both chart modules on mount.
+const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: m.InteractiveKundali }));
+const loadDasha = () => import('../DashaTransitTimeline').then(m => ({ default: m.DashaTransitTimeline }));
+const InteractiveKundali = lazy(loadKundali);
+const DashaTransitTimeline = lazy(loadDasha);
 import { MagneticButton } from '../MagneticButton';
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
@@ -22,7 +26,6 @@ import {
   Eye,
   CheckCircle2,
   Calendar,
-  Loader2,
   AlertCircle
 } from 'lucide-react';
 
@@ -31,6 +34,43 @@ interface ObservatorySystemSectionProps {
   onOpenRamShalaka: () => void;
   reducedMotion?: boolean;
   onOpenDosha?: (dosha: 'kapha' | 'pitta' | 'vata') => void;
+}
+
+/** Reserves chart and timeline space without displaying fabricated planetary data. */
+function ObservatoryChartSkeleton({ reducedMotion = false }: { reducedMotion?: boolean }) {
+  const pulse = reducedMotion ? '' : 'animate-pulse';
+  return (
+    <div role="status" aria-label="Preparing the current sky chart" aria-live="polite" className="space-y-6" >
+      <div className="rounded-3xl border border-[#E8E2D8] bg-white p-5 sm:p-8">
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <div className="space-y-3">
+            <div className={`h-4 w-44 max-w-full rounded bg-[#EDE8DE] ${pulse}`} />
+            <div className={`h-3 w-28 rounded bg-[#F2EEE7] ${pulse}`} />
+          </div>
+          <div className={`h-8 w-24 rounded-full bg-[#F2EEE7] ${pulse}`} />
+        </div>
+        <div className="mx-auto w-full max-w-[440px] aspect-square rounded-xl border border-[#D7C9B0] bg-[#FAF8F5] p-3 sm:p-5">
+          <svg viewBox="0 0 200 200" className="w-full h-full text-[#CDBD9E]" aria-hidden="true">
+            <rect x="1" y="1" width="198" height="198" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M100 1 L199 100 L100 199 L1 100 Z M1 1 L199 199 M199 1 L1 199" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          {[0, 1, 2].map(i => <div key={i} className={`h-3 rounded bg-[#F2EEE7] ${pulse}`} />)}
+        </div>
+      </div>
+      <div className="rounded-3xl border border-[#E8E2D8] bg-white p-5 sm:p-8 space-y-4">
+        <div className={`h-4 w-40 rounded bg-[#EDE8DE] ${pulse}`} />
+        {[0, 1, 2].map(i => (
+          <div key={i} className="flex items-center gap-3">
+            <div className={`h-3 w-16 rounded bg-[#F2EEE7] ${pulse}`} />
+            <div className={`h-5 rounded bg-[#EDE8DE] ${pulse}`} style={{ width: `${72 - i * 14}%` }} />
+          </div>
+        ))}
+      </div>
+      <p className="text-center text-sm text-[#526071]">Preparing the current sky chart and planetary timeline…</p>
+    </div>
+  );
 }
 
 export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> = ({
@@ -89,8 +129,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     ? `This archetype invites reflection on ${majorThemes[cardIndex].toLowerCase()}. Consider how this theme appears in your life today.`
     : suitThemes[suitIndex].meaning;
 
-  // Load current sky chart on mount
+  // Preload the chart UI immediately, in parallel with current-sky calculation.
   useEffect(() => {
+    void Promise.allSettled([loadKundali(), loadDasha()]);
     loadCurrentSkyChart();
   }, []);
 
@@ -158,12 +199,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         )}
 
         {/* Loading State */}
-        {chartState.loading && (
-          <div className="flex flex-col items-center justify-center py-20">
-            <Loader2 className="w-12 h-12 text-[#C59B4B] animate-spin mb-4" />
-            <p className="text-sm text-[#526071]">Calculating current sky chart...</p>
-          </div>
-        )}
+        {chartState.loading && <ObservatoryChartSkeleton reducedMotion={reducedMotion} />}
 
         {/* Error State */}
         {chartState.error && (
@@ -196,6 +232,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
         {/* Embedded Interactive Kundali & Dasha Transits */}
         {chartState.result && (
+          <Suspense fallback={<ObservatoryChartSkeleton reducedMotion={reducedMotion} />}>
           <div className="space-y-8">
             <InteractiveKundali
               data={chartState.result.chart}
@@ -207,6 +244,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             />
 
           </div>
+          </Suspense>
         )}
       </section>
 
