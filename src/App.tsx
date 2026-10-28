@@ -14,7 +14,7 @@ import { FaqSection } from './components/public/FaqSection';
 import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
-import { SixfoldJourney } from './components/public/SixfoldJourney';
+const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
 const AboutPage = lazy(() => import('./components/public/AboutPage').then(module => ({ default: module.AboutPage })));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
@@ -30,6 +30,7 @@ import { ShieldCheck } from 'lucide-react';
 
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [loadSixfold, setLoadSixfold] = useState(false);
   const returnTab = useRef<'home' | 'services' | 'about' | 'booking'>('home');
 
   const {
@@ -50,6 +51,14 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  // Allow the initial homepage render and Observatory work to start first.
+  // Begin fetching Sixfold Journey after a short delay, regardless of scroll position.
+  useEffect(() => {
+    if (currentRoute !== '/' || publicTab !== 'home') return;
+    const timer = window.setTimeout(() => setLoadSixfold(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [currentRoute, publicTab]);
 
   // If authenticated user visits /login, redirect automatically to their portal
   useEffect(() => {
@@ -169,7 +178,13 @@ function MainSanctuaryLayout() {
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
                 <div className="mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
-                  <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
+                  {loadSixfold ? (
+                    <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
+                      <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
+                    </Suspense>
+                  ) : (
+                    <div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />
+                  )}
                 </div>
 
                 {/* 4. How It Works */}
