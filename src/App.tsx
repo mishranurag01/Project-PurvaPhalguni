@@ -56,7 +56,7 @@ function MainSanctuaryLayout() {
   // Begin fetching Sixfold Journey after a short delay, regardless of scroll position.
   useEffect(() => {
     if (currentRoute !== '/' || publicTab !== 'home') return;
-    const timer = window.setTimeout(() => setLoadSixfold(true), 2500);
+    const timer = window.setTimeout(() => setLoadSixfold(true), 1500);
     return () => window.clearTimeout(timer);
   }, [currentRoute, publicTab]);
 
