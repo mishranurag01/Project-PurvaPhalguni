@@ -9,6 +9,7 @@ import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
 import type { LocationResult } from '../../services/locationService';
+import { tarotReflection } from '../../utils/tarotReflection';
 import {
   Sparkles,
   ShieldCheck,
@@ -104,8 +105,20 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     return (hash >>> 0) % 78;
   };
   const [cardIndex, setCardIndex] = useState(dailyCardIndex);
+  const dailyReversed = () => {
+    const day = Math.floor((Date.now() + 330 * 60_000 - 4 * 3_600_000) / 86_400_000);
+    let hash = 2166136261;
+    for (const char of `purvaphalguni-orientation-${day}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
+    return (hash >>> 0) % 2 === 1;
+  };
+  const [reversed, setReversed] = useState(dailyReversed);
   useEffect(() => {
-    const refresh = () => setCardIndex(dailyCardIndex());
+    const refresh = () => { setCardIndex(dailyCardIndex()); setReversed(dailyReversed()); };
     const interval = window.setInterval(refresh, 30_000);
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); };
@@ -137,9 +150,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     : `RWS1909 - ${suits[suitIndex]} ${String(rankIndex + 1).padStart(2, '0')}.jpeg`;
   const tarotImage = `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encodeURIComponent(tarotFile)}?width=420`;
   const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
-  const cardMeaning = isMajor
-    ? `This archetype invites reflection on ${majorThemes[cardIndex].toLowerCase()}. Consider how this theme appears in your life today.`
-    : suitThemes[suitIndex].meaning;
+  const cardMeaning = tarotReflection(cardIndex, reversed);
 
   // Preload the chart UI immediately, in parallel with current-sky calculation.
   useEffect(() => {
@@ -484,6 +495,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <div>
               <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">Card of the Day</span>
               <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">{cardName}</h3>
+              <p className="mt-1 text-xs font-semibold text-[#A87F32]">{reversed ? 'Reversed' : 'Upright'}</p>
               <p className="mt-2 text-xs text-[#64748B]">A new card every day at 4:00 AM IST</p>
             </div>
           </div>
@@ -503,9 +515,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
             <div>
               <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Meaning & Reflection</h4>
-              <p className="text-sm text-[#526071] leading-relaxed">{cardMeaning}</p>
+              <p className="text-sm text-[#526071] leading-7">{cardMeaning}</p>
             </div>
-            <p className="text-xs text-[#64748B] border-t border-[#E8E2D8] pt-4">A symbolic prompt for personal reflection, not medical guidance or a prediction.</p>
             </div>
           </div>
         </div>
