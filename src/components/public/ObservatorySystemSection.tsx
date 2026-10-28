@@ -90,7 +90,18 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   // Shared daily card: deterministic by India calendar day beginning at 04:00 IST.
   const dailyCardIndex = () => {
     const day = Math.floor((Date.now() + 330 * 60_000 - 4 * 3_600_000) / 86_400_000);
-    return ((day * 37 + 11) % 78 + 78) % 78;
+    // Hash the IST day to give each of the 78 cards a fair chance, including repeats.
+    // A shared daily draw: independent of visitor and stable until the next reset.
+    let hash = 2166136261;
+    for (const char of `purvaphalguni-tarot-${day}`) {
+      hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    }
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
+    return (hash >>> 0) % 78;
   };
   const [cardIndex, setCardIndex] = useState(dailyCardIndex);
   useEffect(() => {
@@ -120,6 +131,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const suitIndex = isMajor ? 0 : Math.floor((cardIndex - 22) / 14);
   const rankIndex = isMajor ? 0 : (cardIndex - 22) % 14;
   const cardName = isMajor ? majors[cardIndex] : `${ranks[rankIndex]} of ${suits[suitIndex]}`;
+  // Wikimedia Commons 1909 Roses & Lilies deck; one thumbnail requested per day.
+  const tarotFile = isMajor
+    ? `RWS1909 - ${String(cardIndex).padStart(2, '0')} ${majors[cardIndex].replace(/^The /, '')}.jpeg`
+    : `RWS1909 - ${suits[suitIndex]} ${String(rankIndex + 1).padStart(2, '0')}.jpeg`;
+  const tarotImage = `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encodeURIComponent(tarotFile)}?width=420`;
   const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
   const cardMeaning = isMajor
     ? `This archetype invites reflection on ${majorThemes[cardIndex].toLowerCase()}. Consider how this theme appears in your life today.`
@@ -460,7 +476,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         </div>
 
         {/* One shared daily card, refreshed at 04:00 India Standard Time */}
-        <div className="mx-auto max-w-3xl bg-white rounded-3xl border border-[#E8E2D8] p-8 sm:p-12 shadow-xs">
+        <div className="mx-auto max-w-4xl bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
           <div className="flex items-center gap-5 pb-6 border-b border-[#E8E2D8]">
             <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
               <Sparkles className="w-8 h-8" />
@@ -471,7 +487,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               <p className="mt-2 text-xs text-[#64748B]">A new card every day at 4:00 AM IST</p>
             </div>
           </div>
-          <div className="mt-6 space-y-5">
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-[minmax(0,220px)_1fr] items-start gap-7">
+            <figure className="mx-auto w-full max-w-[220px]">
+              <div className="aspect-[5/8] overflow-hidden rounded-xl border border-[#EBDAB5] bg-[#FAF3E3] shadow-sm">
+                <img key={tarotFile} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className="h-full w-full object-contain" />
+              </div>
+              <figcaption className="mt-2 text-center text-[11px] leading-relaxed text-[#64748B]">
+                1909 Rider–Waite–Smith · <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(tarotFile)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[#A87F32]">Wikimedia Commons</a>
+              </figcaption>
+            </figure>
+            <div className="space-y-5">
             <div>
               <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Themes</h4>
               <p className="text-sm font-serif font-semibold text-[#0F172A]">{cardThemes}</p>
@@ -481,6 +506,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               <p className="text-sm text-[#526071] leading-relaxed">{cardMeaning}</p>
             </div>
             <p className="text-xs text-[#64748B] border-t border-[#E8E2D8] pt-4">A symbolic prompt for personal reflection, not medical guidance or a prediction.</p>
+            </div>
           </div>
         </div>
       </section>
