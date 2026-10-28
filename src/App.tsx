@@ -6,7 +6,7 @@ const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage')
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
-import { DoshaKnowledgePage } from './components/public/DoshaKnowledgePage';
+const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
 import { AboutSection } from './components/public/AboutSection';
 import { HowItWorksSection } from './components/public/HowItWorksSection';
 import { ReviewsSection } from './components/public/ReviewsSection';
@@ -124,7 +124,7 @@ function MainSanctuaryLayout() {
       {(['kapha','pitta','vata'] as const).map(dosha => currentRoute === `/ayurveda/${dosha}` && (
         <div key={dosha} className="relative z-10 min-h-screen">
           <PublicHeader settings={settings} activeTab="home" onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
-          <main><DoshaKnowledgePage dosha={dosha} onBack={() => { navigateTo('/'); setPublicTab('home'); }} onSelect={(next) => navigateTo(`/ayurveda/${next}`)} /></main>
+          <main><Suspense fallback={<div role="status" className="py-24 text-center text-sm text-[#64748B]">Loading Ayurveda knowledge…</div>}><DoshaKnowledgePage dosha={dosha} onBack={() => { navigateTo('/'); setPublicTab('home'); }} onSelect={(next) => navigateTo(`/ayurveda/${next}`)} /></Suspense></main>
           <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
         </div>
       ))}
