@@ -502,7 +502,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-[minmax(0,220px)_1fr] items-start gap-7">
             <figure className="mx-auto w-full max-w-[220px]">
               <div className="aspect-[5/8] overflow-hidden rounded-xl border border-[#EBDAB5] bg-[#FAF3E3] shadow-sm">
-                <img key={tarotFile} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className="h-full w-full object-contain" />
+                <img key={tarotFile} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className={`h-full w-full object-contain ${reversed ? "rotate-180" : ""}`} />
               </div>
               <figcaption className="mt-2 text-center text-[11px] leading-relaxed text-[#64748B]">
                 1909 Rider–Waite–Smith · <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(tarotFile)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[#A87F32]">Wikimedia Commons</a>
