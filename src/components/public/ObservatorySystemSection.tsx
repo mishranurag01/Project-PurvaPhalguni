@@ -487,7 +487,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         </div>
 
         {/* One shared daily card, refreshed at 04:00 India Standard Time */}
-        <div className="mx-auto max-w-4xl bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
+        <div className="mx-auto w-full max-w-[1200px] bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
           <div className="flex items-center gap-5 pb-6 border-b border-[#E8E2D8]">
             <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
               <Sparkles className="w-8 h-8" />
