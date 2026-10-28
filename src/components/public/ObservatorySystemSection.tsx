@@ -5,13 +5,11 @@ const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: 
 const loadDasha = () => import('../DashaTransitTimeline').then(m => ({ default: m.DashaTransitTimeline }));
 const InteractiveKundali = lazy(loadKundali);
 const DashaTransitTimeline = lazy(loadDasha);
-import { MagneticButton } from '../MagneticButton';
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
 import type { LocationResult } from '../../services/locationService';
 import {
-  Compass,
   Sparkles,
   ShieldCheck,
   Activity,
@@ -30,7 +28,6 @@ import {
 } from 'lucide-react';
 
 interface ObservatorySystemSectionProps {
-  onEnterObservatory: () => void;
   onOpenRamShalaka: () => void;
   reducedMotion?: boolean;
   onOpenDosha?: (dosha: 'kapha' | 'pitta' | 'vata') => void;
@@ -74,7 +71,6 @@ function ObservatoryChartSkeleton({ reducedMotion = false }: { reducedMotion?: b
 }
 
 export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> = ({
-  onEnterObservatory,
   onOpenRamShalaka,
   reducedMotion = false,
   onOpenDosha
@@ -167,117 +163,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   return (
     <div className="space-y-24 py-12">
       {/*
-        SECTION 1: THE OBSERVATORY INSTRUMENT (#observatory)
-      */}
-      <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="text-center max-w-4xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
-            <Orbit className="w-3.5 h-3.5 text-[#C59B4B]" />
-            <span>SIDEREAL OBSERVATORY INSTRUMENTS</span>
-          </div>
-          <h2
-            className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
-            style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-          >
-            The Celestial <em className="text-[#A66C4E]">Observatory</em>
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
-            High-precision sidereal calculations grounded in Parashari Jyotish and the Lahiri Ephemeris. Explore real-time planetary coordinates, rising signs (Lagna), and chronobiological timing cycles.
-          </p>
-        </div>
-
-        {/* Chart Status Display */}
-        {chartState.result && (
-          <ChartStatusDisplay
-            location={chartState.result.location}
-            timestamp={chartState.result.timestamp}
-            localTime={chartState.result.localTime}
-            utcTime={chartState.result.utcTime}
-            onRefresh={handleRefresh}
-            onChangeLocation={() => setShowLocationSelector(true)}
-          />
-        )}
-
-        {/* Loading State */}
-        {chartState.loading && <ObservatoryChartSkeleton reducedMotion={reducedMotion} />}
-
-        {/* Error State */}
-        {chartState.error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-6 mb-8">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-red-900 mb-1">Unable to Load Chart</p>
-                <p className="text-sm text-red-700">{chartState.error.message}</p>
-                {chartState.error.retryable && (
-                  <button
-                    onClick={handleRefresh}
-                    className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
-                  >
-                    Retry
-                  </button>
-                )}
-                {chartState.error.type === 'location' && (
-                  <button
-                    onClick={() => setShowLocationSelector(true)}
-                    className="mt-3 ml-2 px-4 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm"
-                  >
-                    Select Location
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Embedded Interactive Kundali & Dasha Transits */}
-        {chartState.result && (
-          <Suspense fallback={<ObservatoryChartSkeleton reducedMotion={reducedMotion} />}>
-          <div className="space-y-8">
-            <InteractiveKundali
-              data={chartState.result.chart}
-              reducedMotion={reducedMotion}
-            />
-            <DashaTransitTimeline
-              data={chartState.result.chart}
-              reducedMotion={reducedMotion}
-            />
-
-          </div>
-          </Suspense>
-        )}
-      </section>
-
-      {/* Location Selector Modal */}
-      {showLocationSelector && (
-        <LocationSelector
-          currentLocation={chartState.result?.location || null}
-          onLocationChange={handleLocationChange}
-          onClose={() => setShowLocationSelector(false)}
-        />
-      )}
-
-      {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
-      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-4 sm:pt-5 pb-4 sm:pb-5">
-        <button
-          type="button"
-          onClick={onOpenRamShalaka}
-          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
-        >
-          <span className="flex min-w-0 items-center gap-4">
-            <span className="shrink-0 text-2xl text-[#C59B4B]" aria-hidden="true">✿</span>
-            <span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A87F32] mb-1">A moment of devotion</span>
-              <span className="block font-serif text-xl sm:text-2xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span>
-              <span className="block mt-1.5 text-xs sm:text-sm leading-relaxed text-[#64748B]">मन में प्रश्न रखें, एक अक्षर चुनें। · Have a question? Explore Shri Ram’s Shalaka.</span>
-            </span>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 text-[#A87F32] transition-transform group-hover:translate-x-1" aria-hidden="true" />
-        </button>
-      </section>
-
-      {/*
-        SECTION 2: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
+        SECTION 1: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
       <section
         id="medical-astrology"
@@ -440,7 +326,117 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       </section>
 
       {/*
-        SECTION 3: HERMETIC CARTOMANCY & DECANATE SYNTHESIS (#cartomancy)
+        SECTION 2: THE OBSERVATORY INSTRUMENT (#observatory)
+      */}
+      <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <div className="text-center max-w-4xl mx-auto mb-14">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
+            <Orbit className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <span>SIDEREAL OBSERVATORY INSTRUMENTS</span>
+          </div>
+          <h2
+            className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
+            style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
+          >
+            The Celestial <em className="text-[#A66C4E]">Observatory</em>
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
+            High-precision sidereal calculations grounded in Parashari Jyotish and the Lahiri Ephemeris. Explore real-time planetary coordinates, rising signs (Lagna), and chronobiological timing cycles.
+          </p>
+        </div>
+
+        {/* Chart Status Display */}
+        {chartState.result && (
+          <ChartStatusDisplay
+            location={chartState.result.location}
+            timestamp={chartState.result.timestamp}
+            localTime={chartState.result.localTime}
+            utcTime={chartState.result.utcTime}
+            onRefresh={handleRefresh}
+            onChangeLocation={() => setShowLocationSelector(true)}
+          />
+        )}
+
+        {/* Loading State */}
+        {chartState.loading && <ObservatoryChartSkeleton reducedMotion={reducedMotion} />}
+
+        {/* Error State */}
+        {chartState.error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-6 mb-8">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-red-900 mb-1">Unable to Load Chart</p>
+                <p className="text-sm text-red-700">{chartState.error.message}</p>
+                {chartState.error.retryable && (
+                  <button
+                    onClick={handleRefresh}
+                    className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
+                  >
+                    Retry
+                  </button>
+                )}
+                {chartState.error.type === 'location' && (
+                  <button
+                    onClick={() => setShowLocationSelector(true)}
+                    className="mt-3 ml-2 px-4 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm"
+                  >
+                    Select Location
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Embedded Interactive Kundali & Dasha Transits */}
+        {chartState.result && (
+          <Suspense fallback={<ObservatoryChartSkeleton reducedMotion={reducedMotion} />}>
+          <div className="space-y-8">
+            <InteractiveKundali
+              data={chartState.result.chart}
+              reducedMotion={reducedMotion}
+            />
+            <DashaTransitTimeline
+              data={chartState.result.chart}
+              reducedMotion={reducedMotion}
+            />
+
+          </div>
+          </Suspense>
+        )}
+      </section>
+
+      {/* Location Selector Modal */}
+      {showLocationSelector && (
+        <LocationSelector
+          currentLocation={chartState.result?.location || null}
+          onLocationChange={handleLocationChange}
+          onClose={() => setShowLocationSelector(false)}
+        />
+      )}
+
+      {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
+      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-4 sm:pt-5 pb-4 sm:pb-5">
+        <button
+          type="button"
+          onClick={onOpenRamShalaka}
+          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
+        >
+          <span className="flex min-w-0 items-center gap-4">
+            <span className="shrink-0 text-2xl text-[#C59B4B]" aria-hidden="true">✿</span>
+            <span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A87F32] mb-1">A moment of devotion</span>
+              <span className="block font-serif text-xl sm:text-2xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span>
+              <span className="block mt-1.5 text-xs sm:text-sm leading-relaxed text-[#64748B]">मन में प्रश्न रखें, एक अक्षर चुनें। · Have a question? Explore Shri Ram’s Shalaka.</span>
+            </span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0 text-[#A87F32] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        </button>
+      </section>
+
+      {/*
+        SECTION 4: HERMETIC CARTOMANCY & DECANATE SYNTHESIS (#cartomancy)
         (Rest of the component remains unchanged)
       */}
       <section
@@ -489,30 +485,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         </div>
       </section>
 
-      {/* CTA to Observatory Portal */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="bg-gradient-to-br from-[#0F172A] to-[#1E293B] rounded-3xl p-8 sm:p-12 text-center border border-[#334155]">
-          <div className="max-w-2xl mx-auto">
-            <Compass className="w-12 h-12 text-[#C59B4B] mx-auto mb-4" />
-            <h3
-              className="text-2xl sm:text-3xl font-serif font-light text-white mb-3"
-              style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-            >
-              Enter the Private Observatory
-            </h3>
-            <p className="text-sm text-[#94A3B8] mb-6 leading-relaxed">
-              Access your personal natal charts, Vimshottari Dasha forecasts, booked consultations, and practitioner notes. Requires secure authentication.
-            </p>
-            <MagneticButton
-              onClick={onEnterObservatory}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#C59B4B] text-white rounded-xl hover:bg-[#B38A3D] transition-all duration-300 font-medium text-sm"
-            >
-              <span>Sign In to Portal</span>
-              <ArrowRight className="w-4 h-4" />
-            </MagneticButton>
-          </div>
-        </div>
-      </section>
     </div>
   );
 };
