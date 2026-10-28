@@ -160,9 +160,8 @@ function MainSanctuaryLayout() {
                   reducedMotion={reducedMotion}
                 />
 
-                {/* 2. Observatory Instruments & Systems */}
+                {/* 2. Medical Astrology, Observatory, Ram Shalaka, and Cartomancy */}
                 <ObservatorySystemSection
-                  onEnterObservatory={() => setPublicTab('booking')}
                   onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
                   onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
                   reducedMotion={reducedMotion}
