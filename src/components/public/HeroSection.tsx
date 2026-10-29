@@ -69,7 +69,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             The sky is a map.<br /><em className="font-light text-[#E5B78B]">Not a verdict.</em>
           </h1>
           <p className="mt-6 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
-            Explore celestial patterns, classical traditions, and the language of symbolism through a considered, reflective experience. An observatory for curiosity, perspective, and the human story.
+            Between the celestial and the human lies a timeless harmony of stars, symbols, and ancient wisdom. PurvaPhalguni invites you to explore the mysteries within, where cosmic whispers inspire self-discovery, inner harmony, and the gentle art of cosmic healing.
           </p>
           <div className="flex flex-wrap gap-3 mt-9">
             <MagneticButton variant="primary" onClick={onBookClick} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm group">
