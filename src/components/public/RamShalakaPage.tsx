@@ -23,7 +23,7 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
         <p className="mt-1 text-sm text-[#64748B]">Shri Ram Shalaka Prashnavali</p>
         <p className="max-w-xl mx-auto mt-2 text-sm leading-relaxed text-[#526071]">मन में श्रीराम का स्मरण करें, अपना प्रश्न सोचें और किसी एक अक्षर को स्पर्श करें। प्रश्न लिखने की आवश्यकता नहीं है।</p>
       </header>
-      <section className="mx-auto w-full lg:w-[min(100%,60vh)] rounded-2xl border border-[#E8E2D8] bg-white p-2 sm:p-3 shadow-sm overflow-hidden">
+      <section className="mx-auto w-full lg:w-[min(100%,72vh)] rounded-2xl border border-[#E8E2D8] bg-white p-2 sm:p-3 shadow-sm overflow-hidden">
         <div className="grid gap-[2px] sm:gap-[3px]" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }} aria-label="Traditional 15 by 15 Shalaka letter grid">
           {CELLS.map((letter, index) => (
             <button type="button" key={index} onClick={() => setSelected(index)}
