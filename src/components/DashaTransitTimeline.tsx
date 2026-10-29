@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ChartCalculationResult, PlanetName } from '../types/astrology';
 import { type ChartResult } from '../services/currentSkyChartService';
 import { normalizeJHoraResponse, type NormalizedHoroscope } from '../services/jhoraNormalizer';
-import { Clock, Orbit, ChevronRight, Info } from 'lucide-react';
+import { Clock, Orbit, ChevronRight, ChevronDown, Info } from 'lucide-react';
 
 interface DashaTransitTimelineProps {
   data: ChartCalculationResult | ChartResult | any | null;
@@ -116,6 +116,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
   reducedMotion = false
 }) => {
   const [activeTab, setActiveTab] = useState<'dasha' | 'transits'>('dasha');
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
 
   // Normalize full chart payload via typed normalization layer
   const normalized: NormalizedHoroscope | null = useMemo(() => {
@@ -233,6 +234,16 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300">
+      <button type="button" aria-expanded={detailsExpanded} aria-controls="dasha-expanded-details" onClick={() => setDetailsExpanded(value => !value)} className="w-full flex items-center justify-between gap-4 text-left">
+        <div>
+          <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">Vedic Chronos</span>
+          <h3 className="mt-1 font-serif text-xl sm:text-2xl text-[#0F172A]">Vimshottari Dasha Progression</h3>
+          <p className="mt-2 text-sm text-[#526071]">Current Mahadasha: <strong className="text-[#0F172A]">{mahadasha}</strong></p>
+          <p className="mt-1 text-xs text-[#64748B]">{antardasha} Antardasha · {progressPercentage}% of current Mahadasha</p>
+        </div>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-[#A87F32] transition-transform ${detailsExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      <div id="dasha-expanded-details" hidden={!detailsExpanded}>
       {/* Header with Tab switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]/60">
         <div>
@@ -445,6 +456,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };
