@@ -157,15 +157,8 @@ function MainSanctuaryLayout() {
                 {/* 1. Hero Section */}
                 <HeroSection
                   settings={settings}
-                  onBookClick={() => setPublicTab('booking')}
-                  onExploreServices={() => {
-                    const el = document.getElementById('observatory');
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    } else {
-                      setPublicTab('services');
-                    }
-                  }}
+                  onBookClick={() => document.getElementById('medical-astrology')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })}
+                  onExploreServices={() => document.getElementById('sixfold-journey')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })}
                   reducedMotion={reducedMotion}
                 />
 
@@ -177,7 +170,7 @@ function MainSanctuaryLayout() {
                 />
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
-                <div className="mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
+                <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
                   {loadSixfold ? (
                     <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
                       <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
