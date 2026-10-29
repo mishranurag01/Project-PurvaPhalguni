@@ -34,39 +34,55 @@ interface ObservatorySystemSectionProps {
   onOpenDosha?: (dosha: 'kapha' | 'pitta' | 'vata') => void;
 }
 
-/** Reserves chart and timeline space without displaying fabricated planetary data. */
+/** Mirrors the loaded Kundali layout; only calculated values remain placeholders. */
 function ObservatoryChartSkeleton({ reducedMotion = false }: { reducedMotion?: boolean }) {
   const pulse = reducedMotion ? '' : 'animate-pulse';
+  const names = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+  const value = <span aria-hidden="true" className={`inline-block h-3 w-24 max-w-full align-middle rounded bg-[#EDE8DE] ${pulse}`} />;
   return (
-    <div role="status" aria-label="Preparing the current sky chart" aria-live="polite" className="space-y-6" >
-      <div className="rounded-3xl border border-[#E8E2D8] bg-white p-5 sm:p-8">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="space-y-3">
-            <div className={`h-4 w-44 max-w-full rounded bg-[#EDE8DE] ${pulse}`} />
-            <div className={`h-3 w-28 rounded bg-[#F2EEE7] ${pulse}`} />
+    <div role="status" aria-label="Preparing the current sky chart" aria-live="polite" className="space-y-6">
+      <div className="rounded-2xl border border-[#E8E2D8] bg-white p-3 sm:p-5 lg:p-7 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E8E2D8]/60">
+          <div><p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">Rasi Kundali (D1) · Parashari Sidereal (Lahiri)</p><h3 className="text-xl sm:text-2xl font-serif text-[#0F172A] mt-0.5">North Indian Diamond Chart</h3></div>
+          <div className="flex flex-wrap gap-2 text-xs text-[#64748B]"><span className="rounded-lg border p-2">D1 Rasi</span><span className="rounded-lg border p-2">D9 Navamsa</span><span className="rounded-lg border p-2">D6 Shashthamsha</span><span className="rounded-lg border p-2">North Diamond</span><span className="rounded-lg border p-2">South Square</span></div>
+        </div>
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
+          <div className="min-w-0 flex flex-col items-center justify-start lg:col-start-1 lg:row-start-1">
+            <div className="w-full max-w-[500px] aspect-square relative select-none mx-auto">
+              <svg viewBox="0 0 400 400" className="w-full h-full" aria-hidden="true">
+                <rect x="10" y="10" width="380" height="380" fill="#FCFBF9" stroke="#C59B4B" strokeWidth="1.5" />
+                <line x1="10" y1="10" x2="390" y2="390" stroke="#C59B4B" strokeWidth="1.25" opacity=".8" />
+                <line x1="390" y1="10" x2="10" y2="390" stroke="#C59B4B" strokeWidth="1.25" opacity=".8" />
+                <polygon points="200,10 390,200 200,390 10,200" fill="none" stroke="#C59B4B" strokeWidth="1.25" opacity=".85" />
+              </svg>
+            </div>
           </div>
-          <div className={`h-8 w-24 rounded-full bg-[#F2EEE7] ${pulse}`} />
-        </div>
-        <div className="mx-auto w-full max-w-[440px] aspect-square rounded-xl border border-[#D7C9B0] bg-[#FAF8F5] p-3 sm:p-5">
-          <svg viewBox="0 0 200 200" className="w-full h-full text-[#CDBD9E]" aria-hidden="true">
-            <rect x="1" y="1" width="198" height="198" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M100 1 L199 100 L100 199 L1 100 Z M1 1 L199 199 M199 1 L1 199" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        </div>
-        <div className="mt-5 grid grid-cols-3 gap-3">
-          {[0, 1, 2].map(i => <div key={i} className={`h-3 rounded bg-[#F2EEE7] ${pulse}`} />)}
+          <div className="min-w-0 w-full lg:col-start-1 lg:row-start-2">
+            <h5 className="font-medium text-[#0F172A] mb-3">Current Planet Highlights</h5>
+            <div className="space-y-4">
+              {['Moon (Chandra)', 'Sun (Surya)'].map(name => (
+                <div key={name} className="rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] p-4">
+                  <h6 className="text-sm font-bold text-[#C59B4B] mb-1">{name}</h6>
+                  <div className="text-xs text-[#526071] space-y-2">
+                    {['Sign', 'Degree', 'Nakshatra'].map(label => <p key={label}><strong className="text-[#0F172A]">{label}:</strong> {value}</p>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="min-w-0 w-full space-y-6 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+            <div><h5 className="font-medium text-[#0F172A] mb-3">Planetary Positions</h5>
+              <div className="space-y-3 text-sm text-[#526071]">{names.map(name => <div key={name} className="flex items-center gap-3"><span className="w-3 h-3 shrink-0 rounded-full bg-[#C59B4B]" /><span><strong>{name}</strong> in {value}</span></div>)}</div>
+            </div>
+            <div className="rounded-lg border border-[#E8E2D8] bg-[#FAF8F5] p-4"><h4 className="font-semibold text-[#0F172A]">House 1 · Bhava</h4><div className={`mt-3 h-3 w-3/4 rounded bg-[#EDE8DE] ${pulse}`} /></div>
+          </div>
         </div>
       </div>
-      <div className="rounded-3xl border border-[#E8E2D8] bg-white p-5 sm:p-8 space-y-4">
-        <div className={`h-4 w-40 rounded bg-[#EDE8DE] ${pulse}`} />
-        {[0, 1, 2].map(i => (
-          <div key={i} className="flex items-center gap-3">
-            <div className={`h-3 w-16 rounded bg-[#F2EEE7] ${pulse}`} />
-            <div className={`h-5 rounded bg-[#EDE8DE] ${pulse}`} style={{ width: `${72 - i * 14}%` }} />
-          </div>
-        ))}
+      <div className="rounded-2xl border border-[#E8E2D8] bg-white p-5 sm:p-7">
+        <h3 className="font-serif text-xl text-[#0F172A]">Vimshottari Dasha Progression</h3>
+        <p className="mt-2 text-sm text-[#526071]">Current Mahadasha: {value}</p>
+        <p className="mt-2 text-xs text-[#64748B]">Further details available after calculation</p>
       </div>
-      <p className="text-center text-sm text-[#526071]">Preparing the current sky chart and planetary timeline…</p>
     </div>
   );
 }
