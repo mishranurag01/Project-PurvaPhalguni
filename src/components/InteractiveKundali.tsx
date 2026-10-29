@@ -421,9 +421,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                     <div className="text-xs text-[#526071] space-y-0.5">
                       <p><span className="font-medium text-[#0F172A]">Sign:</span> {moon.sign}</p>
                       <p><span className="font-medium text-[#0F172A]">Degree:</span> {moon.degreeDisplay}</p>
-                      {moon.nakshatra && (
-                        <p><span className="font-medium text-[#0F172A]">Nakshatra:</span> {moon.nakshatra} {moon.pada ? `(Pada ${moon.pada})` : ''}</p>
-                      )}
+                      <p><span className="font-medium text-[#0F172A]">Nakshatra:</span> {moon.nakshatra && moon.nakshatra !== 'Unknown' ? moon.nakshatra : 'Unavailable'} {moon.nakshatra !== 'Unknown' && moon.pada ? `(Pada ${moon.pada})` : ''}</p>
                       <p className="text-[11px] text-[#78716C] mt-1 italic">
                         The Moon governs emotional flow, sleep patterns, and subconscious rhythms in classical astrology.
                       </p>
@@ -443,6 +441,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                     <div className="text-xs text-[#526071] space-y-0.5">
                       <p><span className="font-medium text-[#0F172A]">Sign:</span> {sun.sign}</p>
                       <p><span className="font-medium text-[#0F172A]">Degree:</span> {sun.degreeDisplay}</p>
+                      <p><span className="font-medium text-[#0F172A]">Nakshatra:</span> {sun.nakshatra && sun.nakshatra !== 'Unknown' ? sun.nakshatra : 'Unavailable'} {sun.nakshatra !== 'Unknown' && sun.pada ? `(Pada ${sun.pada})` : ''}</p>
                     </div>
                   </div>
                 ) : null;
