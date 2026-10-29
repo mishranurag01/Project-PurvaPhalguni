@@ -73,10 +73,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </p>
           <div className="flex flex-wrap gap-3 mt-9">
             <MagneticButton variant="primary" onClick={onBookClick} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm group">
-              <Compass className="w-4 h-4" /><span>Begin your exploration</span><ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <Compass className="w-4 h-4" /><span>Explore</span><ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </MagneticButton>
             <MagneticButton variant="secondary" onClick={onExploreServices} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm border border-[#D9A87B]/60">
-              <Orbit className="w-4 h-4" /><span>Explore the services</span>
+              <Orbit className="w-4 h-4" /><span>Services</span>
             </MagneticButton>
           </div>
         </div>
