@@ -234,15 +234,52 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm transition-all duration-300">
-      <button type="button" aria-expanded={detailsExpanded} aria-controls="dasha-expanded-details" onClick={() => setDetailsExpanded(value => !value)} className="w-full flex items-center justify-between gap-4 text-left">
+      <div className="flex items-center justify-between gap-4 mb-4">
         <div>
           <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">Vedic Chronos</span>
           <h3 className="mt-1 font-serif text-xl sm:text-2xl text-[#0F172A]">Vimshottari Dasha Progression</h3>
-          <p className="mt-2 text-sm text-[#526071]">Current Mahadasha: <strong className="text-[#0F172A]">{mahadasha}</strong></p>
-          <p className="mt-1 text-xs text-[#64748B]">{antardasha} Antardasha · {progressPercentage}% of current Mahadasha</p>
         </div>
-        <ChevronDown className={`h-5 w-5 shrink-0 text-[#A87F32] transition-transform ${detailsExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
+        <button type="button" aria-label={detailsExpanded ? 'Hide dasha details' : 'Show dasha details'} aria-expanded={detailsExpanded} aria-controls="dasha-expanded-details" onClick={() => setDetailsExpanded(value => !value)} className="rounded-lg border border-[#E8E2D8] p-2 hover:bg-[#FAF8F5]">
+          <ChevronDown className={`h-5 w-5 text-[#A87F32] transition-transform ${detailsExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+          {/* Active Period Highlight Banner */}
+          <div className="bg-[#FAF8F5] rounded-xl border border-[#E8E2D8] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                <span className="text-xs uppercase tracking-wider text-[#15803D] font-semibold">
+                  Active Timeline Node
+                </span>
+              </div>
+              <h4 className="text-xl font-serif font-bold text-[#0F172A] mt-1">
+                {mahadasha} Mahadasha · {antardasha} Antardasha
+              </h4>
+              <p className="text-xs text-[#526071] mt-1">
+                Sub-influence: <span className="font-medium text-[#0F172A]">{pratyantardasha} Pratyantardasha</span>.
+                {' '}{(dashaDescriptions as any)[mahadasha]}
+              </p>
+            </div>
+
+            {/* Cycle Completion Gauge */}
+            <div className="min-w-[180px] bg-white p-3 rounded-lg border border-[#E8E2D8]">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <span className="text-[#64748B]">Cycle Trajectory</span>
+                <span className="font-semibold text-[#0F172A] font-mono">{progressPercentage}%</span>
+              </div>
+              <div className="w-full bg-[#F1EDE4] h-2 rounded-full overflow-hidden">
+                <div
+                  className="bg-[#C59B4B] h-full rounded-full transition-all duration-700"
+                  style={{ width: `${progressPercentage}%` }}
+                />
+              </div>
+              <span className="text-[10px] text-[#94A3B8] block text-right mt-1">
+                Harmonic integration phase
+              </span>
+            </div>
+          </div>
+
+
       <div id="dasha-expanded-details" hidden={!detailsExpanded}>
       {/* Header with Tab switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]/60">
@@ -283,42 +320,6 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
 
       {activeTab === 'dasha' ? (
         <div className="mt-6 space-y-6">
-          {/* Active Period Highlight Banner */}
-          <div className="bg-[#FAF8F5] rounded-xl border border-[#E8E2D8] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span className="text-xs uppercase tracking-wider text-[#15803D] font-semibold">
-                  Active Timeline Node (2026)
-                </span>
-              </div>
-              <h4 className="text-xl font-serif font-bold text-[#0F172A] mt-1">
-                {mahadasha} Mahadasha · {antardasha} Antardasha
-              </h4>
-              <p className="text-xs text-[#526071] mt-1">
-                Sub-influence: <span className="font-medium text-[#0F172A]">{pratyantardasha} Pratyantardasha</span>.
-                {' '}{(dashaDescriptions as any)[mahadasha]}
-              </p>
-            </div>
-
-            {/* Cycle Completion Gauge */}
-            <div className="min-w-[180px] bg-white p-3 rounded-lg border border-[#E8E2D8]">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-[#64748B]">Cycle Trajectory</span>
-                <span className="font-semibold text-[#0F172A] font-mono">{progressPercentage}%</span>
-              </div>
-              <div className="w-full bg-[#F1EDE4] h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-[#C59B4B] h-full rounded-full transition-all duration-700"
-                  style={{ width: `${progressPercentage}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-[#94A3B8] block text-right mt-1">
-                Harmonic integration phase
-              </span>
-            </div>
-          </div>
-
           {/* Dasha Periods Chronological Flow */}
           <div>
             <h5 className="text-xs uppercase tracking-wider text-[#78716C] font-semibold mb-3">
