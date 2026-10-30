@@ -53,7 +53,7 @@ service cloud.firestore {
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
-        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt', 'createdAt']) &&
         data.id is string && data.id.size() <= 128 &&
         data.email is string && data.email.size() <= 256 &&
         data.name is string && data.name.size() <= 120 &&
@@ -66,7 +66,27 @@ service cloud.firestore {
         (!('assignedAffiliateId' in data) || (data.assignedAffiliateId is string && data.assignedAffiliateId.size() <= 128)) &&
         (!('consentGiven' in data) || data.consentGiven is bool) &&
         (!('consentWithdrawn' in data) || data.consentWithdrawn is bool) &&
+        (!('consentUpdatedAt' in data) || data.consentUpdatedAt is timestamp) &&
+        (!('lastConsentWithdrawalAt' in data) || data.lastConsentWithdrawalAt is timestamp) &&
         (!('createdAt' in data) || isValidTimestamp(data.createdAt));
+    }
+
+    // Consent audit markers are server timestamps; withdrawal history cannot be erased.
+    function validConsentChange() {
+      return !incoming().diff(existing()).affectedKeys().hasAny(['consentGiven','consentWithdrawn','consentUpdatedAt','lastConsentWithdrawalAt']) ||
+        (incoming().consentGiven is bool && incoming().consentWithdrawn == !incoming().consentGiven &&
+         incoming().consentUpdatedAt == request.time &&
+         ((incoming().consentWithdrawn && incoming().lastConsentWithdrawalAt == request.time) ||
+          (!incoming().consentWithdrawn && incoming().get('lastConsentWithdrawalAt', null) == existing().get('lastConsentWithdrawalAt', null))));
+    }
+    function bookingAffiliateAccess(data) {
+      return isSignedIn() && data.get('affiliateId','') == request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeStatus','active') in ['pending','suspended','deactivated']) &&
+        exists(/databases/$(database)/documents/users/$(data.clientId)) &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentWithdrawn',false) == false;
     }
 
     function isValidBooking(data) {
@@ -164,6 +184,8 @@ service cloud.firestore {
     function hasClientAssignment(clientId, affiliateId) {
       return exists(/databases/$(database)/documents/users/$(clientId)) &&
         get(/databases/$(database)/documents/users/$(clientId)).data.role == 'client' &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentWithdrawn',false) == false &&
         get(/databases/$(database)/documents/users/$(clientId)).data.assignedAffiliateId == affiliateId;
     }
 
@@ -181,7 +203,7 @@ service cloud.firestore {
         get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.clientId == data.clientId &&
         (isAdmin() || (
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
-          get(/databases/$(database)/documents/users/$(data.clientId)).data.assignedAffiliateId == request.auth.uid &&
+          hasClientAssignment(data.clientId, request.auth.uid) &&
           get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.affiliateId == request.auth.uid
         ));
     }
@@ -220,17 +242,18 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.id == request.auth.uid || isAdmin());
       allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
                     incoming().id == userId && incoming().createdAt == request.time &&
+                    !('consentUpdatedAt' in incoming()) && !('lastConsentWithdrawalAt' in incoming()) &&
                     ((isAdmin() && hasValidAffiliateAssignment(incoming())) ||
                       (request.auth.uid == userId && incoming().role == 'client' && !('assignedAffiliateId' in incoming())));
-      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && (
+      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && validConsentChange() && (
         (isAdmin() && hasValidAffiliateAssignment(incoming()) &&
           (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)) ||
         (
           request.auth.uid == userId &&
           incoming().id == existing().id &&
           incoming().role == existing().role &&
-          incoming().assignedAffiliateId == existing().assignedAffiliateId &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn'])
+          incoming().get('assignedAffiliateId',null) == existing().get('assignedAffiliateId',null) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt'])
         )
       );
       allow delete: if isValidId(userId) && isAdmin();
@@ -241,12 +264,12 @@ service cloud.firestore {
       allow get: if isValidId(bookingId) && isSignedIn() && (
         isAdmin() ||
         resource.data.clientId == request.auth.uid ||
-        resource.data.affiliateId == request.auth.uid
+        bookingAffiliateAccess(resource.data)
       );
       allow list: if isSignedIn() && (
         isAdmin() ||
         resource.data.clientId == request.auth.uid ||
-        resource.data.affiliateId == request.auth.uid
+        bookingAffiliateAccess(resource.data)
       );
       // Booking writes are performed only by trusted server-side services.
       // Client SDK requests cannot establish payment verification or consent.

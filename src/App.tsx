@@ -219,6 +219,7 @@ function MainSanctuaryLayout() {
                 practitioners={users.filter((u) => u.role === 'affiliate')}
                 settings={settings}
                 preselectedService={preselectedService}
+                onSignIn={() => navigateTo('/login')}
                 onBookingCompleted={() => {
                   // Handled via PracticeStore listener
                 }}

@@ -44,10 +44,10 @@ export function normalizeRequest(raw: unknown): RequestInput {
     birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), latitude: b.latitude, longitude: b.longitude },
   };
 }
-export function requestPrice(id: string, records: unknown): { amount: number; code: BookingSession['serviceCode']; name: string } {
+export function requestPrice(id: string, records: unknown): { amount: number; code: BookingSession['serviceCode']; name: string; activeTier: string } {
   // Preserve the four locked medical-inclusive services. No prototype price fallback.
   const definitions = { 'service-a': { code: 'A', name: 'Astrology' }, 'service-c': { code: 'C', name: 'Cartomancy' } } as const;
-  const definition = definitions[id as keyof typeof definitions];
+  const definition = Object.hasOwn(definitions, id) ? definitions[id as keyof typeof definitions] : undefined;
   const service = Array.isArray(records) ? records.find(s => s?.id === id) : null;
   if (!definition || !service || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
   const pricing = service.visionPricing as VisionPriceConfig;
@@ -55,5 +55,5 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
   const amount = visionPriceDisplay(pricing).amount;
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000 || service.price !== amount) throw new RequestError(503, 'Service pricing requires administrator review.');
-  return { ...definition, amount };
+  return { ...definition, amount, activeTier: tier };
 }

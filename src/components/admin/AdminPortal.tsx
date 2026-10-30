@@ -539,9 +539,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <h3 className="text-sm font-bold text-[#183039] flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-[#087e80]"/>Attention Required</h3>
                 <div className="mt-3 space-y-2">
-                  {bookings.some(b => b.paymentStatus === 'pending') && (
+                  {bookings.some(b => b.paymentStatus === 'pending' && b.amount > 0) && (
                     <button type="button" onClick={() => { setBookingFilter('pending'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Use Message Studio to reconcile against authoritative bank records.
+                      {bookings.filter(b => b.paymentStatus === 'pending' && b.amount > 0).length} bookings have pending payment records. Use Message Studio to reconcile against authoritative bank records.
                     </button>
                   )}
                   {bookings.some(b => b.status === 'confirmed' && isUnassigned(b)) && (
@@ -891,7 +891,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th className="p-3">Booking / Client</th><th className="p-3">Service</th><th className="p-3">Date / Time</th><th className="p-3">Practitioner</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
                   const q = bookingSearch.trim().toLowerCase();
                   const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
-                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending') || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
+                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending' && b.amount > 0) || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
                   return matchesSearch && matchesFilter;
                 }).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(b => <tr key={b.id} className="hover:bg-[#f5faf9]"><td className="p-3"><div className="font-semibold">{b.clientName}</div><div className="text-[10px] text-[#607982]">{b.id}</div></td><td className="p-3">{b.serviceName}</td><td className="p-3">{b.date} · {b.timeSlot}</td><td className="p-3">{isUnassigned(b) ? 'Unassigned' : b.affiliateName}</td><td className="p-3 capitalize">{b.paymentStatus}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><button type="button" onClick={() => setSelectedBookingId(b.id)} className="font-semibold text-[#087e80] hover:underline">View</button></td></tr>)}</tbody></table></div>
               </div>

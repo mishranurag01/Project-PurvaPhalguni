@@ -8,6 +8,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   deleteDoc,
+  deleteField,
   collection,
   doc,
   getDocs,
@@ -26,6 +27,8 @@ const clientProfile = {
   email: 'client1@example.test',
   name: 'Test Client',
   role: 'client',
+  consentGiven: true,
+  consentWithdrawn: false,
 };
 
 const booking = {
@@ -667,4 +670,28 @@ test('Bank evidence, claims, import provenance and scheduling are private server
     await assertFails(updateDoc(doc(dbFor(uid),path),{matchedBookingId:'forged'}));
     await assertFails(deleteDoc(doc(dbFor(uid),path)));
   }
+});
+
+test('Unassigned clients can persist consent; timestamps and withdrawal history cannot be forged',async()=>{
+ const ref=doc(dbFor('client2'),'users/client2');
+ await assertFails(updateDoc(ref,{consentGiven:false,consentWithdrawn:true}));
+ await assertSucceeds(updateDoc(ref,{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:deleteField()}));
+ await assertFails(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:'2020-01-01T00:00:00Z'}));
+ await assertSucceeds(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(dbFor('client1'),'users/client2'),{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{name:'Allowed name',role:'admin'}));
+ await assertSucceeds(updateDoc(ref,{name:'Allowed name'}));
+});
+test('Withdrawal removes affiliate access to bookings, private summaries and notes; owner/admin retain booking access',async()=>{
+ const own=doc(dbFor('client1'),'users/client1');
+ await assertSucceeds(getDoc(doc(dbFor('affiliate1'),'bookings/booking1')));
+ await assertFails(getDocs(query(collection(dbFor('affiliate1'),'bookings'),where('affiliateId','==','affiliate1'))));
+ await assertSucceeds(getDocs(query(collection(dbFor('affiliate1'),'bookings'),where('affiliateId','==','affiliate1'),where('clientId','==','client1'))));
+ await assertSucceeds(updateDoc(own,{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'bookings/booking1')));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'practitionerNotes/note1')));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'readingSummaries/summaryPrivate')));
+ await assertSucceeds(getDoc(doc(dbFor('client1'),'bookings/booking1')));
+ await assertSucceeds(getDoc(doc(dbFor('admin1'),'bookings/booking1')));
 });

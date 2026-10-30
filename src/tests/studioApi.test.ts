@@ -206,7 +206,9 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   await bankRef.update({status:'settled'});
   await db.doc('users/studio-client').update({consentWithdrawn:true});
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
-  await db.doc('users/studio-client').update({consentWithdrawn:false});
+  await db.doc('users/studio-client').update({consentWithdrawn:false,lastConsentWithdrawalAt:new Date()});
+  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
+  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,version:2})).status,409);
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,slotConfirmed:true})).status,400);
   const shortResponse=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T12:00:00.000Z',endAt:'2099-06-01T12:10:00.000Z',operationId:'slot-operation-short'});
@@ -244,6 +246,49 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
 test('INR parsing is exact and rejects unsafe monetary inputs',()=>{
   assert.equal(rupeesToPaise('499.01'),49901);
   for (const value of ['1e3','-1','1.001','NaN','0','Infinity',499]) assert.throws(()=>rupeesToPaise(value));
+});
+
+test('legitimate free confirmations never fabricate payments and recheck live catalog and consent',async()=>{
+ const {db}=getFirebaseAdminServices();
+ await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
+ await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test practitioner'});
+ const catalog={services:[{id:'service-c',currency:'INR',isActive:true,price:0,visionPricing:{original:499,discounted:399,festive:0,activeTier:'festive',serviceEnabled:true}}]};
+ await db.doc('publicCatalog/vision').set(catalog);
+ const body={workflow:'unpaid_request',idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
+ const intake=async(payload:unknown)=>fetch(base.replace('/studio','')+'/bookings',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify(payload)});
+ const created=await intake(body);assert.equal(created.status,201);
+ const receipt=await created.json() as any;const id=receipt.id;
+ assert.equal(receipt.paymentStatus,'pending');assert.equal(receipt.amount,0);
+ const fakePayment=await request(`/bookings/${id}/manual-upi`,adminToken,'POST',{action:'record',version:1,operationId:'free-no-fake-payment-01',reference:'NOT-A-PAYMENT',amount:'1.00',paymentDate:'2026-01-01',notes:'Must not create a payment claim for free service'});assert.equal(fakePayment.status,409);
+ assert.equal((await intake({...body,pricingSnapshot:{amount:0}})).status,400);
+ const slotResponse=await request('/slots',adminToken,'POST',{practitionerId:'studio-affiliate',serviceId:'service-c',startAt:'2099-08-01T14:00:00.000Z',endAt:'2099-08-01T14:30:00.000Z',timezone:'Etc/UTC',operationId:'free-slot-operation-01'});
+ assert.equal(slotResponse.status,200);const slotId=(await slotResponse.json() as any).id;
+ const confirm={version:1,slotId,operationId:'free-confirm-operation-01',notes:'Free catalog eligibility and agreed availability reviewed'};
+ const confirmation=(bookingId=id,payload=confirm)=>request(`/bookings/${bookingId}/confirm`,adminToken,'POST',payload);
+ assert.equal((await request(`/bookings/${id}/confirm`,clientToken,'POST',confirm)).status,403);
+ await db.doc('publicCatalog/vision').set({services:[{...catalog.services[0],price:399,visionPricing:{...catalog.services[0].visionPricing,activeTier:'discounted'}}]});
+ assert.equal((await confirmation()).status,409);
+ await db.doc('publicCatalog/vision').set({services:[{...catalog.services[0],isActive:false}]});assert.equal((await confirmation()).status,409);
+ await db.doc('publicCatalog/vision').set(catalog);
+ await db.doc('users/studio-client').update({consentWithdrawn:true});assert.equal((await confirmation()).status,409);
+ const booked=(await db.doc('bookings/'+id).get()).data()!;
+ await db.doc('users/studio-client').update({consentGiven:true,consentWithdrawn:false,lastConsentWithdrawalAt:new Date()});
+ assert.equal((await confirmation()).status,409); // restoration does not revive old consent
+ await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
+ await db.doc('bookings/free-legacy').set({...booked,id:'free-legacy',pricingSnapshot:null});assert.equal((await confirmation('free-legacy')).status,409);
+ await db.doc('bookings/paid-cannot-be-free').set({...booked,id:'paid-cannot-be-free',amount:399,pricingSnapshot:{...booked.pricingSnapshot,amount:399}});
+ assert.equal((await confirmation('paid-cannot-be-free')).status,409); // current free catalog cannot waive paid quote
+ await db.doc('manualPaymentClaims/'+id).set({amountPaise:100,status:'pending'});assert.equal((await confirmation()).status,409);await db.doc('manualPaymentClaims/'+id).delete();
+ const [a,b]=await Promise.all([confirmation(),confirmation()]);assert.deepEqual([a.status,b.status],[200,200]);
+ const confirmed=await db.doc('bookings/'+id).get();assert.equal(confirmed.get('status'),'confirmed');assert.equal(confirmed.get('paymentStatus'),'not_required');
+ assert.equal(confirmed.get('paymentVerification'),undefined);assert.equal(confirmed.get('paymentMethod'),undefined);assert.equal(confirmed.get('confirmationBasis.kind'),'free_enabled_service');
+ assert.equal((await db.doc('manualPaymentClaims/'+id).get()).exists,false);
+ const notifications=await db.collection('adminNotifications').where('bookingId','==',id).get();assert.equal(notifications.size,2);assert.equal(notifications.docs.some(n=>n.get('kind')==='payment_verified'),false);
+ assert.equal((await db.collection('bookingEvents').where('bookingId','==',id).get()).size,2);
+ const secondResponse=await intake({...body,idempotencyKey:'free-request-key-0002'});assert.equal(secondResponse.status,201);const secondId=(await secondResponse.json() as any).id;
+ const overlapResponse=await request('/slots',adminToken,'POST',{practitionerId:'studio-affiliate',serviceId:'service-c',startAt:'2099-08-01T14:15:00.000Z',endAt:'2099-08-01T14:45:00.000Z',timezone:'Etc/UTC',operationId:'free-overlap-operation-01'});assert.equal(overlapResponse.status,200);const overlapId=(await overlapResponse.json() as any).id;
+ assert.equal((await confirmation(secondId,{...confirm,slotId:overlapId,operationId:'free-overlap-confirm-01'})).status,409);
+ assert.equal((await db.doc('bookings/'+secondId).get()).get('paymentStatus'),'pending');assert.equal((await db.doc('bookingSlots/'+overlapId).get()).get('bookingId'),null);
 });
 
 test('admin removal takes effect on next request', async () => {

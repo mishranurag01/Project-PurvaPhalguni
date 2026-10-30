@@ -1,3 +1,4 @@
+import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { subscribeClientBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
@@ -68,9 +69,17 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [profileSavedMsg, setProfileSavedMsg] = useState(false);
 
   // Consent & Privacy state
+  const [consentBusy,setConsentBusy] = useState(false);
+  const [consentError,setConsentError] = useState('');
+  const [consentCached,setConsentCached] = useState(true);
   const [consentActive, setConsentActive] = useState(client.consentGiven && !client.consentWithdrawn);
   const [showDeletionModal, setShowDeletionModal] = useState(false);
   const [deletionConfirmed, setDeletionConfirmed] = useState(false);
+
+  useEffect(()=>{
+    try { return subscribeClientConsent(client.id,(active,cached)=>{setConsentActive(active);setClient(previous=>({...previous,consentGiven:active,consentWithdrawn:!active}));setConsentCached(cached);setConsentError('');},()=>setConsentError('Consent could not be loaded. Check sign-in and connection.')); }
+    catch { setConsentError('Sign in to manage persisted consent.'); }
+  },[client.id]);
 
   const assignedAffiliate =
     PracticeStore.getUsers().find((u) => u.id === client.assignedAffiliateId) ||
@@ -170,28 +179,12 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     setNewMessageText('');
   };
 
-  const handleToggleConsent = () => {
-    const nextState = !consentActive;
-    setConsentActive(nextState);
-
-    const updatedClient: UserProfile = {
-      ...client,
-      consentGiven: nextState,
-      consentWithdrawn: !nextState
-    };
-
-    const allUsers = PracticeStore.getUsers().map((u) => (u.id === client.id ? updatedClient : u));
-    PracticeStore.saveUsers(allUsers);
-    setClient(updatedClient);
-
-    PracticeStore.logAction(
-      client.id,
-      client.name,
-      'client',
-      'CONSENT_WITHDRAWN',
-      nextState ? 'Client restored consent agreement.' : 'Client withdrew consent for chart generation.',
-      true
-    );
+  const handleToggleConsent = async () => {
+    if (consentBusy || consentCached) return;
+    setConsentBusy(true); setConsentError('');
+    try { await saveClientConsent(client.id,!consentActive); }
+    catch { setConsentError('Consent was not saved. Check connection and permissions.'); }
+    finally { setConsentBusy(false); }
   };
 
   const handleExportData = () => {
@@ -593,7 +586,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-[#526071] mt-1">
-                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
+                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : b.paymentStatus === 'not_required' ? 'No payment required (free service)' : b.paymentStatus === 'pending' && b.amount === 0 && b.pricingSnapshot?.amount === 0 ? '₹0 quote — awaiting free-service review' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
                           Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>
                         <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium flex items-center gap-1.5">
@@ -807,16 +800,20 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
                 <button
                   onClick={handleToggleConsent}
+                  disabled={consentBusy || consentCached || !!consentError}
                   className={`px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
                     consentActive
                       ? 'bg-red-50 text-red-800 border border-red-200 hover:bg-red-100'
                       : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
                   }`}
                 >
-                  {consentActive ? 'Withdraw Consent' : 'Grant Consent'}
+                  {consentBusy ? 'Saving consent…' : consentActive ? 'Withdraw Consent' : 'Grant Consent'}
                 </button>
               </div>
 
+              {consentError && <p role="alert" className="text-sm text-red-700">{consentError}</p>}
+              {consentCached && <p role="status" className="text-sm">Connect to load current consent before making changes.</p>}
+              <p className="text-xs">Withdrawing consent blocks confirmation. Granting it again does not revive an older request; submit a new request with fresh per-request consent.</p>
               {/* Non-Medical Notice Banner */}
               <div className="p-4 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5] text-xs text-[#7A5B20] flex items-start gap-3">
                 <HeartPulse className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />

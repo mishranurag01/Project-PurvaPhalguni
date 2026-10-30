@@ -1,5 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { RequestError } from './bookingValidation';
+import { consentEvidenceCurrent } from './consentEligibility';
+import { requestPrice, RequestError } from './bookingValidation';
 import { assertBankEvidence, evidenceId } from './manualReconciliation';
 
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -54,7 +55,11 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!booking.exists) throw new RequestError(404, 'Booking not found.');
     if (booking.get('version') !== b.version || booking.get('status') !== 'pending_verification') throw new RequestError(409, 'Booking changed or is not pending.');
     const verification = booking.get('paymentVerification');
-    if (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId) throw new RequestError(409, 'Independently reconciled payment is required.');
+    const free = booking.get('amount') === 0;
+    const quote = booking.get('pricingSnapshot');
+    if (free && (booking.get('currency') !== 'INR' || booking.get('paymentStatus') !== 'pending' || verification || claim.exists ||
+        quote?.source !== 'publicCatalog/vision' || quote?.amount !== 0 || quote?.currency !== 'INR' || !Number.isFinite(Date.parse(quote?.recordedAt)))) throw new RequestError(409, 'A server-recorded free quote without payment claims is required.');
+    if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
     const durations: Record<string, number> = {'service-a':40,'service-c':30};
     const requiredMinutes = durations[booking.get('serviceId')];
@@ -64,16 +69,21 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
     const [bank, client, practitioner, catalog, lock, appointments] = await Promise.all([
-      tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
+      free ? Promise.resolve(null) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
       tx.get(db.doc('users/' + s.practitionerId)), tx.get(db.doc('publicCatalog/vision')), tx.get(lockRef),
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).limit(501)),
     ]);
-    const credit = bank.data();
-    assertBankEvidence(credit, claim.data()!, id);
-    if (credit?.matchedBookingId !== id || claim.get('amountPaise') !== Math.round(booking.get('amount') * 100) || booking.get('currency') !== 'INR') throw new RequestError(409, 'Payment evidence no longer matches this booking.');
-    if (!client.exists || client.get('id') !== booking.get('clientId') || client.get('role') !== 'client' || client.get('consentGiven') !== true || client.get('consentWithdrawn') === true ||
-        ['suspended','deactivated','pending'].includes(client.get('activeStatus')) || booking.get('consentSnapshot.version') !== 'v2.4' || booking.get('consentSnapshot.disclaimerAcknowledged') !== true || !booking.get('consentSnapshot.agreedAt')) throw new RequestError(409, 'Current client eligibility and informed consent are required.');
-    const service = catalog.get('services')?.find((entry: any) => entry.id === booking.get('serviceId'));
+    if (free) {
+      if (requestPrice(booking.get('serviceId'), catalog.get('services')).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
+    } else {
+      const credit = bank?.data();
+      assertBankEvidence(credit, claim.data()!, id);
+      if (credit?.matchedBookingId !== id || claim.get('amountPaise') !== Math.round(booking.get('amount') * 100) || booking.get('currency') !== 'INR') throw new RequestError(409, 'Payment evidence no longer matches this booking.');
+    }
+    if (!client.exists || client.get('id') !== booking.get('clientId') || client.get('role') !== 'client' ||
+        ['suspended','deactivated','pending'].includes(client.get('activeStatus')) || !consentEvidenceCurrent(client.data()!, booking.get('consentSnapshot'))) throw new RequestError(409, 'Current client eligibility and per-request consent after the last withdrawal are required.');
+    const entries = catalog.get('services');
+    const service = Array.isArray(entries) ? entries.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || ['suspended','deactivated','pending'].includes(practitioner.get('activeStatus')) || service?.isActive !== true || service?.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
     if (appointments.size >= 501) throw new RequestError(503, 'Schedule history requires review before confirmation.');
     for (const appointment of appointments.docs) {
@@ -87,13 +97,15 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const version = b.version + 1;
     tx.set(lockRef, { revision: (lock.get('revision') || 0) + 1, updatedAt:now });
     tx.update(slotRef, { bookingId:id, reservedAt:now, reservedBy:uid });
-    tx.update(ref, { version, status:'confirmed', updatedAt:now, confirmedBy:uid, confirmedAt:now,
+    tx.update(ref, { version, status:'confirmed',
+      ...(free ? {paymentStatus:'not_required'} : {}),
+      confirmationBasis: { kind:free ? 'free_enabled_service' : 'manual_upi_reconciled', checkedAt:now }, updatedAt:now, confirmedBy:uid, confirmedAt:now,
       appointmentStartAt:s.startAt, appointmentEndAt:s.endAt, appointmentTimezone:s.timezone, slotId:b.slotId,
       date:s.startAt.slice(0,10), timeSlot:s.startAt.slice(11,16), affiliateId:s.practitionerId, affiliateName:practitioner.get('name') || 'Assigned practitioner' });
     tx.create(eventRef, { bookingId:id, action:'appointment_confirmed', actorUid:uid, source:'studio', digest, version,
-      previousStatus:'pending_verification', newStatus:'confirmed', createdAt:now, slotId:b.slotId, paymentMethod:'manual_upi_reconciled',
-      bankTransactionId:verification.bankTransactionId, notes:b.notes.trim(), startAt:s.startAt, endAt:s.endAt });
-    tx.create(db.doc('adminNotifications/' + eventId), { bookingId:id, kind:'booking_confirmed', title:'Appointment confirmed', body:'Payment and availability checks passed. Open Studio for details.', createdAt:now, readBy:[] });
+      previousStatus:'pending_verification', newStatus:'confirmed', createdAt:now, slotId:b.slotId, confirmationBasis:free ? 'free_enabled_service' : 'manual_upi_reconciled',
+      ...(free ? {} : { paymentMethod:'manual_upi_reconciled', bankTransactionId:verification.bankTransactionId }), notes:b.notes.trim(), startAt:s.startAt, endAt:s.endAt });
+    tx.create(db.doc('adminNotifications/' + eventId), { bookingId:id, kind:'booking_confirmed', title:'Appointment confirmed', body:free ? 'Free-service eligibility and availability checks passed. Open Studio for details.' : 'Payment and availability checks passed. Open Studio for details.', createdAt:now, readBy:[] });
     return { success:true, version };
   });
 }

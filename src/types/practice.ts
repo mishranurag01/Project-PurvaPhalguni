@@ -167,6 +167,8 @@ export interface ServicePlan {
 }
 
 export interface BookingSession {
+  pricingSnapshot?: { amount: number; currency: 'INR'; activeTier: string; source: 'publicCatalog/vision'; recordedAt: string };
+  confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled'; checkedAt: string };
   paymentMethod?: 'manual_upi' | 'razorpay';
   paymentReconciliationStatus?: 'pending' | 'reconciled';
   paymentVerification?: { method: 'manual_upi_reconciled' | 'razorpay_verified'; bankTransactionId?: string; verifiedBy: string; verifiedAt: string };
@@ -193,7 +195,7 @@ export interface BookingSession {
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "14:00 GMT"
   status: 'pending_verification' | 'confirmed' | 'rescheduled' | 'completed' | 'cancelled';
-  paymentStatus: 'paid' | 'pending' | 'refunded';
+  paymentStatus: 'paid' | 'pending' | 'refunded' | 'not_required';
   manualPayment?: {
     reference?: string;
     decision: 'pending' | 'approved' | 'rejected';

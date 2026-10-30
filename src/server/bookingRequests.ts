@@ -33,7 +33,7 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
         tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')),
       ]);
       if (!profile.exists || profile.get('id') !== uid || profile.get('role') !== 'client' ||
-          profile.get('consentWithdrawn') === true || ['suspended', 'pending', 'deactivated'].includes(profile.get('activeStatus'))) {
+          profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || ['suspended', 'pending', 'deactivated'].includes(profile.get('activeStatus'))) {
         throw new RequestError(403, 'An active client account is required.');
       }
       if (previous.exists) {
@@ -53,6 +53,7 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
         date: input.date, timeSlot: input.time, requestedStartAt: input.requestedStartAt,
         appointmentTimezone: input.timezone, status: 'pending_verification', paymentStatus: 'pending',
         amount: service.amount, currency: 'INR', version: 1,
+        pricingSnapshot: { amount: service.amount, currency: 'INR', activeTier: service.activeTier, source: 'publicCatalog/vision', recordedAt: now },
         clientIntention: input.clientIntention, birthDetailsSnapshot: input.birthDetails,
         consentSnapshot: { agreedAt: now, version: input.consentVersion, disclaimerAcknowledged: true },
         createdAt: now,

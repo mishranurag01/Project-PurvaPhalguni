@@ -64,7 +64,7 @@ export function StudioManagementPanel() {
   // A phone number is optional in older booking records; never guess one.
   const phone = booking && 'clientPhone' in booking && typeof booking.clientPhone === 'string' ? booking.clientPhone : '';
   const contactConsent = booking && 'whatsappConsent' in booking && booking.whatsappConsent === true;
-  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && booking.paymentVerification?.method === 'manual_upi_reconciled' && !!booking.slotId && !!booking.appointmentStartAt;
+  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && booking.paymentVerification?.method === 'manual_upi_reconciled') || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
   const url = phone && contactConsent && messageEligible && !/{{[^}]+}}/.test(message) ? whatsappClickToChat(phone, message) : null;
   return <section className="space-y-5" aria-label="Message Studio and notifications">
     <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>
