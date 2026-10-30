@@ -1,0 +1,13 @@
+/** Admin-only notification read model; writes belong to the trusted booking backend. */
+import { collection, onSnapshot, query, orderBy, limit, type Unsubscribe } from 'firebase/firestore';
+import { auth, db } from '../firebase';
+export type StudioNotification = {
+  id: string; kind: 'booking_requested' | 'booking_confirmed' | 'booking_cancelled' | 'payment_review';
+  title: string; body: string; bookingId?: string; createdAt: string; readBy?: string[];
+};
+export function subscribeStudioNotifications(onData: (items: StudioNotification[]) => void, onError: (error: Error) => void): Unsubscribe {
+  if (!auth.currentUser) throw new Error('Administrator sign-in required');
+  return onSnapshot(query(collection(db, 'adminNotifications'), orderBy('createdAt', 'desc'), limit(100)),
+    snapshot => onData(snapshot.docs.map(item => ({ ...item.data(), id: item.id } as StudioNotification))),
+    error => onError(error));
+}
