@@ -25,6 +25,14 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    // App records currently use ISO-8601 strings; serverTimestamp() values are
+    // accepted too for trusted callers and migrations.
+    function isValidTimestamp(value) {
+      return value is timestamp ||
+        (value is string && value.size() <= 35 &&
+          value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$'));
+    }
+
     function isAdmin() {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
@@ -57,7 +65,8 @@ service cloud.firestore {
         (!('primaryIntention' in data) || (data.primaryIntention is string && data.primaryIntention.size() <= 1000)) &&
         (!('assignedAffiliateId' in data) || (data.assignedAffiliateId is string && data.assignedAffiliateId.size() <= 128)) &&
         (!('consentGiven' in data) || data.consentGiven is bool) &&
-        (!('consentWithdrawn' in data) || data.consentWithdrawn is bool);
+        (!('consentWithdrawn' in data) || data.consentWithdrawn is bool) &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt));
     }
 
     function isValidBooking(data) {
@@ -74,51 +83,153 @@ service cloud.firestore {
 
     function isValidSummary(data) {
       return data.keys().hasAll(['id', 'bookingId', 'clientId', 'authorId', 'title', 'coreAstrologicalFocus', 'isSharedWithClient']) &&
-        data.keys().hasOnly(['id', 'bookingId', 'clientId', 'authorId', 'authorName', 'title', 'coreAstrologicalFocus', 'reflectiveInsights', 'isSharedWithClient', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'bookingId', 'clientId', 'authorId', 'authorName', 'title', 'coreAstrologicalFocus', 'cartomancySpreads', 'reflectiveInsights', 'suggestedContemplations', 'isSharedWithClient', 'createdAt', 'updatedAt', 'sharedAt']) &&
         data.id is string && data.id.size() <= 128 &&
-        data.bookingId is string && data.bookingId.size() <= 128 &&
-        data.clientId is string && data.clientId.size() <= 128 &&
-        data.authorId is string && data.authorId.size() <= 128 &&
+        isValidId(data.bookingId) &&
+        isValidId(data.clientId) &&
+        isValidId(data.authorId) &&
         data.title is string && data.title.size() <= 200 &&
         data.coreAstrologicalFocus is string && data.coreAstrologicalFocus.size() <= 5000 &&
-        data.isSharedWithClient is bool;
+        data.isSharedWithClient is bool &&
+        (!('cartomancySpreads' in data) || (data.cartomancySpreads is string && data.cartomancySpreads.size() <= 10000)) &&
+        (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120)) &&
+        (!('reflectiveInsights' in data) || (data.reflectiveInsights is string && data.reflectiveInsights.size() <= 10000)) &&
+        (!('suggestedContemplations' in data) || (data.suggestedContemplations is list && isValidContemplations(data.suggestedContemplations))) &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt)) &&
+        (!('sharedAt' in data) || isValidTimestamp(data.sharedAt));
+    }
+
+    // Rules cannot iterate over a list, so validate each allowed slot. This
+    // keeps summary arrays small and ensures the app receives strings only.
+    function isValidContemplations(items) {
+      return items.size() <= 20 &&
+        (items.size() < 1 || (items[0] is string && items[0].size() <= 300)) &&
+        (items.size() < 2 || (items[1] is string && items[1].size() <= 300)) &&
+        (items.size() < 3 || (items[2] is string && items[2].size() <= 300)) &&
+        (items.size() < 4 || (items[3] is string && items[3].size() <= 300)) &&
+        (items.size() < 5 || (items[4] is string && items[4].size() <= 300)) &&
+        (items.size() < 6 || (items[5] is string && items[5].size() <= 300)) &&
+        (items.size() < 7 || (items[6] is string && items[6].size() <= 300)) &&
+        (items.size() < 8 || (items[7] is string && items[7].size() <= 300)) &&
+        (items.size() < 9 || (items[8] is string && items[8].size() <= 300)) &&
+        (items.size() < 10 || (items[9] is string && items[9].size() <= 300)) &&
+        (items.size() < 11 || (items[10] is string && items[10].size() <= 300)) &&
+        (items.size() < 12 || (items[11] is string && items[11].size() <= 300)) &&
+        (items.size() < 13 || (items[12] is string && items[12].size() <= 300)) &&
+        (items.size() < 14 || (items[13] is string && items[13].size() <= 300)) &&
+        (items.size() < 15 || (items[14] is string && items[14].size() <= 300)) &&
+        (items.size() < 16 || (items[15] is string && items[15].size() <= 300)) &&
+        (items.size() < 17 || (items[16] is string && items[16].size() <= 300)) &&
+        (items.size() < 18 || (items[17] is string && items[17].size() <= 300)) &&
+        (items.size() < 19 || (items[18] is string && items[18].size() <= 300)) &&
+        (items.size() < 20 || (items[19] is string && items[19].size() <= 300));
     }
 
     function isValidNote(data) {
       return data.keys().hasAll(['id', 'clientId', 'authorId', 'text', 'isPrivate', 'category']) &&
         data.keys().hasOnly(['id', 'clientId', 'authorId', 'text', 'isPrivate', 'category', 'createdAt', 'updatedAt']) &&
         data.id is string && data.id.size() <= 128 &&
-        data.clientId is string && data.clientId.size() <= 128 &&
-        data.authorId is string && data.authorId.size() <= 128 &&
+        isValidId(data.clientId) &&
+        isValidId(data.authorId) &&
         data.text is string && data.text.size() <= 10000 &&
         data.isPrivate == true &&
-        data.category in ['General', 'Constitutional Tendencies', 'Dasha Dynamics', 'Cartomancy Reflections'];
+        data.category in ['General', 'Constitutional Tendencies', 'Dasha Dynamics', 'Cartomancy Reflections'] &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
     }
 
     function isValidMessage(data) {
-      return data.keys().hasAll(['id', 'senderId', 'recipientId', 'text', 'timestamp', 'isRead']) &&
-        data.keys().hasOnly(['id', 'senderId', 'senderName', 'recipientId', 'recipientName', 'text', 'timestamp', 'isRead']) &&
+      return data.keys().hasAll(['id', 'senderId', 'senderRole', 'recipientId', 'text', 'timestamp', 'isRead']) &&
+        data.keys().hasOnly(['id', 'senderId', 'senderName', 'senderRole', 'recipientId', 'recipientName', 'text', 'timestamp', 'isRead']) &&
         data.id is string && data.id.size() <= 128 &&
-        data.senderId is string && data.senderId.size() <= 128 &&
-        data.recipientId is string && data.recipientId.size() <= 128 &&
+        isValidId(data.senderId) &&
+        isValidId(data.recipientId) &&
         data.text is string && data.text.size() <= 3000 &&
-        data.isRead is bool;
+        data.isRead is bool && data.senderRole in ['client', 'affiliate', 'admin'] &&
+        isValidTimestamp(data.timestamp) &&
+        (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 120)) &&
+        (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 120));
+    }
+
+    function isValidMessageSender(data) {
+      return data.senderId == request.auth.uid && (
+        (data.senderRole == 'admin' && isAdmin()) ||
+        (data.senderRole in ['client', 'affiliate'] &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == data.senderRole)
+      );
+    }
+
+    function hasClientAssignment(clientId, affiliateId) {
+      return exists(/databases/$(database)/documents/users/$(clientId)) &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.role == 'client' &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.assignedAffiliateId == affiliateId;
+    }
+
+    function hasValidAffiliateAssignment(data) {
+      return !('assignedAffiliateId' in data) ||
+        (isValidId(data.assignedAffiliateId) &&
+          exists(/databases/$(database)/documents/users/$(data.assignedAffiliateId)) &&
+          get(/databases/$(database)/documents/users/$(data.assignedAffiliateId)).data.role == 'affiliate');
+    }
+
+    function hasValidSummaryBooking(data) {
+      return exists(/databases/$(database)/documents/users/$(data.clientId)) &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.role == 'client' &&
+        exists(/databases/$(database)/documents/bookings/$(data.bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.clientId == data.clientId &&
+        (isAdmin() || (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          get(/databases/$(database)/documents/users/$(data.clientId)).data.assignedAffiliateId == request.auth.uid &&
+          get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.affiliateId == request.auth.uid
+        ));
+    }
+
+    function isValidVisionPricing(pricing) {
+      return pricing == null || (pricing is map &&
+        (pricing.keys().size() == 7 || (pricing.keys().size() == 8 && 'activeTier' in pricing)) &&
+        (!('activeTier' in pricing) || pricing.activeTier in ['original', 'discounted', 'festive']) &&
+        pricing.original is number && pricing.original >= 0 &&
+        pricing.discounted is number && pricing.discounted >= 0 &&
+        pricing.festive is number && pricing.festive >= 0 &&
+        pricing.showOriginal is bool && pricing.showDiscounted is bool && pricing.serviceEnabled is bool &&
+        pricing.buttonLabel is string && pricing.buttonLabel.size() <= 60);
+    }
+
+    function isValidVisionService(serviceRecord) {
+      return serviceRecord is map &&
+        serviceRecord.keys().hasOnly(['id', 'price', 'currency', 'isActive', 'visionPricing']) &&
+        serviceRecord.id is string && serviceRecord.id.size() <= 64 &&
+        serviceRecord.price is number && serviceRecord.price >= 0 &&
+        serviceRecord.currency == 'INR' && serviceRecord.isActive is bool &&
+        isValidVisionPricing(serviceRecord.visionPricing);
+    }
+
+    function isValidVisionCatalog(data) {
+      return data.keys().hasOnly(['services']) && data.keys().hasAll(['services']) &&
+        data.services is list && data.services.size() == 6 &&
+        isValidVisionService(data.services[0]) && isValidVisionService(data.services[1]) &&
+        isValidVisionService(data.services[2]) && isValidVisionService(data.services[3]) &&
+        isValidVisionService(data.services[4]) && isValidVisionService(data.services[5]);
     }
 
     // 1. Users Collection: Strict PII Isolation
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow list: if isSignedIn() && (resource.data.id == request.auth.uid || isAdmin());
-      allow create: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin()) &&
-                    incoming().id == request.auth.uid &&
-                    isValidUserProfile(incoming()) &&
-                    (incoming().role == 'client' || isAdmin());
-      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) && (
-        isAdmin() ||
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
+                    incoming().id == userId && incoming().createdAt == request.time &&
+                    ((isAdmin() && hasValidAffiliateAssignment(incoming())) ||
+                      (request.auth.uid == userId && incoming().role == 'client' && !('assignedAffiliateId' in incoming())));
+      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && (
+        (isAdmin() && hasValidAffiliateAssignment(incoming()) &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)) ||
         (
           request.auth.uid == userId &&
           incoming().id == existing().id &&
           incoming().role == existing().role &&
+          incoming().assignedAffiliateId == existing().assignedAffiliateId &&
           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn'])
         )
       );
@@ -146,55 +257,67 @@ service cloud.firestore {
     match /readingSummaries/{summaryId} {
       allow get: if isValidId(summaryId) && isSignedIn() && (
         isAdmin() ||
-        resource.data.authorId == request.auth.uid ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
         (resource.data.clientId == request.auth.uid && resource.data.isSharedWithClient == true)
       );
       allow list: if isSignedIn() && (
         isAdmin() ||
-        resource.data.authorId == request.auth.uid ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
         (resource.data.clientId == request.auth.uid && resource.data.isSharedWithClient == true)
       );
-      allow create: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) && (
-        isAdmin() ||
-        incoming().authorId == request.auth.uid
-      );
-      allow update: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) && (
-        isAdmin() ||
-        (
-          existing().authorId == request.auth.uid &&
-          incoming().authorId == existing().authorId &&
-          incoming().clientId == existing().clientId
-        )
-      );
-      allow delete: if isValidId(summaryId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+      allow create: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
+        incoming().id == summaryId && incoming().authorId == request.auth.uid &&
+        'createdAt' in incoming() && 'updatedAt' in incoming() &&
+        hasValidSummaryBooking(incoming());
+      allow update: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
+        incoming().id == summaryId && existing().id == summaryId &&
+        incoming().authorId == existing().authorId && incoming().clientId == existing().clientId &&
+        incoming().bookingId == existing().bookingId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        hasValidSummaryBooking(incoming()) &&
+        (isAdmin() || existing().authorId == request.auth.uid);
+      allow delete: if isValidId(summaryId) && (isAdmin() || (isSignedIn() &&
+        existing().authorId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        hasValidSummaryBooking(existing())));
     }
 
     // 4. Practitioner Notes: Strictly Private, Client Never Has Read Access
     match /practitionerNotes/{noteId} {
       allow get: if isValidId(noteId) && isSignedIn() && (
         isAdmin() ||
-        resource.data.authorId == request.auth.uid
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid))
       );
       allow list: if isSignedIn() && (
         isAdmin() ||
-        resource.data.authorId == request.auth.uid
-      );
-      allow create: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
-        isAdmin() ||
-        (
+        (resource.data.authorId == request.auth.uid &&
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
-          incoming().authorId == request.auth.uid
-        )
+          hasClientAssignment(resource.data.clientId, request.auth.uid))
       );
+      allow create: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) &&
+        incoming().id == noteId && incoming().authorId == request.auth.uid &&
+        'createdAt' in incoming() && 'updatedAt' in incoming() &&
+        (isAdmin() || (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(incoming().clientId, request.auth.uid)
+        ));
       allow update: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
-        isAdmin() ||
-        (
-          existing().authorId == request.auth.uid &&
-          incoming().authorId == existing().authorId &&
-          incoming().clientId == existing().clientId
-        )
-      );
-      allow delete: if isValidId(noteId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+        incoming().id == noteId && existing().id == noteId &&
+        incoming().authorId == existing().authorId && incoming().clientId == existing().clientId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        (isAdmin() || (existing().authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(existing().clientId, request.auth.uid))));
+      allow delete: if isValidId(noteId) && (isAdmin() || (isSignedIn() &&
+        existing().authorId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        hasClientAssignment(existing().clientId, request.auth.uid)));
     }
 
     // 5. Direct Messages Collection
@@ -209,11 +332,9 @@ service cloud.firestore {
         resource.data.senderId == request.auth.uid ||
         resource.data.recipientId == request.auth.uid
       );
-      allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) && (
-        isAdmin() ||
-        incoming().senderId == request.auth.uid
-      );
-      allow update: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) && (
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) &&
+        incoming().id == messageId && isValidMessageSender(incoming());
+      allow update: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) && existing().id == messageId && incoming().id == messageId && (
         isAdmin() ||
         (
           resource.data.recipientId == request.auth.uid &&
@@ -227,18 +348,16 @@ service cloud.firestore {
     match /publicCatalog/vision {
       allow get: if true;
       allow list, delete: if false;
-      allow create, update: if isAdmin() &&
-        request.resource.data.keys().hasOnly(['services']) &&
-        request.resource.data.keys().hasAll(['services']) &&
-        request.resource.data.services is list &&
-        request.resource.data.services.size() == 6;
+      allow create, update: if isAdmin() && isValidVisionCatalog(request.resource.data);
     }
 
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      // Admin bootstrap/delegation is performed by a trusted project owner
+      // through Firebase Console or server-side Admin SDK (which bypasses rules).
+      allow create, update, delete: if false;
     }
   }
 }

@@ -22,7 +22,7 @@ The first admin must be created by a trusted Firebase project owner because an a
    - `activeStatus`: `active`
 5. If a matching `users/{UID}` document exists with `role: admin`, the `admins/{UID}` document must also exist. Do not create an admin record for an account you do not control.
 
-Use the Firebase Console as the trusted project owner for this initial setup. Never add service-account credentials or private keys to GitHub.
+Use the Firebase Console as the trusted project owner for this initial setup. Client SDK writes to `admins/{UID}` are denied by the Firestore rules, including writes from an existing administrator. For subsequent administrator delegation, use the Console as a project owner or a separately protected server-side Admin SDK provisioning operation after verifying the exact Auth UID. Do not expose an admin-provisioning endpoint to ordinary app sessions. Never add service-account credentials or private keys to GitHub.
 
 ## 3. Provision affiliate accounts
 
