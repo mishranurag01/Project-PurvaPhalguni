@@ -253,6 +253,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Studio notification inbox: trusted server writes only. No browser may
+    // forge alerts, read another role's alerts, or mark payments as verified.
+    match /adminNotifications/{notificationId} {
+      allow get, list: if isValidId(notificationId) && isAdmin();
+      allow create, update, delete: if false;
+    }
+
     // 3. Reading Summaries Collection
     match /readingSummaries/{summaryId} {
       allow get: if isValidId(summaryId) && isSignedIn() && (
