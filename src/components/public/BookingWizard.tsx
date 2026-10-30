@@ -1,7 +1,8 @@
 import { formatVisionINR } from '../../utils/visionPricing';
-import React, { useState, useEffect } from 'react';
-import { ServicePlan, UserProfile, BookingSession, WebsiteSettings } from '../../types/practice';
-import { PracticeStore } from '../../services/store';
+import React, { useState, useEffect, useRef } from 'react';
+import { ServicePlan, UserProfile, WebsiteSettings } from '../../types/practice';
+import { submitConsultationRequest, RequestSubmissionError, type RequestReceipt } from '../../services/studio/bookingRequests';
+import { auth } from '../../services/firebase';
 import { MagneticButton } from '../MagneticButton';
 import {
   CheckCircle2,
@@ -27,7 +28,7 @@ interface BookingWizardProps {
   practitioners: UserProfile[];
   settings: WebsiteSettings;
   preselectedService?: ServicePlan | null;
-  onBookingCompleted: (booking: BookingSession) => void;
+  onBookingCompleted: (booking: RequestReceipt) => void;
   onCancel: () => void;
   reducedMotion?: boolean;
 }
@@ -50,31 +51,35 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [bookingDate, setBookingDate] = useState<string>('');
   const [bookingTime, setBookingTime] = useState<string>('');
 
-  // Account / Client info (Fictional Demo Defaults)
-  const [clientName, setClientName] = useState<string>('Demo Client');
-  const [clientEmail, setClientEmail] = useState<string>('demo.client@example.com');
-  const [clientPhone, setClientPhone] = useState<string>('+1 (555) 010-0099');
+  // Contact information; identity email comes from Firebase Authentication.
+  const [clientName, setClientName] = useState<string>(auth.currentUser?.displayName || '');
+  const clientEmail = auth.currentUser?.email || '';
+  const [clientPhone, setClientPhone] = useState<string>('');
 
-  // Birth details (Fictional Demo Coordinates)
-  const [birthDate, setBirthDate] = useState<string>('2000-01-01');
-  const [birthTime, setBirthTime] = useState<string>('12:00');
-  const [birthCity, setBirthCity] = useState<string>('Example City');
-  const [birthLat, setBirthLat] = useState<number>(37.7749);
-  const [birthLon, setBirthLon] = useState<number>(-122.4194);
+  // Birth details are explicitly supplied by the client.
+  const [birthDate, setBirthDate] = useState<string>('');
+  const [birthTime, setBirthTime] = useState<string>('');
+  const [birthCity, setBirthCity] = useState<string>('');
+  const [birthLat, setBirthLat] = useState<number | ''>('');
+  const [birthLon, setBirthLon] = useState<number | ''>('');
 
   // Question/Intention
   const [clientIntention, setClientIntention] = useState<string>(
-    'Inquiring into seasonal vitality rhythms and grounding my creative studio deliverables during autumn.'
+    ''
   );
 
   // Consent
   const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
   const [nonMedicalConfirmed, setNonMedicalConfirmed] = useState<boolean>(false);
 
-  const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const submission = useRef<{ payload: string; key: string } | null>(null);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Completed booking reference
-  const [createdBooking, setCreatedBooking] = useState<BookingSession | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<RequestReceipt | null>(null);
 
   useEffect(() => {
     if (selectedService) {
@@ -109,63 +114,31 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
-  const handleProcessPayment = () => {
-    if (!import.meta.env.DEV || !selectedService.isActive || !bookingDate || !bookingTime) return;
-    setIsProcessingPayment(true);
-    soundSynth.playCelestialChime();
-
-    setTimeout(() => {
-      const newBooking: BookingSession = {
-        id: `book-${Date.now()}`,
-        clientId: 'user-client-1',
-        clientName,
-        clientEmail,
-        affiliateId: selectedPractitioner.id,
-        affiliateName: selectedPractitioner.name,
-        serviceId: selectedService.id,
-        serviceCode: selectedService.code,
-        serviceName: selectedService.name,
-        date: bookingDate,
-        timeSlot: bookingTime,
-        status: 'confirmed',
-        paymentStatus: 'pending',
-        amount: selectedService.price,
-        clientIntention,
-        birthDetailsSnapshot: {
-          date: birthDate,
-          time: birthTime,
-          city: birthCity,
-          latitude: birthLat,
-          longitude: birthLon
-        },
-        consentSnapshot: {
-          agreedAt: new Date().toISOString(),
-          version: 'v2.4',
-          disclaimerAcknowledged: true
-        },
-        meetingUrl: undefined,
-        hasSummaryShared: false,
-        createdAt: new Date().toISOString()
-      };
-
-      const existingBookings = PracticeStore.getBookings();
-      PracticeStore.saveBookings([newBooking, ...existingBookings]);
-
-      // Audit Log
-      PracticeStore.logAction(
-        'user-client-1',
-        clientName,
-        'client',
-        'LOGIN',
-        `Booked session ${selectedService.name} with ${selectedPractitioner.name} for ${bookingDate}.`,
-        false
-      );
-
-      setCreatedBooking(newBooking);
-      setIsProcessingPayment(false);
-      setCurrentStep(9);
-      onBookingCompleted(newBooking);
-    }, 1200);
+  const handleSubmitRequest = async () => {
+    if (submitting.current || createdBooking) return;
+    const payload = {
+      workflow: 'unpaid_request', serviceId: selectedService.id, clientName, clientPhone,
+      practitionerPreference: selectedPractitioner?.name || '',
+      whatsappConsent, date: bookingDate, time: bookingTime.slice(0, 5), timezone: 'Etc/UTC',
+      consentVersion: 'v2.4', consentAccepted: consentAcknowledged, nonMedicalConfirmed,
+      clientIntention, birthDetails: { date: birthDate, time: birthTime, city: birthCity, latitude: birthLat === '' ? null : birthLat, longitude: birthLon === '' ? null : birthLon },
+    };
+    const serialized = JSON.stringify(payload);
+    // Keep the same key across network retries; changed details start a new request.
+    if (submission.current && submission.current.payload !== serialized) {
+      setSubmitError('A previous submission may have reached the server. Retry its original details or check with the administrator before starting a different request.');
+      return;
+    }
+    if (!submission.current) submission.current = { payload: serialized, key: crypto.randomUUID() };
+    submitting.current = true; setIsSubmitting(true); setSubmitError('');
+    try {
+      const receipt = await submitConsultationRequest({ ...payload, idempotencyKey: submission.current.key });
+      setCreatedBooking(receipt); setCurrentStep(9); onBookingCompleted(receipt);
+    } catch (error) {
+      if (error instanceof RequestSubmissionError && error.canCorrect) submission.current = null;
+      setSubmitError(error instanceof Error ? error.message : 'Request could not be recorded.');
+    }
+    finally { submitting.current = false; setIsSubmitting(false); }
   };
 
   return (
@@ -206,9 +179,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
             { num: 3, label: 'Schedule' },
             { num: 4, label: 'Profile' },
             { num: 5, label: 'Birth Data' },
-            { num: 6, label: 'Consent' },
-            { num: 7, label: 'Payment' },
-            { num: 8, label: 'Review' },
+            { num: 6, label: 'Intention' },
+            { num: 7, label: 'Consent' },
+            { num: 8, label: 'Request' },
             { num: 9, label: 'Sanctuary' }
           ].map((step) => {
             const isCurrent = currentStep === step.num;
@@ -250,7 +223,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         {/* Encrypted Sanctuary Intake Assurance */}
         <div className="mt-4 p-3 rounded-2xl bg-[#F8F6F0] border border-[#E2D8C3] text-xs text-[#526071] flex items-center gap-2.5">
           <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0" />
-          <span><strong>Secure Consultation Intake:</strong> Your personal details, birth coordinates, and inquiry notes are encrypted and held under strict professional confidentiality standards.</span>
+          <span><strong>Secure Consultation Intake:</strong> Your request is private. Submitting it does not confirm an appointment or collect payment.</span>
         </div>
       </div>
 
@@ -309,7 +282,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               2. Select Assigned Practitioner
             </h3>
             <p className="text-xs sm:text-sm text-[#526071]">
-              Our practitioners are bound by ethical non-diagnostic pledges and trained in Parashari Jyotish and Hermetic Cartomancy.
+              Choose a practitioner preference for review. This does not reserve a practitioner; assignment is confirmed separately.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -417,7 +390,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         {currentStep === 4 && (
           <div className="space-y-6">
             <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              4. Create Your Account or Sign In
+              4. Your Contact Details
             </h3>
             <p className="text-xs sm:text-sm text-[#526071]">
               Your consultation records, birth chart calculations, and reading summaries will be securely preserved in your Client Portal.
@@ -443,14 +416,14 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                 <input
                   type="email"
                   value={clientEmail}
-                  onChange={(e) => setClientEmail(e.target.value)}
+                  readOnly
                   className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
                 />
               </div>
 
               <div>
                 <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Phone (Optional for SMS reminders)
+                  Phone (optional; include + and country code)
                 </label>
                 <input
                   type="text"
@@ -534,7 +507,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-[#FCFBF9] border border-[#E8E2D8] text-xs text-[#64748B]">
-              <strong className="text-[#0F172A]">Coordinate Resolution:</strong> {birthCity} ({birthLat.toFixed(2)}° N, {birthLon.toFixed(2)}° E). Timezone automatically aligned.
+              <strong className="text-[#0F172A]">Birth coordinates:</strong> Enter known coordinates; no automatic location or timezone lookup is performed.
+              <label className="block mt-2">Latitude<input type="number" min="-90" max="90" step="any" value={birthLat} onChange={event => setBirthLat(event.target.value === '' ? '' : Number(event.target.value))} className="block border rounded p-2" /></label>
+              <label className="block mt-2">Longitude<input type="number" min="-180" max="180" step="any" value={birthLon} onChange={event => setBirthLon(event.target.value === '' ? '' : Number(event.target.value))} className="block border rounded p-2" /></label>
             </div>
 
             <div className="pt-6 flex items-center justify-between">
@@ -588,7 +563,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               7. Informed Consent & Ethical Acknowledgment
             </h3>
             <p className="text-xs sm:text-sm text-[#526071]">
-              Please review and check our ethical boundaries before proceeding to payment.
+              Please review and check our ethical boundaries before submitting your request.
             </p>
 
             <div className="p-5 rounded-2xl bg-[#FAF3E3] border border-[#EBDAB5] text-xs text-[#7A5B20] leading-relaxed">
@@ -637,25 +612,25 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                 className={!consentAcknowledged || !nonMedicalConfirmed ? 'opacity-50 cursor-not-allowed' : ''}
                 reducedMotion={reducedMotion}
               >
-                <span>Proceed to Payment</span>
+                <span>Review Request</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </MagneticButton>
             </div>
           </div>
         )}
 
-        {/* Step 8: Payment */}
+        {/* Step 8: Unpaid request submission */}
         {currentStep === 8 && (
           <div className="space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]">
               <div>
                 <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-                  8. Complete Payment
+                  8. Submit Consultation Request
                 </h3>
-                <p className="text-xs text-[#64748B]">Demonstration only — no real payment, verified appointment, or confirmed purchase.</p>
+                <p className="text-xs text-[#64748B]">Request only — no appointment confirmation, purchase, or payment.</p>
               </div>
               <div className="text-right">
-                <span className="text-xs text-[#78716C]">Total Due:</span>
+                <span className="text-xs text-[#78716C]">Service price (INR):</span>
                 <div className="text-2xl font-serif font-bold text-[#0F172A]">
                   {formatVisionINR(selectedService.price)}
                 </div>
@@ -669,8 +644,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                 <span className="font-semibold text-[#0F172A]">{selectedService.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Practitioner:</span>
-                <span className="font-semibold text-[#0F172A]">{selectedPractitioner.name}</span>
+                <span className="text-[#64748B]">Practitioner preference:</span>
+                <span className="font-semibold text-[#0F172A]">{selectedPractitioner?.name || 'Pending assignment'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Date & Slot:</span>
@@ -678,6 +653,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </div>
             </div>
 
+            <label className="flex items-start gap-3 text-xs"><input type="checkbox" checked={whatsappConsent} onChange={event => setWhatsappConsent(event.target.checked)} />I consent to manual WhatsApp follow-up about this request at the phone number I provided (optional; include + and country code).</label>
+            {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
+            <p className="text-xs text-[#64748B]">Sign in using the website Sign In link before submitting. The request uses your signed-in account email.</p>
             {/*
               RELEASE SAFETY MASK — TODO(remove only after verified payment integration):
               The temporary ₹9 UPI QR, recipient details and deep link are intentionally
@@ -696,7 +674,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
             )}
 
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
-              This is a booking-request demonstration only. Times are preferences, not confirmed availability. No payment is collected. Production booking remains disabled until a live scheduling provider and verified payment gateway are connected.
+              Submit an unpaid consultation request for administrator review. Times are preferences, not confirmed availability. No appointment is confirmed and no payment is collected. The server validates the current service price.
             </div>
 
             <div className="pt-6 flex items-center justify-between">
@@ -706,12 +684,12 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </MagneticButton>
               <MagneticButton
                 variant="gold"
-                onClick={handleProcessPayment}
-                disabled={isProcessingPayment || !import.meta.env.DEV || !bookingDate || !bookingTime || !selectedService.isActive}
+                onClick={handleSubmitRequest}
+                disabled={isSubmitting || !!createdBooking || !bookingDate || !bookingTime || !selectedService.isActive || !consentAcknowledged || !nonMedicalConfirmed}
                 reducedMotion={reducedMotion}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Record Demo Request (${formatVisionINR(selectedService.price)})`}</span>
+                <span>{isSubmitting ? 'Submitting Request…' : 'Submit Unpaid Request'}</span>
               </MagneticButton>
             </div>
           </div>
@@ -726,13 +704,13 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
             <div>
               <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Demo Request Recorded
+                Request Received
               </span>
               <h3 className="text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                Your Demo Booking Request Was Recorded
+                Your Consultation Request Was Received
               </h3>
               <p className="text-xs sm:text-sm text-[#526071] mt-2 max-w-md mx-auto leading-relaxed">
-                No email or calendar invitation was sent to <strong>{createdBooking.clientEmail}</strong>.
+                Your appointment is not confirmed. No email or calendar invitation was sent to <strong>{clientEmail}</strong>.
               </p>
             </div>
 
@@ -748,15 +726,15 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Practitioner:</span>
-                <span className="font-semibold text-[#0F172A]">{createdBooking.affiliateName}</span>
+                <span className="font-semibold text-[#0F172A]">Pending assignment</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Requested date & time (unconfirmed):</span>
-                <span className="font-semibold text-[#0F172A]">{createdBooking.date} at {createdBooking.timeSlot}</span>
+                <span className="font-semibold text-[#0F172A]">{createdBooking.date} at {createdBooking.timeSlot} {createdBooking.appointmentTimezone}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-[#E8E2D8]/60">
                 <span className="text-[#64748B]">Payment:</span>
-                <span className="text-[#C59B4B]">Not collected · Demo only</span>
+                <span className="text-[#C59B4B]">Pending · No payment collected</span>
               </div>
             </div>
 

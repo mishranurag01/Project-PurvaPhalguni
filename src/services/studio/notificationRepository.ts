@@ -5,9 +5,13 @@ export type StudioNotification = {
   id: string; kind: 'booking_requested' | 'booking_confirmed' | 'booking_cancelled' | 'payment_review';
   title: string; body: string; bookingId?: string; createdAt: string; readBy?: string[];
 };
-export function subscribeStudioNotifications(onData: (items: StudioNotification[]) => void, onError: (error: Error) => void): Unsubscribe {
+export function subscribeStudioNotifications(onData: (items: StudioNotification[]) => void, onError: (error: Error) => void, onCache?: (cached: boolean) => void): Unsubscribe {
   if (!auth.currentUser) throw new Error('Administrator sign-in required');
   return onSnapshot(query(collection(db, 'adminNotifications'), orderBy('createdAt', 'desc'), limit(100)),
-    snapshot => onData(snapshot.docs.map(item => ({ ...item.data(), id: item.id } as StudioNotification))),
+    { includeMetadataChanges: true },
+    snapshot => { onCache?.(snapshot.metadata.fromCache); onData(snapshot.docs.map(item => {
+      const data = item.data();
+      return { ...data, id: item.id, createdAt: typeof data.createdAt === 'string' ? data.createdAt : data.createdAt?.toDate?.().toISOString() || '' } as StudioNotification;
+    })); },
     error => onError(error));
 }

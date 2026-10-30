@@ -1,3 +1,4 @@
+import { subscribeClientBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -49,6 +50,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'dashboard' | 'profile' | 'bookings' | 'messages' | 'summaries' | 'consent'>('dashboard');
   const [client, setClient] = useState<UserProfile>(initialClient);
+  const [bookingFeedState, setBookingFeedState] = useState('Loading consultation requests…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [summaries, setSummaries] = useState<ReadingSummary[]>([]);
   const [messages, setMessages] = useState<DirectMessage[]>([]);
@@ -76,7 +78,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
   useEffect(() => {
     // Load fresh data
-    const allBookings = PracticeStore.getBookings().filter((b) => b.clientId === client.id);
+
     const allSummaries = PracticeStore.getSummaries().filter(
       (s) => s.clientId === client.id && s.isSharedWithClient
     );
@@ -84,7 +86,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       (m) => m.senderId === client.id || m.recipientId === client.id
     );
 
-    setBookings(allBookings);
+    setBookings([]);
     setSummaries(allSummaries);
     setMessages(allMessages);
     setServices(PracticeStore.getServices());
@@ -102,10 +104,11 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       setTimeout(() => setRateUpdateBanner(null), 6000);
     });
 
-    // Register event listener for BOOKINGS_UPDATED
-    const unsubBookings = PracticeStore.addEventListener('BOOKINGS_UPDATED', () => {
-      setBookings(PracticeStore.getBookings().filter((b) => b.clientId === client.id));
-    });
+    let unsubBookings = () => {};
+    try { unsubBookings = subscribeClientBookings(client.id, feed => {
+      setBookings(feed.bookings); setBookingFeedState(feed.cached ? 'Offline or synchronizing: showing cached records.' : '');
+    }, () => { setBookings([]); setBookingFeedState('Requests unavailable. Check sign-in and connection.'); }); }
+    catch { setBookingFeedState('Client sign-in required to view consultation requests.'); }
 
     return () => {
       unsubServices();
@@ -189,15 +192,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       nextState ? 'Client restored consent agreement.' : 'Client withdrew consent for chart generation.',
       true
     );
-  };
-
-  const handleCancelBooking = (bookingId: string) => {
-    const updated = bookings.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' as const } : b));
-    setBookings(updated);
-    PracticeStore.saveBookings(
-      PracticeStore.getBookings().map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' as const } : b))
-    );
-    soundSynth.playSoftTap();
   };
 
   const handleExportData = () => {
@@ -569,9 +563,12 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {activeTab === 'bookings' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Your Scheduled & Completed Sessions
+                Your Consultation Requests & Sessions
               </h3>
 
+              {bookingFeedState && <p role="status" className="text-sm">{bookingFeedState}</p>}
+              {!bookingFeedState && bookings.length === 0 && <p>No consultation requests recorded.</p>}
+              <p className="text-xs text-[#526071]">Pending requests do not confirm appointments or payment. Contact the administrator for cancellation or schedule changes.</p>
               <div className="space-y-4">
                 {bookings.map((b) => {
                   const svc = services.find((s) => s.id === b.serviceId || s.name === b.serviceName);
@@ -596,7 +593,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-[#526071] mt-1">
-                          Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot}
+                          Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>
                         <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium flex items-center gap-1.5">
                           <Clock className="w-3 h-3" />
@@ -610,16 +607,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {b.status === 'confirmed' && (
-                          <button
-                            onClick={() => handleCancelBooking(b.id)}
-                            className="px-3 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium"
-                          >
-                            Cancel / Reschedule
-                          </button>
-                        )}
                         <span className="font-serif font-bold text-base text-[#0F172A]">
-                          ₹${b.amount}
+                          {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>
                       </div>
                     </div>

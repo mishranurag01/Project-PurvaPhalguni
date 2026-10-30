@@ -1,3 +1,4 @@
+import { subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect } from 'react';
 import { StudioManagementPanel } from './StudioManagementPanel';
 import { VISION_INITIAL_PRICES, visionPriceDisplay, formatVisionINR, type VisionPriceConfig } from '../../utils/visionPricing';
@@ -157,6 +158,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
   };
 
+  const [bookingFeedState, setBookingFeedState] = useState('Loading persistent bookings…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [knowledgeNotes, setKnowledgeNotes] = useState<KnowledgeNote[]>([]);
@@ -202,7 +204,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       loadAllData();
     });
 
-    return () => unsubscribe();
+    let stopBookings = () => {};
+    try { stopBookings = subscribeAdminBookings(feed => { setBookings(feed.bookings); setBookingFeedState(feed.cached ? 'Offline or synchronizing: showing cached records; changes require the backend.' : ''); }, () => { setBookings([]); setBookingFeedState('Persistent bookings unavailable. Check sign-in, permissions and connection.'); }); }
+    catch { setBookingFeedState('Administrator sign-in required for persistent bookings.'); }
+    return () => { unsubscribe(); stopBookings(); };
   }, []);
 
   useEffect(() => {
@@ -217,7 +222,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const loadAllData = () => {
     setUsers(PracticeStore.getUsers());
     setServices(PracticeStore.getServices());
-    setBookings(PracticeStore.getBookings());
+
     setReviews(PracticeStore.getReviews());
     setKnowledgeNotes(PracticeStore.getKnowledgeNotes());
     setDocuments(PracticeStore.getDocuments());
@@ -511,6 +516,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
         <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
+          {bookingFeedState && activeTab !== 'bookings' && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{bookingFeedState}</p>}
           {/* TAB 1: DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div className="space-y-5">
@@ -520,8 +526,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <div className="pp-admin-kpis grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
-                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
-                  { label: 'Total Bookings', value: String(bookings.length), note: 'All recorded bookings', tab: 'bookings' as const, Icon: Calendar },
+                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.currency === 'INR' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
+                  { label: 'Total Bookings', value: String(bookings.length), note: 'Latest loaded Firestore records (up to 100)', tab: 'bookings' as const, Icon: Calendar },
                   { label: 'Registered Clients', value: String(users.filter(u => u.role === 'client').length), note: 'Client accounts', tab: 'clients' as const, Icon: Users },
                   { label: 'Active Practitioners', value: String(users.filter(u => u.role === 'affiliate').length), note: 'All affiliate accounts', tab: 'affiliates' as const, Icon: ShieldCheck }
                 ].map(item => <button key={item.tab} type="button" onClick={() => setActiveTab(item.tab)} className="pp-admin-kpi text-left bg-white p-5 rounded-2xl border border-[#dce9e9] hover:border-[#087e80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087e80] transition-colors">
@@ -535,7 +541,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="mt-3 space-y-2">
                   {bookings.some(b => b.paymentStatus === 'pending') && (
                     <button type="button" onClick={() => { setBookingFilter('pending'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Check the bank/UPI receipt before approving any payment.
+                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Payment verification is not enabled.
                     </button>
                   )}
                   {bookings.some(b => b.status === 'confirmed' && isUnassigned(b)) && (
@@ -874,7 +880,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'bookings' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
-                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2><p className="text-xs text-[#607982] mt-1">Review bookings and payment exceptions. During testing, payments use your supplied QR and require manual verification; Razorpay is planned for launch.</p></div>
+                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2>{bookingFeedState && <p role="status" className="text-xs text-amber-800">{bookingFeedState}</p>}<p className="text-xs text-[#607982] mt-1">Authoritative Firestore requests and appointments. Open Message Studio to review or cancel a pending request. Payment collection and verification are disabled.</p></div>
                 <div className="grid grid-cols-3 gap-2">{[
                   { label: 'Upcoming', count: bookings.filter(b => b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)).length },
                   { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length },
@@ -893,8 +899,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 const b = bookings.find(item => item.id === selectedBookingId);
                 return b ? <div role="dialog" aria-modal="true" aria-label="Booking details" className="fixed inset-0 z-50 flex justify-end bg-[#102f35]/50"><div className="bg-white h-full w-full sm:max-w-lg overflow-y-auto shadow-2xl p-6 space-y-5">
                   <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-[#183039]">Booking Details</h3><button type="button" onClick={() => setSelectedBookingId(null)} className="rounded-lg border px-3 py-1.5 text-xs">Close</button></div>
-                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + ' (currency unverified)'],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
-                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Testing mode: manual QR / UPI payments. Verify the receipt independently in the bank or UPI account; screenshots and transaction IDs alone are not proof. This view is read-only pending secure backend workflows.</p>
+                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot + ' ' + (b.appointmentTimezone || '(timezone not recorded)')],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + (b.currency === 'INR' ? ' INR' : ' (currency unverified)')],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
+                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">No payment verification or confirmation action is enabled. Open Message Studio to review or cancel pending requests. Screenshots and transaction IDs do not establish payment.</p>
                 </div></div> : null;
               })()}
             </div>
