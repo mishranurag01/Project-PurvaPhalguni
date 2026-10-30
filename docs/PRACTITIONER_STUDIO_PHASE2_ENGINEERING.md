@@ -1,5 +1,7 @@
 # Phase 2 persistence engineering note
 
+> Subsequent approved increment: [manual UPI reconciliation and guarded confirmation](./PRACTITIONER_STUDIO_MANUAL_UPI.md) supersedes the initial restrictions on those workflows below. This document retains the initial Phase 2 implementation history.
+
 Local implementation only. No deployment or live migration is authorized.
 
 ## Approved policy and enabled workflow

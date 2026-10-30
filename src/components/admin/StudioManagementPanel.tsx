@@ -1,3 +1,4 @@
+import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
 import React, { useEffect, useState } from 'react';
 import { loadAdminBooking, subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import { subscribeStudioNotifications, type StudioNotification } from '../../services/studio/notificationRepository';
@@ -63,7 +64,7 @@ export function StudioManagementPanel() {
   // A phone number is optional in older booking records; never guess one.
   const phone = booking && 'clientPhone' in booking && typeof booking.clientPhone === 'string' ? booking.clientPhone : '';
   const contactConsent = booking && 'whatsappConsent' in booking && booking.whatsappConsent === true;
-  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : false;
+  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && booking.paymentVerification?.method === 'manual_upi_reconciled' && !!booking.slotId && !!booking.appointmentStartAt;
   const url = phone && contactConsent && messageEligible && !/{{[^}]+}}/.test(message) ? whatsappClickToChat(phone, message) : null;
   return <section className="space-y-5" aria-label="Message Studio and notifications">
     <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>
@@ -83,9 +84,10 @@ export function StudioManagementPanel() {
           </select>
         </label>
         <p className="text-xs text-[#607982]">Latest {bookings.length} Firestore records (up to 100). Pending requests are not confirmed appointments.</p>
-        {booking && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus} (no verification action enabled)</p><p>Status: {booking.status}</p></div>}
+        {booking && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus}</p><p>Status: {booking.status}</p></div>}
+        {booking && <ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} />}
         {booking && <div className="space-y-2 text-sm">
-          <p>Confirmation and reminder drafts are unavailable until verification is integrated. Confirmation requires independently verified payment where applicable and validated scheduling. These actions are unavailable.</p>
+          <p>Use the reconciliation workflow below for payment evidence and scheduling. A review or cancellation action never verifies payment.</p>
           <label className="block">Review / cancellation reason<textarea maxLength={500} value={reason} disabled={busy || !!pendingAction} onChange={event => setReason(event.target.value)} className="block w-full border rounded p-2" /></label>
           {['review', 'cancel'].map(action => <button key={action} type="button" className="border rounded px-3 py-2 mr-2 disabled:opacity-50" disabled={busy || cached || !reason.trim() || !booking.version || booking.status !== 'pending_verification' || !!pendingAction} onClick={() => void manage(action)}>{action === 'review' ? 'Record review' : 'Cancel pending request'}</button>)}
           {pendingAction && <button type="button" disabled={busy || cached} className="underline" onClick={() => void manage(pendingAction.action)}>Retry saved action ({pendingAction.action})</button>}

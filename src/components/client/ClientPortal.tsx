@@ -593,6 +593,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-[#526071] mt-1">
+                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
                           Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>
                         <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium flex items-center gap-1.5">

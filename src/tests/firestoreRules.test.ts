@@ -655,3 +655,16 @@ test('Studio notifications are admin-only and no browser can forge events or rec
     await assertFails(setDoc(doc(dbFor(uid), 'bookingEvents/forged'), {newStatus:'confirmed'}));
   }
 });
+
+test('Bank evidence, claims, import provenance and scheduling are private server-only records', async () => {
+  const paths=['bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await Promise.all(paths.map(path=>setDoc(doc(context.firestore(),path),{status:'settled',amountPaise:49900})));
+  });
+  for (const uid of [undefined,'client1','affiliate1','admin1']) for (const path of paths) {
+    await assertFails(getDoc(doc(dbFor(uid),path)));
+    await assertFails(setDoc(doc(dbFor(uid),path),{status:'settled',amountPaise:49900}));
+    await assertFails(updateDoc(doc(dbFor(uid),path),{matchedBookingId:'forged'}));
+    await assertFails(deleteDoc(doc(dbFor(uid),path)));
+  }
+});

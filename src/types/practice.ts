@@ -167,6 +167,12 @@ export interface ServicePlan {
 }
 
 export interface BookingSession {
+  paymentMethod?: 'manual_upi' | 'razorpay';
+  paymentReconciliationStatus?: 'pending' | 'reconciled';
+  paymentVerification?: { method: 'manual_upi_reconciled' | 'razorpay_verified'; bankTransactionId?: string; verifiedBy: string; verifiedAt: string };
+  appointmentStartAt?: string;
+  appointmentEndAt?: string;
+  slotId?: string;
   practitionerPreference?: string;
   clientPhone?: string;
   whatsappConsent?: boolean;

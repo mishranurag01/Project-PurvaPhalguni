@@ -1,3 +1,5 @@
+import { manualPaymentAction } from './manualReconciliation';
+import { publishSlot, confirmBooking } from './bookingConfirmation';
 /** Trusted Studio API. Deliberately independent of prototype sessions. */
 import { manageBooking } from './bookingManagement';
 import { RequestError } from './bookingValidation';
@@ -92,4 +94,31 @@ studioRouter.patch('/notifications/:id/read', async (req, res) => {
 studioRouter.post('/bookings/:id/actions', async (req, res) => {
   try { res.json(await manageBooking(getFirebaseAdminServices().db, res.locals.studioUid, req.params.id, req.body)); }
   catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Booking action could not be saved.' }); }
+});
+
+// Private evidence and audit details are returned only through this admin gate.
+studioRouter.get('/bookings/:id/payment-review', async (req, res) => {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(req.params.id)) { res.status(400).json({error:'Invalid booking ID.'}); return; }
+  try {
+    const db = getFirebaseAdminServices().db;
+    const [claim, events] = await Promise.all([db.doc('manualPaymentClaims/' + req.params.id).get(), db.collection('bookingEvents').where('bookingId','==',req.params.id).get()]);
+    res.json({claim:claim.data() || null, events:events.docs.map(doc => ({id:doc.id,...doc.data()})).sort((a:any,b:any) => String(b.createdAt).localeCompare(String(a.createdAt)))});
+  } catch { res.status(503).json({error:'Payment review unavailable.'}); }
+});
+studioRouter.get('/slots', async (_req, res) => {
+  try {
+    const snapshot = await getFirebaseAdminServices().db.collection('bookingSlots').where('enabled','==',true).limit(200).get();
+    res.json(snapshot.docs.filter(doc => !doc.get('bookingId') && doc.get('startAt') > new Date().toISOString()).map(doc => ({ id:doc.id, practitionerId:doc.get('practitionerId'), serviceId:doc.get('serviceId'), startAt:doc.get('startAt'), endAt:doc.get('endAt'), timezone:doc.get('timezone') })));
+  } catch { res.status(503).json({error:'Availability unavailable.'}); }
+});
+for (const [path, handler] of [
+  ['/bookings/:id/manual-upi', manualPaymentAction],
+  ['/bookings/:id/confirm', confirmBooking],
+] as const) studioRouter.post(path, async (req, res) => {
+  try { res.json(await handler(getFirebaseAdminServices().db, res.locals.studioUid, req.params.id, req.body)); }
+  catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({error:error instanceof RequestError ? error.message : 'Operation could not be completed. Retry with the same operation ID.'}); }
+});
+studioRouter.post('/slots', async (req, res) => {
+  try { res.json(await publishSlot(getFirebaseAdminServices().db, res.locals.studioUid, req.body)); }
+  catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({error:error instanceof RequestError ? error.message : 'Availability could not be published.'}); }
 });

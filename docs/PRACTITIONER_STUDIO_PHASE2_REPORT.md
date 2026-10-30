@@ -1,5 +1,7 @@
 # Practitioner Studio Phase 2 implementation report
 
+> Subsequent approved increment: [manual UPI reconciliation and guarded confirmation](./PRACTITIONER_STUDIO_MANUAL_UPI.md) supersedes the initial restrictions on those workflows below. This document retains the initial Phase 2 implementation history.
+
 Date: 2026-10-30. Branch: `feature/practitioner-studio`.
 
 ## Outcome and scope
