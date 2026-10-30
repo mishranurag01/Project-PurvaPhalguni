@@ -12,19 +12,19 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const reading = selected === null ? null : READINGS[selected % 9];
 
   return (
-    <main className="max-w-5xl mx-auto px-3 sm:px-6 py-8 sm:py-16">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs text-[#64748B] hover:text-[#A87F32] mb-9">
+    <main className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs text-[#64748B] hover:text-[#A87F32] mb-4 sm:mb-5">
         <ArrowLeft className="w-4 h-4" /> Back to Observatory
       </button>
-      <header className="text-center mb-8 sm:mb-11">
-        <Flower2 className="w-9 h-9 mx-auto mb-4 text-[#C59B4B]" strokeWidth={1.3} />
-        <p className="text-[11px] uppercase tracking-[0.22em] text-[#A87F32] mb-3">Shri Ramcharitmanas · Traditional Devotional Reflection</p>
+      <header className="text-center mb-5 sm:mb-6">
+        <Flower2 className="w-7 h-7 mx-auto mb-2 text-[#C59B4B]" strokeWidth={1.3} />
+        <p className="text-[11px] uppercase tracking-[0.22em] text-[#A87F32] mb-2">Shri Ramcharitmanas · Traditional Devotional Reflection</p>
         <h1 className="font-serif text-[clamp(1.65rem,5vw,3rem)] leading-tight text-[#0F172A]">श्री राम शलाका प्रश्नावली</h1>
-        <p className="mt-3 text-sm text-[#64748B]">Shri Ram Shalaka Prashnavali</p>
-        <p className="max-w-xl mx-auto mt-5 text-sm leading-relaxed text-[#526071]">मन में श्रीराम का स्मरण करें, अपना प्रश्न सोचें और किसी एक अक्षर को स्पर्श करें। प्रश्न लिखने की आवश्यकता नहीं है।</p>
+        <p className="mt-1 text-sm text-[#64748B]">Shri Ram Shalaka Prashnavali</p>
+        <p className="max-w-xl mx-auto mt-2 text-sm leading-relaxed text-[#526071]">मन में श्रीराम का स्मरण करें, अपना प्रश्न सोचें और किसी एक अक्षर को स्पर्श करें। प्रश्न लिखने की आवश्यकता नहीं है।</p>
       </header>
-      <section className="rounded-2xl border border-[#E8E2D8] bg-white p-2.5 sm:p-6 shadow-sm overflow-hidden">
-        <div className="grid gap-[2px] sm:gap-1" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }} aria-label="Traditional 15 by 15 Shalaka letter grid">
+      <section className="mx-auto w-full lg:w-[min(100%,72vh)] rounded-2xl border border-[#E8E2D8] bg-white p-2 sm:p-3 shadow-sm overflow-hidden">
+        <div className="grid gap-[2px] sm:gap-[3px]" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }} aria-label="Traditional 15 by 15 Shalaka letter grid">
           {CELLS.map((letter, index) => (
             <button type="button" key={index} onClick={() => setSelected(index)}
               aria-label={`Select cell ${index + 1}: ${letter}`}
@@ -33,7 +33,7 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
             >{letter}</button>
           ))}
         </div>
-        <p className="mt-4 text-center text-[11px] text-[#78716C]">15 × 15 · 225 अक्षर · प्रत्येक नौवाँ अक्षर स्वतः चुना जाता है।</p>
+        <p className="mt-2 text-center text-[11px] text-[#78716C]">15 × 15 · 225 अक्षर · प्रत्येक नौवाँ अक्षर स्वतः चुना जाता है।</p>
       </section>
       {reading && (
         <section aria-live="polite" className="mt-8 rounded-2xl border border-[#EBDAB5] bg-[#FAF8F5] p-5 sm:p-10 text-center shadow-sm">
@@ -45,7 +45,29 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
           <button type="button" onClick={() => setSelected(null)} className="mt-6 inline-flex items-center gap-2 rounded-xl border border-[#C59B4B]/50 bg-white px-5 py-2.5 text-sm text-[#7A5B20] hover:bg-[#FAF3E3]"><RotateCcw className="w-4 h-4" /> पुनः प्रश्न करें</button>
         </section>
       )}
-      <p className="max-w-2xl mx-auto mt-8 text-center text-xs leading-relaxed text-[#78716C]">This is a traditional devotional interpretation, not a verified prediction. No question is entered or stored. For medical, legal or financial decisions, seek qualified advice.</p>
+      <section aria-labelledby="shalaka-guide-title" className="mx-auto mt-12 max-w-3xl border-t border-[#E8E2D8] pt-9 pb-10">
+        <p className="text-center text-[11px] uppercase tracking-[0.2em] text-[#A87F32]">A tradition of contemplation</p>
+        <h2 id="shalaka-guide-title" className="mt-3 text-center font-serif text-2xl sm:text-3xl text-[#0F172A]">The spirit of Shri Ram Shalaka</h2>
+        <div className="mt-6 space-y-4 text-sm sm:text-base leading-7 text-[#526071]">
+          <p>Rooted in the revered <em>Shri Ramcharitmanas</em> of Goswami Tulsidas, Shri Ram Shalaka Prashnavali offers a devotional way to reflect upon a question held quietly in the heart. With Shri Ram in mind, you select a single syllable from the sacred grid and receive a chaupai to contemplate.</p>
+          <p>Its meaning reaches beyond a simple favourable or unfavourable answer. Each verse belongs to a larger story, inviting you to consider its wisdom, context, and the direction it offers. The grid follows a traditional sequence in which every ninth square contributes to one of nine readings.</p>
+        </div>
+        <h3 className="mt-9 font-serif text-xl text-[#0F172A]">How to approach the Prashnavali</h3>
+        <ol className="mt-5 space-y-4">
+          {[
+            'Begin by remembering Lord Shri Ram, allowing your thoughts to settle into a calm and sincere state.',
+            'Hold one clear, thoughtful question in your mind. Let it be simple rather than layered with several uncertainties.',
+            'Turn your attention to the 15 × 15 Shalaka grid above when you feel ready to begin.',
+            'With a moment of quiet remembrance, choose any one square intuitively, without searching for a particular syllable.',
+            'Read the chaupai that appears, together with its interpretation. Reflect on the verse and the wider teaching it carries.',
+          ].map((instruction, index) => (
+            <li key={index} className="flex items-start gap-4 text-sm sm:text-base leading-7 text-[#526071]">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#EBDAB5] bg-[#FAF3E3] font-serif text-[#8B6A2D]">{index + 1}</span>
+              <span className="pt-0.5">{instruction}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </main>
   );
 };
