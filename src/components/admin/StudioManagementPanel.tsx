@@ -7,7 +7,13 @@ import { auth } from '../../services/firebase';
 import { studioRequest, StudioApiError, type SavedTemplate } from '../../services/studio/studioApi';
 import type { BookingSession } from '../../types/practice';
 
-export function StudioManagementPanel() {
+interface StudioManagementPanelProps {
+  mode?: 'all'|'bookings'|'messages'|'notifications';
+  initialBookingId?: string;
+  onBookingOpen?: (id:string)=>void;
+}
+export function StudioManagementPanel({mode='all',initialBookingId='',onBookingOpen}:StudioManagementPanelProps={}) {
+  const [linkedBooking,setLinkedBooking] = useState<BookingSession|null>(null);
   const [notificationsCached, setNotificationsCached] = useState(false);
   const [cached, setCached] = useState(false);
   const [reason, setReason] = useState('');
@@ -25,19 +31,25 @@ export function StudioManagementPanel() {
   const [notifications, setNotifications] = useState<StudioNotification[]>([]);
   const [bookingError, setBookingError] = useState('');
   const [notificationError, setNotificationError] = useState('');
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialBookingId);
   const [templateId, setTemplateId] = useState<StudioTemplateId>('request_received');
   const [customBody, setCustomBody] = useState<string>(DEFAULT_STUDIO_TEMPLATES[0].body);
   useEffect(() => {
-    void studioRequest<SavedTemplate[]>('templates').then(items => { setTemplates(items); setCustomBody(items[0].body); }).catch(error => setTemplateError(error.message));
+    if(mode==='all'||mode==='messages')void studioRequest<SavedTemplate[]>('templates').then(items => { setTemplates(items); setCustomBody(items[0].body); }).catch(error => setTemplateError(error.message));
     let stopBookings = () => {};
     let stopNotifications = () => {};
     try {
-      stopBookings = subscribeAdminBookings(feed => { setLoading(false); setCached(feed.cached); setBookings(feed.bookings); setBookingError(''); }, error => { setLoading(false); setBookings([]); setBookingError('Check sign-in, administrator permissions and network connection.'); });
-      stopNotifications = subscribeStudioNotifications(items => { setNotifications(items); setNotificationsLoading(false); }, error => { setNotificationsLoading(false); setNotifications([]); setNotificationError('Check sign-in, administrator permissions and network connection.'); }, setNotificationsCached);
+      if(mode!=='notifications')stopBookings = subscribeAdminBookings(feed => { setLoading(false); setCached(feed.cached); setBookings(feed.bookings); setBookingError(''); }, error => { setLoading(false); setBookings([]); setBookingError('Check sign-in, administrator permissions and network connection.'); });
+      if(mode==='all'||mode==='notifications')stopNotifications = subscribeStudioNotifications(items => { setNotifications(items); setNotificationsLoading(false); }, error => { setNotificationsLoading(false); setNotifications([]); setNotificationError('Check sign-in, administrator permissions and network connection.'); }, setNotificationsCached);
     } catch (error) { setLoading(false); setNotificationsLoading(false); setBookingError(error instanceof Error ? error.message : String(error)); }
     return () => { stopBookings(); stopNotifications(); };
   }, []);
+  useEffect(()=>{
+    if(!initialBookingId)return;
+    let active=true;setSelectedId(initialBookingId);
+    void loadAdminBooking(initialBookingId).then(booking=>{if(active){setLinkedBooking(booking);setBookingError('');}}).catch(()=>{if(active)setBookingError('The referenced booking is unavailable. Check connection and administrator permissions.');});
+    return()=>{active=false;};
+  },[initialBookingId]);
   const manage = async (action: string) => {
     let operation = pendingAction;
     if (!operation) {
@@ -48,6 +60,9 @@ export function StudioManagementPanel() {
     try {
       await studioRequest(`bookings/${encodeURIComponent(operation.bookingId)}/actions`, 'POST', { action: operation.action, version: operation.version, reason: operation.reason, operationId: operation.operationId });
       setPendingAction(null); setReason(''); setNotice('Booking action saved.');
+      if (linkedBooking?.id === operation.bookingId) {
+        void loadAdminBooking(operation.bookingId).then(setLinkedBooking).catch(() => setBookingError('Action saved; reconnect to refresh the linked booking.'));
+      }
     } catch (error) {
       if (error instanceof StudioApiError && [400,401,403,404,409].includes(error.status)) setPendingAction(null);
       setActionError(error instanceof Error ? error.message : 'Booking action failed. Retry the saved action before changing details.');
@@ -55,7 +70,7 @@ export function StudioManagementPanel() {
     finally { setBusy(false); }
   };
   const visible = bookings.filter(item => (!status || item.status === status) && `${item.id} ${item.clientName} ${item.clientEmail} ${item.serviceName}`.toLowerCase().includes(search.toLowerCase()));
-  const booking = bookings.find(item => item.id === selectedId);
+  const booking = bookings.find(item => item.id === selectedId) || (linkedBooking?.id===selectedId?linkedBooking:undefined);
   const selected = DEFAULT_STUDIO_TEMPLATES.find(item => item.id === templateId)!;
   const message = booking ? renderStudioTemplate(customBody, {
     name: booking.clientName, service: booking.serviceName, reference: booking.id,
@@ -67,9 +82,9 @@ export function StudioManagementPanel() {
   const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && booking.paymentVerification?.method === 'manual_upi_reconciled') || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
   const url = phone && contactConsent && messageEligible && !/{{[^}]+}}/.test(message) ? whatsappClickToChat(phone, message) : null;
   return <section className="space-y-5" aria-label="Message Studio and notifications">
-    <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="bg-white border rounded-2xl p-5 space-y-3">
+    {mode==='all' && <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>}
+    <div className={mode==='all'?"grid gap-4 lg:grid-cols-2":"space-y-4"}>
+      {mode!=='notifications' && <section className="bg-white border rounded-2xl p-5 space-y-3">
         <h3 className="font-bold">Persistent booking inbox</h3>
         {bookingError && <p role="alert" className="text-sm text-red-700">Booking feed unavailable: {bookingError}</p>}
         {cached && <p role="status">Offline or synchronizing: showing cached records. Changes require the backend.</p>}
@@ -84,9 +99,9 @@ export function StudioManagementPanel() {
           </select>
         </label>
         <p className="text-xs text-[#607982]">Latest {bookings.length} Firestore records (up to 100). Pending requests are not confirmed appointments.</p>
-        {booking && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus}</p><p>Status: {booking.status}</p></div>}
-        {booking && <ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} />}
-        {booking && <div className="space-y-2 text-sm">
+        {booking && mode!=='messages' && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus}</p><p>Status: {booking.status}</p></div>}
+        {booking && mode!=='messages' && <ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} />}
+        {booking && mode!=='messages' && <div className="space-y-2 text-sm">
           <p>Use the reconciliation workflow below for payment evidence and scheduling. A review or cancellation action never verifies payment.</p>
           <label className="block">Review / cancellation reason<textarea maxLength={500} value={reason} disabled={busy || !!pendingAction} onChange={event => setReason(event.target.value)} className="block w-full border rounded p-2" /></label>
           {['review', 'cancel'].map(action => <button key={action} type="button" className="border rounded px-3 py-2 mr-2 disabled:opacity-50" disabled={busy || cached || !reason.trim() || !booking.version || booking.status !== 'pending_verification' || !!pendingAction} onClick={() => void manage(action)}>{action === 'review' ? 'Record review' : 'Cancel pending request'}</button>)}
@@ -94,8 +109,8 @@ export function StudioManagementPanel() {
           {actionError && <p role="alert">{actionError}</p>}
           {!booking.version && <p>Legacy record: management requires a reviewed migration.</p>}
         </div>}
-      </section>
-      <section className="bg-white border rounded-2xl p-5 space-y-3">
+      </section>}
+      {(mode==='all'||mode==='notifications') && <section className="bg-white border rounded-2xl p-5 space-y-3">
         <h3 className="font-bold">Notification center</h3>
         {notificationError && <p role="alert" className="text-sm text-red-700">Notification feed unavailable: {notificationError}</p>}
         {notificationsCached && <p role="status">Offline or synchronizing: notification receipts require a backend connection.</p>}
@@ -103,6 +118,7 @@ export function StudioManagementPanel() {
         {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet. Push delivery is not enabled.</p>}
         <ul className="space-y-2">{notifications.map(item => <li key={item.id} className="border-b pb-2 text-sm"><button type="button" className="underline font-bold" onClick={async () => {
           if (!item.bookingId) return;
+          if(onBookingOpen){onBookingOpen(item.bookingId);return;}
           setSelectedId(item.bookingId);
           if (!bookings.some(booking => booking.id === item.bookingId)) {
             try { const booking = await loadAdminBooking(item.bookingId); setBookings(items => [...items.filter(item => item.id !== booking.id), booking]); }
@@ -114,9 +130,9 @@ export function StudioManagementPanel() {
           catch (error) { setNotificationError(error instanceof Error ? error.message : 'Read receipt failed.'); }
           finally { setBusy(false); }
         }}>Toggle read status</button><p>{item.body}</p><time className="text-xs text-[#607982]">{item.createdAt}</time></li>)}</ul>
-      </section>
+      </section>}
     </div>
-    <section className="bg-white border rounded-2xl p-5 space-y-3">
+    {(mode==='all'||mode==='messages') && <section className="bg-white border rounded-2xl p-5 space-y-3">
       <h3 className="font-bold">Manual WhatsApp template</h3>
       <label className="block text-sm">Template
         <select className="block mt-1 w-full border rounded-lg p-2" value={templateId} onChange={event => {
@@ -151,6 +167,6 @@ export function StudioManagementPanel() {
       <p className="text-xs text-[#607982]">Preview for {selected.title}: {message || 'Select a booking to preview.'}</p>
       <button type="button" disabled={!url} onClick={() => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }} className="rounded-xl bg-[#087e80] px-4 py-2 text-white disabled:opacity-50">Open in WhatsApp for manual sending</button>
       {!url && <p className="text-xs text-[#607982]">An international phone number starting with + and explicit WhatsApp contact consent in the booking record are required. The template must match the booking state and contain no unresolved placeholders. No message is sent automatically.</p>}
-    </section>
+    </section>}
   </section>;
 }

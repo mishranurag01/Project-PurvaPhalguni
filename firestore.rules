@@ -37,6 +37,16 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Studio read models match the trusted API's active membership checks.
+    function isStudioAdmin() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let blocked = ['pending', 'suspended', 'deactivated'];
+      return isSignedIn() && exists(adminPath) &&
+        !(get(adminPath).data.get('activeStatus', 'active') in blocked) &&
+        (!exists(profilePath) || !(get(profilePath).data.get('activeStatus', 'active') in blocked));
+    }
+
     // Public footer contact details: public read, authenticated admins only write.
     // Only explicitly public contact fields may be stored here; no private settings.
     match /publicSettings/contact {
@@ -262,12 +272,12 @@ service cloud.firestore {
     // 2. Bookings Collection
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isSignedIn() && (
-        isAdmin() ||
+        isStudioAdmin() ||
         resource.data.clientId == request.auth.uid ||
         bookingAffiliateAccess(resource.data)
       );
       allow list: if isSignedIn() && (
-        isAdmin() ||
+        isStudioAdmin() ||
         resource.data.clientId == request.auth.uid ||
         bookingAffiliateAccess(resource.data)
       );
@@ -279,10 +289,10 @@ service cloud.firestore {
     // Studio notification inbox: trusted server writes only. No browser may
     // forge alerts, read another role's alerts, or mark payments as verified.
     match /adminNotifications/{notificationId} {
-      allow get: if isValidId(notificationId) && isAdmin();
+      allow get: if isValidId(notificationId) && isStudioAdmin();
       // Collection queries cannot prove per-document ID validation. Membership
       // is the authorization boundary; all notification writes stay server-only.
-      allow list: if isAdmin();
+      allow list: if isStudioAdmin();
       allow create, update, delete: if false;
     }
 

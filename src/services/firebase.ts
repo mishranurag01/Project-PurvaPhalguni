@@ -11,21 +11,29 @@ import firebaseConfig from '../../firebase-applet-config.json';
 // Emulator routing is enabled only when the Firebase CLI explicitly supplies its
 // emulator environment variables. Production/browser initialization is unchanged.
 const hasNodeProcess = typeof process !== 'undefined';
+// Studio builds may opt into loopback-only demo emulators. Public builds leave
+// these defines absent and retain their existing configuration/behavior.
+const studioEmulators = import.meta.env?.VITE_STUDIO_LOCAL_EMULATORS === 'true';
+if (studioEmulators && typeof window !== 'undefined' && !['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)) {
+  throw new Error('The local Studio build can run only on a loopback host.');
+}
+const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
+const selectedConfig = studioConfig ? JSON.parse(studioConfig) : firebaseConfig;
 const authEmulatorHost = hasNodeProcess
   ? process.env.FIREBASE_AUTH_EMULATOR_HOST
-  : undefined;
+  : studioEmulators ? '127.0.0.1:9099' : undefined;
 const firestoreEmulatorHost = hasNodeProcess
   ? process.env.FIRESTORE_EMULATOR_HOST
-  : undefined;
+  : studioEmulators ? '127.0.0.1:8080' : undefined;
 const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
-  ? process.env.GCLOUD_PROJECT
+  ? (hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)
   : undefined;
 
 // The CLI's demo project ID keeps local tests isolated from the configured live project.
 export const app = initializeApp(
   emulatorProjectId
-    ? { ...firebaseConfig, projectId: emulatorProjectId }
-    : firebaseConfig
+    ? { ...selectedConfig, projectId: emulatorProjectId }
+    : selectedConfig
 );
 
 // Use the default Firestore database for this Firebase project.

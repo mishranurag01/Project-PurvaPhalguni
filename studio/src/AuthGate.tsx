@@ -1,0 +1,241 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  browserLocalPersistence,
+  onIdTokenChanged,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../../src/services/firebase";
+import {
+  onStudioAuthorizationFailure,
+  studioRequest,
+} from "../../src/services/studio/studioApi";
+import { StudioSession, type AccessState, type Identity } from "./session";
+
+export function AccessScreen({
+  state,
+  onSignIn,
+  onRetry,
+  onSignOut,
+}: {
+  state: Exclude<AccessState, { phase: "authorized" }>;
+  onSignIn: (email: string, password: string) => Promise<void>;
+  onRetry: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <main className="access-screen">
+      <section className="access-card" aria-label="Administrator sign-in">
+        <img
+          src="/icons/studio-192.png"
+          width="72"
+          height="72"
+          alt="PurvaPhalguni Studio"
+        />
+        <p className="eyebrow">PurvaPhalguni</p>
+        <h1>Studio</h1>
+        <p className="muted">Your private practice workspace.</p>
+        {state.phase === "checking" ? (
+          <p role="status">Verifying your administrator session…</p>
+        ) : (
+          <>
+            {state.message && <p role="alert">{state.message}</p>}
+            {(state.phase === "signed_out" || state.phase === "denied") && (
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (busy) return;
+                  setBusy(true);
+                  setError("");
+                  try {
+                    await onSignIn(email, password);
+                    setPassword("");
+                  } catch {
+                    setError(
+                      "Sign-in failed. Check your account and connection. Only an authorized administrator can enter.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+                <button className="gold-button" disabled={busy} type="submit">
+                  {busy ? "Signing in…" : "Sign in to Studio"}
+                </button>
+              </form>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {(state.phase === "offline" || state.phase === "error") && (
+              <button type="button" onClick={onRetry}>
+                Retry verification
+              </button>
+            )}
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => void onSignOut()}
+            >
+              Sign out / clear this session
+            </button>
+          </>
+        )}
+        <p className="fine-print">
+          No account creation or role switcher. Access is verified by the
+          trusted backend. Reconnect to open private records; offline writes are
+          unavailable.
+        </p>
+      </section>
+    </main>
+  );
+}
+export function AuthGate({
+  children,
+}: {
+  children: (user: Identity, onSignOut: () => Promise<void>) => React.ReactNode;
+}) {
+  const [state, setState] = useState<AccessState>({ phase: "checking" });
+  const controller = useRef<StudioSession | null>(null);
+  useEffect(() => {
+    const session = new StudioSession({
+      verify: async (uid) => {
+        if (auth.currentUser?.uid !== uid)
+          throw Object.assign(new Error("Identity changed."), { status: 401 });
+        return studioRequest("session");
+      },
+      signOut: async () => {
+        await signOut(auth);
+        window.location.replace("/");
+      },
+      online: () => navigator.onLine,
+      emit: setState,
+    });
+    controller.current = session;
+    let stopAdmin = () => {};
+    let stopProfile = () => {};
+    const stopAuth = onIdTokenChanged(auth, (user) => {
+      stopAdmin();
+      stopProfile();
+      session.identityChanged(
+        user
+          ? {
+              uid: user.uid,
+              email: user.email || "",
+              name: user.displayName || "Administrator",
+            }
+          : null,
+      );
+      if (user) {
+        stopAdmin = onSnapshot(
+          doc(db, "admins", user.uid),
+          (snapshot) => {
+            if (
+              !snapshot.metadata.fromCache &&
+              (!snapshot.exists() ||
+                ["pending", "suspended", "deactivated"].includes(
+                  snapshot.get("activeStatus"),
+                ))
+            )
+              session.invalidate();
+          },
+          () => session.invalidate(),
+        );
+        stopProfile = onSnapshot(
+          doc(db, "users", user.uid),
+          (snapshot) => {
+            if (
+              !snapshot.metadata.fromCache &&
+              snapshot.exists() &&
+              ["pending", "suspended", "deactivated"].includes(
+                snapshot.get("activeStatus"),
+              )
+            )
+              session.invalidate();
+          },
+          () => session.invalidate(),
+        );
+      }
+    });
+    const recheck = () => void session.recheck();
+    const visible = () => {
+      if (document.visibilityState === "visible") recheck();
+    };
+    const stopFailure = onStudioAuthorizationFailure(() =>
+      session.invalidate(),
+    );
+    window.addEventListener("online", recheck);
+    window.addEventListener("offline", recheck);
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", visible);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") recheck();
+    }, 60000);
+    return () => {
+      session.stop();
+      stopAuth();
+      stopAdmin();
+      stopProfile();
+      stopFailure();
+      clearInterval(interval);
+      window.removeEventListener("online", recheck);
+      window.removeEventListener("offline", recheck);
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
+  const logout = async () => {
+    await controller.current?.signOut();
+  };
+  if (state.phase === "authorized")
+    return (
+      <React.Fragment key={state.user.uid}>
+        {children(state.user, logout)}
+      </React.Fragment>
+    );
+  return (
+    <AccessScreen
+      state={state}
+      onRetry={() => void controller.current?.recheck()}
+      onSignOut={logout}
+      onSignIn={async (email, password) => {
+        await setPersistence(auth, browserLocalPersistence);
+        const result = await signInWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password,
+        );
+        controller.current?.allowSignIn();
+        controller.current?.identityChanged({
+          uid: result.user.uid,
+          email: result.user.email || "",
+          name: result.user.displayName || "Administrator",
+        });
+      }}
+    />
+  );
+}

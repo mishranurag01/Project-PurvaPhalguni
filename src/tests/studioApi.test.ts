@@ -301,3 +301,21 @@ test('template validation bounds content and rejects forged fields', () => {
   assert.equal(validTemplateUpdate('unknown', { body: 'Hi', version: 0 }), false);
   assert.equal(validTemplateUpdate('request_received', { body: 'Hi', version: -1 }), false);
 });
+
+ test('Studio session independently verifies membership, denies client roles and revoked membership', async () => {
+  await getFirebaseAdminServices().db.doc('admins/studio-admin').set({});
+  for (const token of [undefined, clientToken, affiliateToken]) assert.equal((await request('/session', token)).status, token ? 403 : 401);
+  const response = await request('/session', adminToken);
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true});
+  const {db}=getFirebaseAdminServices();
+  try {
+   await db.doc('admins/studio-admin').set({activeStatus:'suspended'});
+   assert.equal((await request('/session',adminToken)).status,403);
+   await db.doc('admins/studio-admin').delete();
+   assert.equal((await request('/session',adminToken)).status,403);
+   await db.doc('admins/studio-admin').set({});
+   await db.doc('users/studio-admin').set({activeStatus:'deactivated'});
+   assert.equal((await request('/session',adminToken)).status,403);
+  } finally { await db.doc('admins/studio-admin').set({}); await db.doc('users/studio-admin').delete(); }
+ });

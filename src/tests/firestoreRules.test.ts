@@ -695,3 +695,19 @@ test('Withdrawal removes affiliate access to bookings, private summaries and not
  await assertSucceeds(getDoc(doc(dbFor('client1'),'bookings/booking1')));
  await assertSucceeds(getDoc(doc(dbFor('admin1'),'bookings/booking1')));
 });
+
+test('suspended administrator membership and deactivated profile revoke private reads', async () => {
+  const uid='studio-rule-revoked';
+  const db=testEnv.authenticatedContext(uid).firestore();
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'admins',uid),{activeStatus:'suspended'});
+  });
+  await assertFails(getDocs(collection(db,'bookings')));
+  await assertFails(getDocs(collection(db,'adminNotifications')));
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'admins',uid),{});
+    await setDoc(doc(context.firestore(),'users',uid),{activeStatus:'deactivated'});
+  });
+  await assertFails(getDocs(collection(db,'bookings')));
+  await assertFails(getDocs(collection(db,'adminNotifications')));
+});

@@ -20,7 +20,7 @@ studioRouter.use(async (req, res, next) => {
     const { auth, db } = getFirebaseAdminServices();
     const identity = await auth.verifyIdToken(token, true);
     const admin = await db.collection('admins').doc(identity.uid).get();
-    if (!admin.exists) { res.status(403).json({ error: 'Administrator access required.' }); return; }
+    if (!admin.exists || ['pending','suspended','deactivated'].includes(admin.get('activeStatus'))) { res.status(403).json({ error: 'Administrator access required.' }); return; }
     const profile = await db.collection('users').doc(identity.uid).get();
     if (profile.exists && ['suspended', 'deactivated', 'pending'].includes(profile.get('activeStatus'))) {
       res.status(403).json({ error: 'Account access is restricted.' }); return;
@@ -28,6 +28,11 @@ studioRouter.use(async (req, res, next) => {
     res.locals.studioUid = identity.uid;
     next();
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); }
+});
+
+// Minimal trusted session probe: no role labels supplied by the browser.
+studioRouter.get('/session', (_req, res) => {
+  res.json({ uid: res.locals.studioUid, authorized: true });
 });
 
 studioRouter.get('/templates', async (_req, res) => {
