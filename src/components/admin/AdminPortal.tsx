@@ -842,7 +842,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </label>
                       <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
                         <input type="checkbox" checked={getPriceDraft(s).serviceEnabled}
-                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> Service enabled
+                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> {getPriceDraft(s).serviceEnabled ? "Enabled — uncheck to lock" : "Locked — check to unlock"}
                       </label>
                       
                     </div>
