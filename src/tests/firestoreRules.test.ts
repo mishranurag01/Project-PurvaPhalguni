@@ -8,10 +8,15 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   deleteDoc,
+  collection,
   doc,
+  getDocs,
   getDoc,
+  query,
+  serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 
 let testEnv: RulesTestEnvironment;
@@ -40,6 +45,10 @@ const summary = {
   title: 'Test Summary',
   coreAstrologicalFocus: 'Test focus',
   isSharedWithClient: true,
+  reflectiveInsights: 'A reflective observation.',
+  suggestedContemplations: ['Consider a calm routine.'],
+  createdAt: '2026-10-01T00:00:00Z',
+  updatedAt: '2026-10-01T00:00:00Z',
 };
 
 const privateSummary = {
@@ -55,11 +64,14 @@ const note = {
   text: 'Private practitioner note',
   isPrivate: true,
   category: 'General',
+  createdAt: '2026-10-01T00:00:00Z',
+  updatedAt: '2026-10-01T00:00:00Z',
 };
 
 const message = {
   id: 'message1',
   senderId: 'client1',
+  senderRole: 'client',
   recipientId: 'affiliate1',
   text: 'Test message',
   timestamp: '2026-01-01T00:00:00Z',
@@ -71,7 +83,7 @@ before(async () => {
     projectId: 'demo-purvaphalguni',
     firestore: {
       host: '127.0.0.1',
-      port: 8080,
+      port: Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':').at(-1) || 8080),
       rules: readFileSync('firestore.rules', 'utf8'),
     },
   });
@@ -80,7 +92,6 @@ before(async () => {
     const db = context.firestore();
 
     await Promise.all([
-      setDoc(doc(db, 'users/client1'), clientProfile),
       setDoc(doc(db, 'users/client2'), {
         id: 'client2',
         email: 'client2@example.test',
@@ -100,17 +111,24 @@ before(async () => {
         role: 'admin',
       }),
       setDoc(doc(db, 'admins/admin1'), { enabled: true }),
+      setDoc(doc(db, 'users/client1'), { ...clientProfile, assignedAffiliateId: 'affiliate1' }),
       setDoc(doc(db, 'bookings/booking1'), booking),
       setDoc(doc(db, 'readingSummaries/summary1'), summary),
       setDoc(doc(db, 'readingSummaries/summaryPrivate'), privateSummary),
       setDoc(doc(db, 'practitionerNotes/note1'), note),
+      setDoc(doc(db, 'practitionerNotes/noteUnassigned'), {
+        ...note, id: 'noteUnassigned', clientId: 'client2',
+      }),
+      setDoc(doc(db, 'readingSummaries/summaryUnassigned'), {
+        ...summary, id: 'summaryUnassigned', clientId: 'client2',
+      }),
       setDoc(doc(db, 'messages/message1'), message),
     ]);
   });
 });
 
 after(async () => {
-  await testEnv.cleanup();
+  if (testEnv) await testEnv.cleanup();
 });
 
 function dbFor(uid?: string) {
@@ -152,6 +170,39 @@ test('Clients can update their own permitted profile fields', async () => {
   );
 });
 
+test('Clients cannot set an affiliate during self-registration', async () => {
+  await assertFails(setDoc(doc(dbFor('newClient'), 'users/newClient'), {
+    ...clientProfile,
+    id: 'newClient',
+    createdAt: serverTimestamp(),
+    assignedAffiliateId: 'affiliate1',
+  }));
+});
+
+test('A client can register with a trusted server timestamp', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('validNewClient'), 'users/validNewClient'), {
+    ...clientProfile, id: 'validNewClient', createdAt: serverTimestamp(),
+  }));
+});
+
+test('A client cannot forge a profile creation timestamp', async () => {
+  await assertFails(setDoc(doc(dbFor('forgedDateClient'), 'users/forgedDateClient'), {
+    ...clientProfile, id: 'forgedDateClient', createdAt: '2020-01-01T00:00:00Z',
+  }));
+});
+
+test('Clients cannot assign themselves an affiliate after registration', async () => {
+  await assertFails(updateDoc(doc(dbFor('client2'), 'users/client2'), {
+    assignedAffiliateId: 'affiliate1',
+  }));
+});
+
+test('Client profile list queries must be constrained to the caller', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'users'), where('id', '==', 'client1'))));
+  await assertFails(getDocs(collection(dbFor('client1'), 'users')));
+  await assertSucceeds(getDocs(collection(dbFor('admin1'), 'users')));
+});
+
 test('Clients cannot change their own role', async () => {
   await assertFails(
     updateDoc(doc(dbFor('client1'), 'users/client1'), {
@@ -168,6 +219,11 @@ test('Unauthenticated users cannot read bookings', async () => {
 
 test('A client can read their own booking', async () => {
   await assertSucceeds(getDoc(doc(dbFor('client1'), 'bookings/booking1')));
+});
+
+test('Booking list queries must constrain client access', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'bookings'), where('clientId', '==', 'client1'))));
+  await assertFails(getDocs(collection(dbFor('client1'), 'bookings')));
 });
 
 test('An unrelated client cannot read another booking', async () => {
@@ -272,6 +328,76 @@ test('An unrelated client cannot read a summary', async () => {
   );
 });
 
+test('A client cannot create a reading summary for any client', async () => {
+  await assertFails(setDoc(doc(dbFor('client1'), 'readingSummaries/clientSummary'), {
+    ...summary, id: 'clientSummary', authorId: 'client1',
+  }));
+});
+
+test('An assigned affiliate can create a summary for the matching booking and client', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/summaryNew'), {
+    ...summary, id: 'summaryNew',
+  }));
+  await assertSucceeds(updateDoc(doc(dbFor('affiliate1'), 'readingSummaries/summaryNew'), {
+    reflectiveInsights: 'Updated while preserving ownership and booking.',
+    updatedAt: '2026-10-02T00:00:00Z',
+  }));
+});
+
+test('An affiliate cannot create a summary for an unassigned client', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/unassignedSummary'), {
+    ...summary, id: 'unassignedSummary', clientId: 'client2',
+  }));
+});
+
+test('An affiliate cannot create a summary linked to another client booking', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/wrongBooking'), {
+    ...summary, id: 'wrongBooking', clientId: 'client2',
+  }));
+});
+
+test('An admin can create a summary with matching client and booking', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('admin1'), 'readingSummaries/adminSummary'), {
+    ...summary, id: 'adminSummary', authorId: 'admin1',
+  }));
+});
+
+test('Summary list queries must constrain client-visible documents', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'readingSummaries'),
+    where('clientId', '==', 'client1'), where('isSharedWithClient', '==', true))));
+  await assertFails(getDocs(collection(dbFor('client1'), 'readingSummaries')));
+  await assertSucceeds(getDocs(query(collection(dbFor('affiliate1'), 'readingSummaries'),
+    where('authorId', '==', 'affiliate1'), where('clientId', '==', 'client1'))));
+  await assertFails(getDocs(collection(dbFor('affiliate1'), 'readingSummaries')));
+});
+
+test('Summary IDs and creation timestamps must be valid and immutable', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/mismatchedId'), {
+    ...summary, id: 'someOtherId',
+  }));
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/badDate'), {
+    ...summary, id: 'badDate', createdAt: 'yesterday',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'readingSummaries/summary1'), {
+    bookingId: 'differentBooking',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'readingSummaries/summary1'), {
+    createdAt: '2026-10-02T00:00:00Z',
+  }));
+});
+
+test('Summary text and contemplation array sizes are bounded', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/longText'), {
+    ...summary, id: 'longText', reflectiveInsights: 'x'.repeat(10001),
+  }));
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/longArray'), {
+    ...summary, id: 'longArray', suggestedContemplations: Array(21).fill('thought'),
+  }));
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'readingSummaries/badArrayItem'), {
+    ...summary, id: 'badArrayItem', suggestedContemplations: [{ private: 'unexpected object' }],
+  }));
+});
+
 // PRACTITIONER NOTES
 
 test('A client cannot read private practitioner notes', async () => {
@@ -296,10 +422,70 @@ test('A client cannot create a practitioner note as its author', async () => {
   );
 });
 
+test('An assigned affiliate can create a private note for the assigned client', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('affiliate1'), 'practitionerNotes/assignedNote'), {
+    ...note, id: 'assignedNote',
+  }));
+  await assertSucceeds(updateDoc(doc(dbFor('affiliate1'), 'practitionerNotes/assignedNote'), {
+    text: 'Updated private observation.', updatedAt: '2026-10-02T00:00:00Z',
+  }));
+});
+
+test('An affiliate cannot create a private note for an unassigned client', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'practitionerNotes/unassignedNote'), {
+    ...note, id: 'unassignedNote', clientId: 'client2',
+  }));
+});
+
+test('An affiliate loses note access and delete rights after assignment does not match', async () => {
+  await assertFails(getDoc(doc(dbFor('affiliate1'), 'practitionerNotes/noteUnassigned')));
+  await assertFails(deleteDoc(doc(dbFor('affiliate1'), 'practitionerNotes/noteUnassigned')));
+});
+
+test('An affiliate cannot delete a summary for an unassigned client', async () => {
+  await assertFails(deleteDoc(doc(dbFor('affiliate1'), 'readingSummaries/summaryUnassigned')));
+});
+
+test('An admin can create a private note for a client', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('admin1'), 'practitionerNotes/adminNote'), {
+    ...note, id: 'adminNote', authorId: 'admin1',
+  }));
+});
+
+test('Affiliate note queries must be limited to a particular assigned client', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('affiliate1'), 'practitionerNotes'),
+    where('authorId', '==', 'affiliate1'), where('clientId', '==', 'client1'))));
+  await assertFails(getDocs(collection(dbFor('affiliate1'), 'practitionerNotes')));
+});
+
+test('Notes reject malformed timestamps, oversized text, and mismatched IDs', async () => {
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'practitionerNotes/badDate'), {
+    ...note, id: 'badDate', createdAt: 'not-a-date',
+  }));
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'practitionerNotes/longNote'), {
+    ...note, id: 'longNote', text: 'x'.repeat(10001),
+  }));
+  await assertFails(setDoc(doc(dbFor('affiliate1'), 'practitionerNotes/mismatchedNote'), {
+    ...note, id: 'differentId',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'practitionerNotes/note1'), {
+    clientId: 'client2',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'practitionerNotes/note1'), {
+    createdAt: '2026-10-02T00:00:00Z',
+  }));
+});
+
 // DIRECT MESSAGES
 
 test('A message sender can read their message', async () => {
   await assertSucceeds(getDoc(doc(dbFor('client1'), 'messages/message1')));
+});
+
+test('A client can send a well-formed message as their authenticated role', async () => {
+  await assertSucceeds(setDoc(doc(dbFor('client1'), 'messages/newMessage'), {
+    ...message, id: 'newMessage', timestamp: '2026-10-01T00:00:00Z',
+  }));
 });
 
 test('A message recipient can read their message', async () => {
@@ -346,6 +532,32 @@ test('The sender cannot update a message under recipient-only update rules', asy
   );
 });
 
+test('Message IDs, timestamps, and name fields are validated', async () => {
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/badTimestamp'), {
+    ...message, id: 'badTimestamp', timestamp: 'tomorrow',
+  }));
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/longName'), {
+    ...message, id: 'longName', senderName: 'x'.repeat(121),
+  }));
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/mismatchedMessage'), {
+    ...message, id: 'otherMessageId',
+  }));
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/roleSpoof'), {
+    ...message, id: 'roleSpoof', senderRole: 'affiliate',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'messages/message1'), {
+    senderId: 'client2',
+  }));
+  await assertFails(updateDoc(doc(dbFor('affiliate1'), 'messages/message1'), {
+    timestamp: '2026-10-02T00:00:00Z',
+  }));
+});
+
+test('Message list queries must constrain the caller to a participant', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'))));
+  await assertFails(getDocs(collection(dbFor('client1'), 'messages')));
+});
+
 // ADMINISTRATOR RECORDS
 
 test('An admin can read another user profile', async () => {
@@ -366,4 +578,60 @@ test('A user cannot create an admin verification record', async () => {
 
 test('An admin can read their own verification record', async () => {
   await assertSucceeds(getDoc(doc(dbFor('admin1'), 'admins/admin1')));
+});
+
+test('Admins cannot delegate or remove administrator records through the client SDK', async () => {
+  await assertFails(setDoc(doc(dbFor('admin1'), 'admins/client2'), { enabled: true }));
+  await assertFails(updateDoc(doc(dbFor('admin1'), 'admins/admin1'), { enabled: false }));
+  await assertFails(deleteDoc(doc(dbFor('admin1'), 'admins/admin1')));
+});
+
+test('An admin can assign an affiliate to a client', async () => {
+  await assertSucceeds(updateDoc(doc(dbFor('admin1'), 'users/client2'), {
+    assignedAffiliateId: 'affiliate1',
+  }));
+});
+
+test('An admin cannot assign a client to an unknown or non-affiliate UID', async () => {
+  await assertFails(updateDoc(doc(dbFor('admin1'), 'users/client2'), {
+    assignedAffiliateId: 'missingAffiliate',
+  }));
+});
+
+test('An authorized admin can write valid public catalog pricing', async () => {
+  const service = (id: string, price: number) => ({
+    id, price, currency: 'INR', isActive: true,
+    visionPricing: {
+      original: price + 100, discounted: price, festive: 0,
+      showOriginal: true, showDiscounted: true, serviceEnabled: true,
+      buttonLabel: 'Explore service',
+    },
+  });
+  await assertSucceeds(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
+    service('service-c', 399), service('service-a', 499), service('service-m', 799),
+    service('service-ma', 1199), service('service-mca', 999), service('service-mac', 1499),
+  ] }));
+});
+
+test('Public catalog rejects malformed nested pricing and oversized service lists', async () => {
+  const service = (id: string) => ({
+    id, price: 499, currency: 'INR', isActive: true,
+    visionPricing: { original: '499', discounted: 399, festive: 0,
+      showOriginal: true, showDiscounted: true, serviceEnabled: true, buttonLabel: 'Book' },
+  });
+  await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
+    service('service-c'), service('service-a'), service('service-m'),
+    service('service-ma'), service('service-mca'), service('service-mac'),
+  ] }));
+  await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: Array(7).fill(service('service-c')) }));
+  const validService = (id: string) => ({
+    id, price: 499, currency: 'INR', isActive: true,
+    visionPricing: { original: 599, discounted: 499, festive: 0,
+      showOriginal: true, showDiscounted: true, serviceEnabled: true,
+      buttonLabel: 'Book', unexpectedNestedField: 'blocked' },
+  });
+  await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
+    validService('service-c'), validService('service-a'), validService('service-m'),
+    validService('service-ma'), validService('service-mca'), validService('service-mac'),
+  ] }));
 });
