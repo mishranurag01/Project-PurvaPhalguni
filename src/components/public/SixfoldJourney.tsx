@@ -177,7 +177,17 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
-                    <span className={`font-semibold tabular-nums tracking-tight ${premium ? 'text-[#926b29]' : 'text-[#263149]'} text-xl sm:text-2xl`}>{formatVisionINR(price)}</span>
+                    <span className="flex flex-col items-start gap-0.5">
+                      <span className={`font-semibold tabular-nums tracking-tight ${premium ? 'text-[#926b29]' : 'text-[#263149]'} text-xl sm:text-2xl`}>{formatVisionINR(price)}</span>
+                      {service.visionPricing && (() => {
+                        const display = visionPriceDisplay(service.visionPricing);
+                        const references = [
+                          service.visionPricing.showOriginal && service.visionPricing.original > price ? service.visionPricing.original : null,
+                          service.visionPricing.showDiscounted && service.visionPricing.discounted > price ? service.visionPricing.discounted : null
+                        ].filter((amount): amount is number => amount !== null);
+                        return references.length > 0 ? <span className="text-[11px] text-[#776f64]">{references.map((amount, i) => <s key={i} className="mr-2">{formatVisionINR(amount)}</s>)}{display.percentOff !== null && <span className="font-semibold text-emerald-700">{display.percentOff}% OFF</span>}</span> : null;
+                      })()}
+                    </span>
                     <ArrowRight size={17} aria-hidden="true"/>
                   </div>
                 </div>
