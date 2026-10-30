@@ -3,7 +3,7 @@ import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, Re
 import { PracticeStore } from '../services/store';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db, auth } from '../services/firebase';
-import { loadVisionCatalog } from '../services/visionServiceCatalog';
+import { subscribeVisionCatalog } from '../services/visionServiceCatalog';
 import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
 import { logError } from '../errors/errorHandler';
@@ -175,7 +175,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    void loadVisionCatalog().catch((error: Error) => logError(error, 'VISION catalog load'));
+    const unsubscribeCatalog = subscribeVisionCatalog((error: Error) => logError(error, 'VISION catalog subscription'));
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
@@ -198,6 +198,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     );
 
     return () => {
+      unsubscribeCatalog();
       unsubscribeStore();
       unsubscribeAuth();
     };
