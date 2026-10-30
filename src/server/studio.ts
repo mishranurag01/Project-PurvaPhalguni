@@ -1,0 +1,95 @@
+/** Trusted Studio API. Deliberately independent of prototype sessions. */
+import { manageBooking } from './bookingManagement';
+import { RequestError } from './bookingValidation';
+import { Router } from 'express';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getFirebaseAdminServices } from './firebaseAdmin';
+import { DEFAULT_STUDIO_TEMPLATES } from '../services/studio/messageTemplates';
+
+export const studioRouter = Router();
+studioRouter.use(async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (process.env.STUDIO_BACKEND_ENABLED !== 'true') {
+    res.status(503).json({ error: 'Studio backend is not enabled.' }); return;
+  }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || '')?.[1];
+  if (!token) { res.status(401).json({ error: 'Firebase sign-in required.' }); return; }
+  try {
+    const { auth, db } = getFirebaseAdminServices();
+    const identity = await auth.verifyIdToken(token, true);
+    const admin = await db.collection('admins').doc(identity.uid).get();
+    if (!admin.exists) { res.status(403).json({ error: 'Administrator access required.' }); return; }
+    const profile = await db.collection('users').doc(identity.uid).get();
+    if (profile.exists && ['suspended', 'deactivated', 'pending'].includes(profile.get('activeStatus'))) {
+      res.status(403).json({ error: 'Account access is restricted.' }); return;
+    }
+    res.locals.studioUid = identity.uid;
+    next();
+  } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); }
+});
+
+studioRouter.get('/templates', async (_req, res) => {
+  try {
+    const { db } = getFirebaseAdminServices();
+    const records = await db.getAll(...DEFAULT_STUDIO_TEMPLATES.map(t => db.collection('studioTemplates').doc(t.id)));
+    for (const record of records) {
+      if (record.exists && !validTemplateUpdate(record.id, { body: record.get('body'), version: record.get('version') })) throw new Error('Invalid saved template');
+    }
+    res.json(DEFAULT_STUDIO_TEMPLATES.map((template, i) => ({ ...template,
+      body: records[i].exists ? records[i].get('body') : template.body,
+      version: records[i].exists ? records[i].get('version') : 0,
+    })));
+  } catch { res.status(503).json({ error: 'Templates unavailable.' }); }
+});
+
+export function validTemplateUpdate(id: string, input: unknown): input is { body: string; version: number } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
+  const data = input as Record<string, unknown>;
+  return DEFAULT_STUDIO_TEMPLATES.some(t => t.id === id) &&
+    Object.keys(data).every(key => ['body', 'version'].includes(key)) &&
+    typeof data.body === 'string' && data.body.trim().length > 0 && data.body.length <= 3000 &&
+    Number.isSafeInteger(data.version) && Number(data.version) >= 0;
+}
+
+studioRouter.put('/templates/:id', async (req, res) => {
+  if (!validTemplateUpdate(req.params.id, req.body)) {
+    res.status(400).json({ error: 'Provide a known template, body (1–3000 characters) and version.' }); return;
+  }
+  try {
+    const { db } = getFirebaseAdminServices();
+    const ref = db.collection('studioTemplates').doc(req.params.id);
+    const version = await db.runTransaction(async tx => {
+      const previous = await tx.get(ref);
+      const current = previous.exists ? previous.get('version') : 0;
+      if (current !== req.body.version) return null;
+      tx.set(ref, { body: req.body.body, version: current + 1, updatedBy: res.locals.studioUid,
+        updatedAt: new Date().toISOString() });
+      return current + 1;
+    });
+    if (version === null) { res.status(409).json({ error: 'Template changed. Reload before saving.' }); return; }
+    res.json({ version });
+  } catch { res.status(503).json({ error: 'Template could not be saved.' }); }
+});
+
+studioRouter.patch('/notifications/:id/read', async (req, res) => {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(req.params.id) || typeof req.body?.read !== 'boolean' ||
+      Object.keys(req.body).some(key => key !== 'read')) {
+    res.status(400).json({ error: 'Provide a notification ID and read boolean.' }); return;
+  }
+  try {
+    const { db } = getFirebaseAdminServices();
+    const found = await db.runTransaction(async tx => {
+      const ref = db.collection('adminNotifications').doc(req.params.id);
+      if (!(await tx.get(ref)).exists) return false;
+      tx.update(ref, { readBy: req.body.read ? FieldValue.arrayUnion(res.locals.studioUid)
+        : FieldValue.arrayRemove(res.locals.studioUid) });
+      return true;
+    });
+    res.status(found ? 200 : 404).json(found ? { success: true } : { error: 'Notification not found.' });
+  } catch { res.status(503).json({ error: 'Read receipt could not be saved.' }); }
+});
+
+studioRouter.post('/bookings/:id/actions', async (req, res) => {
+  try { res.json(await manageBooking(getFirebaseAdminServices().db, res.locals.studioUid, req.params.id, req.body)); }
+  catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Booking action could not be saved.' }); }
+});

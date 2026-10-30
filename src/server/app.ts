@@ -7,6 +7,8 @@
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { apiRouter } from './api';
+import { studioRouter } from './studio';
+import { bookingRequestsRouter } from './bookingRequests';
 
 export function createApp(): Express {
   const app = express();
@@ -65,6 +67,8 @@ export function createApp(): Express {
   });
 
   // Mount API Router under /api
+  app.use('/api/studio', studioRouter);
+  app.use('/api/bookings', bookingRequestsRouter);
   app.use('/api', apiRouter);
 
   // Fallback for unmatched /api routes

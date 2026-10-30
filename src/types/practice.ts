@@ -167,6 +167,14 @@ export interface ServicePlan {
 }
 
 export interface BookingSession {
+  practitionerPreference?: string;
+  clientPhone?: string;
+  whatsappConsent?: boolean;
+  whatsappConsentAt?: string | null;
+  currency?: 'INR';
+  version?: number;
+  requestedStartAt?: string;
+  appointmentTimezone?: string;
   id: string;
   clientId: string;
   clientName: string;

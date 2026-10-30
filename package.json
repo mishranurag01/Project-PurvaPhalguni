@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts",
+    "test": "tsx --test src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
     "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\""
   },

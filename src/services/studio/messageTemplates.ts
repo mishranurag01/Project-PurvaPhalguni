@@ -13,7 +13,8 @@ export function renderStudioTemplate(body: string, variables: TemplateVariables)
 }
 /** Indian and international E.164-style numbers. The recipient must have opted into contact. */
 export function whatsappClickToChat(phone: string, message: string): string | null {
-  const digits = phone.replace(/[\s()+.\-]/g, '');
-  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
+  const normalized = phone.trim().replace(/[\s().\-]/g, '');
+  if (!/^\+[1-9]\d{7,14}$/.test(normalized)) return null;
+  const digits = normalized.slice(1);
   return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
 }

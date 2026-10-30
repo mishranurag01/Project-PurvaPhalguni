@@ -635,3 +635,23 @@ test('Public catalog rejects malformed nested pricing and oversized service list
     validService('service-ma'), validService('service-mca'), validService('service-mac'),
   ] }));
 });
+
+test('Studio notifications are admin-only and no browser can forge events or receipts', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'adminNotifications/security-event'), {
+      bookingId: 'booking1', kind: 'booking_requested', title: 'Review request', body: 'Open Studio', createdAt: '2026-10-30T12:00:00Z', readBy: [],
+    });
+  });
+  for (const uid of [undefined, 'client1', 'affiliate1']) {
+    await assertFails(getDoc(doc(dbFor(uid), 'adminNotifications/security-event')));
+    await assertFails(getDocs(collection(dbFor(uid), 'adminNotifications')));
+  }
+  await assertSucceeds(getDoc(doc(dbFor('admin1'), 'adminNotifications/security-event')));
+  await assertSucceeds(getDocs(collection(dbFor('admin1'), 'adminNotifications')));
+  for (const uid of ['client1', 'affiliate1', 'admin1']) {
+    await assertFails(setDoc(doc(dbFor(uid), 'adminNotifications/forged-event'), {kind:'payment_verified'}));
+    await assertFails(updateDoc(doc(dbFor(uid), 'adminNotifications/security-event'), {readBy:[uid]}));
+    await assertFails(setDoc(doc(dbFor(uid), 'studioTemplates/request_received'), {body:'Forged',version:1}));
+    await assertFails(setDoc(doc(dbFor(uid), 'bookingEvents/forged'), {newStatus:'confirmed'}));
+  }
+});

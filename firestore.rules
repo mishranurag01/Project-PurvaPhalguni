@@ -256,7 +256,10 @@ service cloud.firestore {
     // Studio notification inbox: trusted server writes only. No browser may
     // forge alerts, read another role's alerts, or mark payments as verified.
     match /adminNotifications/{notificationId} {
-      allow get, list: if isValidId(notificationId) && isAdmin();
+      allow get: if isValidId(notificationId) && isAdmin();
+      // Collection queries cannot prove per-document ID validation. Membership
+      // is the authorization boundary; all notification writes stay server-only.
+      allow list: if isAdmin();
       allow create, update, delete: if false;
     }
 

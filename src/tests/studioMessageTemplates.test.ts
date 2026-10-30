@@ -13,3 +13,11 @@ describe('Studio manual WhatsApp templates', () => {
     assert.equal(whatsappClickToChat('not-a-number', 'Hello'), null);
   });
 });
+
+it('requires an explicit country prefix instead of guessing local numbers', () => {
+  assert.equal(whatsappClickToChat('9876543210', 'Hello'), null);
+  assert.equal(whatsappClickToChat('+0123456789', 'Hello'), null);
+  assert.equal(whatsappClickToChat('++919876543210', 'Hello'), null);
+  assert.equal(whatsappClickToChat('+91+9876543210', 'Hello'), null);
+  assert.equal(whatsappClickToChat('+1234567890123456', 'Hello'), null);
+});
