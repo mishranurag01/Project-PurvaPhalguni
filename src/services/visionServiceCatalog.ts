@@ -1,28 +1,27 @@
 /** Shared public catalog; writes require an authorized Firebase admin in Firestore rules. */
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { PracticeStore } from './store';
 import type { ServicePlan } from '../types/practice';
 
 const catalogRef = doc(db, 'publicCatalog', 'vision');
 
-export async function loadVisionCatalog(): Promise<void> {
-  const snapshot = await getDoc(catalogRef);
-  {
+export function subscribeVisionCatalog(onError?: (error: Error) => void): () => void {
+  return onSnapshot(catalogRef, snapshot => {
     if (!snapshot.exists()) return;
-    const services = snapshot.data().services;
-    if (!Array.isArray(services)) return;
+    const remoteServices = snapshot.data().services;
+    if (!Array.isArray(remoteServices)) return;
     const defaults = PracticeStore.getServices();
     const merged = defaults.map(service => {
-      const remote = services.find((entry: unknown): entry is ServicePlan =>
+      const remote = remoteServices.find((entry: unknown): entry is Partial<ServicePlan> =>
         !!entry && typeof entry === 'object' && (entry as ServicePlan).id === service.id);
       if (!remote || typeof remote.price !== 'number' || !Number.isFinite(remote.price) ||
           typeof remote.isActive !== 'boolean' || remote.currency !== 'INR') return service;
-      // Preserve local descriptions and structural fields; remote values are presentation settings.
-      return { ...service, price: remote.price, isActive: remote.isActive, visionPricing: remote.visionPricing };
+      return { ...service, price: remote.price, isActive: remote.isActive,
+        visionPricing: remote.visionPricing ?? service.visionPricing };
     });
     PracticeStore.saveServices(merged);
-  }
+  }, error => onError?.(error));
 }
 
 export async function saveVisionCatalogService(updated: ServicePlan): Promise<void> {
