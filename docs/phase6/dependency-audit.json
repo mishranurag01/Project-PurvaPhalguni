@@ -1,0 +1,12 @@
+{
+  "source": "npm audit --json",
+  "vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "note": "Advisory snapshot, not proof of no vulnerabilities."
+}

@@ -1,3 +1,4 @@
+import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
 import { subscribeAdminPublic } from '../services/adminPublic';
@@ -64,13 +65,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
-      const p = window.location.pathname;
-      if (p.startsWith('/login')) return '/login';
-      if (p.startsWith('/policy')) return '/policy';
-      if (p.startsWith('/client')) return '/client';
-      if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
-      if (p.startsWith('/admin')) return '/admin';
-      return '/';
+      return resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL);
     }
     return '/';
   });
@@ -114,13 +109,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window !== 'undefined' && window.location?.pathname) {
-        const p = window.location.pathname;
-        if (p.startsWith('/login')) setCurrentRoute('/login');
-        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
-        else if (p.startsWith('/client')) setCurrentRoute('/client');
-        else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
-        else if (p.startsWith('/admin')) setCurrentRoute('/admin');
-        else setCurrentRoute('/');
+        setCurrentRoute(resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL));
       }
     };
     window.addEventListener('popstate', handlePopState);

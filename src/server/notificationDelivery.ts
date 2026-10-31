@@ -368,10 +368,13 @@ export async function fanoutPage(
       return { events: events.size, more: true };
     }
   }
-  await cursorRef.set({
-    after: events.size === size ? events.docs.at(-1)!.id : null,
-    updatedAt: new Date().toISOString(),
-  });
+  const nextCursor = events.size === size ? events.docs.at(-1)!.id : null;
+  // Preserve progress, but do not spend a write on an unchanged idle cursor.
+  if ((cursor.get("after") ?? null) !== nextCursor)
+    await cursorRef.set({
+      after: nextCursor,
+      updatedAt: new Date().toISOString(),
+    });
   return { events: events.size, more: events.size === size };
 }
 export async function drainDeliveryQueue(
@@ -463,10 +466,13 @@ export async function cleanupDevicePage(
       }
     });
   }
-  await cursorRef.set({
-    after: devices.size === size ? devices.docs.at(-1)!.id : null,
-    updatedAt: new Date(now).toISOString(),
-  });
+  const nextCursor = devices.size === size ? devices.docs.at(-1)!.id : null;
+  // Preserve progress, but do not spend a write on an unchanged idle cursor.
+  if ((cursor.get("after") ?? null) !== nextCursor)
+    await cursorRef.set({
+      after: nextCursor,
+      updatedAt: new Date(now).toISOString(),
+    });
   return removed;
 }
 
@@ -498,10 +504,13 @@ export async function cleanupTokenOwnerPage(db: Firestore, pageSize = 100) {
       )
         tx.delete(owner.ref);
     });
-  await cursorRef.set({
-    after: owners.size === size ? owners.docs.at(-1)!.id : null,
-    updatedAt: new Date().toISOString(),
-  });
+  const nextCursor = owners.size === size ? owners.docs.at(-1)!.id : null;
+  // Preserve progress, but do not spend a write on an unchanged idle cursor.
+  if ((cursor.get("after") ?? null) !== nextCursor)
+    await cursorRef.set({
+      after: nextCursor,
+      updatedAt: new Date().toISOString(),
+    });
 }
 
 /** Operator-only recovery boundary. Never exposed through an HTTP/admin-browser route. */

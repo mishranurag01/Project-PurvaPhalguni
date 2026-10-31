@@ -1,0 +1,24 @@
+{
+  "status": "failed_not_cleared",
+  "mode": "synthetic local Auth/Firestore emulators; actual website and Studio development frontends",
+  "completedMilestones": [
+    "Both frontends signed in with the same synthetic administrator UID on the warmed-cache attempt",
+    "Studio update notification remained visible without reload"
+  ],
+  "failedMilestone": "Dashboard navigation in the shared feature acceptance tour",
+  "observedErrors": [
+    "Firestore backend did not respond within 10 seconds; client entered offline mode",
+    "Auth session restoration failed because client was offline",
+    "Administrator navigation locator timed out after the workspace locked/signed out"
+  ],
+  "retries": [
+    "Initial concurrent emulator startup attempts timed out before application checks",
+    "Isolated bounded-JVM attempt failed at administrator navigation after connectivity timeout",
+    "Isolated warmed-cache attempt failed at Dashboard navigation after connectivity timeout"
+  ],
+  "assertionsRemoved": false,
+  "applicationTimeoutsWeakened": false,
+  "productionDefectConfirmed": false,
+  "priorPhase5ResultsSubstituted": false,
+  "requiredDisposition": "Investigate runner/transport and obtain a clean current-branch two-client acceptance run before Phase 6 sign-off or staging deployment."
+}

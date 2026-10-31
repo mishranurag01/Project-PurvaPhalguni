@@ -24,6 +24,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
+      - name: Load backend modules without listeners or providers
+        env:
+          NODE_ENV: test
+        run: npm start
       - run: npm run verify:admin
       - run: npx tsx scripts/verifyRelease.ts
       - uses: actions/upload-artifact@v4
@@ -48,18 +52,29 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
-      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npm install --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.0
       - run: npx playwright install --with-deps chromium --only-shell
       - uses: actions/download-artifact@v4
         with:
           name: local-verification-only-${{ github.sha }}
       - run: npm run test:studio:pwa:browser
+      - name: Audit public functionality and accessibility
+        id: public_audit
+        continue-on-error: true
+        run: npm run test:public:browser
       - run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
+      - name: Enforce public accessibility and functional quality gate
+        if: always() && steps.public_audit.outcome == 'failure'
+        run: |
+          echo "Public QA has unresolved findings; review the uploaded evidence before release."
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: admin-browser-evidence-${{ github.sha }}
-          path: /tmp/studio-phase5-artifacts/
+          path: |
+            /tmp/studio-phase5-artifacts/
+            /tmp/phase6-artifacts/
           if-no-files-found: ignore
   release-candidate:
     if: github.event_name == 'workflow_dispatch'
@@ -79,6 +94,7 @@ jobs:
           ADMIN_RELEASE_ENV: production
           ADMIN_RELEASE_ID: ${{ github.sha }}
           STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
+          VITE_STUDIO_VAPID_KEY: ${{ vars.VITE_STUDIO_VAPID_KEY }}
         run: |
           npm run build
           npm run build:studio -- --mode release

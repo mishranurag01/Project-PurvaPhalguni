@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
+    "start": "node --import tsx scripts/startServer.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
+    "test": "tsx --test src/tests/appRoutes.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
     "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
     "dev:studio": "vite --config studio/vite.config.ts",
@@ -27,7 +27,8 @@
     "notifications:worker": "tsx scripts/deliverNotifications.ts",
     "notifications:retry": "tsx scripts/retryNotificationDelivery.ts",
     "notifications:preflight": "tsx scripts/notificationPreflight.ts",
-    "notifications:device-test": "tsx scripts/authorizedAdminNotificationTest.ts"
+    "notifications:device-test": "tsx scripts/authorizedAdminNotificationTest.ts",
+    "test:public:browser": "tsx scripts/testPublicWebsiteBrowser.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -42,7 +43,8 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "scrypt-js": "^3.0.1",
-    "vite": "^8.3.3"
+    "vite": "^8.3.3",
+    "tsx": "^4.21.0"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
@@ -54,7 +56,6 @@
     "autoprefixer": "^10.4.21",
     "esbuild": "0.28.2",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2"
   },
   "overrides": {

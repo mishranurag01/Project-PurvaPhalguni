@@ -51,3 +51,7 @@ Only after the owner authorizes production writes and one real device send:
 All safely executable activation preparation is complete once its local regression checks pass. The separately authorized Phase 6 audit can proceed on a new branch from this verified Phase 5 preparation commit; it does not imply that real-device activation passed. Phase 7 deployment/staging actions remain subject to the outstanding runtime/configuration decision and approval.
 
 Local activation-preparation validation: TypeScript lint passed; both new activation tests passed against local Auth/Firestore emulators with mocked sends. The live metadata command returned `Authentication Error: Your credentials are no longer valid` (not a successful project inspection). Owner must use their authorized `firebase login --reauth` session for read-only Console/edition checks; the local CLI update-cache warning is not a reason to use sudo or alter production credentials.
+
+## Owner hosting clarification received during Phase 6
+
+The owner confirmed `https://purvaphalguni-test.pages.dev/`, no connected custom domain, no knowingly deployed Express API or production worker, and no confirmed Oracle instance. Read-only requests from this environment returned 403, so no deployed API/revision was inferred. See `HOSTING_RUNTIME_ASSESSMENT.md` for the operational/local-only matrix and free/lowest-cost options. The next gate is an approved compatible backend/runtime and actual Studio origin, not purchase of a custom domain. All live milestones remain paused.

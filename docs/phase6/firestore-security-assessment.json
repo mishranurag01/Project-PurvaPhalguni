@@ -1,0 +1,22 @@
+{
+  "score": 4,
+  "summary": "Local source/emulator assessment: default-deny, active administrator membership, ownership and immutable-field boundaries are strongly tested. This is not certification of deployed rules or IAM. A dormant messaging recipient-policy gap remains for owner review.",
+  "findings": [
+    {
+      "check": "Business logic versus rules / storage abuse",
+      "severity": "minor",
+      "issue": "messages.create validates sender identity/role, content bounds and document ID, but does not require an existing recipient or an approved assignment/conversation. The current UI messaging service is an in-memory prototype, so this is a latent direct-SDK write/abuse policy gap rather than evidence of unauthorized reads or privileged notification delivery.",
+      "recommendation": "Owner must approve recipient/conversation policy before persisted message ingestion or message notifications are activated. Then author and emulator-test the corresponding rules/backend policy. Do not invent that business policy or silently remove the prototype feature.",
+      "evidence": "Source review: firestore.rules isValidMessageSender and messages.create. A standalone emulator probe initially could not start its emulator; no successful runtime probe is claimed."
+    }
+  ],
+  "checklist": {
+    "createUpdateBypass": "Booking/admin/notification writes are server-only; profile self-updates restrict role/assignment/status; note/summary updates validate shape and retain protected IDs/authorship. Existing emulator regressions passed.",
+    "authoritySource": "Active admins collection membership is authoritative; users.role or request-supplied UID cannot bootstrap admin authority.",
+    "ownership": "Supported user/booking/notes/summary reads and writes use ownership, assignment and consent checks. Recipient read-state edits cannot rewrite message bodies.",
+    "resourceBounds": "Public/admin APIs have request budgets; rules bound message/note/profile strings and lists. Direct message-write volume still needs the approved recipient/abuse policy.",
+    "typeSafety": "Field types, allowlisted keys, supported statuses, IDs and timestamps are checked. Legacy business-operation helpers are not proof of a live payment backend.",
+    "defaultDeny": "Device tokens, outbox, audits, ownership, worker cursors, budgets and revocation tombstones remain browser-denied, including administrator browser writes.",
+    "limitations": "Deployed rules, live user memberships, actual IAM and physical Android behavior require owner access. Per-process HTTP rate limits need a trusted edge/shared strategy for multi-replica deployment."
+  }
+}
