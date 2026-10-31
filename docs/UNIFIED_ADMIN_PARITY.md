@@ -113,3 +113,13 @@ Build warnings remain for JavaScript chunks above 500 kB. There are no remaining
 - Remaining manual acceptance: two browser origins using the same emulator administrator; all modal/permission workflows and dirty-draft conflicts; narrow-screen/keyboard layout; Android install/standalone/offline/update behavior; owner-approved staging proxy/backend/rules integration. No real-device, visual-browser or production acceptance is claimed. No real WhatsApp message or payment was sent.
 
 I've set up prototype Security Rules to keep the data in Firestore safe. They are designed to be secure for active administrator membership checks, backend-only publication and default-deny private resources. However, you should review and verify them before broadly sharing your app. If you'd like, I can help you harden these rules.
+
+
+## Coordinated synchronization follow-up
+
+See [COORDINATED_ADMIN_RELEASE.md](COORDINATED_ADMIN_RELEASE.md) for the current
+release metadata, API compatibility gate, scoped UI foundation, recovery drafts,
+PWA update detection and deployment prerequisites. The earlier paragraph stating
+that failed drafts are discarded is superseded: they are now retained in private
+session memory for manual recovery, while the live store returns to acknowledged
+records. No production release or real-device acceptance is claimed.

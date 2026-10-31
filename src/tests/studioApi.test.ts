@@ -316,7 +316,7 @@ test('template validation bounds content and rejects forged fields', () => {
   for (const token of [undefined, clientToken, affiliateToken]) assert.equal((await request('/session', token)).status, token ? 403 : 401);
   const response = await request('/session', adminToken);
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true});
+  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true,adminContract:1});
   const {db}=getFirebaseAdminServices();
   try {
    await db.doc('admins/studio-admin').set({activeStatus:'suspended'});

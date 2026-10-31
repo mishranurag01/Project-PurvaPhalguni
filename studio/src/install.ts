@@ -24,10 +24,28 @@ export async function registerStudioWorker() {
     type: "module",
     updateViaCache: "none",
   });
+  const announce = () => {
+    if (registration.waiting)
+      window.dispatchEvent(new Event("studio-update-ready"));
+  };
+  announce();
+  registration.addEventListener("updatefound", () => {
+    registration.installing?.addEventListener("statechange", announce);
+  });
+  const check = () => {
+    if (document.visibilityState === "visible")
+      void registration.update().catch(() => {});
+    announce();
+  };
+  window.addEventListener("online", check);
+  document.addEventListener("visibilitychange", check);
+  // Worker remains waiting: drafts and other open windows are never reloaded.
   void registration.update().catch(() => {
     /* Retry on next online launch. */
   });
-  return "Public shell worker registered. Updates apply after app windows close.";
+  return registration.waiting
+    ? "Studio update ready. Save your drafts, then close all Studio windows and reopen to update."
+    : "Public shell worker registered. Updates apply after app windows close.";
 }
 export function useInstall() {
   const [event, setEvent] = useState<InstallPrompt | null>(null);
@@ -40,6 +58,11 @@ export function useInstall() {
       event.preventDefault();
       setEvent(event as InstallPrompt);
     };
+    const updateReady = () =>
+      setMessage(
+        "Studio update ready. Save your drafts, then close all Studio windows and reopen to update.",
+      );
+    window.addEventListener("studio-update-ready", updateReady);
     const installed = () => {
       setStandalone(true);
       setEvent(null);
@@ -55,6 +78,7 @@ export function useInstall() {
         ),
       );
     return () => {
+      window.removeEventListener("studio-update-ready", updateReady);
       window.removeEventListener("beforeinstallprompt", ready);
       window.removeEventListener("appinstalled", installed);
     };

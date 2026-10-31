@@ -1,3 +1,5 @@
+import websiteFirebaseConfig from './firebase-applet-config.json';
+import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -10,7 +12,7 @@ export default defineConfig(() => {
     base: process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true'
       ? '/'
       : '/Project-PurvaPhalguni/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), releaseMetadata('website', process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : 'local', websiteFirebaseConfig.projectId)],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

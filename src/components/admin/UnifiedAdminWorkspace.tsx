@@ -1,3 +1,4 @@
+import "../../shared/adminFoundation.css";
 import React, { useEffect, useState } from "react";
 import { AdminPortal } from "./AdminPortal";
 import { PracticeStore } from "../../services/store";
@@ -8,6 +9,7 @@ import type { UserProfile, WebsiteSettings } from "../../types/practice";
 import { auth } from "../../services/firebase";
 
 export function UnifiedAdminWorkspace({ onExit }: { onExit: () => void }) {
+  const [recovery, setRecovery] = useState<unknown[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState(
     "Loading authoritative administration records…",
@@ -53,6 +55,7 @@ export function UnifiedAdminWorkspace({ onExit }: { onExit: () => void }) {
               if (active) {
                 setMessage(text);
                 setFailed(error);
+                if (error) setRecovery(sync?.getRecoveryDrafts() || []);
               }
             },
           );
@@ -172,10 +175,26 @@ export function UnifiedAdminWorkspace({ onExit }: { onExit: () => void }) {
     };
   }, []);
   return (
-    <section aria-label="Unified administration">
-      <p role={failed ? "alert" : "status"} className="p-3 text-sm">
+    <section className="admin-foundation" aria-label="Unified administration">
+      <p role={failed ? "alert" : "status"} className="admin-status text-sm">
         {message}
       </p>
+      {recovery.length > 0 && (
+        <details className="admin-status">
+          <summary>Review unsaved recovery drafts before reloading</summary>
+          <p>
+            These private drafts are kept only in this open workspace. Copy
+            needed values before reload; review the latest central record before
+            saving again.
+          </p>
+          <textarea
+            aria-label="Unsaved recovery drafts"
+            readOnly
+            rows={10}
+            value={JSON.stringify(recovery, null, 2)}
+          />
+        </details>
+      )}
       {failed && (
         <button
           type="button"

@@ -1,47 +1,64 @@
-name: Verify synchronized website and Studio release
-
+name: Verify coordinated administration
 on:
-  workflow_dispatch:
   pull_request:
   push:
-    branches:
-      - feature/studio-phase5-mobile
-
+    branches: ["feature/**"]
+  workflow_dispatch:
 permissions:
   contents: read
-
+concurrency:
+  group: coordinated-admin-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  coordinated-build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Checkout the exact source revision
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: 24
           cache: npm
-      - name: Install locked dependencies
-        run: npm ci
-      - name: Verify shared administration and security
-        run: npm run verify:admin
-      - name: Record common source revision
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm run verify:admin
+      - run: npx tsx scripts/verifyRelease.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 7
+  release-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: verify
+    environment: coordinated-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compile paired production candidates (no deployment)
+        env:
+          CF_PAGES: "1"
+          ADMIN_RELEASE_ENV: production
+          ADMIN_RELEASE_ID: ${{ github.sha }}
+          STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
         run: |
-          git rev-parse HEAD > dist/RELEASE_COMMIT
-          cp dist/RELEASE_COMMIT dist-studio/RELEASE_COMMIT
-          cmp dist/RELEASE_COMMIT dist-studio/RELEASE_COMMIT
-      - name: Upload website artifact
-        uses: actions/upload-artifact@v4
+          npm run build
+          npm run build:studio -- --mode release
+          npx tsx scripts/verifyRelease.ts
+      - uses: actions/upload-artifact@v4
         with:
-          name: website-${{ github.sha }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload Studio artifact (demo only, never deploy)
-        uses: actions/upload-artifact@v4
-        with:
-          name: studio-demo-DO-NOT-DEPLOY-${{ github.sha }}
-          path: dist-studio/
-          if-no-files-found: error
-          retention-days: 7
+          name: coordinated-production-candidate-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 30

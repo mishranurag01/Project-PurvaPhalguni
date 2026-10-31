@@ -1,3 +1,4 @@
+import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -128,7 +129,9 @@ export function AuthGate({
       verify: async (uid) => {
         if (auth.currentUser?.uid !== uid)
           throw Object.assign(new Error("Identity changed."), { status: 401 });
-        return studioRequest("session");
+        const response = await studioRequest<{ uid: string; authorized: boolean; adminContract: number }>("session");
+        requireAdminContract(response.adminContract);
+        return response;
       },
       signOut: async () => {
         await signOut(auth);

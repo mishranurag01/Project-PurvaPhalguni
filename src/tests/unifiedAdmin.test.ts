@@ -233,3 +233,24 @@ test("shared validators accept existing defaults and reject malformed catalog ti
     false,
   );
 });
+
+test('failed central writes retain recovery drafts without publishing or persisting them', async () => {
+  const sync = new AdminSync(state(), async () => { throw Error('Conflict'); }, () => {}, () => {});
+  sync.write('settings', { brandName: 'Recover me' }, 'initial');
+  await assert.rejects(sync.whenIdle(), /Conflict/);
+  assert.deepEqual(sync.getRecoveryDrafts(), [{ key: 'settings', value: { brandName: 'Recover me' }, expectedVersion: 'initial' }]);
+  const copy = sync.getRecoveryDrafts();
+  (copy[0].value as any).brandName = 'Mutated copy';
+  assert.equal((sync.getRecoveryDrafts()[0].value as any).brandName, 'Recover me');
+  sync.stop();
+  assert.deepEqual(sync.getRecoveryDrafts(), []);
+});
+
+test('future theme selections isolate application preferences from shared branding', async () => {
+  const { themeForApplication } = await import('../shared/adminThemes');
+  const config = { schemaVersion: 1 as const, globalBrand: { accent: '#e3c27f' }, website: { themeId: 'celestial', version: 1 }, studio: { templateId: 'compact', version: 2 } };
+  assert.deepEqual(themeForApplication(config, 'website').selection, config.website);
+  config.studio.templateId = 'future-template';
+  assert.deepEqual(themeForApplication(config, 'website').selection, { themeId: 'celestial', version: 1 });
+  assert.equal(themeForApplication(config, 'studio').brand.accent, '#e3c27f');
+});

@@ -1,3 +1,4 @@
+import { releaseMetadata } from '../scripts/releaseMetadata.ts';
 import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
 import websiteFirebaseConfig from "../firebase-applet-config.json";
@@ -68,7 +69,7 @@ export default defineConfig(({ mode }) => {
     root,
     base: "/",
     publicDir: path.join(root, "public"),
-    plugins: [react(), tailwindcss(), publicShellManifest()],
+    plugins: [react(), tailwindcss(), publicShellManifest(), releaseMetadata("studio", release ? (process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production") : "local", config.projectId)],
     define: {
       "import.meta.env.VITE_STUDIO_BUILD_ID": JSON.stringify(buildId),
       "import.meta.env.VITE_STUDIO_LOCAL_EMULATORS": JSON.stringify(

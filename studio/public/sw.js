@@ -15,7 +15,7 @@ self.addEventListener("install", (event) => {
             }),
           );
           if (!cacheableResponse(response))
-            throw new Error("Public shell asset unavailable.");
+            throw new Error("Public shell asset unavailable: " + path);
           await cache.put(path, response);
         }),
       );
