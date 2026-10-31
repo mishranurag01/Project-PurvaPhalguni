@@ -85,6 +85,7 @@ export async function enqueueAdminNotification(
   eventId: string,
   uid: string,
   now = Date.now(),
+  onlyDeviceId?: string,
 ) {
   return db.runTransaction(async (tx) => {
     await assertTransactionAdmin(db, tx, uid);
@@ -102,6 +103,7 @@ export async function enqueueAdminNotification(
     if (!Number.isFinite(created) || now - created > MAX_EVENT_AGE_MS) return 0;
     const eligible = devices.docs.filter(
       (d) =>
+        (!onlyDeviceId || d.id === onlyDeviceId) &&
         d.get("enabled") &&
         deviceIsFresh(d.get("updatedAt"), now) &&
         Date.parse(d.get("createdAt") || d.get("updatedAt")) <= created,
