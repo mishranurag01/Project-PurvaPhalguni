@@ -1,3 +1,4 @@
+import { adminResourcesRouter } from './adminResources';
 import { manualPaymentAction } from './manualReconciliation';
 import { publishSlot, confirmBooking } from './bookingConfirmation';
 /** Trusted Studio API. Deliberately independent of prototype sessions. */
@@ -29,6 +30,8 @@ studioRouter.use(async (req, res, next) => {
     next();
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); }
 });
+
+studioRouter.use('/administration', adminResourcesRouter);
 
 // Minimal trusted session probe: no role labels supplied by the browser.
 studioRouter.get('/session', (_req, res) => {

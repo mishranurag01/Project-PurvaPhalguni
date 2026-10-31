@@ -34,7 +34,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // Both administration shells and direct SDK access honor active membership.
+      return isStudioAdmin();
     }
 
     // Studio read models match the trusted API's active membership checks.
@@ -47,17 +48,13 @@ service cloud.firestore {
         (!exists(profilePath) || !(get(profilePath).data.get('activeStatus', 'active') in blocked));
     }
 
-    // Public footer contact details: public read, authenticated admins only write.
+    // Public footer contact details: public read, trusted backend writes only.
     // Only explicitly public contact fields may be stored here; no private settings.
     match /publicSettings/contact {
       allow get: if true;
       allow list, delete: if false;
-      allow create, update: if isAdmin() &&
-        request.resource.data.keys().hasOnly(['contactEmail', 'contactPhone', 'officeLocation']) &&
-        request.resource.data.keys().hasAll(['contactEmail', 'contactPhone', 'officeLocation']) &&
-        request.resource.data.contactEmail is string && request.resource.data.contactEmail.size() <= 256 &&
-        request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 40 &&
-        request.resource.data.officeLocation is string && request.resource.data.officeLocation.size() <= 300;
+      // Publication is validated and versioned by the shared trusted backend.
+      allow create, update: if false;
     }
 
     // Entity Validation Helpers
@@ -218,34 +215,6 @@ service cloud.firestore {
         ));
     }
 
-    function isValidVisionPricing(pricing) {
-      return pricing == null || (pricing is map &&
-        (pricing.keys().size() == 7 || (pricing.keys().size() == 8 && 'activeTier' in pricing)) &&
-        (!('activeTier' in pricing) || pricing.activeTier in ['original', 'discounted', 'festive']) &&
-        pricing.original is number && pricing.original >= 0 &&
-        pricing.discounted is number && pricing.discounted >= 0 &&
-        pricing.festive is number && pricing.festive >= 0 &&
-        pricing.showOriginal is bool && pricing.showDiscounted is bool && pricing.serviceEnabled is bool &&
-        pricing.buttonLabel is string && pricing.buttonLabel.size() <= 60);
-    }
-
-    function isValidVisionService(serviceRecord) {
-      return serviceRecord is map &&
-        serviceRecord.keys().hasOnly(['id', 'price', 'currency', 'isActive', 'visionPricing']) &&
-        serviceRecord.id is string && serviceRecord.id.size() <= 64 &&
-        serviceRecord.price is number && serviceRecord.price >= 0 &&
-        serviceRecord.currency == 'INR' && serviceRecord.isActive is bool &&
-        isValidVisionPricing(serviceRecord.visionPricing);
-    }
-
-    function isValidVisionCatalog(data) {
-      return data.keys().hasOnly(['services']) && data.keys().hasAll(['services']) &&
-        data.services is list && data.services.size() == 6 &&
-        isValidVisionService(data.services[0]) && isValidVisionService(data.services[1]) &&
-        isValidVisionService(data.services[2]) && isValidVisionService(data.services[3]) &&
-        isValidVisionService(data.services[4]) && isValidVisionService(data.services[5]);
-    }
-
     // 1. Users Collection: Strict PII Isolation
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
@@ -387,11 +356,11 @@ service cloud.firestore {
       allow delete: if isValidId(messageId) && isAdmin();
     }
 
-    // VISION public pricing: public read, admin-only writes, no customer price tampering.
+    // VISION public pricing: public read, trusted backend writes only.
     match /publicCatalog/vision {
       allow get: if true;
       allow list, delete: if false;
-      allow create, update: if isAdmin() && isValidVisionCatalog(request.resource.data);
+      allow create, update: if false; // Shared administration API only.
     }
 
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin

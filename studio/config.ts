@@ -32,3 +32,11 @@ export function publicFirebaseConfig(input: unknown): Record<string, string> {
     throw new Error("A valid projectId, appId and public apiKey are required.");
   return config;
 }
+
+export function requireSharedProject(
+  config: Record<string, string>,
+  websiteProjectId: string,
+) {
+  if (config.projectId !== websiteProjectId)
+    throw new Error("Studio releases must use the website Firebase project.");
+}

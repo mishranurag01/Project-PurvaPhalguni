@@ -62,8 +62,10 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
     const durations: Record<string, number> = {'service-a':40,'service-c':30};
-    const requiredMinutes = durations[booking.get('serviceId')];
-    if (!s || !idPattern.test(s.practitionerId || '') || !requiredMinutes || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
+    const metadata = await tx.get(db.doc('administration/services'));
+    const configured = metadata.get('value')?.find((service: any) => service.id === booking.get('serviceId'));
+    const requiredMinutes = configured?.durationMinutes ?? durations[booking.get('serviceId')];
+    if (!s || !idPattern.test(s.practitionerId || '') || !durations[booking.get('serviceId')] || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
         Date.parse(s.endAt) - Date.parse(s.startAt) < requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or too short.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);

@@ -1,3 +1,4 @@
+import { adminPublicRouter } from './adminPublic';
 /**
  * Express Application Factory for PurvaPhalguni Backend
  *
@@ -67,6 +68,7 @@ export function createApp(): Express {
   });
 
   // Mount API Router under /api
+  app.use('/api/administration-public', adminPublicRouter);
   app.use('/api/studio', studioRouter);
   app.use('/api/bookings', bookingRequestsRouter);
   app.use('/api', apiRouter);

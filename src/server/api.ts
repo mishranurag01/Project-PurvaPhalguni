@@ -1,3 +1,5 @@
+import { readAdminResource } from './adminResources';
+import { getFirebaseAdminServices } from './firebaseAdmin';
 /**
  * Backend API Routes for PurvaPhalguni
  *
@@ -23,6 +25,15 @@ import { AstrologyCalculationProvider } from '../services/astrologyCalculationPr
 import { BookingSession, PractitionerNote, ReadingSummary, ServicePlan, WebsiteSettings } from '../types/practice';
 
 export const apiRouter = Router();
+
+// Frozen prototype administration must never become a second production authority.
+apiRouter.use('/admin', (_req, res, next) => {
+  if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
+    res.status(410).json({ success: false, error: { code: 'LEGACY_ADMIN_DISABLED', message: 'Use the Firebase-authorized /api/studio/administration API.' }, timestamp: Date.now() });
+    return;
+  }
+  next();
+});
 
 // Reusable Role-Based Path Access Control Middleware:
 // Strictly enforces role authorization on /admin/* (admin only), /affiliate/* (affiliate/admin), and /client/* endpoints
@@ -1536,7 +1547,15 @@ apiRouter.post(
  * GET /api/admin/settings
  * Read practice settings. (Public read also available via /api/settings)
  */
-apiRouter.get('/settings', (_req: Request, res: Response) => {
+apiRouter.get('/settings', async (_req: Request, res: Response) => {
+  if (process.env.STUDIO_BACKEND_ENABLED === 'true') {
+    try {
+      const record = await readAdminResource(getFirebaseAdminServices().db, 'settings');
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, data: record.value, timestamp: Date.now() });
+    } catch { res.status(503).json({ success: false, error: { code: 'UNAVAILABLE', message: 'Shared settings unavailable.' }, timestamp: Date.now() }); }
+    return;
+  }
   const settings = PracticeStore.getSettings();
   res.status(200).json({
     success: true,
@@ -1581,7 +1600,15 @@ apiRouter.put(
  * GET /api/services
  * Publicly accessible list of active services.
  */
-apiRouter.get('/services', (_req: Request, res: Response) => {
+apiRouter.get('/services', async (_req: Request, res: Response) => {
+  if (process.env.STUDIO_BACKEND_ENABLED === 'true') {
+    try {
+      const record = await readAdminResource(getFirebaseAdminServices().db, 'services');
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, data: record.value, timestamp: Date.now() });
+    } catch { res.status(503).json({ success: false, error: { code: 'UNAVAILABLE', message: 'Shared services unavailable.' }, timestamp: Date.now() }); }
+    return;
+  }
   const services = PracticeStore.getServices();
   res.status(200).json({
     success: true,

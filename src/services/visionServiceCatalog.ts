@@ -1,6 +1,8 @@
+import { studioRequest } from './studio/studioApi';
+import type { AdminState, ResourceRecord } from '../shared/adminResources';
 /** Shared public catalog; writes require an authorized Firebase admin in Firestore rules. */
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from './firebase';
 import { PracticeStore } from './store';
 import type { ServicePlan } from '../types/practice';
 
@@ -8,7 +10,7 @@ const catalogRef = doc(db, 'publicCatalog', 'vision');
 
 export function subscribeVisionCatalog(onError?: (error: Error) => void): () => void {
   return onSnapshot(catalogRef, snapshot => {
-    if (!snapshot.exists()) return;
+    if (!snapshot.exists() || PracticeStore.hasAdministrationConnection) return;
     const remoteServices = snapshot.data().services;
     if (!Array.isArray(remoteServices)) return;
     const defaults = PracticeStore.getServices();
@@ -20,17 +22,14 @@ export function subscribeVisionCatalog(onError?: (error: Error) => void): () => 
       return { ...service, price: remote.price, isActive: remote.isActive,
         visionPricing: remote.visionPricing ?? service.visionPricing };
     });
-    PracticeStore.saveServices(merged);
+    PracticeStore.hydrateAdministration('services', merged);
   }, error => onError?.(error));
 }
 
+/** Compatibility entry point; all publications use the same versioned backend. */
 export async function saveVisionCatalogService(updated: ServicePlan): Promise<void> {
-  if (!auth.currentUser) throw new Error('Sign in with an authorized admin account to save pricing.');
-  const all = PracticeStore.getServices().map(s => s.id === updated.id ? updated : s);
-  // The Firestore security rule enforces actual admin membership; client role is not trusted.
-  await setDoc(catalogRef, { services: all.map(s => ({
-    id: s.id, price: s.price, currency: s.currency, isActive: s.isActive,
-    visionPricing: s.visionPricing ?? null
-  })) });
-  PracticeStore.saveServices(all);
+  const state = await studioRequest<AdminState>('administration');
+  const all = state.services.value.map((service: ServicePlan) => service.id === updated.id ? updated : service);
+  const saved = await studioRequest<ResourceRecord>('administration/services', 'PUT', { value: all, version: state.services.version });
+  PracticeStore.hydrateAdministration('services', saved.value);
 }

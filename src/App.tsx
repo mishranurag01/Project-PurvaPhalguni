@@ -19,7 +19,7 @@ const AboutPage = lazy(() => import('./components/public/AboutPage').then(module
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
-const AdminPortal = lazy(() => import('./components/admin/AdminPortal').then(module => ({ default: module.AdminPortal })));
+const AdminPortal = lazy(() => import('./components/admin/WebsiteAdmin').then(module => ({ default: module.WebsiteAdmin })));
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
@@ -315,33 +315,12 @@ function MainSanctuaryLayout() {
         </div>
       )}
 
-      {/* 5. ADMIN PORTAL DESTINATION ROUTE (/admin) — Identity-based authorization */}
+      {/* Administrator authorization belongs to the same trusted gate as Studio. */}
       {currentRoute === '/admin' && (
         <div className="relative z-10">
-          {currentUser && currentUser.role === 'admin' ? (
-            <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-              <AdminPortal
-              admin={currentUser}
-              settings={settings}
-              onUpdateSettings={updateSettings}
-              onExitPortal={() => signOut()}
-              reducedMotion={reducedMotion}
-            />
-              </Suspense>
-          ) : currentUser && currentUser.role !== 'admin' ? (
-            <PermissionDenied
-              requiredRoleName="Practice Administrators"
-              customMessage="Only verified practice administrators with an active administrative session have permission to access the Executive Admin Suite."
-              onReturnHome={() => navigateTo('/')}
-              onSwitchAccount={() => navigateTo('/login')}
-            />
-          ) : (
-            <NotAuthenticated
-              requiredPortalName="Executive Admin Suite"
-              onSignIn={() => navigateTo('/login')}
-              onReturnHome={() => navigateTo('/')}
-            />
-          )}
+          <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+            <AdminPortal onExit={() => signOut()} />
+          </Suspense>
         </div>
       )}
 

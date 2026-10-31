@@ -32,14 +32,24 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
   };
   useEffect(() => {
     let active = true;
+    let loadingRequest = false;
     setLoading(true);
-    Promise.all([
-      studioRequest<{claim:Claim|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
-      studioRequest<Slot[]>('slots'),
-    ]).then(([review,availability]) => { if (active) { setClaim(review.claim); setEvents(review.events); setSlots(availability); } })
-      .catch(error => { if (active) setError(error instanceof Error ? error.message : 'Payment review unavailable.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    const poll = async () => {
+      if (!active || loadingRequest || document.visibilityState === 'hidden') return;
+      loadingRequest = true;
+      try {
+        const [review, availability] = await Promise.all([
+          studioRequest<{claim:Claim|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
+          studioRequest<Slot[]>('slots'),
+        ]);
+        if (active) { setClaim(review.claim); setEvents(review.events); setSlots(availability); }
+      } catch (error) { if (active) setError(error instanceof Error ? error.message : 'Payment review unavailable.'); }
+      finally { loadingRequest = false; if (active) setLoading(false); }
+    };
+    void poll();
+    const interval = setInterval(() => void poll(), 5000);
+    window.addEventListener('focus', poll);
+    return () => { active = false; clearInterval(interval); window.removeEventListener('focus', poll); };
   },[booking.id,booking.version]);
   const run = async (path:string,body:Record<string,unknown>) => {
     if (busy) return;

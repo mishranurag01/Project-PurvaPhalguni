@@ -1,4 +1,5 @@
-import { publicFirebaseConfig } from "./config.ts";
+import websiteFirebaseConfig from "../firebase-applet-config.json";
+import { publicFirebaseConfig, requireSharedProject } from "./config.ts";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -53,6 +54,7 @@ export default defineConfig(({ mode }) => {
     throw new Error(
       "Release requires explicit public STUDIO_FIREBASE_CONFIG_JSON. No implicit production target.",
     );
+  if (release) requireSharedProject(config, websiteFirebaseConfig.projectId);
   return {
     root,
     base: "/",

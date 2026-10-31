@@ -601,7 +601,7 @@ test('An admin cannot assign a client to an unknown or non-affiliate UID', async
   }));
 });
 
-test('An authorized admin can write valid public catalog pricing', async () => {
+test('Browser administrators must publish valid catalog pricing through the trusted backend', async () => {
   const service = (id: string, price: number) => ({
     id, price, currency: 'INR', isActive: true,
     visionPricing: {
@@ -610,7 +610,7 @@ test('An authorized admin can write valid public catalog pricing', async () => {
       buttonLabel: 'Explore service',
     },
   });
-  await assertSucceeds(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
+  await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
     service('service-c', 399), service('service-a', 499), service('service-m', 799),
     service('service-ma', 1199), service('service-mca', 999), service('service-mac', 1499),
   ] }));
@@ -710,4 +710,25 @@ test('suspended administrator membership and deactivated profile revoke private 
   });
   await assertFails(getDocs(collection(db,'bookings')));
   await assertFails(getDocs(collection(db,'adminNotifications')));
+});
+
+test('central administration resources and audit events are backend-only for every browser role', async () => {
+  for (const uid of ['admin1','client1','affiliate1']) {
+    const db = dbFor(uid);
+    for (const path of ['administration/settings','administrationEvents/forged']) {
+      await assertFails(getDoc(doc(db,path)));
+      await assertFails(setDoc(doc(db,path),{value:{},actorId:uid}));
+    }
+  }
+});
+test('suspended administrators cannot use legacy SDK paths to change the shared public catalog or contact', async () => {
+  const uid = 'unified-suspended-rule';
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(),'admins',uid),{activeStatus:'suspended'});
+  });
+  const db = dbFor(uid);
+  await assertFails(setDoc(doc(db,'publicSettings/contact'),{contactEmail:'x@example.test',contactPhone:'',officeLocation:''}));
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const services = DEMO_SERVICES.map(s => ({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}));
+  await assertFails(setDoc(doc(db,'publicCatalog/vision'),{services}));
 });

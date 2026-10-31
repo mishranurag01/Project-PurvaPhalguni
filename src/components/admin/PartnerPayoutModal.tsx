@@ -1,3 +1,4 @@
+import { auth } from '../../services/firebase';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, PayoutMethod, PartnerPayout } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -120,7 +121,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       methodDetails: methodDetails.trim() || `${currentPartner.name} Account`,
       referenceId: referenceId.trim(),
       notes: notes.trim(),
-      processedBy: 'Eleanor Vance, M.A. (Director)'
+      processedBy: auth.currentUser?.uid || 'Administrator'
     });
 
     soundSynth.playCelestialChime();
