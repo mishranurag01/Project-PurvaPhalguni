@@ -1,3 +1,4 @@
+import {NotificationDiagnostics} from "./NotificationDiagnostics";
 import React, { useEffect, useState } from "react";
 import { studioRequest } from "../../services/studio/studioApi";
 import {
@@ -49,6 +50,7 @@ export function NotificationControls() {
   };
   return (
     <div>
+      <NotificationDiagnostics />
       <label>
         <input
           type="checkbox"

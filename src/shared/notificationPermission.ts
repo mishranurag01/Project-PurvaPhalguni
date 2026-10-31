@@ -29,3 +29,19 @@ export async function removePushRegistration(deps: {
     await deps.remove();
   }
 }
+
+/** Renewal must never call requestPermission or restore a remotely disabled subscription. */
+export async function renewPushRegistration(deps: {
+  permission(): string;
+  enabled(): Promise<boolean>;
+  token(): Promise<string>;
+  register(token: string): Promise<void>;
+  remove(): Promise<void>;
+}) {
+  if (deps.permission() !== "granted" || !(await deps.enabled())) {
+    await deps.remove();
+    return false;
+  }
+  await deps.register(await deps.token());
+  return true;
+}

@@ -210,6 +210,16 @@ export function AuthGate({
       document.removeEventListener("visibilitychange", visible);
     };
   }, []);
+  const pushUid = state.phase === 'authorized' ? state.user.uid : '';
+  useEffect(() => {
+    if (!pushUid) return;
+    let cancelled = false;
+    let stop = () => {};
+    void import('../../services/studio/pushNotifications').then(module => {
+      if (!cancelled) stop = module.startStudioPushLifecycle(pushUid);
+    });
+    return () => { cancelled = true; stop(); };
+  }, [pushUid]);
   const logout = async () => {
     await controller.current?.signOut();
   };

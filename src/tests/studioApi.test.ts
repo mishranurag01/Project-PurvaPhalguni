@@ -500,3 +500,24 @@ test('Phase 5 device registration is admin-only, owner-bound, removable and pref
   const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
   assert.equal(devices.docs.some(d=>d.get('token')===device.token),false);
 });
+
+test('Phase 5 stable-device renewal replaces tokens, tombstones disable and rejects foreign ownership',async()=>{
+  const {db}=getFirebaseAdminServices();await db.doc('admins/studio-admin').set({});
+  const deviceId='11111111-1111-4111-8111-111111111111';
+  const token='phase5-renewal-synthetic-token-0001';
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-renewed',enabled:true})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.filter(d=>String(d.get('token')).startsWith(token)).length,1);
+  assert.equal((await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any).enabled,true);
+  const diagnostics=await request('/notification-devices/diagnostics',adminToken);assert.equal(diagnostics.status,200);assert.equal((await diagnostics.json() as any).displayConfirmed,false);
+  assert.equal((await request('/notification-devices/diagnostics',clientToken)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,enabled:false})).status,200);
+  const disabled=await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any;
+  assert.equal(disabled.enabled,false);assert.equal(disabled.renewable,false);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true,renewal:true})).status,409);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  const {createHash}=await import('node:crypto');const ownerId=createHash('sha256').update(token+'-foreign').digest('hex');
+  await db.doc('notificationTokenOwners/'+ownerId).set({uid:'different-admin',deviceId:'unrelated'});
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-foreign',enabled:true})).status,403);
+});

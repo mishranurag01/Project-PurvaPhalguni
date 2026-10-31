@@ -23,7 +23,9 @@
     "verify:admin": "npm run lint && npm run build:admin && npm run test:all",
     "test:security": "tsx --test src/tests/unifiedAdminSecurity.test.ts src/tests/apiRateLimit.test.ts",
     "test:admin:browser": "tsx scripts/testUnifiedAdminBrowser.ts",
-    "test:studio:pwa:browser": "tsx scripts/testStudioPwaBrowser.ts"
+    "test:studio:pwa:browser": "tsx scripts/testStudioPwaBrowser.ts",
+    "notifications:worker": "tsx scripts/deliverNotifications.ts",
+    "notifications:retry": "tsx scripts/retryNotificationDelivery.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
