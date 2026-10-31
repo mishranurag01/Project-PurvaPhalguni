@@ -6,7 +6,7 @@ import { loopbackEmulatorHost } from '../shared/emulatorHosts';
 
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Emulator routing is enabled only when the Firebase CLI explicitly supplies its
@@ -41,7 +41,11 @@ export const app = initializeApp(
 );
 
 // Use the default Firestore database for this Firebase project.
-export const db = getFirestore(app);
+// Loopback browser emulators use long polling to avoid streamed WebChannel stalls
+// in the acceptance harness. Production and Node clients keep SDK defaults.
+export const db = typeof window !== 'undefined' && firestoreEmulatorHost
+  ? initializeFirestore(app, { experimentalForceLongPolling: true })
+  : getFirestore(app);
 
 // Initialize Firebase Auth.
 export const auth = getAuth(app);

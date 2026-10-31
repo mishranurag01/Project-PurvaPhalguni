@@ -134,6 +134,7 @@ export function AuthGate({
         return response;
       },
       signOut: async () => {
+        try { await (await import('../../services/studio/pushNotifications')).disableStudioPush(); } catch { /* access remains locked; local token deletion is attempted */ }
         await signOut(auth);
         window.location.replace("/");
       },

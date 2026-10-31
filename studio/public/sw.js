@@ -75,3 +75,45 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+
+// Data-only FCM Web Push. Generic lock-screen content; details require fresh admin authorization.
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    (async () => {
+      let data;
+      try {
+        data = event.data.json().data;
+      } catch {
+        return;
+      }
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(data?.eventId || "")) return;
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      if (windows.some((client) => client.visibilityState === "visible"))
+        return; // live shared inbox handles foreground
+      await self.registration.showNotification("PurvaPhalguni Studio", {
+        body: "An administrative update is available. Sign in to review.",
+        tag: data.eventId,
+        data: { url: "/#/notifications" },
+      });
+    })(),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const url = new URL("/#/notifications", self.location.origin).href;
+      for (const client of await self.clients.matchAll({ type: "window" })) {
+        if (new URL(client.url).origin === self.location.origin) {
+          await client.navigate(url);
+          await client.focus();
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});

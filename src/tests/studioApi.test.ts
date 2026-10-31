@@ -238,7 +238,8 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   assert.equal(confirmed.get('status'),'confirmed'); assert.equal(confirmed.get('affiliateId'),'studio-affiliate');
   assert.ok(confirmed.get('appointmentStartAt')); assert.ok(confirmed.get('appointmentEndAt'));
   assert.equal((await db.collection('bookingEvents').where('bookingId','==',winner).get()).size,3);
-  assert.equal((await db.collection('adminNotifications').where('bookingId','==',winner).get()).size,2);
+  const notices = await db.collection('adminNotifications').where('bookingId','==',winner).get();
+  assert.deepEqual(notices.docs.map(doc=>doc.get('kind')).sort(), ['booking_confirmed','payment_review','payment_verified']);
   const loser=winner==='recon-book-1'?'recon-book-3':'recon-book-1';
   const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T11:30:00.000Z',endAt:'2099-06-01T12:30:00.000Z',operationId:'slot-operation-adjacent'});
   const adjacentId=(await adjacent.json() as any).id;
@@ -484,4 +485,18 @@ test('confirmation honors the same saved service duration exposed in both admini
   assert.equal((await confirm(await slot(30),'unified-duration-confirm-short')).status,409);
   assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
   assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
+});
+
+test('Phase 5 device registration is admin-only, owner-bound, removable and preferences shared', async()=>{
+  const {db}=getFirebaseAdminServices();
+  await db.doc('admins/studio-admin').set({});
+  const device={token:'phase5-synthetic-device-token-0001',enabled:true};
+  assert.equal((await request('/notification-devices',clientToken,'PUT',device)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,uid:'forged'})).status,400);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',device)).status,200);
+  assert.equal((await request('/notification-devices/preferences',adminToken,'PUT',{emailEnabled:true})).status,200);
+  assert.equal((await (await request('/notification-devices/preferences',adminToken)).json() as any).emailEnabled,true);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,enabled:false})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.some(d=>d.get('token')===device.token),false);
 });

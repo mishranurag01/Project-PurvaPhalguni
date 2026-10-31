@@ -763,3 +763,11 @@ test('default-deny protects payment evidence, templates, slots, locks and unknow
     const db=dbFor(uid);await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,path),{paymentStatus:'paid',verifiedBy:uid||'anonymous'}));
   }
 });
+
+test('Phase 5 delivery secrets and preferences remain default-deny even for browser admins',async()=>{
+  const db=testEnv.authenticatedContext('admin1').firestore();
+  for(const collectionName of ['notificationDevices','notificationDeliveries','notificationPreferences']) {
+    await assertFails(getDoc(doc(db,collectionName,'private')));
+    await assertFails(setDoc(doc(db,collectionName,'private'),{uid:'admin1',enabled:true}));
+  }
+});
