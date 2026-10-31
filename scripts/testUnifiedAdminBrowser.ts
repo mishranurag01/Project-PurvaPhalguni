@@ -198,13 +198,15 @@ try {
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
   for (const page of [website, studio])
     page.on("pageerror", (error: Error) => errors.push(error.message));
+  let websiteConsentHandled = false;
   async function login(page: any, url: string) {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
-    if (new URL(url).origin === webOrigin) {
+    if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
       await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
-      await page.getByRole("dialog", { name: "Cookie Preferences" }).waitFor({ state: "hidden" });
+      await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
+      websiteConsentHandled = true;
     }
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);

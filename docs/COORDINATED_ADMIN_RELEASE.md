@@ -131,3 +131,60 @@ API responses no-store. Existing Studio _headers provides these policies.
 ## Verification record
 
 Final command results and browser limits are recorded after validation below.
+
+| Check | Result |
+|---|---|
+| npm run lint | Passed, including final preview configuration |
+| npm run build:admin | Passed; both artifacts identify acb5aae075ff548bd6c0952360ae8c0d87ee81dc |
+| npm run test:all / npm run verify:admin | Passed: 176 application + 16 security + 76 Firestore rules assertions; zero failures/skips |
+| Subsequent targeted sync/PWA tests | 24 passed, including explicit preview-project isolation |
+| Production and preview release-mode build checks | Both paired compilations and release verification passed; no Firebase connection or deployment |
+| Deliberately mismatched release IDs | Rejected; original manifest restored |
+| Built Studio PWA browser acceptance | Five checks passed: manifest/icons, public-only cache, offline recovery, waiting update, activation/old-cache cleanup |
+| Shared UI in both artifacts | Shared token CSS verified in both compiled outputs |
+| Workflow YAML and git diff --check | Passed |
+
+The release-mode preview compile used a synthetic build-only project identifier;
+it did not provision or connect to that project. Normal local artifacts were rebuilt
+afterward. Default website output retains its existing Firebase project while
+Studio's default output remains emulator-only; this mixed local pair cannot pass
+production/preview artifact verification.
+
+The initial two-origin browser run passed all 17 existing scenarios. Final browser
+acceptance passed all 18 checks, including the global update notice without reload.
+Responsive acceptance covers 14 sections in each shell at 320, 375, 430, 768, 1024
+and 1440 pixels; screenshots are in /tmp/studio-phase5-artifacts and uploaded by CI.
+No claim of pixel-baseline regression, Android hardware acceptance, Cloudflare
+rollback execution or production end-to-end verification is made.
+
+Investigation history: an initial worker-activation timeout passed after rebuilding;
+a concurrent build slowed an intentionally held API request past its existing
+15-second safety timeout. The browser helper also exposed a cookie-dialog race,
+then a repeat-login assumption; it now handles first-visit consent explicitly and
+retains it across later sign-ins. An early duplicate emulator run passed assertions
+but reported a shutdown error; the complete combined verify:admin run exited zero.
+The final isolated two-origin run exited zero with Auth 9398, Firestore 8388,
+website 4291 and Studio 4292; JAVA_TOOL_OPTIONS bounded the emulator to a 384 MB
+heap and two processors on this 4 GB desktop. All 18 scenarios passed, including
+first-visit consent, repeat login, held saves, revocation and the global update
+notice. These are not waived application failures. Browser runs use isolated demo-only
+ports, never production data. No existing unrelated emulator process was killed.
+
+## Changed files
+
+- Release and environment: .github/workflows/verify-coordinated-admin.yml,
+  .github/workflows/static.yml, scripts/releaseMetadata.ts,
+  scripts/verifyRelease.ts, vite.config.ts, studio/vite.config.ts, studio/config.ts.
+- Shared core and UI: src/components/admin/AdminAccessGate.tsx,
+  src/components/admin/UnifiedAdminWorkspace.tsx, src/server/studio.ts,
+  src/services/adminSync.ts, src/shared/adminContract.ts,
+  src/shared/adminFoundation.css, src/shared/adminThemes.ts.
+- Studio update behavior: studio/src/install.ts, studio/src/App.tsx,
+  studio/public/sw.js (public asset error diagnostics).
+- Verification: scripts/testUnifiedAdminBrowser.ts, src/tests/studioApi.test.ts,
+  src/tests/unifiedAdmin.test.ts.
+- Documentation: docs/COORDINATED_ADMIN_RELEASE.md, docs/UNIFIED_ADMIN_PARITY.md.
+
+Work is on feature/coordinated-sync-architecture, based on bb4509a. Implementation
+commits are 9c5df77 and acb5aae; subsequent verification-only commits retain these
+frontend sources. No protected branch was merged and no branch was pushed.
