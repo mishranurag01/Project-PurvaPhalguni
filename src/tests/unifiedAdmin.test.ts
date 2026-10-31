@@ -254,3 +254,14 @@ test('future theme selections isolate application preferences from shared brandi
   assert.deepEqual(themeForApplication(config, 'website').selection, { themeId: 'celestial', version: 1 });
   assert.equal(themeForApplication(config, 'studio').brand.accent, '#e3c27f');
 });
+
+
+test('preview projects are explicit and isolated from production and demo', async () => {
+  const { previewFirebaseConfig } = await import('../../studio/config');
+  const config = { apiKey: 'public', appId: 'preview-app', projectId: 'approved-staging' };
+  assert.equal(previewFirebaseConfig(undefined, undefined, 'production-project'), null);
+  assert.throws(() => previewFirebaseConfig('production', JSON.stringify(config), 'production-project'), /only be used in preview/);
+  assert.throws(() => previewFirebaseConfig('preview', undefined, 'production-project'), /configuration is required/);
+  for (const projectId of ['production-project', 'demo-preview']) assert.throws(() => previewFirebaseConfig('preview', JSON.stringify({ ...config, projectId }), 'production-project'), /separate, non-demo/);
+  assert.equal(previewFirebaseConfig('preview', JSON.stringify(config), 'production-project')?.projectId, 'approved-staging');
+});

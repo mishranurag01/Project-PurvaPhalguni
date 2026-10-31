@@ -84,6 +84,7 @@ export function useInstall() {
     };
   }, []);
   return {
+    updateAvailable: message.startsWith("Studio update ready."),
     available: !!event,
     standalone,
     message,

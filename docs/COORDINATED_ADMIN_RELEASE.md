@@ -22,6 +22,9 @@ worker update checks happened only on startup. No Cloudflare account, project ID
 DNS configuration, production backend deployment manifest or credentials are stored
 as a verifiable hosting contract in this checkout. The legacy static.yml publishes
 only the website to GitHub Pages; it is not a coordinated Cloudflare release path.
+Its automatic main-branch trigger is now disabled, dependencies are locked, and
+manual publication requires paired verification. Do not use that legacy action
+for the Cloudflare production release.
 
 ## Implemented boundaries
 
@@ -59,16 +62,19 @@ probe. Deploy this additive backend field before either new frontend. Keep contr
   The normal website build still uses its existing public Firebase config; use the
   supplied emulator browser runner for isolated two-shell acceptance. Local paired
   artifacts are explicitly labelled verification-only and must never be published.
-- Preview: build website with CF_PAGES=1, ADMIN_RELEASE_ENV=preview and a common
-  ADMIN_RELEASE_ID; build Studio with --mode release and explicit public config
-  for the website project. Both apps use that same selected backend; this is not a
-  separate staging database. A truly isolated staging Firebase project needs an
-  approved website config change and matching backend; it has not been provisioned.
+- Preview: use ADMIN_RELEASE_ENV=preview, CF_PAGES=1, a common ADMIN_RELEASE_ID,
+  and explicit public ADMIN_PREVIEW_FIREBASE_CONFIG_JSON for an approved, separate
+  staging project. Build Studio with --mode release and STUDIO_FIREBASE_CONFIG_JSON
+  matching that preview project. Both shells reject an implicit preview config;
+  preview cannot use the production or a demo project. Provisioning the staging
+  project/backend and matching Auth domains remains an operator prerequisite.
 - Production: same commands with ADMIN_RELEASE_ENV=production and public
   STUDIO_FIREBASE_CONFIG_JSON. Do not include firestoreDatabaseId or Admin SDK keys.
 
 verify-coordinated-admin.yml runs verify:admin on PRs and feature pushes, and checks
-paired artifacts. Manual dispatch can build production candidates after verification
+paired artifacts. A dependent browser job installs pinned Playwright and tests the built
+PWA plus both real shells against demo emulators; responsive screenshots are retained
+as review evidence (there is no committed pixel-diff baseline). Manual dispatch can build production candidates after verification
 through the coordinated-release environment. Set its public
 STUDIO_FIREBASE_CONFIG_JSON variable. Configure required reviewers and restrict
 release branches in GitHub; YAML cannot enforce those account settings. The workflow

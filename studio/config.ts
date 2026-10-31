@@ -40,3 +40,15 @@ export function requireSharedProject(
   if (config.projectId !== websiteProjectId)
     throw new Error("Studio releases must use the website Firebase project.");
 }
+
+/** Preview must select an explicitly approved, separate Firebase project. */
+export function previewFirebaseConfig(environment: string | undefined, raw: string | undefined, productionProject: string) {
+  if (environment !== 'preview') {
+    if (raw) throw new Error('Preview Firebase config may only be used in preview builds.');
+    return null;
+  }
+  const config = publicFirebaseConfig(JSON.parse(raw || 'null'));
+  if (config.projectId === productionProject || config.projectId.startsWith('demo-'))
+    throw new Error('Preview requires a separate, non-demo Firebase project.');
+  return config;
+}

@@ -202,11 +202,10 @@ try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
-    try {
-      await page
-        .getByRole("button", { name: "Necessary Only", exact: true })
-        .click({ timeout: 2500 });
-    } catch {}
+    if (new URL(url).origin === webOrigin) {
+      await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
+      await page.getByRole("dialog", { name: "Cookie Preferences" }).waitFor({ state: "hidden" });
+    }
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     let verifiedUid: string | undefined;
@@ -238,6 +237,13 @@ try {
   passed(
     "both actual frontends sign in with the same synthetic Firebase administrator UID",
   );
+  await studio.evaluate(() => {
+    (window as any).__draftSurvivesUpdate = "unsaved-local-canary";
+    window.dispatchEvent(new Event("studio-update-ready"));
+  });
+  await studio.getByText("Studio update ready. Save your drafts, then close all Studio windows and reopen to update.", { exact: true }).waitFor();
+  assert.equal(await studio.evaluate(() => (window as any).__draftSurvivesUpdate), "unsaved-local-canary");
+  passed("Studio update notification is visible in the active workspace without a reload");
   await phase5BrowserChecks(website, studio, [webOrigin, studioOrigin], passed);
   // The held-write case intentionally changes the shared version. Start the
   // independent synchronization scenarios from freshly verified snapshots.

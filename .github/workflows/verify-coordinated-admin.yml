@@ -33,9 +33,37 @@ jobs:
             dist/
             dist-studio/
           retention-days: 7
+  browser-acceptance:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium --only-shell
+      - uses: actions/download-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+      - run: npm run test:studio:pwa:browser
+      - run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-evidence-${{ github.sha }}
+          path: /tmp/studio-phase5-artifacts/
+          if-no-files-found: ignore
   release-candidate:
     if: github.event_name == 'workflow_dispatch'
-    needs: verify
+    needs: [verify, browser-acceptance]
     environment: coordinated-release
     runs-on: ubuntu-latest
     steps:
