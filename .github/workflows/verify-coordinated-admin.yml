@@ -1,0 +1,47 @@
+name: Verify synchronized website and Studio release
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - feature/studio-phase5-mobile
+
+permissions:
+  contents: read
+
+jobs:
+  coordinated-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the exact source revision
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify shared administration and security
+        run: npm run verify:admin
+      - name: Record common source revision
+        run: |
+          git rev-parse HEAD > dist/RELEASE_COMMIT
+          cp dist/RELEASE_COMMIT dist-studio/RELEASE_COMMIT
+          cmp dist/RELEASE_COMMIT dist-studio/RELEASE_COMMIT
+      - name: Upload website artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload Studio artifact (demo only, never deploy)
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-demo-DO-NOT-DEPLOY-${{ github.sha }}
+          path: dist-studio/
+          if-no-files-found: error
+          retention-days: 7
