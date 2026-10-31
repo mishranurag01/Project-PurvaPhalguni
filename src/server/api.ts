@@ -1,3 +1,4 @@
+import { publicAdminProjection } from './adminPublicProjection';
 import { readAdminResource } from './adminResources';
 import { getFirebaseAdminServices } from './firebaseAdmin';
 /**
@@ -51,7 +52,7 @@ apiRouter.use(roleBasedPathAccessControl);
 apiRouter.post('/auth/login', async (req: Request, res: Response) => {
   // Production authentication is Firebase-only. Never issue legacy in-memory
   // sessions from the old PracticeStore credential database.
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
     res.status(410).json({
       success: false,
       error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use Firebase Authentication to sign in.' },
@@ -136,7 +137,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
 apiRouter.post('/auth/register-client', async (req: Request, res: Response) => {
   // Client registration is handled by Firebase Authentication in the browser.
   // The legacy server-side password-hash flow is not available in production.
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
     res.status(410).json({
       success: false,
       error: { code: 'LEGACY_AUTH_DISABLED', message: 'Use the client registration form backed by Firebase Authentication.' },
@@ -342,7 +343,7 @@ apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => 
   // A booking must never be confirmed before trusted payment and per-session
   // consent verification. The legacy endpoint cannot perform those checks.
   // Keep production fail-closed until the Razorpay checkout flow is wired.
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
     res.status(503).json({
       success: false,
       error: { code: 'SECURE_CHECKOUT_NOT_CONFIGURED', message: 'Online booking is temporarily unavailable until secure payment and consent verification are configured.' },
@@ -595,7 +596,7 @@ apiRouter.patch('/bookings/:id/status', authenticateToken, (req: Request, res: R
  * verification are deployed on a trusted backend.
  */
 apiRouter.post('/admin/bookings/:id/manual-payment', authenticateToken, requireAdmin, (req: Request, res: Response) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
     res.status(503).json({ success: false, error: { code: 'PAYMENT_BACKEND_NOT_CONFIGURED', message: 'Trusted payment verification backend is not deployed.' } });
     return;
   }
@@ -1551,6 +1552,7 @@ apiRouter.get('/settings', async (_req: Request, res: Response) => {
   if (process.env.STUDIO_BACKEND_ENABLED === 'true') {
     try {
       const record = await readAdminResource(getFirebaseAdminServices().db, 'settings');
+      record.value = publicAdminProjection('settings', record.value);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, data: record.value, timestamp: Date.now() });
     } catch { res.status(503).json({ success: false, error: { code: 'UNAVAILABLE', message: 'Shared settings unavailable.' }, timestamp: Date.now() }); }
@@ -1604,6 +1606,7 @@ apiRouter.get('/services', async (_req: Request, res: Response) => {
   if (process.env.STUDIO_BACKEND_ENABLED === 'true') {
     try {
       const record = await readAdminResource(getFirebaseAdminServices().db, 'services');
+      record.value = publicAdminProjection('services', record.value);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, data: record.value, timestamp: Date.now() });
     } catch { res.status(503).json({ success: false, error: { code: 'UNAVAILABLE', message: 'Shared services unavailable.' }, timestamp: Date.now() }); }

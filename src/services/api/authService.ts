@@ -1,3 +1,4 @@
+import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 /**
  * Firebase Authentication service for PurvaPhalguni.
  *
@@ -44,6 +45,7 @@ const publicSession = (): AuthSession => ({
 });
 
 function profileFromData(uid: string, data: Record<string, unknown>, fallbackEmail: string): UserProfile {
+  if (!isActiveStatus(data.activeStatus)) throw new Error(`This account is currently ${String(data.activeStatus)}. Please contact the administrator.`);
   const role = data.role;
   if (role !== 'client' && role !== 'affiliate' && role !== 'admin') {
     throw new Error('This account does not have an authorized portal role. Please contact the administrator.');
@@ -87,7 +89,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     );
     if (profile.role === 'admin') {
       const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
-      if (!adminSnapshot.exists()) {
+      if (!adminSnapshot.exists() || !isActiveAdminMembership(adminSnapshot.data())) {
         throw new Error('Administrator access has not been authorized for this account.');
       }
     }
@@ -114,6 +116,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
 
   const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
   if (adminSnapshot.exists()) {
+    if (!isActiveAdminMembership(adminSnapshot.data())) throw new Error('Administrator account is restricted.');
     const data = adminSnapshot.data() as Record<string, unknown>;
     const adminStatus = data.activeStatus === 'pending' ||
       data.activeStatus === 'suspended' ||

@@ -1,3 +1,4 @@
+import { loopbackEmulatorHost } from '../shared/emulatorHosts';
 /**
  * Firebase Client SDK Initialization & Error Handling
  * Uses the Firebase project configured in firebase-applet-config.json.
@@ -21,13 +22,16 @@ const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
 const selectedConfig = studioConfig ? JSON.parse(studioConfig) : firebaseConfig;
 const authEmulatorHost = hasNodeProcess
   ? process.env.FIREBASE_AUTH_EMULATOR_HOST
-  : studioEmulators ? '127.0.0.1:9099' : undefined;
+  : studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined;
 const firestoreEmulatorHost = hasNodeProcess
   ? process.env.FIRESTORE_EMULATOR_HOST
-  : studioEmulators ? '127.0.0.1:8080' : undefined;
+  : studioEmulators ? (import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined;
 const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
   ? (hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)
   : undefined;
+
+if (authEmulatorHost) loopbackEmulatorHost(authEmulatorHost);
+if (firestoreEmulatorHost) loopbackEmulatorHost(firestoreEmulatorHost);
 
 // The CLI's demo project ID keeps local tests isolated from the configured live project.
 export const app = initializeApp(

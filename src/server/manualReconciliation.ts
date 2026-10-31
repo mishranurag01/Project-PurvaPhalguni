@@ -1,3 +1,4 @@
+import { assertTransactionAdmin } from './adminAuthorization';
 /** Manual UPI reconciliation compares claims with a server-only bank ledger. */
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -44,6 +45,7 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
   const eventId = evidenceId(id + ':' + body.operationId);
   const digest = evidenceId(JSON.stringify([uid, id, body]));
   return db.runTransaction(async tx => {
+    await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookings/' + id);
     const claimRef = db.doc('manualPaymentClaims/' + id);
     const eventRef = db.doc('bookingEvents/' + eventId);

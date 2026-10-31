@@ -354,6 +354,7 @@ test('unified administration uses shared persistent records, guarded saves and p
   assert.equal((await request('/administration/audit_logs',adminToken,'PUT',{version:'x',value:[]})).status,403);
   assert.equal((await request('/administration/bookings',adminToken,'PUT',{version:'x',value:[]})).status,404);
   const publicResponse = await fetch(base.replace('/studio','/administration-public'));
+  assert.equal(publicResponse.status,200,await publicResponse.clone().text());
   assert.equal(publicResponse.headers.get('cache-control'),'no-store');
   const projected = await publicResponse.json() as any;
   assert.equal(projected.settings.aboutStory,settings.aboutStory);

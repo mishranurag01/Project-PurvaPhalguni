@@ -1,3 +1,4 @@
+import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 import React, { useEffect, useRef, useState } from "react";
 import {
   browserLocalPersistence,
@@ -158,9 +159,7 @@ export function AuthGate({
             if (
               !snapshot.metadata.fromCache &&
               (!snapshot.exists() ||
-                ["pending", "suspended", "deactivated"].includes(
-                  snapshot.get("activeStatus"),
-                ))
+                !isActiveAdminMembership(snapshot.data()))
             )
               session.invalidate();
           },
@@ -172,9 +171,7 @@ export function AuthGate({
             if (
               !snapshot.metadata.fromCache &&
               snapshot.exists() &&
-              ["pending", "suspended", "deactivated"].includes(
-                snapshot.get("activeStatus"),
-              )
+              !isActiveStatus(snapshot.get('activeStatus'))
             )
               session.invalidate();
           },

@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts",
+    "test": "tsx --test src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
     "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
     "dev:studio": "vite --config studio/vite.config.ts",
@@ -20,7 +20,9 @@
     "studio:seed": "tsx scripts/seedStudioEmulators.ts",
     "studio:local": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/studioLocalStack.ts\"",
     "build:admin": "npm run build && npm run build:studio",
-    "verify:admin": "npm run lint && npm run build:admin && npm run test:all"
+    "verify:admin": "npm run lint && npm run build:admin && npm run test:all",
+    "test:security": "tsx --test src/tests/unifiedAdminSecurity.test.ts src/tests/apiRateLimit.test.ts",
+    "test:admin:browser": "tsx scripts/testUnifiedAdminBrowser.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
