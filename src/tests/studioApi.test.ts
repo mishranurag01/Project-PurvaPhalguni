@@ -238,7 +238,8 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   assert.equal(confirmed.get('status'),'confirmed'); assert.equal(confirmed.get('affiliateId'),'studio-affiliate');
   assert.ok(confirmed.get('appointmentStartAt')); assert.ok(confirmed.get('appointmentEndAt'));
   assert.equal((await db.collection('bookingEvents').where('bookingId','==',winner).get()).size,3);
-  assert.equal((await db.collection('adminNotifications').where('bookingId','==',winner).get()).size,2);
+  const notices = await db.collection('adminNotifications').where('bookingId','==',winner).get();
+  assert.deepEqual(notices.docs.map(doc=>doc.get('kind')).sort(), ['booking_confirmed','payment_review','payment_verified']);
   const loser=winner==='recon-book-1'?'recon-book-3':'recon-book-1';
   const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T11:30:00.000Z',endAt:'2099-06-01T12:30:00.000Z',operationId:'slot-operation-adjacent'});
   const adjacentId=(await adjacent.json() as any).id;
@@ -316,7 +317,7 @@ test('template validation bounds content and rejects forged fields', () => {
   for (const token of [undefined, clientToken, affiliateToken]) assert.equal((await request('/session', token)).status, token ? 403 : 401);
   const response = await request('/session', adminToken);
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true});
+  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true,adminContract:1});
   const {db}=getFirebaseAdminServices();
   try {
    await db.doc('admins/studio-admin').set({activeStatus:'suspended'});
@@ -354,6 +355,7 @@ test('unified administration uses shared persistent records, guarded saves and p
   assert.equal((await request('/administration/audit_logs',adminToken,'PUT',{version:'x',value:[]})).status,403);
   assert.equal((await request('/administration/bookings',adminToken,'PUT',{version:'x',value:[]})).status,404);
   const publicResponse = await fetch(base.replace('/studio','/administration-public'));
+  assert.equal(publicResponse.status,200,await publicResponse.clone().text());
   assert.equal(publicResponse.headers.get('cache-control'),'no-store');
   const projected = await publicResponse.json() as any;
   assert.equal(projected.settings.aboutStory,settings.aboutStory);
@@ -483,4 +485,39 @@ test('confirmation honors the same saved service duration exposed in both admini
   assert.equal((await confirm(await slot(30),'unified-duration-confirm-short')).status,409);
   assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
   assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
+});
+
+test('Phase 5 device registration is admin-only, owner-bound, removable and preferences shared', async()=>{
+  const {db}=getFirebaseAdminServices();
+  await db.doc('admins/studio-admin').set({});
+  const device={token:'phase5-synthetic-device-token-0001',enabled:true};
+  assert.equal((await request('/notification-devices',clientToken,'PUT',device)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,uid:'forged'})).status,400);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',device)).status,200);
+  assert.equal((await request('/notification-devices/preferences',adminToken,'PUT',{emailEnabled:true})).status,200);
+  assert.equal((await (await request('/notification-devices/preferences',adminToken)).json() as any).emailEnabled,true);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,enabled:false})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.some(d=>d.get('token')===device.token),false);
+});
+
+test('Phase 5 stable-device renewal replaces tokens, tombstones disable and rejects foreign ownership',async()=>{
+  const {db}=getFirebaseAdminServices();await db.doc('admins/studio-admin').set({});
+  const deviceId='11111111-1111-4111-8111-111111111111';
+  const token='phase5-renewal-synthetic-token-0001';
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-renewed',enabled:true})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.filter(d=>String(d.get('token')).startsWith(token)).length,1);
+  assert.equal((await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any).enabled,true);
+  const diagnostics=await request('/notification-devices/diagnostics',adminToken);assert.equal(diagnostics.status,200);assert.equal((await diagnostics.json() as any).displayConfirmed,false);
+  assert.equal((await request('/notification-devices/diagnostics',clientToken)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,enabled:false})).status,200);
+  const disabled=await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any;
+  assert.equal(disabled.enabled,false);assert.equal(disabled.renewable,false);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true,renewal:true})).status,409);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  const {createHash}=await import('node:crypto');const ownerId=createHash('sha256').update(token+'-foreign').digest('hex');
+  await db.doc('notificationTokenOwners/'+ownerId).set({uid:'different-admin',deviceId:'unrelated'});
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-foreign',enabled:true})).status,403);
 });

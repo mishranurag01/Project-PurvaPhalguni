@@ -1,5 +1,8 @@
+import { releaseMetadata } from '../scripts/releaseMetadata.ts';
+import { execFileSync } from "node:child_process";
+import { safeBuildId } from "./src/version.ts";
 import websiteFirebaseConfig from "../firebase-applet-config.json";
-import { publicFirebaseConfig, requireSharedProject } from "./config.ts";
+import { previewFirebaseConfig, publicFirebaseConfig, requireSharedProject } from "./config.ts";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -45,6 +48,8 @@ export default defineConfig(({ mode }) => {
   // Safe local build by default. Release is a separate, explicit configuration
   // choice; this neither provisions nor deploys any Firebase/hosting resource.
   const release = mode === "release";
+  const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
+  if (previewConfig && !release) throw new Error("Preview Studio requires release mode; local emulator output cannot be a preview.");
   const config = publicFirebaseConfig(
     release
       ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON || "null")
@@ -54,13 +59,21 @@ export default defineConfig(({ mode }) => {
     throw new Error(
       "Release requires explicit public STUDIO_FIREBASE_CONFIG_JSON. No implicit production target.",
     );
-  if (release) requireSharedProject(config, websiteFirebaseConfig.projectId);
+  if (release) requireSharedProject(config, previewConfig?.projectId || websiteFirebaseConfig.projectId);
+  let revision = "unversioned";
+  try {
+    revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+  } catch {}
+  const buildId = `${release ? "release" : "local"}-${safeBuildId(process.env.STUDIO_BUILD_ID || revision)}`;
   return {
     root,
     base: "/",
     publicDir: path.join(root, "public"),
-    plugins: [react(), tailwindcss(), publicShellManifest()],
+    plugins: [react(), tailwindcss(), publicShellManifest(), releaseMetadata("studio", release ? (process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production") : "local", config.projectId)],
     define: {
+      "import.meta.env.VITE_STUDIO_BUILD_ID": JSON.stringify(buildId),
       "import.meta.env.VITE_STUDIO_LOCAL_EMULATORS": JSON.stringify(
         release ? "false" : "true",
       ),

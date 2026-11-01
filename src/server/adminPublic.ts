@@ -1,3 +1,4 @@
+import { publicAdminProjection } from './adminPublicProjection';
 import { Router } from "express";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { readAdminResource } from "./adminResources";
@@ -16,21 +17,9 @@ adminPublicRouter.get("/", async (_req, res) => {
       ),
     );
     res.json({
-      settings: settings.value,
-      services: services.value,
-      reviews: reviews.value
-        .filter((r: any) => r.isApproved && !r.hasMedicalClaims)
-        .map((r: any) => ({
-          id: r.id,
-          clientName: r.clientName,
-          rating: r.rating,
-          quote: r.quote,
-          serviceUsed: r.serviceUsed,
-          order: r.order,
-          date: r.date,
-          isApproved: true,
-          hasMedicalClaims: false,
-        })),
+      settings: publicAdminProjection('settings', settings.value),
+      services: publicAdminProjection('services', services.value),
+      reviews: publicAdminProjection('reviews', reviews.value),
     });
   } catch {
     res.status(503).json({ error: "Public administration data unavailable." });

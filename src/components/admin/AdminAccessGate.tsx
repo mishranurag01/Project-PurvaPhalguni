@@ -1,3 +1,5 @@
+import { requireAdminContract } from '../../shared/adminContract';
+import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 import React, { useEffect, useRef, useState } from "react";
 import {
   browserLocalPersistence,
@@ -127,9 +129,12 @@ export function AuthGate({
       verify: async (uid) => {
         if (auth.currentUser?.uid !== uid)
           throw Object.assign(new Error("Identity changed."), { status: 401 });
-        return studioRequest("session");
+        const response = await studioRequest<{ uid: string; authorized: boolean; adminContract: number }>("session");
+        requireAdminContract(response.adminContract);
+        return response;
       },
       signOut: async () => {
+        try { await (await import('../../services/studio/pushNotifications')).disableStudioPush(); } catch { /* access remains locked; local token deletion is attempted */ }
         await signOut(auth);
         window.location.replace("/");
       },
@@ -158,9 +163,7 @@ export function AuthGate({
             if (
               !snapshot.metadata.fromCache &&
               (!snapshot.exists() ||
-                ["pending", "suspended", "deactivated"].includes(
-                  snapshot.get("activeStatus"),
-                ))
+                !isActiveAdminMembership(snapshot.data()))
             )
               session.invalidate();
           },
@@ -172,9 +175,7 @@ export function AuthGate({
             if (
               !snapshot.metadata.fromCache &&
               snapshot.exists() &&
-              ["pending", "suspended", "deactivated"].includes(
-                snapshot.get("activeStatus"),
-              )
+              !isActiveStatus(snapshot.get('activeStatus'))
             )
               session.invalidate();
           },
@@ -209,6 +210,16 @@ export function AuthGate({
       document.removeEventListener("visibilitychange", visible);
     };
   }, []);
+  const pushUid = state.phase === 'authorized' ? state.user.uid : '';
+  useEffect(() => {
+    if (!pushUid) return;
+    let cancelled = false;
+    let stop = () => {};
+    void import('../../services/studio/pushNotifications').then(module => {
+      if (!cancelled) stop = module.startStudioPushLifecycle(pushUid);
+    });
+    return () => { cancelled = true; stop(); };
+  }, [pushUid]);
   const logout = async () => {
     await controller.current?.signOut();
   };

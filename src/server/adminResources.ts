@@ -1,3 +1,5 @@
+import { isActiveStatus } from '../shared/accountStatus';
+import { assertTransactionAdmin } from './adminAuthorization';
 import { FieldValue } from "firebase-admin/firestore";
 import { removeAdminAffiliate } from "./adminAffiliate";
 import { createHash } from "node:crypto";
@@ -137,6 +139,7 @@ export async function writeAdminResource(
   )
     throw new RequestError(400, "Invalid administration record.");
   return db.runTransaction(async (tx) => {
+    await assertTransactionAdmin(db, tx, uid);
     const previous = await readAdminResource(db, key, tx);
     if (previous.version !== input.version)
       throw new RequestError(
@@ -232,8 +235,7 @@ export async function writeAdminResource(
             (a: any) =>
               a.id === user.assignedAffiliateId &&
               a.role === "affiliate" &&
-              a.activeStatus !== "deactivated" &&
-              a.activeStatus !== "suspended",
+              isActiveStatus(a.activeStatus),
           )
         )
           throw new RequestError(
@@ -392,7 +394,9 @@ adminResourcesRouter.post("/events", async (req, res) => {
   }
   try {
     const { db } = getFirebaseAdminServices();
-    await db.collection("administrationEvents").add({
+    await db.runTransaction(async tx => {
+      await assertTransactionAdmin(db, tx, res.locals.studioUid);
+      tx.create(db.collection('administrationEvents').doc(), {
       action: body.action,
       resource: "administrator-reported activity",
       source: "administrator_reported",
@@ -400,9 +404,10 @@ adminResourcesRouter.post("/events", async (req, res) => {
       actorId: res.locals.studioUid,
       at: new Date().toISOString(),
       isSensitive: body.isSensitive,
+      });
     });
     res.json(await readAdminResource(db, "audit_logs"));
-  } catch {
-    res.status(503).json({ error: "Audit event could not be recorded." });
+  } catch (error) {
+    res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Audit event could not be recorded.' });
   }
 });

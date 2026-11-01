@@ -732,3 +732,42 @@ test('suspended administrators cannot use legacy SDK paths to change the shared 
   const services = DEMO_SERVICES.map(s => ({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}));
   await assertFails(setDoc(doc(db,'publicCatalog/vision'),{services}));
 });
+
+test('malformed membership flags and statuses never authorize private admin reads',async()=>{
+  const uid='audit-invalid-member'; const actor=dbFor(uid);
+  for(const data of [{activeStatus:false},{activeStatus:null},{activeStatus:'disabled'},{enabled:false},{enabled:'true'}]) {
+    await testEnv.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'admins',uid),data);});
+    await assertFails(getDocs(collection(actor,'adminNotifications')));
+    await assertFails(getDoc(doc(actor,'bookings/booking1')));
+  }
+});
+test('inactive practitioners and former assignees cannot retain client-private access',async()=>{
+  const db=dbFor('affiliate1');
+  try {
+    await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/client1'),{consentGiven:true,consentWithdrawn:false,assignedAffiliateId:'affiliate1'});await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'suspended'});});
+    for(const path of ['bookings/booking1','practitionerNotes/note1','readingSummaries/summaryPrivate']) await assertFails(getDoc(doc(db,path)));
+    await assertFails(setDoc(doc(db,'messages/audit-inactive'),{...message,id:'audit-inactive',senderId:'affiliate1',senderRole:'affiliate',recipientId:'client1'}));
+    await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'active'});await updateDoc(doc(c.firestore(),'users/client1'),{assignedAffiliateId:'different-practitioner'});});
+    await assertFails(getDoc(doc(db,'bookings/booking1')));
+  } finally {await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'active'});await updateDoc(doc(c.firestore(),'users/client1'),{assignedAffiliateId:'affiliate1'});});}
+});
+test('owners can preserve an active-status field but cannot change it or their role',async()=>{
+  const uid='audit-owner-profile';
+  await testEnv.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'users',uid),{id:uid,email:'owner@example.test',name:'Owner',role:'client',activeStatus:'active'});});
+  await assertSucceeds(updateDoc(doc(dbFor(uid),'users',uid),{name:'Updated'}));
+  await assertFails(updateDoc(doc(dbFor(uid),'users',uid),{activeStatus:'suspended'}));
+  await assertFails(updateDoc(doc(dbFor(uid),'users',uid),{role:'admin'}));
+});
+test('default-deny protects payment evidence, templates, slots, locks and unknown descendants even from browsers with admin membership',async()=>{
+  for(const uid of [undefined,'admin1','client1','affiliate1']) for(const path of ['bankTransactions/audit','manualPaymentClaims/audit','bookingEvents/audit','studioTemplates/audit','bookingSlots/audit','practitionerScheduleLocks/audit','administration/settings','administrationEvents/audit','unknown/audit','users/client1/private/audit']) {
+    const db=dbFor(uid);await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,path),{paymentStatus:'paid',verifiedBy:uid||'anonymous'}));
+  }
+});
+
+test('Phase 5 delivery secrets and preferences remain default-deny even for browser admins',async()=>{
+  const db=testEnv.authenticatedContext('admin1').firestore();
+  for(const collectionName of ['notificationDevices','notificationDeliveries','notificationPreferences','notificationDeliveryAudits','notificationEventProcessing','notificationWorkerState','notificationTokenOwners','notificationDeviceRevocations','notificationPushBudgets']) {
+    await assertFails(getDoc(doc(db,collectionName,'private')));
+    await assertFails(setDoc(doc(db,collectionName,'private'),{uid:'admin1',enabled:true}));
+  }
+});

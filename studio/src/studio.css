@@ -516,3 +516,25 @@ h3 {
 [aria-label="Unified administration"] .pp-admin-console select { background: white; color: #183039; }
 
 [aria-label="Unified administration"] .pp-admin-sidebar button[aria-current="page"] { background: #087e80; color: white; }
+
+/* Five equal mobile destinations; Settings stays in account navigation/sidebar. */
+.studio-bottom .nav-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.studio-topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); gap: 10px; }
+.account-control { position: relative; flex-shrink: 0; }
+.account-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+  width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 100px);
+  overflow-y: auto; overflow-wrap: anywhere; padding: 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 12px 40px #0008;
+}
+.account-menu p { font-size: .85rem; color: var(--muted); }
+.account-menu a, .account-menu button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; }
+#studio-content { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+.studio-app :is(h1,h2,h3,p,dd,label,strong,button) { overflow-wrap: anywhere; }
+.studio-app :is(.panel,.studio-surface,.overview-grid,.stat-grid) { min-width: 0; }
+.studio-app .stat-card strong { font-size: clamp(1.2rem, 5vw, 2rem); }
+.studio-app [role="dialog"] { max-height: 100dvh; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 1024px) { #studio-content { padding-bottom: 40px; } }
+.studio-app :is(button, input, textarea, select, a) { scroll-margin-block: 100px; }
+.studio-app button { min-width: 44px; }

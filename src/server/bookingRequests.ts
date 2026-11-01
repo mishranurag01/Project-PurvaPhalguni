@@ -1,3 +1,4 @@
+import { isActiveStatus } from '../shared/accountStatus';
 /** Unpaid request intake only. Never establishes payment or availability. */
 import { Router } from 'express';
 import { createHash } from 'node:crypto';
@@ -33,7 +34,7 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
         tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')),
       ]);
       if (!profile.exists || profile.get('id') !== uid || profile.get('role') !== 'client' ||
-          profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || ['suspended', 'pending', 'deactivated'].includes(profile.get('activeStatus'))) {
+          profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || !isActiveStatus(profile.get('activeStatus'))) {
         throw new RequestError(403, 'An active client account is required.');
       }
       if (previous.exists) {

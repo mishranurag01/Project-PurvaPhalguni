@@ -1,0 +1,92 @@
+name: Verify coordinated administration
+on:
+  pull_request:
+  push:
+    branches: ["feature/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: coordinated-admin-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm run verify:admin
+      - run: npx tsx scripts/verifyRelease.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 7
+  browser-acceptance:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium --only-shell
+      - uses: actions/download-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+      - run: npm run test:studio:pwa:browser
+      - run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-evidence-${{ github.sha }}
+          path: /tmp/studio-phase5-artifacts/
+          if-no-files-found: ignore
+  release-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [verify, browser-acceptance]
+    environment: coordinated-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compile paired production candidates (no deployment)
+        env:
+          CF_PAGES: "1"
+          ADMIN_RELEASE_ENV: production
+          ADMIN_RELEASE_ID: ${{ github.sha }}
+          STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
+        run: |
+          npm run build
+          npm run build:studio -- --mode release
+          npx tsx scripts/verifyRelease.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coordinated-production-candidate-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 30

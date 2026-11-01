@@ -1,3 +1,5 @@
+import { isActiveStatus } from '../shared/accountStatus';
+import { assertTransactionAdmin } from './adminAuthorization';
 import { canonicalInstant } from "./bookingConfirmation";
 import type { Firestore } from "firebase-admin/firestore";
 import { RequestError } from "./bookingValidation";
@@ -10,12 +12,12 @@ export async function removeAdminAffiliate(
 ) {
   if (
     !/^[a-zA-Z0-9_-]{1,128}$/.test(id) ||
-    !input ||
+    !input || typeof input !== 'object' || Array.isArray(input) ||
     Object.keys(input).some((k) => !["reason", "targetId"].includes(k)) ||
     typeof input.reason !== "string" ||
     !input.reason.trim() ||
     input.reason.length > 500 ||
-    (input.targetId && !/^[a-zA-Z0-9_-]{1,128}$/.test(input.targetId)) ||
+    (input.targetId !== undefined && (typeof input.targetId !== 'string' || (input.targetId !== '' && !/^[a-zA-Z0-9_-]{1,128}$/.test(input.targetId)))) ||
     input.targetId === id
   )
     throw new RequestError(
@@ -23,6 +25,7 @@ export async function removeAdminAffiliate(
       "Provide a reason and a different active target practitioner.",
     );
   return db.runTransaction(async (tx) => {
+    await assertTransactionAdmin(db, tx, uid);
     const sourceRef = db.doc("users/" + id);
     const [
       source,
@@ -74,9 +77,7 @@ export async function removeAdminAffiliate(
       target &&
       (!target.exists ||
         target.get("role") !== "affiliate" ||
-        ["pending", "suspended", "deactivated"].includes(
-          target.get("activeStatus"),
-        ))
+        !isActiveStatus(target.get("activeStatus")))
     )
       throw new RequestError(409, "Target practitioner is unavailable.");
     const appointments = bookings.docs.filter((b) =>
@@ -89,12 +90,14 @@ export async function removeAdminAffiliate(
       );
     const slots = await Promise.all(
       appointments.map((b) =>
-        b.get("slotId")
+        typeof b.get('slotId') === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(b.get('slotId'))
           ? tx.get(db.doc("bookingSlots/" + b.get("slotId")))
           : Promise.resolve(null),
       ),
     );
-    for (const booking of appointments) {
+    for (const [index, booking] of appointments.entries()) {
+      const slot = slots[index];
+      if (!slot?.exists || slot.get('bookingId') !== booking.id || slot.get('practitionerId') !== id) throw new RequestError(409, 'Reserved slot ownership requires review before transfer.');
       const start = booking.get("appointmentStartAt"),
         end = booking.get("appointmentEndAt");
       if (!canonicalInstant(start) || !canonicalInstant(end) || end <= start)
@@ -106,7 +109,7 @@ export async function removeAdminAffiliate(
         targetBookings?.docs.some(
           (b) =>
             ["confirmed", "rescheduled"].includes(b.get("status")) &&
-            (!b.get("appointmentStartAt") || !b.get("appointmentEndAt")),
+            (!canonicalInstant(b.get('appointmentStartAt')) || !canonicalInstant(b.get('appointmentEndAt')) || b.get('appointmentEndAt') <= b.get('appointmentStartAt')),
         )
       )
         throw new RequestError(
@@ -125,6 +128,9 @@ export async function removeAdminAffiliate(
           409,
           "Target practitioner has an overlapping appointment.",
         );
+    }
+    for (let i = 0; i < appointments.length; i++) for (let j = i + 1; j < appointments.length; j++) {
+      if (appointments[i].get('appointmentStartAt') < appointments[j].get('appointmentEndAt') && appointments[j].get('appointmentStartAt') < appointments[i].get('appointmentEndAt')) throw new RequestError(409, 'Source schedule contains overlapping appointments requiring review.');
     }
     if (users.size + appointments.length * 2 > 450)
       throw new RequestError(

@@ -1,3 +1,4 @@
+import { PUBLIC_SETTINGS_FIELDS, PUBLIC_SERVICE_FIELDS, PUBLIC_PRICE_FIELDS } from './adminPublicFields';
 /** Resources formerly held only in PracticeStore. Bookings/payments stay on their dedicated APIs. */
 export const ADMIN_RESOURCES = [
   "settings",
@@ -47,20 +48,7 @@ export function validAdminResource(
         Object.values(item).every((v) => safe(v, depth + 1))));
   if (!safe(value)) return false;
   if (key === "settings") {
-    const fields = [
-      "brandName",
-      "tagline",
-      "requiredDisclaimer",
-      "contactEmail",
-      "contactPhone",
-      "officeLocation",
-      "aboutStory",
-      "aboutPhilosophy",
-      "aboutApproach",
-      "privacyPolicyText",
-      "termsText",
-      "consentPolicyText",
-    ];
+    const fields: readonly string[] = PUBLIC_SETTINGS_FIELDS;
     return (
       !!value &&
       !Array.isArray(value) &&
@@ -92,7 +80,7 @@ export function validAdminResource(
   if (
     !Array.isArray(value) ||
     !value.every(
-      (v) => v && typeof v === "object" && /^[a-zA-Z0-9_-]{1,128}$/.test(v.id),
+      (v) => v && typeof v === "object" && typeof v.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v.id),
     )
   )
     return false;
@@ -104,7 +92,7 @@ export function validAdminResource(
         typeof v.name === "string" &&
         typeof v.email === "string" &&
         typeof v.consentGiven === "boolean" &&
-        (!v.activeStatus ||
+        (v.activeStatus === undefined ||
           ["active", "pending", "suspended", "deactivated"].includes(
             v.activeStatus,
           )) &&
@@ -206,6 +194,8 @@ export function validAdminResource(
       value.length === 6 &&
       value.every(
         (v) =>
+          Object.keys(v).every(key => (PUBLIC_SERVICE_FIELDS as readonly string[]).includes(key)) &&
+          (v.isPopular === undefined || typeof v.isPopular === 'boolean') &&
           strings(v, [
             "code",
             "name",
@@ -225,18 +215,7 @@ export function validAdminResource(
           (v.visionPricing == null ||
             (typeof v.visionPricing === "object" &&
               !Array.isArray(v.visionPricing) &&
-              Object.keys(v.visionPricing).every((k) =>
-                [
-                  "original",
-                  "discounted",
-                  "festive",
-                  "showOriginal",
-                  "showDiscounted",
-                  "serviceEnabled",
-                  "buttonLabel",
-                  "activeTier",
-                ].includes(k),
-              ) &&
+              Object.keys(v.visionPricing).every(k => (PUBLIC_PRICE_FIELDS as readonly string[]).includes(k)) &&
               ["original", "discounted", "festive"].every(
                 (t) =>
                   Number.isFinite(v.visionPricing[t]) &&
