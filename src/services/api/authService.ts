@@ -212,6 +212,7 @@ export const authService = {
         if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
         onError?.(error);
         // Do not leave an authenticated Firebase identity with an unverified app role.
+        try { await (await import('../studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
         await firebaseSignOut(auth);
         if (version === authChangeVersion) callback(publicSession());
       }
@@ -318,6 +319,7 @@ export const authService = {
   },
 
   async signOut(): Promise<void> {
+    try { await (await import('../studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
     await firebaseSignOut(auth);
   },
 };

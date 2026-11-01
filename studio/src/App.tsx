@@ -95,6 +95,7 @@ export function StudioWorkspace({
           </span>
           <AccountMenu user={user} onSignOut={onSignOut} />
         </header>
+        {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
           {route.screen === "admin" ? (
             <Suspense fallback={<p role="status">Loading administration…</p>}>

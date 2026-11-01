@@ -1,3 +1,5 @@
+import { notificationDevicesRouter } from './notificationDevices';
+import { ADMIN_CONTRACT } from '../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 import { assertTransactionAdmin } from './adminAuthorization';
 import { apiBudget } from './apiRateLimit';
@@ -37,10 +39,11 @@ studioRouter.use(async (req, res, next) => {
 
 studioRouter.use((req, res, next) => apiBudget(['GET','HEAD'].includes(req.method) ? 'read' : 'write', (_req, response) => response.locals.studioUid)(req, res, next));
 studioRouter.use('/administration', adminResourcesRouter);
+studioRouter.use('/notification-devices', notificationDevicesRouter);
 
 // Minimal trusted session probe: no role labels supplied by the browser.
 studioRouter.get('/session', (_req, res) => {
-  res.json({ uid: res.locals.studioUid, authorized: true });
+  res.json({ uid: res.locals.studioUid, authorized: true, adminContract: ADMIN_CONTRACT });
 });
 
 studioRouter.get('/templates', async (_req, res) => {

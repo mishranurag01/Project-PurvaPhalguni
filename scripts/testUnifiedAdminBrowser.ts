@@ -148,6 +148,7 @@ try {
   webVite = await createServer({
     configFile: "vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-web",
+    optimizeDeps: { include: ["firebase/messaging"] },
     base: "/",
     server: { middlewareMode: true, hmr: false },
     appType: "spa",
@@ -161,6 +162,7 @@ try {
   studioVite = await createServer({
     configFile: "studio/vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-studio",
+    optimizeDeps: { include: ["firebase/messaging"] },
     server: {
       host: "127.0.0.1",
       port: studioPort,
@@ -198,15 +200,16 @@ try {
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
   for (const page of [website, studio])
     page.on("pageerror", (error: Error) => errors.push(error.message));
+  let websiteConsentHandled = false;
   async function login(page: any, url: string) {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
-    try {
-      await page
-        .getByRole("button", { name: "Necessary Only", exact: true })
-        .click({ timeout: 2500 });
-    } catch {}
+    if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
+      await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
+      await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
+      websiteConsentHandled = true;
+    }
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     let verifiedUid: string | undefined;
@@ -238,6 +241,13 @@ try {
   passed(
     "both actual frontends sign in with the same synthetic Firebase administrator UID",
   );
+  await studio.evaluate(() => {
+    (window as any).__draftSurvivesUpdate = "unsaved-local-canary";
+    window.dispatchEvent(new Event("studio-update-ready"));
+  });
+  await studio.getByText("Studio update ready. Save your drafts, then close all Studio windows and reopen to update.", { exact: true }).waitFor();
+  assert.equal(await studio.evaluate(() => (window as any).__draftSurvivesUpdate), "unsaved-local-canary");
+  passed("Studio update notification is visible in the active workspace without a reload");
   await phase5BrowserChecks(website, studio, [webOrigin, studioOrigin], passed);
   // The held-write case intentionally changes the shared version. Start the
   // independent synchronization scenarios from freshly verified snapshots.

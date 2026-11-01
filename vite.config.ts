@@ -1,16 +1,21 @@
+import { previewFirebaseConfig } from './studio/config.ts';
+import websiteFirebaseConfig from './firebase-applet-config.json';
+import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
   return {
+    define: previewConfig ? { "import.meta.env.VITE_STUDIO_FIREBASE_CONFIG": JSON.stringify(JSON.stringify(previewConfig)) } : {},
     // GitHub Pages serves this repository from a subpath; Cloudflare Pages serves
     // the project from its site root. CF_PAGES is set by Cloudflare Pages builds.
     base: process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true'
       ? '/'
       : '/Project-PurvaPhalguni/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), releaseMetadata('website', process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : 'local', previewConfig?.projectId || websiteFirebaseConfig.projectId)],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
