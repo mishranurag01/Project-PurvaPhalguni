@@ -1,8 +1,6 @@
 // Cloudflare Pages middleware: serve hostname-specific social metadata in HTML.
 // Social crawlers do not reliably execute client-side JavaScript.
 const HOSTS = new Set(['test.purvaphalguni.com', 'purvaphalguni.com', 'www.purvaphalguni.com']);
-const SOCIAL_PROPERTIES = new Set(['og:url', 'og:image', 'og:image:secure_url']);
-const SOCIAL_NAMES = new Set(['twitter:image']);
 
 export async function onRequest(context) {
   const response = await context.next();
