@@ -1,3 +1,24 @@
+# Phase 6 remediation completion checkpoint
+
+Date: 2026-11-01. **Local engineering and automated QA completed; owner sign-off pending. Phase 7 has not started.**
+
+- Branch: `feature/phase6-testing-security-qa`.
+- Validated code commit: `14b2b434e238bae370093b3e0812dd64ed494754`.
+- Production website/Studio candidates both identify that revision/release ID, project `purvaphalguni092`, production environment and admin contract `1`; paired verification passed locally. No artifacts were published.
+- Final Node suite: **319 passed (220 application/notification, 16 security, 83 rules), 0 failed, 0 skipped**. The standard `test:all` invocation passed using a cached CLI and bounded JVM.
+- Two independent fresh-emulator browser runs: **18/18 acceptance groups passed in each**. Native loopback WebChannel routing and a pending sign-out state resolve the reproduced transport and re-login failures. No timeout increase, authentication bypass or assertion removal.
+- Public production-artifact audit: **11 functional checks passed; 0 functional failures; 0 accessibility/layout findings** across 11 route/viewport samples and two consent-dialog states, including WCAG 2.1 A. **7 production-artifact PWA checks passed**. Lint, production builds, paired metadata verification, no-listener launcher smoke and whitespace checks passed; dependency snapshot has zero known advisories.
+- Messaging browser mutations are denied. Dormant trusted ingestion validates revoked/disabled identities, active profiles, current assignment/consent, payload bounds, immutable IDs and a shared budget. No persisted UI route, migration or notification activation was enabled.
+- Offline notification dry run: **0 sends, 0 production writes**. Actual Android registration/delivery/display, production runtime/IAM and activation remain unverified and separately gated.
+- Manual accessibility (including screen readers, actual fonts, zoom and intro focus), remote CI and owner review remain pending. Local automated checks are not WCAG or production certification.
+- Open Graph metadata/cover and Ram Shalaka arrays were compared unchanged; service/pricing and original animation logic remain protected. No push, protected merge, branch deletion, production mutation, live send, purchase or deployment.
+
+See [the current QA report](PHASE6_QA_REPORT.md) for fixes, limitations and exact owner verification commands. The final documentation commit SHA is reported in the owner-facing completion response; this record deliberately names the immutable code/artifact checkpoint above.
+
+---
+
+## Historical activation/audit checkpoint
+
 # Phase 5 activation / Phase 6 QA checkpoint
 
 Date: 2026-10-31. **Phase 5 live activation paused; Phase 6 audit performed with unresolved quality gates. Phase 7 has not started.**

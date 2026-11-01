@@ -16,70 +16,70 @@
   "findings": [],
   "measurements": [
     {
-      "url": "/Project-PurvaPhalguni/ram-shalaka",
+      "url": "/ram-shalaka",
       "width": 320,
-      "domContentLoadedMs": 151,
-      "resourceBytes": 1124082
+      "domContentLoadedMs": 139,
+      "resourceBytes": 1129036
     },
     {
-      "url": "/Project-PurvaPhalguni/",
+      "url": "/",
       "width": 375,
-      "domContentLoadedMs": 79,
-      "resourceBytes": 1287134
+      "domContentLoadedMs": 102,
+      "resourceBytes": 1287141
     },
     {
-      "url": "/Project-PurvaPhalguni/ayurveda/kapha",
+      "url": "/ayurveda/kapha",
       "width": 375,
-      "domContentLoadedMs": 145,
-      "resourceBytes": 1128200
+      "domContentLoadedMs": 105,
+      "resourceBytes": 1128207
     },
     {
-      "url": "/Project-PurvaPhalguni/ayurveda/pitta",
+      "url": "/ayurveda/pitta",
       "width": 375,
-      "domContentLoadedMs": 85,
-      "resourceBytes": 1128200
+      "domContentLoadedMs": 81,
+      "resourceBytes": 1128207
     },
     {
-      "url": "/Project-PurvaPhalguni/ayurveda/vata",
+      "url": "/ayurveda/vata",
       "width": 375,
-      "domContentLoadedMs": 78,
-      "resourceBytes": 1128200
+      "domContentLoadedMs": 95,
+      "resourceBytes": 1128207
     },
     {
-      "url": "/Project-PurvaPhalguni/ram-shalaka",
+      "url": "/ram-shalaka",
       "width": 375,
-      "domContentLoadedMs": 83,
-      "resourceBytes": 1124082
+      "domContentLoadedMs": 133,
+      "resourceBytes": 1124089
     },
     {
-      "url": "/Project-PurvaPhalguni/",
+      "url": "/",
       "width": 1440,
-      "domContentLoadedMs": 144,
-      "resourceBytes": 1287134
+      "domContentLoadedMs": 112,
+      "resourceBytes": 1287141
     },
     {
-      "url": "/Project-PurvaPhalguni/ayurveda/kapha",
+      "url": "/ayurveda/kapha",
+      "width": 1440,
+      "domContentLoadedMs": 85,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/pitta",
+      "width": 1440,
+      "domContentLoadedMs": 72,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/vata",
+      "width": 1440,
+      "domContentLoadedMs": 97,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ram-shalaka",
       "width": 1440,
       "domContentLoadedMs": 90,
-      "resourceBytes": 1128200
-    },
-    {
-      "url": "/Project-PurvaPhalguni/ayurveda/pitta",
-      "width": 1440,
-      "domContentLoadedMs": 114,
-      "resourceBytes": 1128200
-    },
-    {
-      "url": "/Project-PurvaPhalguni/ayurveda/vata",
-      "width": 1440,
-      "domContentLoadedMs": 89,
-      "resourceBytes": 1128200
-    },
-    {
-      "url": "/Project-PurvaPhalguni/ram-shalaka",
-      "width": 1440,
-      "domContentLoadedMs": 75,
-      "resourceBytes": 1124082
+      "resourceBytes": 1124089
     }
   ],
   "limitations": [

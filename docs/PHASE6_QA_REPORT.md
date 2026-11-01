@@ -1,5 +1,115 @@
 # Phase 6 — Testing, Security & Quality Assurance
 
+## Current owner-review checkpoint — 2026-11-01
+
+**Engineering implementation completed; local automated QA passed.** Manual accessibility verification, Android real-device verification, production activation and owner sign-off remain pending. No Phase 7 deployment, protected-branch merge, push, branch deletion, live notification, production-data mutation or paid provisioning was performed.
+
+Validated code: `14b2b434e238bae370093b3e0812dd64ed494754`, on `feature/phase6-testing-security-qa`. The clean starting branch was fast-forwarded from `964ff14` to remote `074fffbe4d1542b8562ad621265f9fedb096465a`. Latest fetched design authority was `VISION` / `ebcab44bcc3613709dda19e78b7b629ca4bf07ca`; its additional merge history was inspected without merging. Open Graph metadata and cover bytes match VISION. No deleted historical branch was recreated.
+
+### Final executed validation
+
+| Check | Actual result |
+| --- | --- |
+| `npm run lint` | TypeScript passed |
+| `npm run test:all` | **319 passed: 220 application/notification + 16 security + 83 rules; 0 failed, 0 skipped** |
+| Two-client Admin/Studio acceptance | **18/18 grouped checks passed twice**, with independent fresh emulator processes |
+| Built public acceptance and axe 4.14.0 | **11 functional checks passed; 0 functional failures; 0 accessibility/layout findings** across 11 route/viewport cases and two open consent-dialog states |
+| Built Studio PWA acceptance | **7/7 passed**, including the production-mode candidate; actual Android remains unverified |
+| Website and Studio production-mode builds | Passed; `verifyRelease.ts` matched source revision, release ID, production environment, Firebase project and admin contract |
+| `NODE_ENV=test npm start` | Passed without starting a listener/provider |
+| Dependency advisory snapshot | **0 known vulnerabilities** |
+| Notification preflight / default device-test dry run | Executed offline; **0 sends and 0 production writes** |
+| Diff/credential-marker review | Whitespace check passed; no private credential markers found or credentials added |
+
+The production artifacts both identify code commit `14b2b434e238bae370093b3e0812dd64ed494754`, project `purvaphalguni092`, contract `1`, environment `production`. They were compiled locally, not published. Remote Actions were not run. Earlier failed/interrupted attempts are not counted as passes.
+
+### Security remediation
+
+- [firestore.rules](../firestore.rules) denies **all browser message mutations**, including administrator writes and read-receipt edits. Participant reads require a current client–practitioner assignment, consent and the existing trusted-profile status policy. Active administrator audit reads remain supported. Non-administrator conversation queries must bind both participants; sender-only and unbounded participant queries are denied.
+- [messageIngestion.ts](../src/server/messageIngestion.ts) supplies a **dormant server-only ingestion boundary**. It verifies Firebase ID-token revocation, enabled Auth identities, explicit active profiles, canonical roles and the existing assignment/consent relationship in a transaction. It accepts only message ID, recipient ID and nonblank text, bounds text to 3,000 UTF-16 units / 12,000 UTF-8 bytes, uses server timestamps and immutable `create`, and enforces one successful message per sender per second through a browser-denied shared budget.
+- [messageIngestion.test.ts](../src/tests/messageIngestion.test.ts) and [firestoreRules.test.ts](../src/tests/firestoreRules.test.ts) cover legitimate conversations in both directions, unauthenticated/disabled/revoked users, forged identities/roles, arbitrary and nonexistent recipients, cross-client/practitioner access, malformed/oversized payloads, replay/overwrite attempts and direct SDK bypasses.
+- The visible prototype still uses session memory. No ingestion route, persisted UI activation, notification fan-out or migration was enabled. Before persistence is connected, trusted profiles must have explicit `activeStatus: active`, current server-managed assignment and consent; do not infer these from browser claims or automatically backfill unknown accounts. No new booking/clinical policy was invented.
+- Native Firestore reads cannot introspect Firebase Auth disablement/revocation. They honor trusted profile restrictions (including legacy-compatible missing status). Account restrictions must also update those profiles, or future persisted-message reads should use a revocation-checked API. The new ingestion boundary already checks revocation and requires explicit active status.
+
+### Browser reliability and session fixes
+
+The original failures were reproduced at startup, navigation and Firestore listener initialization. [testUnifiedAdminBrowser.ts](../scripts/testUnifiedAdminBrowser.ts) now blocks external providers without routing loopback WebChannel traffic through test handlers; compiles actual frontends in child processes before starting Firebase/API services; resets disposable fixtures; and checks a real JSON API response before navigation. [studio/vite.config.ts](../studio/vite.config.ts) now respects the resolved output directory when creating the PWA asset manifest, keeping isolated test builds separate.
+
+After the transport issue was removed, the harness exposed a real **sign-out/re-login race**: the sign-in form could appear while old notification/SDK cleanup was still able to clear a new identity. [adminSession.ts](../src/services/adminSession.ts) and [AdminAccessGate.tsx](../src/components/admin/AdminAccessGate.tsx) now retain a locked pending sign-out state until cleanup completes. New [session regressions](../src/tests/studioPwa.test.ts) also cover revocation cleanup and focus/recheck events during cleanup.
+
+Both final runs verified all 14 shared sections at six widths, shared pricing/templates/booking/read receipts, stale-version conflicts, offline locking, reauthorization, sign-out/re-login and actual administrator deactivation in both clients. The existing simulated expired-token *failure* check remains explicit; successful sign-in and synchronization use real emulator services. Authentication/rules were not bypassed, assertions were not removed and application/test timeouts were not increased.
+
+Cold startup and reuse of a long-lived debug emulator produced separate infrastructure failures. Final runs used fresh processes, Java 21 and a bounded JVM. The standard `test:all` command and a separate fresh CLI-managed browser run both passed; a reused-emulator timeout is not represented as an application pass.
+
+### Accessibility disposition
+
+| Finding / WCAG criterion | Severity | Remediation and result |
+| --- | --- | --- |
+| A11Y-01 / 1.4.3 | Serious | Targeted text colors in audited public components, selected cells and dark footer; backgrounds, artwork and decorative fills retained |
+| A11Y-02 / 2.5.8 | Serious | All 225 mapped cells retained; minimum 24px targets and optional 44px enlargement in a scrollable region; verified touch/keyboard selection at 320, 375 and 1440px |
+| A11Y-03 / 2.1.1, 2.4.3, 2.4.7; expanded 2.5.3 checks | Moderate focus review; serious name mismatches | Native home control and service-card names include visible content; consent focus containment/restoration, Escape and unanswered-choice recovery; reduced-motion scrolling and clearer cell focus outline |
+
+Representative original computed colors and replacement-token contrasts, calculated with WCAG sRGB luminance:
+
+| Context / background | Before | After |
+| --- | --- | --- |
+| Gold text / `#FFFFFF` | `#A87F32`, 3.65:1 | `#7A5B20`, 6.28:1 |
+| Lilac text / `#FFFFFF` | `#8E7CC3`, 3.61:1 | `#6D58A0`, 5.91:1 |
+| Celestial atlas caption / `#FAF8F5` | `#D9A87B`, 2.01:1 | `#8B5E38`, 5.27:1 |
+| Footer fine print / `#0F172A` | `#64748B`, 3.75:1 | `#94A3B8`, 6.96:1 |
+
+The previous 12 grouped findings are superseded. Expanded WCAG 2.1 A coverage also found rich-button name mismatches, which were fixed rather than excluded. Current scans include `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` and report **zero findings**. The Ram Shalaka arrays/mapping were compared unchanged, the mobile screenshot was inspected, and the six-service animation logic/pricing were retained. This is **not WCAG certification**: screen-reader/voice-control behavior, actual fonts, 200% zoom, intro transition focus and normal/reduced-motion interaction still require manual review.
+
+### Notification readiness, performance and remaining gates
+
+Offline evidence is in [notification-readiness.json](phase6/notification-readiness.json). Device ownership, renewal, revocation, sign-out suppression, generic payloads, retry/lease fencing, deduplication and selected-job isolation remain regression-covered. The pending sign-out state also protects completion of device cleanup. No actual production device was registered, worker started or FCM message sent. Follow [PHASE5_ACTIVATION.md](PHASE5_ACTIVATION.md) only after the owner supplies the approved runtime/origin/device and separately authorizes live verification; provider acceptance still would not prove Android display.
+
+Existing large-chunk advisories, retained-history polling costs, multi-replica edge limits and legacy publication governance remain documented owner/staging considerations. No speculative feature removal, animation removal, infrastructure purchase or business-policy change was made. Source/OG comparisons and pricing/security regressions protect the existing feature inventory. Production hosting/IAM, deployed rules, actual Android display and remote CI are not certified by local tests.
+
+### Exact owner verification commands
+
+Use Node 24, Java 21 and disposable demo emulators. Install browser/audit prerequisites once; allow the pinned Firebase CLI/emulator to populate its local cache before using offline npm mode. Local verification used `JAVA_TOOL_OPTIONS` below and cached CLI 14.23.0; `test:all` passed with `npm_config_offline=true`.
+
+```bash
+npm ci
+npm install --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.0
+npx playwright install --with-deps chromium --only-shell
+export JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m -XX:ActiveProcessorCount=2"
+npm run lint
+npm run test:all
+CF_PAGES=1 npm run build:admin
+npm run test:public:browser
+npm run test:studio:pwa:browser
+npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
+npm run notifications:preflight
+npm run notifications:device-test
+```
+
+For paired production compilation, first supply the existing approved **public-only** `STUDIO_FIREBASE_CONFIG_JSON` through the build environment, then run:
+
+```bash
+CF_PAGES=1 ADMIN_RELEASE_ENV=production npm run build
+ADMIN_RELEASE_ENV=production npm run build:studio -- --mode release
+ADMIN_RELEASE_ENV=production npx tsx scripts/verifyRelease.ts
+```
+
+For manual public accessibility review after a root-path build:
+
+```bash
+npm run preview -- --host 127.0.0.1 --port 4173
+```
+
+Open `http://127.0.0.1:4173/` in a fresh browser profile. Verify early intro/Tab behavior, visible focus and menu order; consent Tab/Shift+Tab, settings Escape/return and dismissal; screen-reader/voice-control names; Ram Shalaka horizontal scrolling/enlargement and unique selection at 320/375px; actual-font layouts at 200% zoom; and normal/reduced-motion carousel controls. Record the manual findings for owner sign-off. Real Android steps and the separately approved live-test command remain in the activation document. **No Phase 7 deployment is authorized by this report.**
+
+Current machine-readable evidence is in `docs/phase6/`. Raw local logs are `/tmp/phase6-canonical-regression.log`, `/tmp/phase6-complete-validation.log`, `/tmp/phase6-browser-repeat.log`, `/tmp/phase6-public-remediation.log`, `/tmp/phase6-pwa-remediation.log` and `/tmp/phase6-production-build.log`.
+
+---
+
+## Historical audit checkpoint — 2026-10-31
+
+The following original findings, approval gates and counts are retained as history, not the current sign-off result.
+
+
 Branch: `feature/phase6-testing-security-qa`, based on Phase 5 activation-preparation commit `5980091e8259973d503455ab226ee6d88f9346fa`. This continues the permanent roadmap. Phase 6 branches from the verified Phase 5 activation preparation; it does not assert that production notification activation passed. Product identity and business policies remain owner-controlled. No Phase 7 deployment, provisioning, purchase, merge or push is performed.
 
 ## Phase 5 activation and actual Android status
