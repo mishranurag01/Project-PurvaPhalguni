@@ -1,588 +1,85 @@
 {
   "checks": [
+    "cookie settings supports Escape and returns to the unanswered consent choice",
+    "consent modal contains keyboard focus and restores focus after dismissal",
+    "320: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
     "375: celestial hero and six original service cards present",
+    "375: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
     "1440: celestial hero and six original service cards present",
+    "1440: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
     "/admin: unauthenticated visitor cannot see private administration",
     "/client: unauthenticated visitor cannot see private administration",
     "/affiliate: unauthenticated visitor cannot see private administration",
     "no uncaught browser exceptions during public route audit"
   ],
   "functionalErrors": [],
-  "findings": [
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/",
-      "width": 375,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".top-\\[5\\%\\]"
-        ],
-        [
-          ".text-\\[\\#A87F32\\].gap-1\\.5.font-medium > span"
-        ],
-        [
-          ".text-\\[\\#8E7CC3\\].tracking-widest.font-mono"
-        ],
-        [
-          ".text-\\[\\#8E7CC3\\].gap-1\\.5.font-medium > span"
-        ],
-        [
-          ".pb-6.flex-wrap.border-b > div > .tracking-widest.font-mono.uppercase"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".top-\\[5\\%\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.01 (foreground color: #d9a87b, background color: #faf8f5, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#A87F32\\].gap-1\\.5.font-medium > span"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #a87f32, background color: #faf3e3, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#8E7CC3\\].tracking-widest.font-mono"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.6 (foreground color: #8e7cc3, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 35
-    },
-    {
-      "severity": "moderate",
-      "check": "keyboard-focus-review",
-      "route": "/",
-      "width": 375,
-      "reproduction": "First Tab after initial render left focus on body; manually verify focus order with assistive technology."
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/kapha",
-      "width": 375,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ],
-        [
-          "section:nth-child(4) > .mb-4.text-\\[\\#A87F32\\]"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#A87F32\\]:nth-child(4)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 12
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/pitta",
-      "width": 375,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ],
-        [
-          "section:nth-child(4) > .mb-4.text-\\[\\#A87F32\\]"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#A87F32\\]:nth-child(4)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 12
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/vata",
-      "width": 375,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ],
-        [
-          "section:nth-child(4) > .mb-4.text-\\[\\#A87F32\\]"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#A87F32\\]:nth-child(4)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 12
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ram-shalaka",
-      "width": 375,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".tracking-\\[0\\.2em\\].text-\\[\\#A87F32\\].text-center"
-        ],
-        [
-          ".text-\\[10px\\]"
-        ],
-        [
-          ".pt-8 > p"
-        ],
-        [
-          ".hover\\:text-\\[\\#CBD5E1\\].transition-colors:nth-child(1)"
-        ],
-        [
-          ".hover\\:text-\\[\\#CBD5E1\\].transition-colors:nth-child(3)"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".tracking-\\[0\\.2em\\].text-\\[\\#A87F32\\].text-center"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #a87f32, background color: #faf8f5, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[10px\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.75 (foreground color: #64748b, background color: #0f172a, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".pt-8 > p"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.75 (foreground color: #64748b, background color: #0f172a, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 7
-    },
-    {
-      "severity": "serious",
-      "check": "target-size",
-      "route": "/ram-shalaka",
-      "width": 375,
-      "description": "Ensure touch targets have sufficient size and space",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/target-size?application=axeAPI",
-      "targets": [
-        [
-          "button[aria-label=\"Select cell 1: सु\"]"
-        ],
-        [
-          "button[aria-label=\"Select cell 2: प्र\"]"
-        ],
-        [
-          "button[aria-label=\"Select cell 3: उ\"]"
-        ],
-        [
-          "button[aria-label=\"Select cell 4: बि\"]"
-        ],
-        [
-          "button[aria-label=\"Select cell 5: हो\"]"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            "button[aria-label=\"Select cell 1: सु\"]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Target has insufficient size (20.3px by 26px, should be at least 24px by 24px)\n  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 20.6px instead of at least 24px."
-        },
-        {
-          "target": [
-            "button[aria-label=\"Select cell 2: प्र\"]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Target has insufficient size (20.3px by 26px, should be at least 24px by 24px)\n  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 20.6px instead of at least 24px."
-        },
-        {
-          "target": [
-            "button[aria-label=\"Select cell 3: उ\"]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Target has insufficient size (20.3px by 26px, should be at least 24px by 24px)\n  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 20.6px instead of at least 24px."
-        }
-      ],
-      "count": 225
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/",
-      "width": 1440,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".top-\\[5\\%\\]"
-        ],
-        [
-          ".text-\\[\\#A87F32\\].gap-1\\.5.font-medium > span"
-        ],
-        [
-          ".text-\\[\\#8E7CC3\\].tracking-widest.font-mono"
-        ],
-        [
-          ".text-\\[\\#8E7CC3\\].gap-1\\.5.font-medium > span"
-        ],
-        [
-          ".pb-6.flex-wrap.border-b > div > .tracking-widest.font-mono.uppercase"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".top-\\[5\\%\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.01 (foreground color: #d9a87b, background color: #faf8f5, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#A87F32\\].gap-1\\.5.font-medium > span"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #a87f32, background color: #faf3e3, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".text-\\[\\#8E7CC3\\].tracking-widest.font-mono"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.6 (foreground color: #8e7cc3, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 35
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/kapha",
-      "width": 1440,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".tracking-widest"
-        ],
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".tracking-widest"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #a87f32, background color: #faf8f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 13
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/pitta",
-      "width": 1440,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".tracking-widest"
-        ],
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".tracking-widest"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #a87f32, background color: #faf8f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 13
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ayurveda/vata",
-      "width": 1440,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".tracking-widest"
-        ],
-        [
-          "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-        ],
-        [
-          "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-        ],
-        [
-          ".text-\\[\\#A87F32\\]:nth-child(4)"
-        ],
-        [
-          ".mb-5"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".tracking-widest"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #a87f32, background color: #faf8f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(1) > .mb-4.text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            "section:nth-child(2) > .text-\\[\\#A87F32\\]:nth-child(2)"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.65 (foreground color: #a87f32, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 13
-    },
-    {
-      "severity": "serious",
-      "check": "color-contrast",
-      "route": "/ram-shalaka",
-      "width": 1440,
-      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
-      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-      "targets": [
-        [
-          ".hover\\:text-\\[\\#A87F32\\]"
-        ],
-        [
-          ".tracking-\\[0\\.22em\\]"
-        ],
-        [
-          ".mt-1.text-\\[\\#64748B\\].text-sm"
-        ],
-        [
-          ".tracking-\\[0\\.2em\\].text-\\[\\#A87F32\\].text-center"
-        ],
-        [
-          ".text-\\[10px\\]"
-        ]
-      ],
-      "examples": [
-        {
-          "target": [
-            ".hover\\:text-\\[\\#A87F32\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.48 (foreground color: #64748b, background color: #faf8f5, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".tracking-\\[0\\.22em\\]"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.44 (foreground color: #a87f32, background color: #faf8f5, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
-        },
-        {
-          "target": [
-            ".mt-1.text-\\[\\#64748B\\].text-sm"
-          ],
-          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.48 (foreground color: #64748b, background color: #faf8f5, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
-        }
-      ],
-      "count": 10
-    }
-  ],
+  "findings": [],
   "measurements": [
     {
-      "url": "/",
+      "url": "/Project-PurvaPhalguni/ram-shalaka",
+      "width": 320,
+      "domContentLoadedMs": 151,
+      "resourceBytes": 1124082
+    },
+    {
+      "url": "/Project-PurvaPhalguni/",
       "width": 375,
-      "domContentLoadedMs": 326,
-      "resourceBytes": 1289745
+      "domContentLoadedMs": 79,
+      "resourceBytes": 1287134
     },
     {
-      "url": "/ayurveda/kapha",
+      "url": "/Project-PurvaPhalguni/ayurveda/kapha",
       "width": 375,
-      "domContentLoadedMs": 828,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 145,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ayurveda/pitta",
+      "url": "/Project-PurvaPhalguni/ayurveda/pitta",
       "width": 375,
-      "domContentLoadedMs": 572,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 85,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ayurveda/vata",
+      "url": "/Project-PurvaPhalguni/ayurveda/vata",
       "width": 375,
-      "domContentLoadedMs": 869,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 78,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ram-shalaka",
+      "url": "/Project-PurvaPhalguni/ram-shalaka",
       "width": 375,
-      "domContentLoadedMs": 544,
-      "resourceBytes": 1121115
+      "domContentLoadedMs": 83,
+      "resourceBytes": 1124082
     },
     {
-      "url": "/",
+      "url": "/Project-PurvaPhalguni/",
       "width": 1440,
-      "domContentLoadedMs": 759,
-      "resourceBytes": 1284798
+      "domContentLoadedMs": 144,
+      "resourceBytes": 1287134
     },
     {
-      "url": "/ayurveda/kapha",
+      "url": "/Project-PurvaPhalguni/ayurveda/kapha",
       "width": 1440,
-      "domContentLoadedMs": 576,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 90,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ayurveda/pitta",
+      "url": "/Project-PurvaPhalguni/ayurveda/pitta",
       "width": 1440,
-      "domContentLoadedMs": 624,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 114,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ayurveda/vata",
+      "url": "/Project-PurvaPhalguni/ayurveda/vata",
       "width": 1440,
-      "domContentLoadedMs": 590,
-      "resourceBytes": 1125971
+      "domContentLoadedMs": 89,
+      "resourceBytes": 1128200
     },
     {
-      "url": "/ram-shalaka",
+      "url": "/Project-PurvaPhalguni/ram-shalaka",
       "width": 1440,
-      "domContentLoadedMs": 586,
-      "resourceBytes": 1121115
+      "domContentLoadedMs": 75,
+      "resourceBytes": 1124082
     }
   ],
   "limitations": [

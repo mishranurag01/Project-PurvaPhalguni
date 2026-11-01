@@ -3,14 +3,14 @@ import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
 import websiteFirebaseConfig from "../firebase-applet-config.json";
 import { previewFirebaseConfig, publicFirebaseConfig, requireSharedProject } from "./config.ts";
-import { defineConfig } from "vite";
+import { defineConfig, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 const root = path.resolve(import.meta.dirname);
-const output = path.resolve(root, "../dist-studio");
+const defaultOutput = path.resolve(root, "../dist-studio");
 const localConfig = {
   apiKey: "demo-local-api-key",
   authDomain: "demo-purvaphalguni.firebaseapp.com",
@@ -18,7 +18,11 @@ const localConfig = {
   appId: "1:123:web:studio-local",
 };
 function publicShellManifest() {
+  let output = defaultOutput;
   return {
+    configResolved(config: ResolvedConfig) {
+      output = path.resolve(config.root, config.build.outDir);
+    },
     name: "studio-public-shell-manifest",
     apply: "build" as const,
     closeBundle() {
@@ -84,7 +88,7 @@ export default defineConfig(({ mode }) => {
         process.env.STUDIO_ALLOWED_ORIGINS || "",
       ),
     },
-    build: { outDir: output, emptyOutDir: true, sourcemap: false },
+    build: { outDir: defaultOutput, emptyOutDir: true, sourcemap: false },
     server: {
       host: "127.0.0.1",
       port: 3100,

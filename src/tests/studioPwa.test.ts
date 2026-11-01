@@ -373,3 +373,46 @@ test("access screen never renders management UI for denied or offline sessions",
     assert.doesNotMatch(html, /Practice overview|Manual UPI|Payment review/);
   }
 });
+
+test("new sign-in waits for pending SDK sign-out cleanup", async () => {
+  const states: AccessState[] = [];
+  let finish!: () => void;
+  const session = new StudioSession({
+    verify: async () => ({ uid: identity.uid, authorized: true }),
+    online: () => true, emit: state => states.push(state),
+    signOut: () => new Promise<void>(resolve => { finish = resolve; }),
+  });
+  session.identityChanged(identity);
+  await tick();
+  assert.equal(states.at(-1)?.phase, "authorized");
+  const pending = session.signOut();
+  assert.equal(states.at(-1)?.phase, "signing_out");
+  assert.equal(session.allowSignIn(), false);
+  session.identityChanged(identity);
+  await tick();
+  assert.equal(states.at(-1)?.phase, "signing_out");
+  finish(); await pending;
+  assert.equal(states.at(-1)?.phase, "signed_out");
+  assert.equal(session.allowSignIn(), true);
+  session.identityChanged(identity);
+  await tick();
+  assert.equal(states.at(-1)?.phase, "authorized");
+});
+
+test("revocation cleanup cannot race a new sign-in", async () => {
+  const states: AccessState[] = [];
+  let finish!: () => void;
+  const session = new StudioSession({
+    verify: async () => { throw Object.assign(new Error("revoked"), { status: 403 }); },
+    online: () => true, emit: state => states.push(state),
+    signOut: () => new Promise<void>(resolve => { finish = resolve; }),
+  });
+  session.identityChanged(identity);
+  await tick();
+  assert.equal(states.at(-1)?.phase, "signing_out");
+  assert.equal(session.allowSignIn(), false);
+  await session.recheck(); // Focus/visibility events cannot strand cleanup in a stale generation.
+  finish(); await tick();
+  assert.equal(states.at(-1)?.phase, "denied");
+  assert.equal(session.allowSignIn(), true);
+});

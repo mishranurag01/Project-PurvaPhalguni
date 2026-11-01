@@ -428,6 +428,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   :where(button, a, input, textarea, select, [role="button"]) {
     transition-duration: 0.01ms !important;
   }

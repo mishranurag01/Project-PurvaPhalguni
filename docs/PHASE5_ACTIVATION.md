@@ -55,3 +55,7 @@ Local activation-preparation validation: TypeScript lint passed; both new activa
 ## Owner hosting clarification received during Phase 6
 
 The owner confirmed `https://purvaphalguni-test.pages.dev/`, no connected custom domain, no knowingly deployed Express API or production worker, and no confirmed Oracle instance. Read-only requests from this environment returned 403, so no deployed API/revision was inferred. See `HOSTING_RUNTIME_ASSESSMENT.md` for the operational/local-only matrix and free/lowest-cost options. The next gate is an approved compatible backend/runtime and actual Studio origin, not purchase of a custom domain. All live milestones remain paused.
+
+## Phase 6 remediation verification — 2026-11-01
+
+The offline preflight and default device-test dry run were rerun. The latter reported `sends: 0` and `productionWrites: 0`; all real-device milestones remain unverified. Sanitized output is in `docs/phase6/notification-readiness.json`. Existing device ownership/renewal, revocation tombstones, sign-out cleanup, retry/lease fencing, deduplication and generic payload protections remain covered by local regressions. No device was registered, worker started, or real FCM message sent. The owner procedure and separate live-test approval above remain required.

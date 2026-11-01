@@ -139,9 +139,10 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
               className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border ${premium ? 'border-[#b58b40] bg-gradient-to-b from-[#fff9e9] via-[#fffdfa] to-[#f4e8cc] shadow-[0_26px_75px_rgba(142,103,36,.30)]' : 'border-[#c7b695] bg-[#fffdfa] shadow-[0_24px_65px_rgba(87,70,40,.16)]'} text-[#263149] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && service.isActive ? onBookService(service) : setActive(index); }} aria-label={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && service.isActive ? onBookService(service) : setActive(index); }} data-service-action={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+                <span className="sr-only">{focus && service.isActive ? "Book service: " : "Focus service: "}</span>
                 <div className="w-full">
-                  {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#967747]">{motif.caption}</p>}
+                  {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#7A5B20]">{motif.caption}</p>}
                   {service.code !== "C" && <div className="mx-auto mt-3 h-px w-16 bg-[#c9a86d]/70" />}
                 </div>
                 {combined ? (

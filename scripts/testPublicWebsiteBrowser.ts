@@ -37,6 +37,34 @@ const checks: string[] = [],
   findings: any[] = [],
   functionalErrors: string[] = [],
   measurements: any[] = [];
+async function auditPublic(page: any, route: string, width: number, selector?: string) {
+  if (!await page.evaluate(() => !!(window as any).axe)) await page.addScriptTag({ path: axePath });
+      const audit = await page.evaluate(async (selector: string | undefined) =>
+        (window as any).axe.run(selector ? document.querySelector(selector) : document, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+          },
+        }), selector,
+      );
+      findings.push(
+        ...audit.violations.map((v: any) => ({
+          severity: v.impact,
+          check: v.id,
+          route,
+          width,
+          description: v.description,
+          helpUrl: v.helpUrl,
+          targets: v.nodes.map((n: any) => n.target),
+          examples: v.nodes.map((n: any) => ({
+            target: n.target,
+            failureSummary: n.failureSummary,
+          })),
+          count: v.nodes.length,
+        })),
+      );
+  console.log(`Axe ${route} at ${width}px: ${audit.violations.length} groups`);
+}
 let browser: any;
 try {
   browser = await chromium.launch({
@@ -49,6 +77,7 @@ try {
   });
   const context = await browser.newContext({
     reducedMotion: "reduce",
+    hasTouch: true,
     viewport: { width: 375, height: 900 },
   });
   await context.route("**/*", (route: any) =>
@@ -63,7 +92,7 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
-  for (const width of [375, 1440]) {
+  for (const width of [320, 375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, heading] of [
       ["/", "The sky is a map."],
@@ -72,16 +101,63 @@ try {
       ["/ayurveda/vata", "Vata Constitution"],
       ["/ram-shalaka", "श्री राम शलाका प्रश्नावली"],
     ]) {
+      if (width === 320 && route !== "/ram-shalaka") continue;
       await page.goto(origin + base.replace(/\/$/, "") + route, {
         waitUntil: "domcontentloaded",
       });
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(1800);
+      // Audit the loaded route, rather than racing lazy chunks on a fixed delay.
+      await page.locator("h1").filter({ hasText: heading }).waitFor({ state: "visible" });
+      if (route === "/") {
+        // The product intentionally defers this chunk; audit its rendered state.
+        await page.getByRole("region", { name: "Explore six PurvaPhalguni services" }).waitFor({ state: "visible" });
+      }
       const consent = page.getByRole("button", {
         name: "Necessary Only",
         exact: true,
       });
-      if (await consent.count()) await consent.click();
+      if (await consent.count()) {
+        const dialog = page.getByRole("dialog", { name: "Cookie Preferences", exact: true });
+        assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
+        await page.getByRole("button", { name: "Accept All", exact: true }).focus();
+        await page.keyboard.press("Tab");
+        assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
+        await page.keyboard.press("Shift+Tab");
+        assert.equal(await page.getByRole("button", { name: "Accept All", exact: true }).evaluate((node: Element) => document.activeElement === node), true);
+        await auditPublic(page, route + '#cookie-banner', width, '[aria-labelledby="cookie-banner-title"]');
+        await page.getByRole("button", { name: "Cookie Settings", exact: true }).click();
+        const settingsDialog = page.getByRole("dialog", { name: "Cookie Settings", exact: true });
+        await settingsDialog.waitFor({ state: "visible" });
+        await auditPublic(page, route + '#cookie-settings', width, '[aria-labelledby="cookie-settings-title"]');
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "visible" });
+        await page.waitForFunction(() => document.querySelector('[aria-labelledby="cookie-banner-title"]')?.contains(document.activeElement));
+        checks.push("cookie settings supports Escape and returns to the unanswered consent choice");
+        await consent.click();
+        assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
+        checks.push("consent modal contains keyboard focus and restores focus after dismissal");
+      }
+      if (route === "/ram-shalaka") {
+        const cells = page.locator('button[aria-label^="Select cell "]');
+        assert.equal(await cells.count(), 225);
+        assert.equal(await cells.evaluateAll((nodes: Element[]) => nodes.every(node => {
+          const box = node.getBoundingClientRect(); return box.width >= 24 && box.height >= 24;
+        })), true);
+        await cells.first().tap();
+        assert.equal(await cells.first().getAttribute("aria-pressed"), "true");
+        await cells.last().scrollIntoViewIfNeeded();
+        await cells.last().focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await cells.last().getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator('button[aria-label^="Select cell "][aria-pressed="true"]').count(), 1);
+        await page.getByRole("button", { name: "Enlarge cells", exact: true }).click();
+        await page.getByRole("button", { name: "Use standard cells", exact: true }).waitFor();
+        const enlargedWidth = await cells.first().evaluate((node: Element) => node.getBoundingClientRect().width);
+        assert.ok(enlargedWidth >= 44, `Enlarged cell width: ${enlargedWidth}px`);
+        if (width === 375) await page.screenshot({ path: '/tmp/phase6-ram-mobile.png', fullPage: true });
+        await page.getByRole("button", { name: "Use standard cells", exact: true }).click();
+        checks.push(`${width}: all 225 mapped cells have minimum targets, enlargement and keyboard selection`);
+      }
       const h1 = await page.locator("h1").allTextContents();
       if (!h1.some((h: string) => h.includes(heading)))
         functionalErrors.push(
@@ -99,31 +175,7 @@ try {
           reproduction:
             "Open route at this viewport; compare scrollWidth with innerWidth.",
         });
-      await page.addScriptTag({ path: axePath });
-      const audit = await page.evaluate(async () =>
-        (window as any).axe.run(document, {
-          runOnly: {
-            type: "tag",
-            values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
-          },
-        }),
-      );
-      findings.push(
-        ...audit.violations.map((v: any) => ({
-          severity: v.impact,
-          check: v.id,
-          route,
-          width,
-          description: v.description,
-          helpUrl: v.helpUrl,
-          targets: v.nodes.slice(0, 5).map((n: any) => n.target),
-          examples: v.nodes.slice(0, 3).map((n: any) => ({
-            target: n.target,
-            failureSummary: n.failureSummary,
-          })),
-          count: v.nodes.length,
-        })),
-      );
+      await auditPublic(page, route, width);
       measurements.push(
         await page.evaluate(() => {
           const n = performance.getEntriesByType(
@@ -149,7 +201,7 @@ try {
         });
         // Section has an explicit accessible name; six original service-card controls stay present.
         const cards = page.locator(
-          'section[aria-label="Explore six PurvaPhalguni services"] button[aria-label^="Book "], section[aria-label="Explore six PurvaPhalguni services"] button[aria-label^="Focus "]',
+          'section[aria-label="Explore six PurvaPhalguni services"] button[data-service-action]',
         );
         assert.equal(await cards.count(), 6);
         checks.push(
@@ -209,7 +261,7 @@ try {
   );
   if (serious.length) {
     console.error(
-      `Public accessibility quality gate failed: ${serious.length} serious/critical groups require owner review; no visual fixes were applied.`,
+      `Public accessibility quality gate failed: ${serious.length} serious/critical groups remain unresolved; review the saved evidence.`,
     );
     process.exitCode = 1;
   }

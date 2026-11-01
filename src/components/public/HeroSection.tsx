@@ -49,7 +49,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
         <circle cx="210" cy="210" r="9" fill="#E5B78B" />
         <circle cx="210" cy="210" r="3" fill="#0F172A" />
       </svg>
-      <div className="absolute top-[5%] left-1/2 -translate-x-1/2 px-3 py-1 bg-[#FAF8F5] text-[#D9A87B] text-[10px] uppercase tracking-[.28em] font-mono whitespace-nowrap">The celestial atlas</div>
+      <div className="absolute top-[5%] left-1/2 -translate-x-1/2 px-3 py-1 bg-[#FAF8F5] text-[#8B5E38] text-[10px] uppercase tracking-[.28em] font-mono whitespace-nowrap">The celestial atlas</div>
       <div className="absolute bottom-[8%] left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#171B2D] border border-[#D9A87B]/40 text-[#D9C6B7] text-[10px] tracking-[.18em] uppercase font-mono whitespace-nowrap">Twelve houses · One perspective</div>
     </div>
   );

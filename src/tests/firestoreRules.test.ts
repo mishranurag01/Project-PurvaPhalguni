@@ -91,6 +91,8 @@ before(async () => {
     },
   });
 
+  // Every invocation owns a fresh disposable demo fixture set.
+  await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
 
@@ -485,8 +487,8 @@ test('A message sender can read their message', async () => {
   await assertSucceeds(getDoc(doc(dbFor('client1'), 'messages/message1')));
 });
 
-test('A client can send a well-formed message as their authenticated role', async () => {
-  await assertSucceeds(setDoc(doc(dbFor('client1'), 'messages/newMessage'), {
+test('Even a legitimate client cannot bypass trusted message ingestion', async () => {
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/newMessage'), {
     ...message, id: 'newMessage', timestamp: '2026-10-01T00:00:00Z',
   }));
 });
@@ -511,8 +513,8 @@ test('A client cannot send a message using another sender ID', async () => {
   );
 });
 
-test('The recipient can mark a message as read', async () => {
-  await assertSucceeds(
+test('Recipient read-state writes also require trusted ingestion', async () => {
+  await assertFails(
     updateDoc(doc(dbFor('affiliate1'), 'messages/message1'), {
       isRead: true,
     }),
@@ -556,8 +558,10 @@ test('Message IDs, timestamps, and name fields are validated', async () => {
   }));
 });
 
-test('Message list queries must constrain the caller to a participant', async () => {
-  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'))));
+test('Message list queries must constrain both participants to an authorized conversation', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'), where('recipientId', '==', 'affiliate1'))));
+  await assertFails(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'))));
+  await assertFails(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'), where('recipientId', '==', 'client2'))));
   await assertFails(getDocs(collection(dbFor('client1'), 'messages')));
 });
 
@@ -766,8 +770,40 @@ test('default-deny protects payment evidence, templates, slots, locks and unknow
 
 test('Phase 5 delivery secrets and preferences remain default-deny even for browser admins',async()=>{
   const db=testEnv.authenticatedContext('admin1').firestore();
-  for(const collectionName of ['notificationDevices','notificationDeliveries','notificationPreferences','notificationDeliveryAudits','notificationEventProcessing','notificationWorkerState','notificationTokenOwners','notificationDeviceRevocations','notificationPushBudgets']) {
+  for(const collectionName of ['messageBudgets','notificationDevices','notificationDeliveries','notificationPreferences','notificationDeliveryAudits','notificationEventProcessing','notificationWorkerState','notificationTokenOwners','notificationDeviceRevocations','notificationPushBudgets']) {
     await assertFails(getDoc(doc(db,collectionName,'private')));
     await assertFails(setDoc(doc(db,collectionName,'private'),{uid:'admin1',enabled:true}));
+  }
+});
+
+// Direct SDK bypasses are denied independently of UI and request shape.
+for (const uid of [undefined, 'client1', 'affiliate1', 'admin1', 'client2']) {
+  test(`Message ingestion is server-only for ${uid || 'anonymous'}`, async () => {
+    const db = dbFor(uid);
+    for (const recipientId of ['affiliate1', 'client2', 'missing-recipient']) {
+      await assertFails(setDoc(doc(db, 'messages/bypass'), { ...message, id: 'bypass', recipientId }));
+    }
+    await assertFails(deleteDoc(doc(db, 'messages/message1')));
+  });
+}
+
+test('Message reads require active accounts and a current trusted assignment', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users/message-read-client'), {
+      role: 'client', activeStatus: 'active', assignedAffiliateId: 'message-read-affiliate', consentGiven: true,
+    });
+    await setDoc(doc(db, 'users/message-read-affiliate'), { role: 'affiliate', activeStatus: 'active' });
+    await setDoc(doc(db, 'messages/message-read'), {
+      ...message, id: 'message-read', senderId: 'message-read-client', recipientId: 'message-read-affiliate',
+    });
+  });
+  await assertSucceeds(getDoc(doc(dbFor('message-read-client'), 'messages/message-read')));
+  for (const change of [{ activeStatus: 'suspended' }, { activeStatus: 'active', consentWithdrawn: true }, { consentWithdrawn: false, assignedAffiliateId: 'affiliate1' }]) {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'users/message-read-client'), change);
+    });
+    await assertFails(getDoc(doc(dbFor('message-read-client'), 'messages/message-read')));
+    await assertFails(getDoc(doc(dbFor('message-read-affiliate'), 'messages/message-read')));
   }
 });

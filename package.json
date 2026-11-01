@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/tests/appRoutes.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
+    "test": "tsx --test src/tests/messageIngestion.test.ts src/tests/appRoutes.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
     "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
     "dev:studio": "vite --config studio/vite.config.ts",

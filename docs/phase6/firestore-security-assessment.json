@@ -1,20 +1,19 @@
 {
-  "score": 4,
-  "summary": "Local source/emulator assessment: default-deny, active administrator membership, ownership and immutable-field boundaries are strongly tested. This is not certification of deployed rules or IAM. A dormant messaging recipient-policy gap remains for owner review.",
+  "summary": "Phase 6 remediation: browser message mutations are denied. Dormant trusted ingestion verifies Firebase Auth revocation, account status, current assignment and consent, bounds payloads, creates immutable messages and enforces a transactional per-sender budget. No persisted UI ingestion or production activation.",
   "findings": [
     {
-      "check": "Business logic versus rules / storage abuse",
-      "severity": "minor",
-      "issue": "messages.create validates sender identity/role, content bounds and document ID, but does not require an existing recipient or an approved assignment/conversation. The current UI messaging service is an in-memory prototype, so this is a latent direct-SDK write/abuse policy gap rather than evidence of unauthorized reads or privileged notification delivery.",
-      "recommendation": "Owner must approve recipient/conversation policy before persisted message ingestion or message notifications are activated. Then author and emulator-test the corresponding rules/backend policy. Do not invent that business policy or silently remove the prototype feature.",
-      "evidence": "Source review: firestore.rules isValidMessageSender and messages.create. A standalone emulator probe initially could not start its emulator; no successful runtime probe is claimed."
+      "check": "Messaging activation boundary",
+      "severity": "review",
+      "issue": "The prototype UI remains session-memory. The new trusted ingestion function is intentionally not mounted as an API route. Direct message mutations, including read receipts and administrator mutations, are denied. Direct reads require current participant assignment/consent and active profiles; active administrator audit reads remain supported.",
+      "recommendation": "Before persistence activation, review the server boundary and require explicit activeStatus=active on both trusted profiles. Retain the server-managed assignedAffiliateId and client consent model. No booking-status policy is inferred; no migration is executed. Native Firestore reads honor profile status, but Firebase Auth disablement/revocation alone does not instantly invalidate already-issued ID tokens; mirror account restriction into trusted profiles, or route future private message reads through revocation-checked APIs.",
+      "evidence": "firestore.rules, src/server/messageIngestion.ts, src/tests/messageIngestion.test.ts, src/tests/firestoreRules.test.ts"
     }
   ],
   "checklist": {
     "createUpdateBypass": "Booking/admin/notification writes are server-only; profile self-updates restrict role/assignment/status; note/summary updates validate shape and retain protected IDs/authorship. Existing emulator regressions passed.",
-    "authoritySource": "Active admins collection membership is authoritative; users.role or request-supplied UID cannot bootstrap admin authority.",
-    "ownership": "Supported user/booking/notes/summary reads and writes use ownership, assignment and consent checks. Recipient read-state edits cannot rewrite message bodies.",
-    "resourceBounds": "Public/admin APIs have request budgets; rules bound message/note/profile strings and lists. Direct message-write volume still needs the approved recipient/abuse policy.",
+    "authoritySource": "Only verified Firebase tokens and trusted active user records establish message identity/roles. Recipient Auth identity must exist and be enabled. Current assignment and consent are checked in the same transaction as message creation.",
+    "ownership": "Message browser reads require current client/practitioner assignment, consent and the existing trusted-profile active-status policy; missing status remains legacy-compatible for reads. Active administrator audit reads are retained. All browser message mutations are denied, including read receipts. Trusted ingestion requires explicit activeStatus=active on both profiles and never accepts sender or role claims.",
+    "resourceBounds": "Message ingestion accepts only id, recipientId and nonblank text (up to 3000 UTF-16 units / 12000 UTF-8 bytes). Shared server-only budget permits at most one successful message per sender per second. Immutable tx.create prevents overwrites/replays. Public endpoint/transport limits still apply if a route is later activated.",
     "typeSafety": "Field types, allowlisted keys, supported statuses, IDs and timestamps are checked. Legacy business-operation helpers are not proof of a live payment backend.",
     "defaultDeny": "Device tokens, outbox, audits, ownership, worker cursors, budgets and revocation tombstones remain browser-denied, including administrator browser writes.",
     "limitations": "Deployed rules, live user memberships, actual IAM and physical Android behavior require owner access. Per-process HTTP rate limits need a trusted edge/shared strategy for multi-replica deployment."

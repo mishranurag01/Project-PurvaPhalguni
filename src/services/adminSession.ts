@@ -6,7 +6,7 @@ export interface Identity {
 }
 export type AccessState =
   | {
-      phase: "signed_out" | "checking" | "offline" | "denied" | "error";
+      phase: "signed_out" | "signing_out" | "checking" | "offline" | "denied" | "error";
       message?: string;
     }
   | { phase: "authorized"; user: Identity };
@@ -22,6 +22,7 @@ export class StudioSession {
   private authorizedUid: string | null = null;
   private stopped = false;
   private signedOutLocally = false;
+  private signingOut = false;
   constructor(private deps: SessionDependencies) {}
   identityChanged(identity: Identity | null) {
     if (this.stopped || this.signedOutLocally) return;
@@ -34,11 +35,13 @@ export class StudioSession {
     void this.recheck();
   }
   allowSignIn() {
+    if (this.signingOut) return false;
     this.signedOutLocally = false;
+    return true;
   }
   async recheck() {
-    const version = ++this.version;
     if (this.stopped || this.signedOutLocally) return;
+    const version = ++this.version;
     const identity = this.identity;
     if (!identity) {
       this.authorizedUid = null;
@@ -82,36 +85,44 @@ export class StudioSession {
           ? "Administrator access was denied or revoked. Sign out and contact the owner."
           : "The trusted backend could not verify access. Check the connection and retry.",
       });
-      // Keep the locked error visible; sign-out clears the SDK session without
-      // ever restoring the protected component tree if local sign-out fails.
+      // Never expose a new sign-in form while old SDK/token cleanup can still
+      // clear a newly signed-in identity. Private UI stays locked immediately.
       if (denied) {
         this.signedOutLocally = true;
         this.identity = null;
+        this.signingOut = true;
+        this.deps.emit({ phase: "signing_out" });
         try {
           await this.deps.signOut();
         } catch {
           /* workspace stays locked */
+        } finally {
+          this.signingOut = false;
         }
+        if (!this.stopped && version === this.version)
+          this.deps.emit({ phase: "denied", message: "Administrator access was denied or revoked. Sign out and contact the owner." });
       }
     }
   }
   async signOut() {
+    if (this.signingOut) return;
     ++this.version;
     this.authorizedUid = null;
     this.identity = null;
     this.signedOutLocally = true;
-    this.deps.emit({ phase: "signed_out" });
+    this.signingOut = true;
+    this.deps.emit({ phase: "signing_out" });
+    let message: string | undefined;
     try {
       await this.deps.signOut();
     } catch {
-      if (!this.stopped)
-        this.deps.emit({
-          phase: "signed_out",
-          message:
-            "Sign-out could not complete. Retry sign-out; the workspace remains locked.",
-        });
+      message = "Sign-out could not complete. Retry sign-out; the workspace remains locked.";
+    } finally {
+      this.signingOut = false;
     }
+    if (!this.stopped) this.deps.emit({ phase: "signed_out", ...(message ? { message } : {}) });
   }
+
   stop() {
     this.stopped = true;
     ++this.version;

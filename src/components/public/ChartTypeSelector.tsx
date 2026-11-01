@@ -73,7 +73,7 @@ export const ChartTypeSelector: React.FC<ChartTypeSelectorProps> = ({
               <span
                 className={`
                   font-semibold text-sm sm:text-base mb-1
-                  ${isSelected ? 'text-[#C59B4B]' : 'text-[#0F172A]'}
+                  ${isSelected ? 'text-[#7A5B20]' : 'text-[#0F172A]'}
                 `}
               >
                 {option.label}

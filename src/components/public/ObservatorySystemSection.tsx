@@ -43,7 +43,7 @@ function ObservatoryChartSkeleton({ reducedMotion = false }: { reducedMotion?: b
     <div role="status" aria-label="Preparing the current sky chart" aria-live="polite" className="space-y-6">
       <div className="rounded-2xl border border-[#E8E2D8] bg-white p-3 sm:p-5 lg:p-7 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E8E2D8]/60">
-          <div><p className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">Rasi Kundali (D1) · Parashari Sidereal (Lahiri)</p><h3 className="text-xl sm:text-2xl font-serif text-[#0F172A] mt-0.5">North Indian Diamond Chart</h3></div>
+          <div><p className="text-xs uppercase tracking-wider text-[#7A5B20] font-semibold">Rasi Kundali (D1) · Parashari Sidereal (Lahiri)</p><h3 className="text-xl sm:text-2xl font-serif text-[#0F172A] mt-0.5">North Indian Diamond Chart</h3></div>
           <div className="flex flex-wrap gap-2 text-xs text-[#64748B]"><span className="rounded-lg border p-2">D1 Rasi</span><span className="rounded-lg border p-2">D9 Navamsa</span><span className="rounded-lg border p-2">D6 Shashthamsha</span><span className="rounded-lg border p-2">North Diamond</span><span className="rounded-lg border p-2">South Square</span></div>
         </div>
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
@@ -62,7 +62,7 @@ function ObservatoryChartSkeleton({ reducedMotion = false }: { reducedMotion?: b
             <div className="space-y-4">
               {['Moon (Chandra)', 'Sun (Surya)'].map(name => (
                 <div key={name} className="rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] p-4">
-                  <h6 className="text-sm font-bold text-[#C59B4B] mb-1">{name}</h6>
+                  <h6 className="text-sm font-bold text-[#7A5B20] mb-1">{name}</h6>
                   <div className="text-xs text-[#526071] space-y-2">
                     {['Sign', 'Degree', 'Nakshatra'].map(label => <p key={label}><strong className="text-[#0F172A]">{label}:</strong> {value}</p>)}
                   </div>
@@ -214,7 +214,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
-            <HeartPulse className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <HeartPulse className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>CLASSICAL IATROMATHEMATICAL ARCHITECTURE</span>
           </div>
           <h2
@@ -282,7 +282,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs metabolic heat, enzyme conversion, sharp intellectual discernment, and liver vitality. High solar and martial aspects amplify internal fire, necessitating cooling routines and release of perfectionism.
             </p>
-            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#A87F32] font-medium flex items-center gap-1.5">
+            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#7A5B20] font-medium flex items-center gap-1.5">
               <span>Circadian Zenith: 10:00 – 14:00 (Solar Peak)</span>
             </div>
           </div>
@@ -298,10 +298,10 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#8E7CC3] font-semibold">
+              <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
                 Element: Air · Mercury & Saturn
               </span>
-              <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#8E7CC3] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#6D58A0] flex items-center justify-center">
                 <Wind className="w-5 h-5" />
               </div>
             </div>
@@ -311,7 +311,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs sensory communication, rapid nervous firing, respiration, and cellular movement. Variable planetary transits induce dry fatigue and restless sleep, resolved through rhythmic warmth and oiling.
             </p>
-            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#8E7CC3] font-medium flex items-center gap-1.5">
+            <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#6D58A0] font-medium flex items-center gap-1.5">
               <span>Circadian Vulnerability: 02:00 – 06:00 (Nocturnal Shift)</span>
             </div>
           </div>
@@ -322,7 +322,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E8E2D8]/60">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-semibold">
                 Iatromathematical Houses of the Body
               </span>
               <h3 className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
@@ -334,7 +334,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-6">
             <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#C59B4B] font-bold">1st Bhava (Lagna)</span>
+              <span className="font-mono text-xs text-[#7A5B20] font-bold">1st Bhava (Lagna)</span>
               <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Vital Constitution</h4>
               <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
                 The physical vessel, congenital vitality, primal temperament, and neurological orientation to external stimuli.
@@ -342,7 +342,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
 
             <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#C59B4B] font-bold">6th Bhava (Roga)</span>
+              <span className="font-mono text-xs text-[#7A5B20] font-bold">6th Bhava (Roga)</span>
               <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Daily Disciplines</h4>
               <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
                 Digestive rhythms, cellular immunity, friction with routine, and the management of acute physiological stress.
@@ -350,7 +350,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
 
             <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#C59B4B] font-bold">8th Bhava (Ayur)</span>
+              <span className="font-mono text-xs text-[#7A5B20] font-bold">8th Bhava (Ayur)</span>
               <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Somatic Regeneration</h4>
               <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
                 Endocrine longevity, deep cellular repair, psychological thresholds, and the transmutative release of deep exhaustion.
@@ -358,7 +358,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             </div>
 
             <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#C59B4B] font-bold">12th Bhava (Moksha)</span>
+              <span className="font-mono text-xs text-[#7A5B20] font-bold">12th Bhava (Moksha)</span>
               <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Restorative Haven</h4>
               <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
                 Sleep architecture, involuntary nervous restoration, solitary retreat, and subconscious decompression.
@@ -374,7 +374,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="text-center max-w-4xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
-            <Orbit className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <Orbit className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>SIDEREAL OBSERVATORY INSTRUMENTS</span>
           </div>
           <h2
@@ -407,7 +407,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         {chartState.error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-6 mb-8">
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="text-sm font-semibold text-red-900 mb-1">Unable to Load Chart</p>
                 <p className="text-sm text-red-700">{chartState.error.message}</p>
@@ -422,7 +422,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
                 {chartState.error.type === 'location' && (
                   <button
                     onClick={() => setShowLocationSelector(true)}
-                    className="mt-3 ml-2 px-4 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-sm"
+                    className="mt-3 ml-2 px-4 py-2 border border-red-600 text-red-700 rounded-lg hover:bg-red-50 transition-colors text-sm"
                   >
                     Select Location
                   </button>
@@ -467,14 +467,14 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
         >
           <span className="flex min-w-0 items-center gap-4">
-            <span className="shrink-0 text-2xl text-[#C59B4B]" aria-hidden="true">✿</span>
+            <span className="shrink-0 text-2xl text-[#7A5B20]" aria-hidden="true">✿</span>
             <span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#A87F32] mb-1">A moment of devotion</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#7A5B20] mb-1">A moment of devotion</span>
               <span className="block font-serif text-xl sm:text-2xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span>
               <span className="block mt-1.5 text-xs sm:text-sm leading-relaxed text-[#64748B]">मन में प्रश्न रखें, एक अक्षर चुनें। · Have a question? Explore Shri Ram’s Shalaka.</span>
             </span>
           </span>
-          <ArrowRight className="h-5 w-5 shrink-0 text-[#A87F32] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+          <ArrowRight className="h-5 w-5 shrink-0 text-[#7A5B20] transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </button>
       </section>
 
@@ -488,7 +488,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
-            <Layers className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <Layers className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>HERMETIC DECANATE ARCANA</span>
           </div>
           <h2
@@ -505,13 +505,13 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         {/* One shared daily card, refreshed at 04:00 India Standard Time */}
         <div className="mx-auto w-full max-w-[1200px] bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
           <div className="flex items-center gap-5 pb-6 border-b border-[#E8E2D8]">
-            <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#C59B4B] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
+            <div className="w-16 h-20 rounded-2xl bg-[#FAF3E3] text-[#7A5B20] flex items-center justify-center shrink-0 border border-[#EBDAB5]">
               <Sparkles className="w-8 h-8" />
             </div>
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-semibold">Card of the Day</span>
+              <span className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-semibold">Card of the Day</span>
               <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A] mt-1">{cardName}</h3>
-              <p className="mt-1 text-xs font-semibold text-[#A87F32]">{reversed ? 'Reversed' : 'Upright'}</p>
+              <p className="mt-1 text-xs font-semibold text-[#7A5B20]">{reversed ? 'Reversed' : 'Upright'}</p>
               <p className="mt-2 text-xs text-[#64748B]">A new card every day at 4:00 AM IST</p>
             </div>
           </div>
@@ -521,16 +521,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
                 <img key={tarotFile} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className={`h-full w-full object-contain ${reversed ? "rotate-180" : ""}`} />
               </div>
               <figcaption className="mt-2 text-center text-[11px] leading-relaxed text-[#64748B]">
-                1909 Rider–Waite–Smith · <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(tarotFile)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[#A87F32]">Wikimedia Commons</a>
+                1909 Rider–Waite–Smith · <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(tarotFile)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[#7A5B20]">Wikimedia Commons</a>
               </figcaption>
             </figure>
             <div className="space-y-5">
             <div>
-              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Themes</h4>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-bold mb-2">Themes</h4>
               <p className="text-sm font-serif font-semibold text-[#0F172A]">{cardThemes}</p>
             </div>
             <div>
-              <h4 className="text-xs font-mono uppercase tracking-widest text-[#C59B4B] font-bold mb-2">Meaning & Reflection</h4>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-bold mb-2">Meaning & Reflection</h4>
               <p className="text-sm text-[#526071] leading-7">{cardMeaning}</p>
             </div>
             </div>

@@ -3,7 +3,12 @@ import { phase5BrowserChecks } from "./phase5BrowserChecks";
 import { configureStudioEmulators } from "./studioEmulatorGuard";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import express from "express";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { Server } from "node:http";
 
 configureStudioEmulators();
@@ -32,7 +37,17 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(
   process.env.PLAYWRIGHT_MODULE_PATH || "playwright",
 );
-const { createServer } = await import("vite");
+// Compile in child processes before starting SDKs or request deadlines.
+// The acceptance process owns only API services and browser orchestration.
+const buildRoot = mkdtempSync(path.join(tmpdir(), 'phase6-admin-browser-'));
+const webOutput = path.join(buildRoot, 'website');
+const studioOutput = path.join(buildRoot, 'studio');
+const runBuild = promisify(execFile);
+for (const [config, output] of [['vite.config.ts', webOutput], ['studio/vite.config.ts', studioOutput]]) {
+  const result = await runBuild(process.execPath, [path.resolve('node_modules/vite/bin/vite.js'), 'build', '--config', config, '--base', '/', '--outDir', output, '--emptyOutDir'], { encoding: 'utf8', env: process.env, maxBuffer: 16 * 1024 * 1024 });
+  console.log(result.stdout);
+  if (result.stderr) console.error(result.stderr);
+}
 const { createApp } = await import("../src/server/app");
 const { getFirebaseAdminServices } = await import(
   "../src/server/firebaseAdmin"
@@ -67,11 +82,14 @@ async function eventually(
   throw new Error(name + " timed out" + (last ? ": " + String(last) : ""));
 }
 let websiteServer: Server | undefined,
-  webVite: any,
-  studioVite: any,
+  studioServer: Server | undefined,
   browser: any;
 const errors: string[] = [];
 try {
+  // configureStudioEmulators has already enforced a credential-free demo project
+  // and loopback hosts. Reset disposable fixtures before starting either client.
+  const reset = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-purvaphalguni/databases/(default)/documents`, { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+  assert.ok(reset.ok, 'disposable Firestore fixture reset');
   try {
     await auth.createUser({
       uid,
@@ -145,33 +163,31 @@ try {
     createdAt: new Date().toISOString(),
     readBy: [],
   });
-  webVite = await createServer({
-    configFile: "vite.config.ts",
-    cacheDir: "/tmp/unified-admin-audit-vite-web",
-    optimizeDeps: { include: ["firebase/messaging"] },
-    base: "/",
-    server: { middlewareMode: true, hmr: false },
-    appType: "spa",
-  });
-  const app = createApp();
-  app.use(webVite.middlewares);
-  await new Promise<void>((resolve, reject) => {
-    websiteServer = app.listen(webPort, "127.0.0.1", resolve);
-    websiteServer.once("error", reject);
-  });
-  studioVite = await createServer({
-    configFile: "studio/vite.config.ts",
-    cacheDir: "/tmp/unified-admin-audit-vite-studio",
-    optimizeDeps: { include: ["firebase/messaging"] },
-    server: {
-      host: "127.0.0.1",
-      port: studioPort,
-      strictPort: true,
-      hmr: false,
-      proxy: { "/api/studio": { target: webOrigin, changeOrigin: false } },
-    },
-  });
-  await studioVite.listen();
+  const sharedApi = createApp();
+  for (const [port, output] of [[webPort, webOutput], [studioPort, studioOutput]] as const) {
+    const app = express();
+    app.use((req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        const start = Date.now();
+        console.log(`Local API started: ${req.method} ${req.path}`);
+        res.on('finish', () => console.log(`Local API ${req.method} ${req.path}: ${res.statusCode} in ${Date.now() - start}ms`));
+      }
+      next();
+    });
+    app.use(sharedApi);
+    app.use(express.static(output));
+    app.get('*', (_req, res) => res.sendFile(path.join(output, 'index.html')));
+    const server = await new Promise<Server>((resolve, reject) => {
+      const listener = app.listen(port, '127.0.0.1', () => resolve(listener));
+      listener.once('error', reject);
+    });
+    if (port === webPort) websiteServer = server;
+    else studioServer = server;
+  }
+  const preflight = await fetch(webOrigin + '/api/administration-public', { signal: AbortSignal.timeout(15000) });
+  assert.equal(preflight.status, 200, 'local public API readiness');
+  assert.ok(Array.isArray((await preflight.json()).services), 'public API JSON readiness');
+  console.log('Both compiled frontends and API listeners are ready.');
   browser = await chromium.launch({
     headless: true,
     args: [
@@ -185,21 +201,24 @@ try {
     browser.newContext({ reducedMotion: "reduce" }),
   ]);
   for (const context of contexts) {
-    await context.route("**/*", async (route: any) => {
-      const url = new URL(route.request().url());
-      if (
-        ["http:", "https:"].includes(url.protocol) &&
-        !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-      ) {
-        await route.abort();
-        return;
-      }
-      await route.continue();
-    });
+    // Keep loopback WebChannel streams on the browser's native network path.
+    // Intercept only external providers, which remain blocked in this fixture.
+    await context.route(
+      (url: URL) => ['http:', 'https:'].includes(url.protocol) && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
+      (route: any) => route.abort(),
+    );
   }
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
-  for (const page of [website, studio])
+  for (const page of [website, studio]) {
     page.on("pageerror", (error: Error) => errors.push(error.message));
+    page.on("console", (message: any) => {
+      if (['warning', 'error'].includes(message.type())) console.error('Browser console:', message.text());
+    });
+    page.on("requestfailed", (request: any) => {
+      if (['localhost', '127.0.0.1'].includes(new URL(request.url()).hostname))
+        console.error('Loopback request failed:', request.url().split('?')[0], request.failure()?.errorText);
+    });
+  }
   let websiteConsentHandled = false;
   async function login(page: any, url: string) {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -572,7 +591,7 @@ try {
     JSON.stringify({
       passed: results.length,
       checks: results,
-      mode: "headless Chromium, actual development frontends, loopback emulators only",
+      mode: "headless Chromium, actual compiled frontends, loopback emulators only",
       android: "pending",
       production: "not accessed",
     }),
@@ -609,8 +628,8 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  await studioVite?.close();
-  await webVite?.close();
+  if (studioServer)
+    await new Promise<void>((resolve) => studioServer!.close(() => resolve()));
   if (websiteServer)
     await new Promise<void>((resolve) => websiteServer!.close(() => resolve()));
   await (await import("firebase-admin/app")).deleteApp(adminApp);
