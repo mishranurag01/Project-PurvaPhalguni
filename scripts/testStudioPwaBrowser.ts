@@ -79,6 +79,25 @@ try {
     undefined,
     { timeout: 45000 },
   );
+  const displayAttempts = await page.evaluate(async () => {
+    const modulePath = "/push-policy.js";
+    const { displayPushOnce, pushReceipts } = await import(modulePath);
+    await pushReceipts.setEnabled(true);
+    let count = 0;
+    await Promise.all([
+      displayPushOnce("synthetic-browser-receipt", async () => {
+        count++;
+      }),
+      displayPushOnce("synthetic-browser-receipt", async () => {
+        count++;
+      }),
+    ]);
+    return count;
+  });
+  assert.equal(displayAttempts, 1);
+  passed(
+    "actual IndexedDB prevents concurrent duplicate displays without calling a real notification provider",
+  );
   const manifest = await (
     await page.request.get("http://127.0.0.1:4193/manifest.webmanifest")
   ).json();
@@ -188,6 +207,40 @@ try {
   );
   passed(
     "new worker activates after old window closes and removes obsolete shell caches",
+  );
+  assert.equal(
+    await page.evaluate(async () => {
+      const modulePath = "/push-policy.js";
+      const { displayPushOnce } = await import(modulePath);
+      return displayPushOnce("synthetic-browser-receipt", async () => {
+        throw new Error("duplicate must stay suppressed");
+      });
+    }),
+    false,
+  );
+  await page.evaluate(() =>
+    navigator.serviceWorker.controller!.postMessage({
+      type: "studio-push-state",
+      enabled: false,
+    }),
+  );
+  await page.waitForFunction(async () => {
+    const modulePath = "/push-policy.js";
+    const { pushReceipts } = await import(modulePath);
+    return !(await pushReceipts.enabled());
+  });
+  assert.equal(
+    await page.evaluate(async () => {
+      const modulePath = "/push-policy.js";
+      const { displayPushOnce } = await import(modulePath);
+      return displayPushOnce("synthetic-disabled-receipt", async () => {
+        throw new Error("disabled worker must not display");
+      });
+    }),
+    false,
+  );
+  passed(
+    "push receipts survive worker updates and local sign-out suppression prevents display",
   );
   const dir = process.env.PHASE5_ARTIFACT_DIR || "/tmp/studio-phase5-artifacts";
   mkdirSync(dir, { recursive: true });

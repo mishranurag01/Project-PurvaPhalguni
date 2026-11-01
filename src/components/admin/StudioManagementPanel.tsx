@@ -1,3 +1,4 @@
+import { NotificationControls } from './NotificationControls';
 import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
 import React, { useEffect, useState, useRef } from 'react';
 import { loadAdminBooking, subscribeAdminBookings } from '../../services/studio/bookingRepository';
@@ -136,10 +137,11 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
       </section>}
       {(mode==='all'||mode==='notifications') && <section className="bg-white border rounded-2xl p-5 space-y-3">
         <h3 className="font-bold">Notification center</h3>
+        <NotificationControls />
         {notificationError && <p role="alert" className="text-sm text-red-700">Notification feed unavailable: {notificationError}</p>}
         {notificationsCached && <p role="status">Offline or synchronizing: notification receipts require a backend connection.</p>}
         {notificationsLoading && <p role="status">Loading notifications…</p>}
-        {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet. Push delivery is not enabled.</p>}
+        {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet.</p>}
         <ul className="space-y-2">{notifications.map(item => <li key={item.id} className="border-b pb-2 text-sm"><button type="button" className="underline font-bold" onClick={async () => {
           if (!item.bookingId) return;
           if(onBookingOpen){onBookingOpen(item.bookingId);return;}

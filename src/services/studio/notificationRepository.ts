@@ -2,7 +2,7 @@
 import { collection, onSnapshot, query, orderBy, limit, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 export type StudioNotification = {
-  id: string; kind: 'booking_requested' | 'booking_confirmed' | 'booking_cancelled' | 'payment_review' | 'payment_verified';
+  id: string; kind: 'booking_requested' | 'booking_confirmed' | 'booking_cancelled' | 'payment_review' | 'payment_verified' | 'booking_rescheduled' | 'client_message' | 'payment_failed' | 'admin_alert';
   title: string; body: string; bookingId?: string; createdAt: string; readBy?: string[];
 };
 export function subscribeStudioNotifications(onData: (items: StudioNotification[]) => void, onError: (error: Error) => void, onCache?: (cached: boolean) => void): Unsubscribe {

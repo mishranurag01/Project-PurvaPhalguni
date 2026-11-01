@@ -148,6 +148,7 @@ try {
   webVite = await createServer({
     configFile: "vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-web",
+    optimizeDeps: { include: ["firebase/messaging"] },
     base: "/",
     server: { middlewareMode: true, hmr: false },
     appType: "spa",
@@ -161,6 +162,7 @@ try {
   studioVite = await createServer({
     configFile: "studio/vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-studio",
+    optimizeDeps: { include: ["firebase/messaging"] },
     server: {
       host: "127.0.0.1",
       port: studioPort,
