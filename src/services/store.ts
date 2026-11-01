@@ -97,6 +97,25 @@ export type StoreEventListener<T = any> = (event: StoreSyncEvent<T>) => void;
  * All state is held in temporary in-memory session structures that reset on refresh.
  */
 export class PracticeStore {
+  private static administrationWriter: ((key: string, value: any, version?: string) => void) | null = null;
+  static get hasPendingAdministration(): boolean { return this.administrationPending(); }
+  private static administrationPending: () => boolean = () => false;
+  static get hasAdministrationConnection(): boolean { return this.administrationWriter !== null; }
+  private static administrationVersion: (key: string) => string | undefined = () => undefined;
+  private static administrationFlush: () => Promise<void> = () => Promise.resolve();
+  static getAdministrationVersion(key: string) { return this.administrationVersion(key); }
+  static waitForAdministration() { return this.administrationFlush(); }
+  static connectAdministration(writer: (key: string, value: any, version?: string) => void, options?: { version: (key: string) => string | undefined; flush: () => Promise<void>; pending?: () => boolean }): () => void {
+    this.administrationWriter = writer;
+    this.administrationPending = options?.pending ?? (() => false);
+    this.administrationVersion = options?.version ?? (() => undefined);
+    this.administrationFlush = options?.flush ?? (() => Promise.resolve());
+    return () => { if (this.administrationWriter === writer) { this.administrationWriter = null; this.administrationPending = () => false; this.administrationVersion = () => undefined; this.administrationFlush = () => Promise.resolve(); } };
+  }
+  static hydrateAdministration(key: string, value: any): void {
+    this.memoryStore[key] = structuredClone(value);
+    this.notifySync('CENTRAL_ADMIN_UPDATED', { key });
+  }
   // Temporary in-memory dictionary
   private static memoryStore: Record<string, any> = {};
 
@@ -113,14 +132,15 @@ export class PracticeStore {
     return this.memoryStore[key];
   }
 
-  private static save<T>(key: string, val: T): void {
+  private static save<T>(key: string, val: T, version?: string): void {
+    this.administrationWriter?.(key, val, version);
     this.memoryStore[key] = val;
   }
 
   // Getters & Setters
   static getSettings(): WebsiteSettings {
     const s = this.load('settings', DEMO_SETTINGS);
-    if (!s.brandName || s.brandName !== 'PURVAPHALGUNI') {
+    if (!s.brandName) {
       s.brandName = 'PURVAPHALGUNI';
     }
     if (!s.tagline || s.tagline.includes('insight.')) {
@@ -129,8 +149,8 @@ export class PracticeStore {
     return s;
   }
 
-  static saveSettings(settings: WebsiteSettings): void {
-    this.save('settings', settings);
+  static saveSettings(settings: WebsiteSettings, version?: string): void {
+    this.save('settings', settings, version);
     this.logAction(
       'user-admin-demo',
       'Demo Admin',
@@ -145,8 +165,8 @@ export class PracticeStore {
     return this.load('users', DEMO_USERS);
   }
 
-  static saveUsers(users: UserProfile[]): void {
-    this.save('users', users);
+  static saveUsers(users: UserProfile[], version?: string): void {
+    this.save('users', users, version);
     this.notifySync('USERS_UPDATED', users);
   }
 
@@ -389,8 +409,8 @@ export class PracticeStore {
     return this.load('services', DEMO_SERVICES);
   }
 
-  static saveServices(services: ServicePlan[]): void {
-    this.save('services', services);
+  static saveServices(services: ServicePlan[], version?: string): void {
+    this.save('services', services, version);
     this.logAction(
       'user-admin-demo',
       'Demo Admin',
@@ -679,7 +699,8 @@ export class PracticeStore {
 
   static updateAffiliate(
     affiliateId: string,
-    updates: Partial<UserProfile>
+    updates: Partial<UserProfile>,
+    version?: string
   ): UserProfile | null {
     const users = this.getUsers();
     let updatedProfile: UserProfile | null = null;
@@ -692,7 +713,7 @@ export class PracticeStore {
     });
 
     if (updatedProfile) {
-      this.saveUsers(updated);
+      this.saveUsers(updated, version);
       this.logAction(
         'user-admin-demo',
         'Demo Admin',

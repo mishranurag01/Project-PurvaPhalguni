@@ -1,3 +1,4 @@
+import { assertTransactionAdmin } from './adminAuthorization';
 /** Manual UPI reconciliation compares claims with a server-only bank ledger. */
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -44,6 +45,7 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
   const eventId = evidenceId(id + ':' + body.operationId);
   const digest = evidenceId(JSON.stringify([uid, id, body]));
   return db.runTransaction(async tx => {
+    await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookings/' + id);
     const claimRef = db.doc('manualPaymentClaims/' + id);
     const eventRef = db.doc('bookingEvents/' + eventId);
@@ -62,6 +64,7 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
     if (candidate) {
       tx.set(claimRef, { ...candidate, status: 'pending', bookingId: id, recordedBy: uid, recordedAt: now, bookingVersion: version });
       tx.update(ref, { version, updatedAt: now, paymentMethod: 'manual_upi', paymentReconciliationStatus: 'pending' });
+      tx.create(db.doc('adminNotifications/' + eventId), {bookingId:id, kind:'payment_review', title:'Payment review required', body:'Open Studio to review recorded payment evidence.', createdAt:now, readBy:[]});
     } else {
       const claim = previous.data();
       if (!claim || claim.status !== 'pending' || claim.amountPaise !== amountPaise) throw new RequestError(409, 'Record payment details before reconciliation.');

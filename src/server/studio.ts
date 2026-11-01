@@ -1,3 +1,9 @@
+import { notificationDevicesRouter } from './notificationDevices';
+import { ADMIN_CONTRACT } from '../shared/adminContract';
+import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
+import { assertTransactionAdmin } from './adminAuthorization';
+import { apiBudget } from './apiRateLimit';
+import { adminResourcesRouter } from './adminResources';
 import { manualPaymentAction } from './manualReconciliation';
 import { publishSlot, confirmBooking } from './bookingConfirmation';
 /** Trusted Studio API. Deliberately independent of prototype sessions. */
@@ -9,6 +15,7 @@ import { getFirebaseAdminServices } from './firebaseAdmin';
 import { DEFAULT_STUDIO_TEMPLATES } from '../services/studio/messageTemplates';
 
 export const studioRouter = Router();
+studioRouter.use(apiBudget('ip', req => req.ip || 'unknown'));
 studioRouter.use(async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   if (process.env.STUDIO_BACKEND_ENABLED !== 'true') {
@@ -20,14 +27,23 @@ studioRouter.use(async (req, res, next) => {
     const { auth, db } = getFirebaseAdminServices();
     const identity = await auth.verifyIdToken(token, true);
     const admin = await db.collection('admins').doc(identity.uid).get();
-    if (!admin.exists) { res.status(403).json({ error: 'Administrator access required.' }); return; }
+    if (!admin.exists || !isActiveAdminMembership(admin.data())) { res.status(403).json({ error: 'Administrator access required.' }); return; }
     const profile = await db.collection('users').doc(identity.uid).get();
-    if (profile.exists && ['suspended', 'deactivated', 'pending'].includes(profile.get('activeStatus'))) {
+    if (profile.exists && !isActiveStatus(profile.get('activeStatus'))) {
       res.status(403).json({ error: 'Account access is restricted.' }); return;
     }
     res.locals.studioUid = identity.uid;
     next();
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); }
+});
+
+studioRouter.use((req, res, next) => apiBudget(['GET','HEAD'].includes(req.method) ? 'read' : 'write', (_req, response) => response.locals.studioUid)(req, res, next));
+studioRouter.use('/administration', adminResourcesRouter);
+studioRouter.use('/notification-devices', notificationDevicesRouter);
+
+// Minimal trusted session probe: no role labels supplied by the browser.
+studioRouter.get('/session', (_req, res) => {
+  res.json({ uid: res.locals.studioUid, authorized: true, adminContract: ADMIN_CONTRACT });
 });
 
 studioRouter.get('/templates', async (_req, res) => {
@@ -61,6 +77,7 @@ studioRouter.put('/templates/:id', async (req, res) => {
     const { db } = getFirebaseAdminServices();
     const ref = db.collection('studioTemplates').doc(req.params.id);
     const version = await db.runTransaction(async tx => {
+      await assertTransactionAdmin(db, tx, res.locals.studioUid);
       const previous = await tx.get(ref);
       const current = previous.exists ? previous.get('version') : 0;
       if (current !== req.body.version) return null;
@@ -70,7 +87,7 @@ studioRouter.put('/templates/:id', async (req, res) => {
     });
     if (version === null) { res.status(409).json({ error: 'Template changed. Reload before saving.' }); return; }
     res.json({ version });
-  } catch { res.status(503).json({ error: 'Template could not be saved.' }); }
+  } catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Template could not be saved.' }); }
 });
 
 studioRouter.patch('/notifications/:id/read', async (req, res) => {
@@ -81,6 +98,7 @@ studioRouter.patch('/notifications/:id/read', async (req, res) => {
   try {
     const { db } = getFirebaseAdminServices();
     const found = await db.runTransaction(async tx => {
+      await assertTransactionAdmin(db, tx, res.locals.studioUid);
       const ref = db.collection('adminNotifications').doc(req.params.id);
       if (!(await tx.get(ref)).exists) return false;
       tx.update(ref, { readBy: req.body.read ? FieldValue.arrayUnion(res.locals.studioUid)
@@ -88,7 +106,7 @@ studioRouter.patch('/notifications/:id/read', async (req, res) => {
       return true;
     });
     res.status(found ? 200 : 404).json(found ? { success: true } : { error: 'Notification not found.' });
-  } catch { res.status(503).json({ error: 'Read receipt could not be saved.' }); }
+  } catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Read receipt could not be saved.' }); }
 });
 
 studioRouter.post('/bookings/:id/actions', async (req, res) => {

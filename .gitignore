@@ -174,3 +174,6 @@ pnpm-debug.log*
 !.vscode/extensions.json
 !.vscode/settings.json
 
+
+# Separate Studio PWA build artifacts
+dist-studio/
