@@ -13,6 +13,15 @@ export class AdminSync {
     value: any;
     expectedVersion?: string;
   }> = [];
+  private recovery: Array<{
+    key: AdminResource;
+    value: unknown;
+    expectedVersion?: string;
+  }> = [];
+  /** Private session memory only. Failed drafts remain reviewable until workspace closes. */
+  getRecoveryDrafts() {
+    return structuredClone(this.recovery);
+  }
   private running = false;
   private stopped = false;
   private failure: Error | null = null;
@@ -72,15 +81,18 @@ export class AdminSync {
   stop() {
     this.stopped = true;
     this.queue = [];
+    this.recovery = [];
     this.failure = new Error("Administration session closed.");
     this.waiters.splice(0).forEach((w) => w.reject(this.failure!));
   }
   private async drain() {
     if (this.running || this.stopped) return;
     this.running = true;
+    let current: (typeof this.queue)[number] | undefined;
     try {
       while (this.queue.length && !this.stopped) {
         const item = this.queue.shift()!;
+        current = item;
         const saved = await this.transport(item.key, {
           value: item.value,
           version: item.expectedVersion ?? this.state[item.key].version,
@@ -89,6 +101,7 @@ export class AdminSync {
         this.state[item.key] = structuredClone(saved);
         if (!this.queue.some((pending) => pending.key === item.key))
           this.apply(item.key, structuredClone(saved.value));
+        current = undefined;
       }
       if (!this.stopped) this.status("All changes saved centrally.", false);
     } catch (error) {
@@ -96,12 +109,16 @@ export class AdminSync {
       this.failure =
         error instanceof Error ? error : new Error("Central save failed.");
       this.stopped = true;
+      this.recovery = structuredClone([
+        ...(current ? [current] : []),
+        ...this.queue,
+      ]);
       this.queue = [];
       for (const key of ADMIN_RESOURCES)
         this.apply(key, structuredClone(this.state[key].value));
       this.status(
         (error instanceof Error ? error.message : "Central save failed.") +
-          " Unsaved changes were discarded. Reload before making further changes.",
+          " Unsaved changes were discarded from the live view and retained for recovery in this session. Review recovery drafts before reloading.",
         true,
       );
     } finally {

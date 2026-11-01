@@ -1,3 +1,4 @@
+import { phase5BrowserChecks } from "./phase5BrowserChecks";
 /** Optional functional browser integration: two loopback origins, one synthetic emulator account. */
 import { configureStudioEmulators } from "./studioEmulatorGuard";
 import { createRequire } from "node:module";
@@ -83,82 +84,71 @@ try {
     await auth.updateUser(uid, { password, disabled: false });
   }
   await db.doc("admins/" + uid).set({ activeStatus: "active", enabled: true });
-  await db
-    .doc("users/" + uid)
-    .set({
-      id: uid,
-      email,
-      name: "Synthetic audit administrator",
-      role: "admin",
-      activeStatus: "active",
-      consentGiven: false,
-    });
-  await db
-    .doc("administration/settings")
-    .set({
-      value: {
-        ...DEMO_SETTINGS,
-        contactEmail: "audit@example.test",
-        contactPhone: "",
-        officeLocation: "Emulator only",
-      },
-    });
-  await db
-    .doc("publicSettings/contact")
-    .set({
+  await db.doc("users/" + uid).set({
+    id: uid,
+    email,
+    name: "Synthetic audit administrator",
+    role: "admin",
+    activeStatus: "active",
+    consentGiven: false,
+  });
+  await db.doc("administration/settings").set({
+    value: {
+      ...DEMO_SETTINGS,
       contactEmail: "audit@example.test",
       contactPhone: "",
       officeLocation: "Emulator only",
-    });
+    },
+  });
+  await db.doc("publicSettings/contact").set({
+    contactEmail: "audit@example.test",
+    contactPhone: "",
+    officeLocation: "Emulator only",
+  });
   await db.doc("administration/services").set({ value: DEMO_SERVICES });
-  await db
-    .doc("publicCatalog/vision")
-    .set({
-      services: DEMO_SERVICES.map((s) => ({
-        id: s.id,
-        price: s.price,
-        currency: s.currency,
-        isActive: s.isActive,
-        visionPricing: s.visionPricing,
-      })),
-    });
+  await db.doc("publicCatalog/vision").set({
+    services: DEMO_SERVICES.map((s) => ({
+      id: s.id,
+      price: s.price,
+      currency: s.currency,
+      isActive: s.isActive,
+      visionPricing: s.visionPricing,
+    })),
+  });
   await db.doc("studioTemplates/request_received").delete();
-  await db
-    .doc("bookings/browser-audit-request")
-    .set({
-      id: "browser-audit-request",
-      clientId: "browser-audit-client",
-      clientName: "Synthetic browser client",
-      clientEmail: "client@example.test",
-      clientPhone: "",
-      whatsappConsent: false,
-      affiliateId: "unassigned",
-      affiliateName: "Pending assignment",
-      serviceId: "service-c",
-      serviceCode: "C",
-      serviceName: "Cartomancy",
-      date: "2099-08-01",
-      timeSlot: "14:00",
-      appointmentTimezone: "Etc/UTC",
-      status: "pending_verification",
-      paymentStatus: "pending",
-      amount: 399,
-      currency: "INR",
-      version: 1,
-      createdAt: new Date().toISOString(),
-    });
-  await db
-    .doc("adminNotifications/browser-audit-notice")
-    .set({
-      kind: "booking_requested",
-      title: "Audit synchronization notification",
-      body: "Synthetic emulator notification",
-      createdAt: new Date().toISOString(),
-      readBy: [],
-    });
+  await db.doc("bookings/browser-audit-request").set({
+    id: "browser-audit-request",
+    clientId: "browser-audit-client",
+    clientName: "Synthetic browser client with a very long name ".repeat(3),
+    clientEmail: "client@example.test",
+    clientPhone: "",
+    whatsappConsent: false,
+    affiliateId: "unassigned",
+    affiliateName: "Pending assignment",
+    serviceId: "service-c",
+    serviceCode: "C",
+    serviceName: "Cartomancy",
+    date: "2099-08-01",
+    timeSlot: "14:00",
+    appointmentTimezone: "Etc/UTC",
+    status: "pending_verification",
+    paymentStatus: "pending",
+    amount: 99999999,
+    currency: "INR",
+    version: 1,
+    createdAt: new Date().toISOString(),
+  });
+  await db.doc("adminNotifications/browser-audit-notice").set({
+    kind: "booking_requested",
+    title: "Audit synchronization notification",
+    body: "Synthetic emulator notification",
+    createdAt: new Date().toISOString(),
+    readBy: [],
+  });
   webVite = await createServer({
     configFile: "vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-web",
+    optimizeDeps: { include: ["firebase/messaging"] },
     base: "/",
     server: { middlewareMode: true, hmr: false },
     appType: "spa",
@@ -172,6 +162,7 @@ try {
   studioVite = await createServer({
     configFile: "studio/vite.config.ts",
     cacheDir: "/tmp/unified-admin-audit-vite-studio",
+    optimizeDeps: { include: ["firebase/messaging"] },
     server: {
       host: "127.0.0.1",
       port: studioPort,
@@ -209,15 +200,16 @@ try {
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
   for (const page of [website, studio])
     page.on("pageerror", (error: Error) => errors.push(error.message));
+  let websiteConsentHandled = false;
   async function login(page: any, url: string) {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
-    try {
-      await page
-        .getByRole("button", { name: "Necessary Only", exact: true })
-        .click({ timeout: 2500 });
-    } catch {}
+    if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
+      await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
+      await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
+      websiteConsentHandled = true;
+    }
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     let verifiedUid: string | undefined;
@@ -249,6 +241,20 @@ try {
   passed(
     "both actual frontends sign in with the same synthetic Firebase administrator UID",
   );
+  await studio.evaluate(() => {
+    (window as any).__draftSurvivesUpdate = "unsaved-local-canary";
+    window.dispatchEvent(new Event("studio-update-ready"));
+  });
+  await studio.getByText("Studio update ready. Save your drafts, then close all Studio windows and reopen to update.", { exact: true }).waitFor();
+  assert.equal(await studio.evaluate(() => (window as any).__draftSurvivesUpdate), "unsaved-local-canary");
+  passed("Studio update notification is visible in the active workspace without a reload");
+  await phase5BrowserChecks(website, studio, [webOrigin, studioOrigin], passed);
+  // The held-write case intentionally changes the shared version. Start the
+  // independent synchronization scenarios from freshly verified snapshots.
+  for (const page of [website, studio]) {
+    await page.reload();
+    await page.locator("#admin-navigation").waitFor();
+  }
   for (const page of [website, studio])
     await page
       .getByRole("button", { name: "Services & Pricing", exact: true })
@@ -458,14 +464,12 @@ try {
   );
   await studio.goto(studioOrigin + "/#/notifications");
   const notice = (page: any) =>
-    page
-      .locator("li")
-      .filter({
-        has: page.getByRole("button", {
-          name: "Audit synchronization notification",
-          exact: true,
-        }),
-      });
+    page.locator("li").filter({
+      has: page.getByRole("button", {
+        name: "Audit synchronization notification",
+        exact: true,
+      }),
+    });
   await notice(website)
     .getByRole("button", { name: "Toggle read status", exact: true })
     .click();
@@ -522,6 +526,35 @@ try {
   );
   await website.unroute("**/api/studio/session");
   await login(website, webOrigin + "/admin");
+  await studio
+    .getByRole("button", { name: "Account menu", exact: true })
+    .click();
+  await studio
+    .getByRole("region", { name: "Account menu", exact: true })
+    .getByRole("button", { name: "Sign out", exact: true })
+    .click();
+  await studio
+    .getByRole("button", { name: "Sign in to administration", exact: true })
+    .waitFor();
+  assert.equal(
+    await studio
+      .getByRole("button", { name: "Account menu", exact: true })
+      .count(),
+    0,
+  );
+  await studio.goto(studioOrigin + "/#/admin");
+  await studio
+    .getByRole("button", { name: "Sign in to administration", exact: true })
+    .waitFor();
+  assert.equal(await studio.locator("#admin-navigation").count(), 0);
+  passed(
+    "Phase 5: profile sign-out removes private UI and direct navigation cannot restore it",
+  );
+  await login(studio, studioOrigin + "/#/admin");
+  await studio.goto(studioOrigin + "/#/notifications");
+  await studio
+    .getByRole("heading", { name: "Notification inbox", exact: true })
+    .waitFor();
   await db.doc("admins/" + uid).update({ activeStatus: "deactivated" });
   await eventually(
     async () =>
