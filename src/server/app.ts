@@ -1,3 +1,5 @@
+import { ApiRequestBudget, DEFAULT_API_LIMITS, apiBudget, type ApiLimits } from './apiRateLimit';
+import { adminPublicRouter } from './adminPublic';
 /**
  * Express Application Factory for PurvaPhalguni Backend
  *
@@ -10,8 +12,9 @@ import { apiRouter } from './api';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
 
-export function createApp(): Express {
+export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Express {
   const app = express();
+  app.locals.apiRequestBudget = new ApiRequestBudget({ ...DEFAULT_API_LIMITS, ...options.rateLimits });
 
   // Bound request sizes to reduce accidental or malicious memory exhaustion.
   app.use(express.json({ limit: '1mb' }));
@@ -67,6 +70,8 @@ export function createApp(): Express {
   });
 
   // Mount API Router under /api
+  app.use(['/api/administration-public', '/api/settings', '/api/services'], apiBudget('public', req => req.ip || 'unknown'));
+  app.use('/api/administration-public', adminPublicRouter);
   app.use('/api/studio', studioRouter);
   app.use('/api/bookings', bookingRequestsRouter);
   app.use('/api', apiRouter);

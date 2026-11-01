@@ -1,3 +1,5 @@
+import { isActiveStatus } from '../shared/accountStatus';
+import { assertTransactionAdmin } from './adminAuthorization';
 import type { Firestore } from 'firebase-admin/firestore';
 import { consentEvidenceCurrent } from './consentEligibility';
 import { requestPrice, RequestError } from './bookingValidation';
@@ -21,13 +23,14 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   const id = evidenceId(uid + ':' + b.operationId);
   const digest = evidenceId(JSON.stringify([uid, b.practitionerId, b.serviceId, b.startAt, b.endAt, b.timezone]));
   return db.runTransaction(async tx => {
+    await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookingSlots/' + id);
     const [existing, practitioner] = await Promise.all([tx.get(ref), tx.get(db.doc('users/' + b.practitionerId))]);
     if (existing.exists) {
       if (existing.get('digest') !== digest) throw new RequestError(409, 'Availability operation ID already used.');
       return { id };
     }
-    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || ['suspended','deactivated','pending'].includes(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
+    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
     tx.create(ref, { practitionerId: b.practitionerId, serviceId: b.serviceId, startAt: b.startAt, endAt: b.endAt,
       timezone: b.timezone, enabled: true, bookingId: null, publishedBy: uid, publishedAt: new Date().toISOString(), digest });
     tx.create(db.doc('bookingEvents/slot-' + id), { action:'availability_published', actorUid:uid, slotId:id,
@@ -44,6 +47,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
   const eventId = evidenceId(id + ':' + b.operationId);
   const digest = evidenceId(JSON.stringify([uid, id, b]));
   return db.runTransaction(async tx => {
+    await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookings/' + id);
     const slotRef = db.doc('bookingSlots/' + b.slotId);
     const eventRef = db.doc('bookingEvents/' + eventId);
@@ -62,8 +66,10 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
     const durations: Record<string, number> = {'service-a':40,'service-c':30};
-    const requiredMinutes = durations[booking.get('serviceId')];
-    if (!s || !idPattern.test(s.practitionerId || '') || !requiredMinutes || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
+    const metadata = await tx.get(db.doc('administration/services'));
+    const configured = metadata.get('value')?.find((service: any) => service.id === booking.get('serviceId'));
+    const requiredMinutes = configured?.durationMinutes ?? durations[booking.get('serviceId')];
+    if (!s || !idPattern.test(s.practitionerId || '') || !durations[booking.get('serviceId')] || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
         Date.parse(s.endAt) - Date.parse(s.startAt) < requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or too short.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
@@ -81,10 +87,10 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
       if (credit?.matchedBookingId !== id || claim.get('amountPaise') !== Math.round(booking.get('amount') * 100) || booking.get('currency') !== 'INR') throw new RequestError(409, 'Payment evidence no longer matches this booking.');
     }
     if (!client.exists || client.get('id') !== booking.get('clientId') || client.get('role') !== 'client' ||
-        ['suspended','deactivated','pending'].includes(client.get('activeStatus')) || !consentEvidenceCurrent(client.data()!, booking.get('consentSnapshot'))) throw new RequestError(409, 'Current client eligibility and per-request consent after the last withdrawal are required.');
+        !isActiveStatus(client.get('activeStatus')) || !consentEvidenceCurrent(client.data()!, booking.get('consentSnapshot'))) throw new RequestError(409, 'Current client eligibility and per-request consent after the last withdrawal are required.');
     const entries = catalog.get('services');
     const service = Array.isArray(entries) ? entries.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
-    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || ['suspended','deactivated','pending'].includes(practitioner.get('activeStatus')) || service?.isActive !== true || service?.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
+    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus')) || service?.isActive !== true || service?.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
     if (appointments.size >= 501) throw new RequestError(503, 'Schedule history requires review before confirmation.');
     for (const appointment of appointments.docs) {
       if (!['confirmed','rescheduled'].includes(appointment.get('status'))) continue;

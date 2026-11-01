@@ -109,11 +109,11 @@ test("Studio routes accept only internal screens and valid booking references", 
   });
   for (const route of [
     "https://evil.test",
-    "#/admin",
     "#/bookings/../../secret",
     "#/bookings/%2F",
   ])
     assert.equal(studioRoute(route).screen, "home");
+  assert.equal(studioRoute("#/admin").screen, "admin");
   assert.equal(bookingLink("abc"), "#/bookings/abc");
   assert.throws(() => bookingLink("../secret"));
 });

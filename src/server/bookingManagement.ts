@@ -1,3 +1,4 @@
+import { assertTransactionAdmin } from './adminAuthorization';
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { RequestError } from './bookingValidation';
@@ -11,7 +12,7 @@ export async function manageBooking(db: Firestore, uid: string, id: string, raw:
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id) || !raw || typeof raw !== 'object' || Array.isArray(raw)) throw new RequestError(400, 'Invalid booking action.');
   const body = raw as Record<string, unknown>;
   if (Object.keys(body).some(k => !['action','version','reason','operationId'].includes(k)) ||
-    !['review', 'cancel'].includes(String(body.action)) || !Number.isSafeInteger(body.version) || Number(body.version) < 1 ||
+    (typeof body.action !== 'string' || !['review', 'cancel'].includes(body.action)) || !Number.isSafeInteger(body.version) || Number(body.version) < 1 ||
     typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500 ||
     typeof body.operationId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(body.operationId)) throw new RequestError(400, 'Provide a permitted action, version, reason and operation ID.');
   const reason = body.reason.trim();
@@ -19,6 +20,7 @@ export async function manageBooking(db: Firestore, uid: string, id: string, raw:
   const digest = createHash('sha256').update(JSON.stringify([uid, id, body.version, action, body.reason])).digest('hex');
   const eventId = createHash('sha256').update(id + ':' + body.operationId).digest('hex');
   return db.runTransaction(async tx => {
+    await assertTransactionAdmin(db, tx, uid);
     const ref = db.collection('bookings').doc(id);
     const eventRef = db.collection('bookingEvents').doc(eventId);
     const [booking, event] = await Promise.all([tx.get(ref), tx.get(eventRef)]);

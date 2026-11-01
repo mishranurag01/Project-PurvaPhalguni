@@ -1,5 +1,6 @@
+import { NotificationControls } from './NotificationControls';
 import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { loadAdminBooking, subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import { subscribeStudioNotifications, type StudioNotification } from '../../services/studio/notificationRepository';
 import { DEFAULT_STUDIO_TEMPLATES, renderStudioTemplate, whatsappClickToChat, type StudioTemplateId } from '../../services/studio/messageTemplates';
@@ -34,8 +35,32 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
   const [selectedId, setSelectedId] = useState(initialBookingId);
   const [templateId, setTemplateId] = useState<StudioTemplateId>('request_received');
   const [customBody, setCustomBody] = useState<string>(DEFAULT_STUDIO_TEMPLATES[0].body);
+  const templateDirty = useRef(false);
+  const templateVersion = useRef<number | undefined>(undefined);
+  const templateGeneration = useRef(0);
   useEffect(() => {
-    if(mode==='all'||mode==='messages')void studioRequest<SavedTemplate[]>('templates').then(items => { setTemplates(items); setCustomBody(items[0].body); }).catch(error => setTemplateError(error.message));
+    if (mode !== 'all' && mode !== 'messages') return;
+    let active = true, loading = false;
+    const refresh = async () => {
+      if (!active || loading || document.visibilityState === 'hidden') return;
+      loading = true;
+      const generation = templateGeneration.current;
+      try {
+        const items = await studioRequest<SavedTemplate[]>('templates');
+        if (!active || generation !== templateGeneration.current) return;
+        setTemplates(items);
+        const selected = items.find(item => item.id === templateId);
+        if (selected && !templateDirty.current) { setCustomBody(selected.body); templateVersion.current = selected.version; }
+        setTemplateError('');
+      } catch (error) { if (active) setTemplateError(error instanceof Error ? error.message : 'Templates unavailable.'); }
+      finally { loading = false; }
+    };
+    void refresh();
+    const interval = setInterval(() => void refresh(), 5000);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; clearInterval(interval); window.removeEventListener('focus', refresh); };
+  }, [mode, templateId]);
+  useEffect(() => {
     let stopBookings = () => {};
     let stopNotifications = () => {};
     try {
@@ -112,10 +137,11 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
       </section>}
       {(mode==='all'||mode==='notifications') && <section className="bg-white border rounded-2xl p-5 space-y-3">
         <h3 className="font-bold">Notification center</h3>
+        <NotificationControls />
         {notificationError && <p role="alert" className="text-sm text-red-700">Notification feed unavailable: {notificationError}</p>}
         {notificationsCached && <p role="status">Offline or synchronizing: notification receipts require a backend connection.</p>}
         {notificationsLoading && <p role="status">Loading notifications…</p>}
-        {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet. Push delivery is not enabled.</p>}
+        {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet.</p>}
         <ul className="space-y-2">{notifications.map(item => <li key={item.id} className="border-b pb-2 text-sm"><button type="button" className="underline font-bold" onClick={async () => {
           if (!item.bookingId) return;
           if(onBookingOpen){onBookingOpen(item.bookingId);return;}
@@ -135,35 +161,38 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
     {(mode==='all'||mode==='messages') && <section className="bg-white border rounded-2xl p-5 space-y-3">
       <h3 className="font-bold">Manual WhatsApp template</h3>
       <label className="block text-sm">Template
-        <select className="block mt-1 w-full border rounded-lg p-2" value={templateId} onChange={event => {
+        <select disabled={busy} className="block mt-1 w-full border rounded-lg p-2" value={templateId} onChange={event => {
           const next = (templates.length ? templates : DEFAULT_STUDIO_TEMPLATES).find(item => item.id === event.target.value);
-          if (next) { setTemplateId(next.id); setCustomBody(next.body); }
+          if (next) { templateGeneration.current++; templateDirty.current = false; templateVersion.current = templates.find(item => item.id === next.id)?.version; setTemplateId(next.id); setCustomBody(next.body); }
         }}>{DEFAULT_STUDIO_TEMPLATES.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
       </label>
       <label className="block text-sm">Edit message
-        <textarea maxLength={3000} className="block mt-1 w-full border rounded-lg p-3 min-h-28" value={customBody} onChange={event => setCustomBody(event.target.value)} />
+        <textarea maxLength={3000} className="block mt-1 w-full border rounded-lg p-3 min-h-28" disabled={busy} value={customBody} onChange={event => { templateDirty.current = true; setCustomBody(event.target.value); }} />
       </label>
       {templateError && <p role="alert">{templateError}</p>}
       <button type="button" disabled={busy || templates.length === 0} className="border rounded px-4 py-2 disabled:opacity-50" onClick={async () => {
         const current = templates.find(item => item.id === templateId);
         if (!current) return;
+        if (templateVersion.current === undefined) { setTemplateError('Reload saved templates before publishing this draft.'); return; }
+        templateGeneration.current++;
         setBusy(true); setNotice('');
         try {
-          const saved = await studioRequest<{version: number}>(`templates/${templateId}`, 'PUT', { body: customBody, version: current.version });
+          const saved = await studioRequest<{version: number}>(`templates/${templateId}`, 'PUT', { body: customBody, version: templateVersion.current });
           setTemplates(items => items.map(item => item.id === templateId ? { ...item, body: customBody, version: saved.version } : item));
+          templateGeneration.current++; templateDirty.current = false; templateVersion.current = saved.version;
           setTemplateError(''); setNotice('Template saved.');
         } catch (error) { setTemplateError(error instanceof Error ? error.message : 'Save failed.'); }
         finally { setBusy(false); }
       }}>Save template</button>
       <button type="button" disabled={busy} className="underline ml-3" onClick={async () => {
         setBusy(true);
-        try { const items = await studioRequest<SavedTemplate[]>('templates'); setTemplates(items); setCustomBody(items.find(item => item.id === templateId)!.body); setTemplateError(''); }
+        try { const items = await studioRequest<SavedTemplate[]>('templates'); setTemplates(items); const selected = items.find(item => item.id === templateId)!; setCustomBody(selected.body); templateGeneration.current++; templateDirty.current = false; templateVersion.current = selected.version; setTemplateError(''); }
         catch (error) { setTemplateError(error instanceof Error ? error.message : 'Reload failed.'); }
         finally { setBusy(false); }
       }}>Reload saved templates</button>
       <p role="status">{notice}</p>
       <p className="text-xs text-[#607982]">{templates.find(item => item.id === templateId)?.version === 0 ? 'Built-in default; no saved template yet.' : templates.length ? 'Saved template loaded.' : 'Built-in defaults only; saved templates unavailable.'}</p>
-      <p className="text-xs text-[#607982]">Template edits persist only after Save. Reload to fetch edits from another device. Unknown placeholders stay visible.</p>
+      <p className="text-xs text-[#607982]">Template edits persist only after Save. Saved templates refresh automatically; in-progress drafts retain their original revision. Unknown placeholders stay visible.</p>
       <p className="text-xs text-[#607982]">Preview for {selected.title}: {message || 'Select a booking to preview.'}</p>
       <button type="button" disabled={!url} onClick={() => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }} className="rounded-xl bg-[#087e80] px-4 py-2 text-white disabled:opacity-50">Open in WhatsApp for manual sending</button>
       {!url && <p className="text-xs text-[#607982]">An international phone number starting with + and explicit WhatsApp contact consent in the booking record are required. The template must match the booking state and contain no unresolved placeholders. No message is sent automatically.</p>}

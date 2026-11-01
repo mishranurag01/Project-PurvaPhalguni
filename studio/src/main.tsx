@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { StudioApp } from "./App";
+import "../../src/index.css";
 import "./studio.css";
 class StudioBoundary extends React.Component<
   { children: React.ReactNode },

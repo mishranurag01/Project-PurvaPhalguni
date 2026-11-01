@@ -30,7 +30,7 @@ interface EditAffiliateModalProps {
   onUpdated: (updatedAffiliate: UserProfile) => void;
 }
 
-export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
+const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
   isOpen,
   affiliate,
   onClose,
@@ -38,6 +38,9 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
 }) => {
   if (!isOpen || !affiliate) return null;
 
+  const [baseVersion] = useState(() => PracticeStore.getAdministrationVersion('users'));
+  const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState(affiliate.name);
   const [email, setEmail] = useState(affiliate.email);
   const [phone, setPhone] = useState(affiliate.phone || '');
@@ -86,8 +89,11 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true); setErrorMsg('');
+    try {
 
     const rate = Math.max(0.05, Math.min(0.9, (parseFloat(commissionRatePercent) || 25) / 100));
 
@@ -110,13 +116,16 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
       payoutMethodPreference: payoutMethod,
       payoutAccountDetails: payoutDetails.trim(),
       workCapacity: workCapacity.trim()
-    });
+    }, baseVersion);
+    await PracticeStore.waitForAdministration();
 
     if (updated) {
       soundSynth.playSoftTap();
       onUpdated(updated);
       onClose();
     }
+    } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Profile update failed.'); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -144,6 +153,7 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
           </div>
         </div>
 
+        {errorMsg && <p role="alert" className="text-red-700">{errorMsg}</p>}
         <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-xs">
           {/* Identity & Contact */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -467,6 +477,7 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -478,3 +489,6 @@ export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = ({
     </div>
   );
 };
+
+export const EditAffiliateModal: React.FC<EditAffiliateModalProps> = props =>
+  props.isOpen && props.affiliate ? <EditAffiliateForm key={props.affiliate.id} {...props} /> : null;

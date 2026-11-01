@@ -1,7 +1,10 @@
+import { studioRequest } from '../services/studio/studioApi';
+import type { AdminState, ResourceRecord } from '../shared/adminResources';
+import { subscribeAdminPublic } from '../services/adminPublic';
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../services/firebase';
 import { subscribeVisionCatalog } from '../services/visionServiceCatalog';
 import { authService } from '../services/api/authService';
@@ -81,8 +84,11 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  useEffect(() => subscribeAdminPublic(error => logError(error, 'public administration subscription')), []);
+
   // Browser navigation and URL synchronization
   const navigateTo = useCallback((path: string) => {
+    if (PracticeStore.hasPendingAdministration) { window.dispatchEvent(new Event('admin-navigation-blocked')); return; }
     let target = path;
     if (target.startsWith('/affiliated')) target = '/affiliate';
 
@@ -379,27 +385,22 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const updateSettings = useCallback(async (newSettings: Partial<WebsiteSettings>) => {
     try {
       if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
-      const current = PracticeStore.getSettings();
-      const updated = { ...current, ...newSettings };
-      // Publish before displaying success. Firestore rules verify admin identity.
-      await setDoc(doc(db, 'publicSettings', 'contact'), {
-        contactEmail: updated.contactEmail.trim(),
-        contactPhone: updated.contactPhone.trim(),
-        officeLocation: updated.officeLocation.trim()
-      });
-      PracticeStore.saveSettings(updated);
-      setSettings(updated);
+      // Compatibility action uses the same backend as the unified workspace.
+      const state = await studioRequest<AdminState>('administration');
+      const saved = await studioRequest<ResourceRecord>('administration/settings', 'PUT', { value: { ...state.settings.value, ...newSettings }, version: state.settings.version });
+      PracticeStore.hydrateAdministration('settings', saved.value);
+      setSettings(saved.value);
       showToast({
         type: 'success',
-        title: 'Contact details published',
-        message: 'Footer contact details are now shared through Firestore. Other website settings remain session-only.'
+        title: 'Website settings saved',
+        message: 'Website settings are saved centrally for both administration interfaces.'
       });
     } catch (err) {
       logError(err, 'updateSettings');
       showToast({
         type: 'error',
         title: 'Update Failed',
-        message: 'Contact details were not published. Check admin permissions and Firestore rules.'
+        message: 'Website settings were not saved. Check administrator permissions and the shared backend.'
       });
       throw err;
     }

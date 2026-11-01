@@ -46,7 +46,16 @@ before(async () => {
 });
 after(async () => { if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
 async function request(path: string, token?: string, method = 'GET', body?: unknown) {
-  return fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const options = { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) };
+  // These APIs explicitly return 503 for an uncertain transaction and require
+  // a retry of the SAME operation ID. Emulators can time out competing locks.
+  const retryable = method === 'POST' && /^\/bookings\/[a-zA-Z0-9_-]+\/(manual-upi|confirm)$/.test(path) && typeof (body as any)?.operationId === 'string';
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(base + path, options);
+    if (!retryable || response.status !== 503 || attempt >= 2) return response;
+    await response.arrayBuffer();
+    await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+  }
 }
 
 test('Studio requires Firebase admin authority; flags fail closed', async () => {
@@ -229,7 +238,8 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   assert.equal(confirmed.get('status'),'confirmed'); assert.equal(confirmed.get('affiliateId'),'studio-affiliate');
   assert.ok(confirmed.get('appointmentStartAt')); assert.ok(confirmed.get('appointmentEndAt'));
   assert.equal((await db.collection('bookingEvents').where('bookingId','==',winner).get()).size,3);
-  assert.equal((await db.collection('adminNotifications').where('bookingId','==',winner).get()).size,2);
+  const notices = await db.collection('adminNotifications').where('bookingId','==',winner).get();
+  assert.deepEqual(notices.docs.map(doc=>doc.get('kind')).sort(), ['booking_confirmed','payment_review','payment_verified']);
   const loser=winner==='recon-book-1'?'recon-book-3':'recon-book-1';
   const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T11:30:00.000Z',endAt:'2099-06-01T12:30:00.000Z',operationId:'slot-operation-adjacent'});
   const adjacentId=(await adjacent.json() as any).id;
@@ -307,7 +317,7 @@ test('template validation bounds content and rejects forged fields', () => {
   for (const token of [undefined, clientToken, affiliateToken]) assert.equal((await request('/session', token)).status, token ? 403 : 401);
   const response = await request('/session', adminToken);
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true});
+  assert.deepEqual(await response.json(), {uid:'studio-admin',authorized:true,adminContract:1});
   const {db}=getFirebaseAdminServices();
   try {
    await db.doc('admins/studio-admin').set({activeStatus:'suspended'});
@@ -319,3 +329,195 @@ test('template validation bounds content and rejects forged fields', () => {
    assert.equal((await request('/session',adminToken)).status,403);
   } finally { await db.doc('admins/studio-admin').set({}); await db.doc('users/studio-admin').delete(); }
  });
+
+test('unified administration uses shared persistent records, guarded saves and public projections', async () => {
+  const { db } = getFirebaseAdminServices();
+  await db.doc('admins/studio-admin').set({});
+  for (const token of [undefined,clientToken,affiliateToken]) {
+    assert.equal((await request('/administration',token)).status,token ? 403 : 401);
+    assert.equal((await request('/administration/settings',token,'PUT',{})).status,token ? 403 : 401);
+  }
+  const load = async () => {
+    const response = await request('/administration',adminToken);
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    return response.json() as Promise<any>;
+  };
+  const initial = await load();
+  const settings = {...initial.settings.value, aboutStory:'Shared website and Studio content'};
+  const saves = await Promise.all(['A','B'].map(brandName => request('/administration/settings',adminToken,'PUT',{version:initial.settings.version,value:{...settings,brandName}})));
+  assert.deepEqual(saves.map(r=>r.status).sort(),[200,409]);
+  const website = await load();
+  const studio = await load();
+  assert.deepEqual(website.settings,studio.settings);
+  assert.equal(studio.settings.value.aboutStory,settings.aboutStory);
+  assert.equal((await request('/administration/settings',adminToken,'PUT',{version:studio.settings.version,value:{passwordHash:'forged'}})).status,400);
+  assert.equal((await request('/administration/audit_logs',adminToken,'PUT',{version:'x',value:[]})).status,403);
+  assert.equal((await request('/administration/bookings',adminToken,'PUT',{version:'x',value:[]})).status,404);
+  const publicResponse = await fetch(base.replace('/studio','/administration-public'));
+  assert.equal(publicResponse.status,200,await publicResponse.clone().text());
+  assert.equal(publicResponse.headers.get('cache-control'),'no-store');
+  const projected = await publicResponse.json() as any;
+  assert.equal(projected.settings.aboutStory,settings.aboutStory);
+  assert.deepEqual(Object.keys(projected).sort(),['reviews','services','settings']);
+  const events = await db.collection('administrationEvents').where('resource','==','settings').get();
+  assert.ok(events.docs.some(event=>event.get('actorId')==='studio-admin'));
+  await db.doc('admins/studio-admin').set({activeStatus:'suspended'});
+  assert.equal((await request('/administration',adminToken)).status,403);
+  await db.doc('admins/studio-admin').set({});
+});
+
+test('shared service configuration persists price tiers, strike-through, locks and duration together', async () => {
+  const { db } = getFirebaseAdminServices();
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
+  const state = await (await request('/administration',adminToken)).json() as any;
+  const values = structuredClone(state.services.value);
+  const service = values.find((s:any)=>s.id==='service-a');
+  service.durationMinutes = 45; service.duration = '45 min';
+  service.visionPricing = {...service.visionPricing,original:900,discounted:600,festive:300,showOriginal:true,showDiscounted:true,activeTier:'festive',buttonLabel:'Reserve',serviceEnabled:false};
+  service.price = 300; service.isActive = false;
+  const response = await request('/administration/services',adminToken,'PUT',{value:values,version:state.services.version});
+  assert.equal(response.status,200,await response.text());
+  const refreshed = await (await request('/administration',adminToken)).json() as any;
+  assert.deepEqual(refreshed.services.value.find((s:any)=>s.id==='service-a'),service);
+  const catalog = await db.doc('publicCatalog/vision').get();
+  const record = catalog.get('services').find((s:any)=>s.id==='service-a');
+  assert.equal(record.price,300); assert.equal(record.isActive,false); assert.equal(record.visionPricing.showOriginal,true);
+  for (const id of ['service-m','service-ma','service-mca','service-mac']) {
+    const before = DEMO_SERVICES.find(s=>s.id===id);
+    if (before) assert.deepEqual(refreshed.services.value.find((s:any)=>s.id===id),before);
+  }
+});
+
+test('practitioner removal atomically reassigns clients and appointments and rejects schedule conflicts', async () => {
+  const { db } = getFirebaseAdminServices();
+  const source = 'unified-source', target = 'unified-target';
+  await db.doc('users/'+source).set({id:source,role:'affiliate',name:'Source',activeStatus:'active'});
+  await db.doc('users/'+target).set({id:target,role:'affiliate',name:'Target',activeStatus:'active'});
+  await db.doc('users/unified-assigned').set({id:'unified-assigned',role:'client',assignedAffiliateId:source});
+  const booking = {affiliateId:source,affiliateName:'Source',status:'confirmed',paymentStatus:'paid',paymentVerification:{method:'manual_upi_reconciled',bankTransactionId:'bank-original'},appointmentStartAt:'2099-12-01T10:00:00.000Z',appointmentEndAt:'2099-12-01T10:40:00.000Z',slotId:'unified-slot',version:3};
+  await db.doc('bookings/unified-transfer').set(booking);
+  await db.doc('bookingSlots/unified-slot').set({practitionerId:source,bookingId:'unified-transfer'});
+  await db.doc('bookings/unified-overlap').set({...booking,affiliateId:target});
+  const remove = () => request(`/administration/affiliates/${source}/remove`,adminToken,'POST',{targetId:target,reason:'Transfer reviewed'});
+  assert.equal((await remove()).status,409);
+  assert.equal((await db.doc('users/'+source).get()).get('activeStatus'),'active');
+  await db.doc('bookings/unified-overlap').delete();
+  assert.equal((await remove()).status,200);
+  const updated = await db.doc('bookings/unified-transfer').get();
+  assert.equal(updated.get('affiliateId'),target); assert.equal(updated.get('version'),4);
+  assert.equal(updated.get('paymentStatus'),'paid'); assert.deepEqual(updated.get('paymentVerification'),booking.paymentVerification);
+  assert.equal((await db.doc('bookingSlots/unified-slot').get()).get('practitionerId'),target);
+  assert.equal((await db.doc('users/unified-assigned').get()).get('assignedAffiliateId'),target);
+  assert.equal((await db.doc('users/'+source).get()).get('activeStatus'),'deactivated');
+});
+
+test('unified profile edits use actual users and preserve native consent evidence and administrator membership', async () => {
+  const { db } = getFirebaseAdminServices();
+  const { Timestamp } = await import('firebase-admin/firestore');
+  const originalTime = Timestamp.now();
+  const id = 'unified-profile-client';
+  await db.doc('users/'+id).set({id,role:'client',name:'Before',email:'profile@example.test',consentGiven:true,createdAt:originalTime,consentUpdatedAt:originalTime});
+  const load = async () => (await (await request('/administration',adminToken)).json() as any).users;
+  const initial = await load();
+  const update = structuredClone(initial.value);
+  update.find((u:any)=>u.id===id).name = 'After';
+  const save = await request('/administration/users',adminToken,'PUT',{version:initial.version,value:update});
+  assert.equal(save.status,200,await save.text());
+  const record = await db.doc('users/'+id).get();
+  assert.equal(record.get('name'),'After');
+  assert.ok(record.get('createdAt').isEqual(originalTime));
+  assert.ok(record.get('consentUpdatedAt').isEqual(originalTime));
+  const current = await load();
+  for (const patch of [{role:'admin'},{consentGiven:false},{consentUpdatedAt:null}]) {
+    const forged = structuredClone(current.value); Object.assign(forged.find((u:any)=>u.id===id),patch);
+    assert.equal((await request('/administration/users',adminToken,'PUT',{version:current.version,value:forged})).status,400);
+  }
+  assert.equal((await db.doc('admins/'+id).get()).exists,false);
+});
+
+test('administrator-reported exports are centrally logged with server identity; ledger records cannot forge their author', async () => {
+  assert.equal((await request('/administration/events',adminToken,'POST',{action:'DATA_EXPORT',details:'Exported deidentified research',isSensitive:true,actorId:'forged'})).status,400);
+  const response = await request('/administration/events',adminToken,'POST',{action:'DATA_EXPORT',details:'Exported deidentified research',isSensitive:true});
+  assert.equal(response.status,200);
+  const audit = await response.json() as any;
+  const entry = audit.value.find((v:any)=>v.action==='DATA_EXPORT' && v.details.includes('Exported deidentified research'));
+  assert.equal(entry.actorId,'studio-admin'); assert.match(entry.details,/Administrator-reported/);
+  const state = await (await request('/administration',adminToken)).json() as any;
+  const row = {id:'unified-ledger-row',affiliateId:'unified-target',affiliateName:'Target',amount:100,currency:'INR',method:'wise',methodDetails:'Manual transfer',referenceId:'bank-transfer-001',status:'completed',createdAt:'2020-01-01',processedBy:'forged'};
+  const saved = await request('/administration/payouts',adminToken,'PUT',{version:state.payouts.version,value:[...state.payouts.value,row]});
+  assert.equal(saved.status,200);
+  const ledger = await saved.json() as any;
+  assert.equal(ledger.value.find((v:any)=>v.id===row.id).processedBy,'studio-admin');
+  assert.equal((await request('/administration/payouts',adminToken,'PUT',{version:ledger.version,value:[]})).status,400);
+});
+
+test('legacy administrative APIs cannot provide a second live authority; public compatibility reads share records', async () => {
+  const old = await fetch(base.replace('/studio','/admin/users'),{headers:{Authorization:`Bearer ${adminToken}`}});
+  assert.equal(old.status,410);
+  const central = await (await request('/administration',adminToken)).json() as any;
+  for (const key of ['settings','services']) {
+    const response = await fetch(base.replace('/studio','/'+key));
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    const result = await response.json() as any;
+    assert.deepEqual(result.data,central[key].value);
+  }
+});
+
+test('confirmation honors the same saved service duration exposed in both administration interfaces', async () => {
+  const { db } = getFirebaseAdminServices();
+  const state = await (await request('/administration',adminToken)).json() as any;
+  const services = structuredClone(state.services.value);
+  const cartomancy = services.find((s:any)=>s.id==='service-c');
+  cartomancy.durationMinutes=45; cartomancy.duration='45 min'; cartomancy.price=0;
+  cartomancy.visionPricing={...cartomancy.visionPricing,activeTier:'festive',festive:0,serviceEnabled:true}; cartomancy.isActive=true;
+  assert.equal((await request('/administration/services',adminToken,'PUT',{version:state.services.version,value:services})).status,200);
+  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
+  await db.doc('users/unified-duration-practitioner').set({id:'unified-duration-practitioner',role:'affiliate',name:'Practitioner',activeStatus:'active'});
+  const intake = await fetch(base.replace('/studio','/bookings'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify({workflow:'unpaid_request',idempotencyKey:'unified-duration-request-001',serviceId:'service-c',clientName:'Duration client',clientPhone:'',whatsappConsent:false,date:'2099-12-03',time:'10:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}})});
+  assert.equal(intake.status,201); const booking = await intake.json() as any;
+  const slot = async (minutes:number) => {
+    const response = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:`2099-12-03T10:${minutes}:00.000Z`,timezone:'Etc/UTC',operationId:'unified-duration-slot-'+minutes});
+    assert.equal(response.status,200); return (await response.json() as any).id;
+  };
+  const confirm = (slotId:string,operationId:string) => request(`/bookings/${booking.id}/confirm`,adminToken,'POST',{version:1,slotId,operationId,notes:'Shared duration and availability reviewed'});
+  assert.equal((await confirm(await slot(30),'unified-duration-confirm-short')).status,409);
+  assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
+  assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
+});
+
+test('Phase 5 device registration is admin-only, owner-bound, removable and preferences shared', async()=>{
+  const {db}=getFirebaseAdminServices();
+  await db.doc('admins/studio-admin').set({});
+  const device={token:'phase5-synthetic-device-token-0001',enabled:true};
+  assert.equal((await request('/notification-devices',clientToken,'PUT',device)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,uid:'forged'})).status,400);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',device)).status,200);
+  assert.equal((await request('/notification-devices/preferences',adminToken,'PUT',{emailEnabled:true})).status,200);
+  assert.equal((await (await request('/notification-devices/preferences',adminToken)).json() as any).emailEnabled,true);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{...device,enabled:false})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.some(d=>d.get('token')===device.token),false);
+});
+
+test('Phase 5 stable-device renewal replaces tokens, tombstones disable and rejects foreign ownership',async()=>{
+  const {db}=getFirebaseAdminServices();await db.doc('admins/studio-admin').set({});
+  const deviceId='11111111-1111-4111-8111-111111111111';
+  const token='phase5-renewal-synthetic-token-0001';
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-renewed',enabled:true})).status,200);
+  const devices=await db.collection('notificationDevices').where('uid','==','studio-admin').get();
+  assert.equal(devices.docs.filter(d=>String(d.get('token')).startsWith(token)).length,1);
+  assert.equal((await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any).enabled,true);
+  const diagnostics=await request('/notification-devices/diagnostics',adminToken);assert.equal(diagnostics.status,200);assert.equal((await diagnostics.json() as any).displayConfirmed,false);
+  assert.equal((await request('/notification-devices/diagnostics',clientToken)).status,403);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,enabled:false})).status,200);
+  const disabled=await (await request('/notification-devices/status?deviceId='+deviceId,adminToken)).json() as any;
+  assert.equal(disabled.enabled,false);assert.equal(disabled.renewable,false);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true,renewal:true})).status,409);
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token,enabled:true})).status,200);
+  const {createHash}=await import('node:crypto');const ownerId=createHash('sha256').update(token+'-foreign').digest('hex');
+  await db.doc('notificationTokenOwners/'+ownerId).set({uid:'different-admin',deviceId:'unrelated'});
+  assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-foreign',enabled:true})).status,403);
+});

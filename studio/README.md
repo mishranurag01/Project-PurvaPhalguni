@@ -1,3 +1,7 @@
+# Unified administration update
+
+Studio now exposes the complete shared administration workspace at `#/admin`; the website `/admin` uses the same workspace and trusted Firebase access gate. See [the feature-parity audit and release report](../docs/UNIFIED_ADMIN_PARITY.md) for central storage, legacy API retirement, tests and coordinated release instructions. Release builds must use the website Firebase project; a staging project requires both frontends to be configured together. The default Studio build remains emulator-only.
+
 # PurvaPhalguni Studio PWA (Phase 3)
 
 Separate administrator frontend, based on reviewed Phase 2 `95f8425`. Public website entry, routes, pricing, service locks and six-service animation remain intact. No deployment or infrastructure provisioning is performed.
