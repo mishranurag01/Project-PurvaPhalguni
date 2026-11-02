@@ -1,5 +1,9 @@
 # Unified administration update
 
+Phase 7 local staging preparation, candidate commands and owner deployment gates:
+[staging preparation runbook](../docs/PHASE7_STAGING_PREPARATION.md). No cloud
+deployment or production activation has been performed.
+
 Studio now exposes the complete shared administration workspace at `#/admin`; the website `/admin` uses the same workspace and trusted Firebase access gate. See [the feature-parity audit and release report](../docs/UNIFIED_ADMIN_PARITY.md) for central storage, legacy API retirement, tests and coordinated release instructions. Release builds must use the website Firebase project; a staging project requires both frontends to be configured together. The default Studio build remains emulator-only.
 
 # PurvaPhalguni Studio PWA (Phase 3)

@@ -1,0 +1,67 @@
+/** Shared by the edge proxy and dedicated Node entry; no provider credentials. */
+export const BODY_LIMIT = 1024 * 1024;
+const rules: [RegExp, string[]][] = [
+  [/^\/api\/(administration-public|settings|services)$/, ["GET", "HEAD"]],
+  [/^\/api\/bookings$/, ["POST"]],
+  [/^\/api\/studio\/session$/, ["GET", "HEAD"]],
+  [/^\/api\/studio\/templates$/, ["GET", "HEAD"]],
+  [/^\/api\/studio\/templates\/[a-zA-Z0-9_-]{1,128}$/, ["PUT"]],
+  [/^\/api\/studio\/notifications\/[a-zA-Z0-9_-]{1,128}\/read$/, ["PATCH"]],
+  [
+    /^\/api\/studio\/bookings\/[a-zA-Z0-9_-]{1,128}\/(actions|manual-upi|confirm)$/,
+    ["POST"],
+  ],
+  [
+    /^\/api\/studio\/bookings\/[a-zA-Z0-9_-]{1,128}\/payment-review$/,
+    ["GET", "HEAD"],
+  ],
+  [/^\/api\/studio\/slots$/, ["GET", "HEAD", "POST"]],
+  [/^\/api\/studio\/administration$/, ["GET", "HEAD"]],
+  [/^\/api\/studio\/administration\/[a-zA-Z0-9_-]{1,128}$/, ["PUT"]],
+  [
+    /^\/api\/studio\/administration\/affiliates\/[a-zA-Z0-9_-]{1,128}\/remove$/,
+    ["POST"],
+  ],
+  [/^\/api\/studio\/administration\/events$/, ["POST"]],
+  [/^\/api\/studio\/notification-devices$/, ["PUT"]],
+  [
+    /^\/api\/studio\/notification-devices\/(status|diagnostics|preferences)$/,
+    ["GET", "HEAD"],
+  ],
+  [/^\/api\/studio\/notification-devices\/preferences$/, ["PUT"]],
+];
+export function stagingRoute(path: string, method: string) {
+  return rules.some(
+    ([pattern, methods]) => pattern.test(path) && methods.includes(method),
+  );
+}
+export function httpsOrigin(value: string) {
+  const url = new URL(value);
+  // Public DNS names only. Private networks, loopback and URL credentials are invalid.
+  if (
+    url.protocol !== "https:" ||
+    url.origin !== value ||
+    url.port ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(url.hostname) ||
+    /(?:^|\.)(?:localhost|local|internal|test|invalid)$/i.test(url.hostname)
+  )
+    throw new Error("An exact public HTTPS origin is required.");
+  return value;
+}
+export function stagingOrigins(raw: string) {
+  const origins = raw.split(",").map(httpsOrigin);
+  if (
+    origins.length !== 2 ||
+    new Set(origins).size !== 2 ||
+    origins.some(productionOrigin)
+  )
+    throw new Error("Two distinct staging frontend origins are required.");
+  return origins;
+}
+export function productionOrigin(origin: string) {
+  const hostname = new URL(origin).hostname;
+  return (
+    /(?:^|\.)purvaphalguni\.com$/.test(hostname) ||
+    hostname === "purvaphalguni-test.pages.dev"
+  );
+}

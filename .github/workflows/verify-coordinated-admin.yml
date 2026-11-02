@@ -30,6 +30,15 @@ jobs:
         run: npm start
       - run: npm run verify:admin
       - run: npx tsx scripts/verifyRelease.ts
+      - name: Compile and smoke-test isolated staging preparation (no deployment)
+        run: |
+          npm run staging:prepare -- deploy/staging/config.example.json --fixture
+          npm run staging:verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-build-only-${{ github.sha }}
+          path: build/staging/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: local-verification-only-${{ github.sha }}
@@ -58,9 +67,19 @@ jobs:
         with:
           name: local-verification-only-${{ github.sha }}
       - run: npm run test:studio:pwa:browser
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-build-only-${{ github.sha }}
+          path: build/staging/
+      - name: Validate staging candidate PWA without live Firebase
+        env:
+          STUDIO_PWA_OUTPUT: build/staging/studio
+        run: npm run test:studio:pwa:browser
       - name: Audit public functionality and accessibility
         id: public_audit
         continue-on-error: true
+        env:
+          PUBLIC_WEBSITE_OUTPUT: build/staging/website
         run: npm run test:public:browser
       - run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
       - name: Enforce public accessibility and functional quality gate

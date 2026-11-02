@@ -12,7 +12,7 @@ const { chromium } = require(
 );
 const axePath =
   process.env.AXE_CORE_PATH || require.resolve("axe-core/axe.min.js");
-const root = path.resolve("dist");
+const root = path.resolve(process.env.PUBLIC_WEBSITE_OUTPUT || "dist");
 const html = readFileSync(path.join(root, "index.html"), "utf8");
 const base = /(?:src|href)="([^" ]*\/)assets\//.exec(html)?.[1] || "/";
 const origin = "http://127.0.0.1:4194";
