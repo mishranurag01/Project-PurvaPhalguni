@@ -40,7 +40,8 @@
     "test:traffic:all": "tsx scripts/runTrafficChecks.ts",
     "model:traffic": "tsx scripts/modelTraffic.ts",
     "check:migration": "tsx scripts/checkMigration.ts",
-    "test:migration": "tsx --test src/tests/migrationReadiness.test.ts"
+    "test:migration": "tsx --test src/tests/migrationReadiness.test.ts",
+    "test:hybrid:runtime": "tsx scripts/testHybridRuntime.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
