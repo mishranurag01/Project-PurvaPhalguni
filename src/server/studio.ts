@@ -1,5 +1,6 @@
 import { notificationDevicesRouter } from './notificationDevices';
 import { signalChange } from './changeSignals';
+import { nodeFirebaseIdentity } from './firebaseIdentity';
 import { ADMIN_CONTRACT } from '../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 import { assertTransactionAdmin } from './adminAuthorization';
@@ -26,7 +27,7 @@ studioRouter.use(async (req, res, next) => {
   if (!token) { res.status(401).json({ error: 'Firebase sign-in required.' }); return; }
   try {
     const { auth, db } = getFirebaseAdminServices();
-    const identity = await auth.verifyIdToken(token, true);
+    const identity = await nodeFirebaseIdentity(auth).verifyFreshIdentity(token);
     const admin = await db.collection('admins').doc(identity.uid).get();
     if (!admin.exists || !isActiveAdminMembership(admin.data())) { res.status(403).json({ error: 'Administrator access required.' }); return; }
     const profile = await db.collection('users').doc(identity.uid).get();

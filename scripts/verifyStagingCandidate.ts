@@ -49,6 +49,11 @@ for (const frontend of ["website", "studio"]) {
   const { default: worker } = await import(
     pathToFileURL(path.join(output, frontend, "_worker.js")).href
   );
+  const edgeConfig = json(frontend + '/wrangler.json');
+  assert.equal(edgeConfig.vars.MIGRATION_MODE, 'node-fallback');
+  assert.equal(edgeConfig.vars.MIGRATION_ENABLED, 'false');
+  assert.equal(edgeConfig.vars.STAGING_PROXY_TOKEN, undefined);
+  assert.deepEqual(edgeConfig.compatibility_flags, []);
   const assets = { fetch: async () => new Response("static-canary") };
   const denied = await worker.fetch(
     new Request(candidate.config.studioOrigin + "/api/studio/session"),

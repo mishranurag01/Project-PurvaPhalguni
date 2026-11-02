@@ -29,6 +29,7 @@ jobs:
           NODE_ENV: test
         run: npm start
       - run: npm run verify:admin
+      - run: npm run check:migration
       - run: npx tsx scripts/verifyRelease.ts
       - name: Compile and smoke-test isolated staging preparation (no deployment)
         run: |

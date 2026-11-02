@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { stagingConfig } from "../deploy/staging/config";
 import { ADMIN_CONTRACT } from "../src/shared/adminContract";
 import { createHash } from "node:crypto";
+import { migrationPagesConfig } from '../deploy/migration/config';
 
 const configPath = process.argv[2];
 if (!configPath)
@@ -67,7 +68,7 @@ run([
 ]);
 run(["--import", "tsx", "scripts/verifyRelease.ts", website, studio]);
 await build({
-  entryPoints: ["deploy/staging/proxy.ts"],
+  entryPoints: ["deploy/migration/worker.ts"],
   bundle: true,
   platform: "browser",
   format: "esm",
@@ -75,6 +76,8 @@ await build({
   outfile: path.join(output, "proxy.js"),
 });
 for (const directory of [website, studio]) {
+  writeFileSync(path.join(directory, 'wrangler.json'), JSON.stringify(migrationPagesConfig(
+    directory === website ? 'purva-website-stage-review' : 'purva-studio-stage-review', config.apiOrigin, origins), null, 2));
   writeFileSync(
     path.join(directory, "_worker.js"),
     readFileSync(path.join(output, "proxy.js")),
