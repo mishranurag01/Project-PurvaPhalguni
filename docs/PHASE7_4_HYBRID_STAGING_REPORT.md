@@ -6,19 +6,21 @@
 
 | Requested identifier | Status | Evidence |
 | --- | --- | --- |
-| Cloudflare staging project | **MISSING from verified access** | Official Wrangler `whoami --json` returned `loggedIn:false`; no existing Cloudflare credentials/config or connected browser console was available. No project name inferred. |
-| Current staging Firebase project ID | **MISSING from verified access** | Authenticated `firebase projects:list --json --non-interactive` succeeded, showing only `purvaphalguni092` and `platinum-sanctuary-n9v0l`. The first is protected production; the owner explicitly excluded Platinum Sanctuary as old/unrelated. Neither was selected or accessed for data. |
-| Website staging origin | **MISSING** | Only example domains and the protected current public site appear in deployment records. |
-| Studio staging origin | **MISSING** | No approved target mapping exists locally. |
-| API HTTPS staging origin | **MISSING** | No real configured upstream; examples are not deployed endpoints. |
-| Node host/access alias | **MISSING** | No staging host/runtime file or SSH alias found. Oracle existence/availability is not assumed. |
-| Rollback snapshot of current staging | **MISSING** | Cannot identify/read the current target configuration or deployment versions without verified targets/access. Prepared local rollback instructions are available. |
+| Cloudflare staging project | **VERIFIED — owner-confirmed** | Project `purvaphalguni`. Owner confirms the custom domain is Active with SSL enabled. CLI still has no authenticated Cloudflare access; not independently listed in this session. |
+| Website staging origin | **VERIFIED — owner-confirmed** | `https://test.purvaphalguni.com`. Existing website, not deployed or changed by this Phase 7.4 run. |
+| Firebase staging project / isolation | **AMBIGUOUS** | `purvaphalguni092` exists, but owner has not confirmed staging isolation. It is the current protected production project in application config and `.firebaserc`; no staging writes/publication or substitution is permitted. Owner is checking Firebase. |
+| Studio staging origin | **MISSING — not configured** | `studio.purvaphalguni.com` is only a planned future address; do not use it as a verified target. |
+| API HTTPS staging origin | **MISSING — not configured** | No real configured upstream; examples are not deployed endpoints. |
+| Node host/access alias | **MISSING — not configured** | Explicitly confirmed by owner. Oracle existence/availability is not assumed. |
+| Rollback snapshot of current staging | **MISSING** | Current configuration/deployment versions have not been retrieved. Prepared local rollback instructions are available. |
 
-These labels describe missing **identification/access**, not proof that the newer resources do not exist. They may belong to another account. There is no ambiguous candidate to silently select. The current staging Firebase ID has been requested from the owner; further cloud discovery/deployment is gated on that answer and correct account access.
+This table incorporates the owner's later infrastructure update and supersedes the initial discovery checkpoint. Platinum Sanctuary (`platinum-sanctuary-n9v0l`) is explicitly OLD/unrelated and remains excluded. No newer Firebase ID or isolation boundary has been inferred. Further infrastructure discovery is not repeated while the owner verifies Firebase. **Latest scope: safe local preparation only; no Firebase, Cloudflare domain, DNS or production modification until the remaining infrastructure is verified.**
 
-Verified repository remote: `https://github.com/mishranurag01/Project-PurvaPhalguni.git`. Local target files/environment bindings were absent. Read-only GitHub discovery found only the `github-pages` repository environment and no repository variables containing a newer mapping. Existing staging manifests remain `BUILD_ONLY_NOT_FOR_DEPLOYMENT`; their example domains are not actual staging URLs.
+Verified repository remote: `https://github.com/mishranurag01/Project-PurvaPhalguni.git`. Read-only CLI discovery found Cloudflare `loggedIn:false`, Firebase projects production plus excluded Platinum, only `github-pages` as a GitHub repository environment, and no repository variables/local staging target file. These observations do not override the owner's verified Cloudflare project/website update.
 
-**Actual verified staging URLs: none.** `https://purvaphalguni-test.pages.dev` is the existing protected public website, not an authorized staging substitute. The `.firebaserc` default points to production: future Firebase publication must use an explicit, separately verified staging `--project` and the reviewed candidate rules/index snapshot. Do not use CLI defaults.
+**Existing owner-verified website URL: `https://test.purvaphalguni.com`. No Phase 7.4 hybrid API or Studio URL is deployed or verified.** `https://purvaphalguni-test.pages.dev` is the older protected public website and is not a staging substitute. Existing local manifests are `BUILD_ONLY_NOT_FOR_DEPLOYMENT`; their example domains are not live targets. The `.firebaserc` default points to production: future authorized Firebase publication must specify a separately verified staging `--project`, never an implicit CLI default.
+
+Local compatibility gate: the existing broad protected-domain policy rejects all `purvaphalguni.com` subdomains, including the owner-confirmed test hostname. A narrowly reviewed exact staging exception will be needed before generating real targets, **after** Firebase isolation and the full origin/host mapping are verified. No domain guard was relaxed here; the planned Studio hostname is not approved by inference.
 
 ## Safe local work completed
 
@@ -61,22 +63,22 @@ The Phase 7.3 full application/security/rules, build, browser, public and PWA ev
 | Requested acceptance | Actual Phase 7.4 status |
 | --- | --- |
 | Worker-to-Node integration/security | Local native runtime passed above. Remote HTTPS, actual Cloudflare account bindings and production-like timeout/CPU behavior **UNVERIFIED**. |
-| Website/navigation/pricing, Observatory/JHora | No staging endpoint available; **NOT RUN against staging**. No external JHora/customer data request sent. |
-| Firebase login/logout/revocation/disabled users | Missing verified staging project/identity; **NOT RUN against staging**. Local native check proves identity is required, not live Firebase verification. |
+| Website/navigation/pricing, Observatory/JHora | Existing owner-confirmed website was not probed again; **NOT RUN as hybrid staging acceptance**. No external JHora/customer data request sent. |
+| Firebase login/logout/revocation/disabled users | Firebase staging isolation/identity unverified; **NOT RUN against staging**. Local native check proves identity is required, not live Firebase verification. |
 | Studio/admin sync and public projections/change signals | **NOT RUN against staging**. No read-model publication or `profileFeedReady` change performed remotely. |
 | Firestore permissions/rules/indexes | **NOT PUBLISHED**, deployed state/index readiness **UNVERIFIED**. No production database access. |
 | Booking/double-booking/manual UPI review | **NOT RUN against staging**. Local operation-body forwarding deliberately returns the disabled backend status and makes no financial/database mutation. |
 | Notifications | No verified safe target; **NOT SENT**, delivery/recovery remain unactivated. |
-| Offline/PWA/mobile/accessibility | No staging origin/device acceptance possible; **NOT RUN against staging**. Existing Phase 7.2 review-date contrast limitation remains recorded. |
+| Offline/PWA/mobile/accessibility | Studio staging origin is not configured; **NOT RUN against staging**. Existing Phase 7.2 review-date contrast limitation remains recorded. |
 | Worker CPU, actual API/Firestore quota consumption | **UNMEASURED in cloud**. Local size-limit checks do not certify 10ms CPU or cloud quotas. |
 
 No infrastructure was provisioned and no paid service/billing was enabled. The temporary local Node bridge is not a hosted backend and does not establish a free cloud host. The Phase 7.2 high-side Firestore/capacity risks still apply; ₹0/month is not guaranteed.
 
 ## Minimum unblock steps and controlled continuation
 
-1. Owner identifies the **new current staging Firebase project ID** and authenticates the existing CLI to an identity authorized to see that project. Do not grant production data access or paste credentials. Platinum Sanctuary stays excluded.
-2. Authenticate locally to the intended existing Cloudflare staging account with least-privilege inventory access. Then list actual Pages/Workers targets and review their origin/config/plan metadata; select only the verified isolated staging projects. No production target or purchased/custom domain is necessary.
-3. Identify the existing Node host/access alias and HTTPS API origin, verify zero-cost eligibility/operational status and staging-only runtime ADC/IAM, and confirm both frontend HTTPS origins. Do not assume an Oracle VM exists. If there is no eligible existing host, stop for a specific architecture/setup decision; do not provision paid alternatives.
+1. Await the owner's Firebase isolation findings. Keep `purvaphalguni092` protected as currently classified; if it remains a shared production project, a separate verified staging project is required under the existing architecture. Do not create one or weaken guards automatically. Platinum Sanctuary stays excluded.
+2. When the remaining infrastructure is verified, authenticate locally to the intended Cloudflare account and confirm the owner-supplied `purvaphalguni` / `https://test.purvaphalguni.com` mapping read-only. Retain Active/SSL status as owner-confirmed until independently checked. Do not modify existing domains, DNS or production targets.
+3. Verify/configure an isolated Studio HTTPS origin, API HTTPS origin and an existing eligible zero-cost Node host/access identity. The future `studio.purvaphalguni.com` address is not yet configured. Resolve the exact-domain policy exception only for verified staging origins, preserving all production protections. If no eligible Node host exists, stop for the specific architecture/setup decision; do not provision paid alternatives.
 4. Read and retain current staging deployment versions, non-secret bindings, rules/index manifests and compatible Node artifact as a rollback baseline. Preserve secret values in their owner store, never Git/logs.
 5. Only after those gates pass, resume the already-approved staging procedure in the Phase 7.3 report: generate a clean-commit real candidate, verify package/project/origins, install compatible Node with gate off, publish explicitly targeted staging rules/indexes, wait for readiness, run guarded staging backfill, release paired shells with edge off, verify health/direct-ingress/auth denials, then enable the two gates for synthetic acceptance. Delivery and real payments remain off. Use the existing Node backend for all privileged Firebase operations.
 
