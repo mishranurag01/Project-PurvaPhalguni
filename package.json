@@ -28,7 +28,10 @@
     "notifications:retry": "tsx scripts/retryNotificationDelivery.ts",
     "notifications:preflight": "tsx scripts/notificationPreflight.ts",
     "notifications:device-test": "tsx scripts/authorizedAdminNotificationTest.ts",
-    "test:public:browser": "tsx scripts/testPublicWebsiteBrowser.ts"
+    "test:public:browser": "tsx scripts/testPublicWebsiteBrowser.ts",
+    "studio:local:android": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/studioLocalStack.ts --android\"",
+    "studio:android:connect": "tsx scripts/studioAndroidConnect.ts",
+    "test:studio:android:browser": "tsx scripts/testStudioAndroidBrowser.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

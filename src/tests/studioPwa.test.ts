@@ -5,10 +5,45 @@ import { StudioSession, type AccessState } from "../../studio/src/session";
 import { studioRoute, bookingLink } from "../../studio/src/routes";
 import { publicFirebaseConfig } from "../../studio/config";
 import { requireStudioEmulators } from "../../scripts/studioEmulatorGuard";
+import { connectStudioAndroid } from "../../scripts/studioAndroidConnect";
 import {
   publicAssetRequest,
   cacheableResponse,
 } from "../../studio/public/cache-policy.js";
+test("Android USB forwards only Studio frontends and demo SDK ports to one device", () => {
+  const calls: string[][] = [];
+  connectStudioAndroid("", (args) => {
+    calls.push(args);
+  });
+  assert.deepEqual(calls, [
+    ["-d", "get-state"],
+    ...[3100, 3101, 9099, 8080].map((port) => [
+      "-d",
+      "reverse",
+      `tcp:${port}`,
+      `tcp:${port}`,
+    ]),
+  ]);
+  const selected: string[][] = [];
+  connectStudioAndroid("usb-fixture", (args) => {
+    selected.push(args);
+  });
+  assert.ok(
+    selected.every((args) => args[0] === "-s" && args[1] === "usb-fixture"),
+  );
+});
+test("Android setup stops before forwarding on unavailable or unauthorized device", () => {
+  let calls = 0;
+  assert.throws(
+    () =>
+      connectStudioAndroid("", () => {
+        calls++;
+        throw new Error("unauthorized");
+      }),
+    /unauthorized/,
+  );
+  assert.equal(calls, 1);
+});
 const identity = { uid: "admin", email: "admin@example.test", name: "Admin" };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function harness(
