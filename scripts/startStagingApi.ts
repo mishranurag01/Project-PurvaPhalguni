@@ -6,9 +6,12 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535)
 // Validate before importing Admin SDK routes. No .env loading or live connection on import.
 const { createStagingApp } = await import("../src/server/stagingApp");
 const app = createStagingApp(process.env.STAGING_PROXY_TOKEN!, origins);
-const server = app.listen(port, "127.0.0.1", () =>
+// Render routes HTTPS to its supplied PORT on all interfaces. Other staging
+// hosts retain the loopback-only default behind their approved TLS proxy.
+const host = process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1";
+const server = app.listen(port, host, () =>
   console.log(
-    `Staging API ready on loopback :${port}; backend gate=${process.env.STUDIO_BACKEND_ENABLED}`,
+    `Staging API ready on ${host}:${port}; backend gate=${process.env.STUDIO_BACKEND_ENABLED}`,
   ),
 );
 server.requestTimeout = 20000;

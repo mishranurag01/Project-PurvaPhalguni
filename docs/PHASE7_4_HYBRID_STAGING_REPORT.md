@@ -89,3 +89,13 @@ No remote rollback is needed now: **nothing was deployed or published**. The nat
 For the future approved pilot: disable the edge gate, then stop Node API writes with its gate; inspect uncertain in-flight operations using their original idempotency keys/audit versions. Restore the retained compatible paired shells and Node release/bindings; preserve additive public read models/signals/indexes and audit/payment/booking records. Never delete records or weaken rules to recover. API gates do not freeze native Firebase profile/consent operations. Activate waiting PWA updates only after drafts are safe. Re-enable gates only after fresh project/contract/auth/sync checks; rotate both ingress-secret ends together if required.
 
 **Phase 7.5 remains NO-GO until the real isolated staging environment is identified, deployed and its required E2E/security/cost checks are recorded.**
+
+## Render settings — local preparation, not deployed
+
+Use repository root (Root Directory blank), Node runtime, Build Command `npm ci --include=dev`, Start Command `node --import tsx scripts/startStagingApi.ts`, health path `/healthz`. This starts the dedicated guarded staging API, not the prototype `npm start` entry or a frontend Vite server. `/healthz` is process liveness, not Firebase/ADC readiness.
+
+The staging launcher now binds Render's `PORT` on `0.0.0.0` when its automatic `RENDER=true` variable is present; all other staging hosts retain loopback binding. Local TypeScript and all six staging regression tests passed. The fix is local only: do not push while Render Auto-Deploy could cause an unauthorized deployment.
+
+Non-secret variables: `NODE_VERSION=24.21.0`, `NODE_ENV=production`, matching `STAGING_FIREBASE_PROJECT_ID` / `FIREBASE_PROJECT_ID` for the verified isolated project, `STAGING_FRONTEND_ORIGINS` with two verified and policy-accepted HTTPS origins, `STUDIO_BACKEND_ENABLED=false`, `NOTIFICATION_DELIVERY_ENABLED=false`, `NOTIFICATION_RECOVERY_ENABLED=false`. Let Render provide `PORT` and `RENDER`. Keep `STUDIO_UPI_ACCOUNT_IDS` unset. Supply `STAGING_PROXY_TOKEN` separately as a secret; no value is recorded here.
+
+Still blocked: Firebase isolation, two accepted origins (the exact-domain guard change remains pending), and a verified supported ADC identity. Render selection alone does not establish Google ADC; the current staging guard forbids service-account JSON/key-file overrides. No guard was weakened or credentials created. Do not deploy until these gates and the separate push/deployment controls are resolved.
