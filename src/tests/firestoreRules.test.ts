@@ -807,3 +807,47 @@ test('Message reads require active accounts and a current trusted assignment', a
     await assertFails(getDoc(doc(dbFor('message-read-affiliate'), 'messages/message-read')));
   }
 });
+
+test('optimization read models are get-only, public projections are isolated, and private signals require active membership', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const uid of ['opt-admin', 'opt-other', 'opt-off']) {
+      await setDoc(doc(db, 'admins/' + uid), { enabled: true, activeStatus: uid === 'opt-off' ? 'suspended' : 'active' });
+      await setDoc(doc(db, 'users/' + uid), { id: uid, role: 'admin', activeStatus: 'active' });
+    }
+    for (const key of ['settings', 'services', 'reviews'])
+      await setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: key === 'settings' ? { brandName: 'Public' } : [] });
+    await setDoc(doc(db, 'publicAdministration/secret'), { schemaVersion: 1, value: 'PRIVATE_CANARY' });
+    await setDoc(doc(db, 'administrationSignals/current'), { settings: 1 });
+    await setDoc(doc(db, 'studioSignals/templates'), { revision: 1 });
+    await setDoc(doc(db, 'studioSignals/slots'), { revision: 1 });
+    await setDoc(doc(db, 'studioPreferenceSignals/opt-admin'), { revision: 1 });
+  });
+  const anon = testEnv.unauthenticatedContext().firestore();
+  const admin = dbFor('opt-admin'), other = dbFor('opt-other'), off = dbFor('opt-off');
+  for (const key of ['settings', 'services', 'reviews']) {
+    await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
+    for (const db of [anon, dbFor('client1'), admin]) {
+      await assertFails(setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: {} }));
+      await assertFails(updateDoc(doc(db, 'publicAdministration/' + key), { value: 'forged' }));
+      await assertFails(deleteDoc(doc(db, 'publicAdministration/' + key)));
+    }
+  }
+  await assertFails(getDocs(collection(anon, 'publicAdministration')));
+  await assertFails(getDoc(doc(anon, 'publicAdministration/secret')));
+  await assertFails(getDoc(doc(anon, 'administration/settings')));
+  for (const path of ['administrationSignals/current', 'studioSignals/templates', 'studioSignals/slots']) {
+    await assertSucceeds(getDoc(doc(admin, path)));
+    for (const db of [anon, dbFor('client1'), off]) await assertFails(getDoc(doc(db, path)));
+    await assertFails(setDoc(doc(admin, path), { revision: 999 }));
+    await assertFails(deleteDoc(doc(admin, path)));
+  }
+  await assertSucceeds(getDoc(doc(admin, 'studioPreferenceSignals/opt-admin')));
+  for (const db of [anon, other, off]) await assertFails(getDoc(doc(db, 'studioPreferenceSignals/opt-admin')));
+  await assertFails(setDoc(doc(admin, 'studioPreferenceSignals/opt-admin'), { revision: 999 }));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), 'admins/opt-admin'), { enabled: false });
+  });
+  await assertFails(getDoc(doc(admin, 'administrationSignals/current')));
+  await assertFails(getDoc(doc(admin, 'studioPreferenceSignals/opt-admin')));
+});

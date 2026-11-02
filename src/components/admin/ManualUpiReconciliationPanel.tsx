@@ -1,3 +1,4 @@
+import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
 import React, { useEffect, useState } from 'react';
 import type { BookingSession } from '../../types/practice';
 import { StudioApiError, studioRequest } from '../../services/studio/studioApi';
@@ -43,13 +44,11 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
           studioRequest<Slot[]>('slots'),
         ]);
         if (active) { setClaim(review.claim); setEvents(review.events); setSlots(availability); }
-      } catch (error) { if (active) setError(error instanceof Error ? error.message : 'Payment review unavailable.'); }
+      } catch (error) { if (active) setError(error instanceof Error ? error.message : 'Payment review unavailable.'); throw error; }
       finally { loadingRequest = false; if (active) setLoading(false); }
     };
-    void poll();
-    const interval = setInterval(() => void poll(), 5000);
-    window.addEventListener('focus', poll);
-    return () => { active = false; clearInterval(interval); window.removeEventListener('focus', poll); };
+    const stop = watchStudioSignal('studioSignals/slots', poll);
+    return () => { active = false; stop(); };
   },[booking.id,booking.version]);
   const run = async (path:string,body:Record<string,unknown>) => {
     if (busy) return;

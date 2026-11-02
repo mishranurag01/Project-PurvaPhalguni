@@ -39,6 +39,7 @@ assert.equal(
     .update(readFileSync(path.join(output, "firebase/firestore.rules")))
     .digest("hex"),
 );
+assert.equal(candidate.indexesSha256, createHash('sha256').update(readFileSync(path.join(output, 'firebase/firestore.indexes.json'))).digest('hex'));
 for (const frontend of ["website", "studio"]) {
   assert.deepEqual(json(`${frontend}/_routes.json`), {
     version: 1,
@@ -81,6 +82,11 @@ assert.match(
   launch.stderr,
   /Explicit isolated staging Firebase project required/,
 );
+const backfill = spawnSync(process.execPath, [path.join(output, 'api/publish-read-models.mjs')], {
+  env: { NODE_ENV: 'production' }, encoding: 'utf8', timeout: 30000,
+});
+assert.equal(backfill.status, 1, 'Unconfigured public-model backfill must refuse startup');
+assert.match(backfill.stderr, /Explicit isolated staging Firebase project required/);
 assert.equal(json("api/package.json").scripts.start, "node server.mjs");
 console.log(
   "PASS staging manifests/rules, compiled workers, static separation and fail-closed native package",

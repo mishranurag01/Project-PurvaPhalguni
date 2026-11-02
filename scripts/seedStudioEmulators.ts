@@ -129,3 +129,6 @@ for (const [path, data] of [
 console.log(
   "Fictional Studio emulator fixtures ready. See studio/README.md for demo sign-in.",
 );
+
+const { publishPublicReadModels } = await import("../src/server/publicReadModels");
+await publishPublicReadModels(db);

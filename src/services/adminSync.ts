@@ -5,6 +5,7 @@ import {
   type AdminState,
   type ResourceRecord,
 } from "../shared/adminResources";
+import { browserValueVersion } from '../shared/canonicalValue';
 /** Shared, transport-independent coordinator. Serial writes + revision checks prevent lost updates. */
 export class AdminSync {
   private state: AdminState;
@@ -71,12 +72,25 @@ export class AdminSync {
     this.status("Saving changes centrally…", false);
     void this.drain();
   }
-  refresh(next: AdminState) {
+  refresh(next: Partial<AdminState>) {
     if (this.pending || this.stopped) return;
     for (const key of ADMIN_RESOURCES)
-      if (next[key].version !== this.state[key].version)
-        this.apply(key, structuredClone(next[key].value));
-    this.state = structuredClone(next);
+      if (next[key]) {
+        if (next[key]!.version !== this.state[key].version)
+          this.apply(key, structuredClone(next[key]!.value));
+        this.state[key] = structuredClone(next[key]!);
+      }
+  }
+  async patchUsers(changes: { id: string; value: any | null }[], generation: number) {
+    if (this.pending || this.stopped || generation !== this.generation) return false;
+    const users = new Map<string, any>(this.state.users.value.map((user: any) => [user.id, user]));
+    changes.forEach(change => { if (change.value === null) users.delete(change.id); else users.set(change.id, change.value); });
+    const value = [...users.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    if (value.length > 1000) throw new Error('User roster requires pagination before editing.');
+    const version = await browserValueVersion(value);
+    if (this.pending || this.stopped || generation !== this.generation) return false;
+    this.refresh({ users: { value, version } });
+    return true;
   }
   stop() {
     this.stopped = true;

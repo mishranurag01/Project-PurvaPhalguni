@@ -106,6 +106,7 @@ await build({
   define: { "process.env.STAGING_RELEASE_ID": JSON.stringify(sourceRevision) },
   outfile: path.join(api, "server.mjs"),
 });
+await build({ entryPoints: ['scripts/publishStagingReadModels.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', target: 'node24', outfile: path.join(api, 'publish-read-models.mjs') });
 // Preserve the repository's exact dependency resolution; native Node needs no Docker.
 const runtimePackage = JSON.parse(readFileSync("package.json", "utf8"));
 runtimePackage.scripts = { start: "node server.mjs" };
@@ -152,10 +153,12 @@ scan(studio);
 const rulesDirectory = path.join(output, "firebase");
 mkdirSync(rulesDirectory, { recursive: true });
 const rules = readFileSync("firestore.rules");
+const indexes = readFileSync('firestore.indexes.json');
 writeFileSync(path.join(rulesDirectory, "firestore.rules"), rules);
+writeFileSync(path.join(rulesDirectory, 'firestore.indexes.json'), indexes);
 writeFileSync(
   path.join(rulesDirectory, "firebase.json"),
-  JSON.stringify({ firestore: { rules: "firestore.rules" } }, null, 2),
+  JSON.stringify({ firestore: { rules: "firestore.rules", indexes: 'firestore.indexes.json' } }, null, 2),
 );
 writeFileSync(
   path.join(output, "candidate.json"),
@@ -164,6 +167,7 @@ writeFileSync(
       sourceRevision,
       workingTreeDirty: dirty,
       rulesSha256: createHash("sha256").update(rules).digest("hex"),
+      indexesSha256: createHash('sha256').update(indexes).digest('hex'),
       status: fixture
         ? "BUILD_ONLY_NOT_FOR_DEPLOYMENT"
         : "LOCAL_CANDIDATE_REQUIRES_OWNER_APPROVAL",

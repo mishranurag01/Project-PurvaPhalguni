@@ -102,9 +102,16 @@ try {
       ["/ram-shalaka", "श्री राम शलाका प्रश्नावली"],
     ]) {
       if (width === 320 && route !== "/ram-shalaka") continue;
+      // This fixture deliberately blocks Firebase. Wait for the one-time public
+      // API fallback instead of auditing transient demo reviews during startup.
+      const publicReady = route === '/' ? page.waitForResponse((response: any) => new URL(response.url()).pathname === '/api/administration-public' && response.status() === 200) : undefined;
       await page.goto(origin + base.replace(/\/$/, "") + route, {
         waitUntil: "domcontentloaded",
       });
+      if (publicReady) {
+        await publicReady;
+        await page.waitForFunction(() => !document.querySelector('#reviews .group'));
+      }
       await page.keyboard.press("Escape");
       // Audit the loaded route, rather than racing lazy chunks on a fixed delay.
       await page.locator("h1").filter({ hasText: heading }).waitFor({ state: "visible" });

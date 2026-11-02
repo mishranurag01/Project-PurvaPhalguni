@@ -223,3 +223,7 @@ References: [existing staging plan](PRACTITIONER_STUDIO_STAGING_PLAN.md),
 [Functions routing](https://developers.cloudflare.com/pages/functions/routing/),
 [Pages header limits](https://developers.cloudflare.com/pages/configuration/headers/),
 [Firebase Admin/ADC](https://firebase.google.com/docs/admin/setup).
+
+## Phase 7.2 additive preparation
+
+See [traffic and Firestore optimization evidence](PHASE7_2_OPTIMIZATION_REPORT.md) for the new public read models, private change signals, index definitions, measured request reductions and remaining quota limits. Candidate preparation now includes `api/publish-read-models.mjs` and a hashed `firestore.indexes.json`. After separate owner authorization, review/apply additive rules and indexes and backfill the three sanitized public documents with the isolated staging runtime environment and `STUDIO_BACKEND_ENABLED=false` before releasing the paired shells. This is a preparation artifact, not a deployment instruction or approval. Existing desktop/Android commands remain unchanged; local seeding initializes the public models.

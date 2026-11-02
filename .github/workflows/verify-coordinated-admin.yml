@@ -52,6 +52,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -81,7 +83,11 @@ jobs:
         env:
           PUBLIC_WEBSITE_OUTPUT: build/staging/website
         run: npm run test:public:browser
-      - run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser"
+      - name: Measure local browser and emulator traffic (no deployment)
+        env:
+          METADATA_SERVER_DETECTION: none
+          AUDIT_BROWSER_RESULT: /tmp/studio-phase5-artifacts/admin-results.json
+        run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser && npm run measure:traffic && npm run model:traffic"
       - name: Enforce public accessibility and functional quality gate
         if: always() && steps.public_audit.outcome == 'failure'
         run: |
@@ -94,6 +100,7 @@ jobs:
           path: |
             /tmp/studio-phase5-artifacts/
             /tmp/phase6-artifacts/
+            /tmp/purva-traffic-artifacts/
           if-no-files-found: ignore
   release-candidate:
     if: github.event_name == 'workflow_dispatch'

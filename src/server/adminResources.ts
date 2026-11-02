@@ -1,4 +1,7 @@
 import { isActiveStatus } from '../shared/accountStatus';
+import { signalChange } from './changeSignals';
+import { publicAdminProjection } from './adminPublicProjection';
+import { canonicalValue as canonical } from '../shared/canonicalValue';
 import { assertTransactionAdmin } from './adminAuthorization';
 import { FieldValue } from "firebase-admin/firestore";
 import { removeAdminAffiliate } from "./adminAffiliate";
@@ -16,19 +19,6 @@ import {
 import { DEMO_SERVICES, DEMO_SETTINGS } from "../services/demoData";
 import { RequestError } from "./bookingValidation";
 
-function canonical(value: any): string {
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  if (value && typeof value === "object")
-    return (
-      "{" +
-      Object.keys(value)
-        .sort()
-        .map((k) => JSON.stringify(k) + ":" + canonical(value[k]))
-        .join(",") +
-      "}"
-    );
-  return JSON.stringify(value);
-}
 function version(value: unknown) {
   return createHash("sha256").update(canonical(value)).digest("hex");
 }
@@ -303,16 +293,34 @@ export async function writeAdminResource(
       previousVersion: previous.version,
       version: version(input.value),
     });
+    signalChange(db, tx, 'administrationSignals/current', [key, 'audit_logs']);
+    if (key === 'settings' || key === 'services' || key === 'reviews')
+      tx.set(db.doc('publicAdministration/' + key), { schemaVersion: 1, value: publicAdminProjection(key, input.value) });
     return { value: input.value, version: version(input.value) };
   });
 }
 /** Mounted AFTER the existing Studio Firebase membership middleware. */
 export const adminResourcesRouter = Router();
-adminResourcesRouter.get("/", async (_req, res) => {
+adminResourcesRouter.get("/", async (req, res) => {
   try {
+    const keys = req.query.resources === undefined ? [...ADMIN_RESOURCES] :
+      typeof req.query.resources === 'string' ? req.query.resources.split(',') : [];
+    if (!keys.length || keys.length > ADMIN_RESOURCES.length || keys.some(key => !isAdminResource(key)) || new Set(keys).size !== keys.length)
+      throw new RequestError(400, 'Provide distinct known administration resources.');
     const { db } = getFirebaseAdminServices();
+    if (req.query.userIds !== undefined) {
+      if (keys.length !== 1 || keys[0] !== 'users' || typeof req.query.userIds !== 'string')
+        throw new RequestError(400, 'User patches require the users resource.');
+      let ids: unknown;
+      try { ids = JSON.parse(req.query.userIds); } catch { throw new RequestError(400, 'Invalid user IDs.'); }
+      if (!Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)))
+        throw new RequestError(400, 'Provide 1–50 distinct user IDs.');
+      const records = await db.getAll(...ids.map(id => db.doc('users/' + id)));
+      res.json({ userChanges: records.map(record => ({ id: record.id, value: record.exists ? cleanUser(record.data()!, record.id) : null })) });
+      return;
+    }
     const entries = await Promise.all(
-      ADMIN_RESOURCES.map(async (key) => [
+      (keys as AdminResource[]).map(async (key) => [
         key,
         await readAdminResource(db, key),
       ]),
@@ -405,6 +413,7 @@ adminResourcesRouter.post("/events", async (req, res) => {
       at: new Date().toISOString(),
       isSensitive: body.isSensitive,
       });
+      signalChange(db, tx, 'administrationSignals/current', ['audit_logs']);
     });
     res.json(await readAdminResource(db, "audit_logs"));
   } catch (error) {

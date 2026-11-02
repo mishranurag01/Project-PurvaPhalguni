@@ -28,7 +28,7 @@ export function subscribeVisionCatalog(onError?: (error: Error) => void): () => 
 
 /** Compatibility entry point; all publications use the same versioned backend. */
 export async function saveVisionCatalogService(updated: ServicePlan): Promise<void> {
-  const state = await studioRequest<AdminState>('administration');
+  const state = await studioRequest<AdminState>('administration?resources=services');
   const all = state.services.value.map((service: ServicePlan) => service.id === updated.id ? updated : service);
   const saved = await studioRequest<ResourceRecord>('administration/services', 'PUT', { value: all, version: state.services.version });
   PracticeStore.hydrateAdministration('services', saved.value);

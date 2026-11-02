@@ -1,4 +1,5 @@
 import { phase5BrowserChecks } from "./phase5BrowserChecks";
+import { browserTraffic } from './browserTraffic';
 /** Optional functional browser integration: two loopback origins, one synthetic emulator account. */
 import { configureStudioEmulators } from "./studioEmulatorGuard";
 import { createRequire } from "node:module";
@@ -88,7 +89,8 @@ const errors: string[] = [];
 try {
   // configureStudioEmulators has already enforced a credential-free demo project
   // and loopback hosts. Reset disposable fixtures before starting either client.
-  const reset = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-purvaphalguni/databases/(default)/documents`, { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+  console.log('Resetting isolated synthetic browser fixtures.');
+  const reset = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-purvaphalguni/databases/(default)/documents`, { method: 'DELETE', signal: AbortSignal.timeout(60000) });
   assert.ok(reset.ok, 'disposable Firestore fixture reset');
   try {
     await auth.createUser({
@@ -133,6 +135,7 @@ try {
       visionPricing: s.visionPricing,
     })),
   });
+  await (await import("../src/server/publicReadModels")).publishPublicReadModels(db);
   await db.doc("studioTemplates/request_received").delete();
   await db.doc("bookings/browser-audit-request").set({
     id: "browser-audit-request",
@@ -200,6 +203,28 @@ try {
     browser.newContext({ reducedMotion: "reduce" }),
     browser.newContext({ reducedMotion: "reduce" }),
   ]);
+  const traffic = contexts.map(context => browserTraffic(context));
+  const publicContext = await browser.newContext({ reducedMotion: 'reduce', geolocation: { latitude: 28.61, longitude: 77.21 }, permissions: ['geolocation'] });
+  await publicContext.route((url: URL) => ['http:', 'https:'].includes(url.protocol) && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), (route: any) => {
+    // The existing Permissions-Policy can disable browser geolocation. Supply
+    // only a synthetic IP-location fixture so the unchanged JHora path can run.
+    if (new URL(route.request().url()).hostname === 'ipinfo.io') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ loc: '28.61,77.21', country: 'IN', region: 'Delhi', city: 'Delhi', timezone: 'Asia/Kolkata' }) });
+    return route.abort();
+  });
+  const publicTraffic = browserTraffic(publicContext);
+  const publicPage = await publicContext.newPage();
+  publicPage.on('pageerror', (error: Error) => errors.push(error.message));
+  await publicPage.goto(webOrigin + '/');
+  await publicPage.getByRole('button', { name: 'Necessary Only', exact: true }).click();
+  await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
+  const startupRequests = publicTraffic.apiRequests;
+  assert.ok(startupRequests <= 1, 'cold SDK startup may use only the single bounded fallback');
+  // Covers a former polling interval using actual wall time and native Firebase transport.
+  await publicPage.waitForTimeout(6100);
+  assert.equal(publicTraffic.apiRequests, startupRequests, 'ordinary browsing must not poll /api after initial data arrives');
+  assert.ok(publicTraffic.externalJHoraAttempts >= 1, 'Observatory still attempts its direct external integration');
+  await publicContext.close();
+  passed('actual public browsing has zero steady API requests, at most one startup fallback and direct JHora loading (external provider blocked)');
   for (const context of contexts) {
     // Keep loopback WebChannel streams on the browser's native network path.
     // Intercept only external providers, which remain blocked in this fixture.
@@ -594,13 +619,14 @@ try {
       mode: "headless Chromium, actual compiled frontends, loopback emulators only",
       android: "pending",
       production: "not accessed",
+      traffic: { website: traffic[0], studio: traffic[1], public: publicTraffic },
     }),
   );
   if (process.env.AUDIT_BROWSER_RESULT)
     writeFileSync(
       process.env.AUDIT_BROWSER_RESULT,
       JSON.stringify(
-        { passed: results.length, checks: results, android: "pending" },
+        { passed: results.length, checks: results, android: "pending", traffic: { website: traffic[0], studio: traffic[1], public: publicTraffic } },
         null,
         2,
       ),
@@ -612,13 +638,13 @@ try {
       const page = context.pages()[0];
       if (page) {
         console.error(
-          "Browser body " + index + ":",
+          "Browser body character count " + index + ":",
           (
             await page
               .locator("body")
               .innerText()
               .catch(() => "")
-          ).slice(0, 2000),
+          ).length,
         );
         await page
           .screenshot({ path: `/tmp/unified-admin-audit-failure-${index}.png` })

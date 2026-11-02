@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { getFirebaseAdminServices } from '../server/firebaseAdmin';
 import { persistAuthorizedMessage } from '../server/messageIngestion';
 
@@ -34,7 +35,16 @@ test('trusted messaging enforces identity, assignment, consent, shape and shared
     assert.equal(result.senderId, users[0]);
     assert.equal((await db.doc('messages/' + result.id).get()).get('recipientId'), users[1]);
   });
-  await t.test('shared budget blocks immediate duplicate processing', async () => { await assert.rejects(send(payload()), /rate limited/); });
+  await t.test('shared budget blocks immediate duplicate processing', async () => {
+    // Freeze only this subtest's budget window. Slow emulator I/O must not turn
+    // an intended immediate duplicate into a legitimate later request.
+    const fixed = Date.now();
+    await db.doc('messageBudgets/' + createHash('sha256').update(users[0]).digest('hex')).set({ lastSentAt: fixed });
+    const now = Date.now;
+    Date.now = () => fixed + 1;
+    try { await assert.rejects(send(payload()), /rate limited/); }
+    finally { Date.now = now; }
+  });
   for (const [name, patch] of [
     ['forged sender', { senderId: users[2] }], ['forged role', { senderRole: 'admin' }],
     ['nonexistent recipient', { recipientId: 'missing-user' }],

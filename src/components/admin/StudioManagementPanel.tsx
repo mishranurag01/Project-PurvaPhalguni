@@ -1,3 +1,4 @@
+import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
 import { NotificationControls } from './NotificationControls';
 import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
 import React, { useEffect, useState, useRef } from 'react';
@@ -52,13 +53,11 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
         const selected = items.find(item => item.id === templateId);
         if (selected && !templateDirty.current) { setCustomBody(selected.body); templateVersion.current = selected.version; }
         setTemplateError('');
-      } catch (error) { if (active) setTemplateError(error instanceof Error ? error.message : 'Templates unavailable.'); }
+      } catch (error) { if (active) setTemplateError(error instanceof Error ? error.message : 'Templates unavailable.'); throw error; }
       finally { loading = false; }
     };
-    void refresh();
-    const interval = setInterval(() => void refresh(), 5000);
-    window.addEventListener('focus', refresh);
-    return () => { active = false; clearInterval(interval); window.removeEventListener('focus', refresh); };
+    const stop = watchStudioSignal('studioSignals/templates', refresh);
+    return () => { active = false; stop(); };
   }, [mode, templateId]);
   useEffect(() => {
     let stopBookings = () => {};
