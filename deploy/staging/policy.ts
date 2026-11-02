@@ -48,17 +48,19 @@ export function httpsOrigin(value: string) {
     throw new Error("An exact public HTTPS origin is required.");
   return value;
 }
-export function stagingOrigins(raw: string) {
+export function stagingOrigins(raw: string, allowSingle = false) {
   const origins = raw.split(",").map(httpsOrigin);
   if (
-    origins.length !== 2 ||
-    new Set(origins).size !== 2 ||
+    (origins.length !== 2 && !(allowSingle && origins.length === 1)) ||
+    new Set(origins).size !== origins.length ||
     origins.some(productionOrigin)
   )
     throw new Error("Two distinct staging frontend origins are required.");
   return origins;
 }
 export function productionOrigin(origin: string) {
+  // Owner-verified staging host only; all other protected subdomains stay denied.
+  if (origin === 'https://test.purvaphalguni.com') return false;
   const hostname = new URL(origin).hostname;
   return (
     /(?:^|\.)purvaphalguni\.com$/.test(hostname) ||
