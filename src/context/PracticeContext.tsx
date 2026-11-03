@@ -83,7 +83,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const navigateTo = useCallback((path: string) => {
     if (PracticeStore.hasPendingAdministration) { window.dispatchEvent(new Event('admin-navigation-blocked')); return; }
     let target = path;
-    if (target.startsWith('/affiliated')) target = '/affiliate';
+    if (target === '/affiliated') target = '/affiliate';
 
     if (target === '/services' || target === '/about' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
@@ -94,7 +94,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       target = '/';
     }
 
-    setCurrentRoute(target);
+    setCurrentRoute(resolveAppRoute(target));
     if (typeof window !== 'undefined' && window.history?.pushState) {
       const browserUrl = target === '/' ? '/' : target;
       if (window.location.pathname !== browserUrl) {

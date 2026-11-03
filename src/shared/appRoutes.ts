@@ -7,12 +7,17 @@ export function resolveAppRoute(pathname: string, basePath = "/"): string {
   path = path.replace(/\/+$/, "") || "/";
   if (/^\/ayurveda\/(kapha|pitta|vata)$/.test(path) || path === "/ram-shalaka")
     return path;
-  // Preserve the existing legacy portal/policy route normalization.
-  if (path.startsWith("/login")) return "/login";
-  if (path.startsWith("/policy")) return "/policy";
-  if (path.startsWith("/client")) return "/client";
-  if (path.startsWith("/affiliate") || path.startsWith("/affiliated"))
-    return "/affiliate";
-  if (path.startsWith("/admin")) return "/admin";
-  return "/";
+  if (path === "/") return "/";
+  if (["/policy", "/policy/privacy", "/policy/terms"].includes(path)) return "/policy";
+  if (["/login", "/client", "/admin", "/affiliate"].includes(path)) return path;
+  if (path === "/affiliated") return "/affiliate";
+  return "/404";
+}
+
+/** Exact static-host rewrites: never include API, asset or unknown paths. */
+export const PUBLIC_APP_PATHS = ["/login", "/policy", "/policy/privacy", "/policy/terms",
+  "/client", "/affiliate", "/affiliated", "/admin", "/ram-shalaka",
+  "/ayurveda/kapha", "/ayurveda/pitta", "/ayurveda/vata"] as const;
+export function cloudflareAppRedirects() {
+  return PUBLIC_APP_PATHS.flatMap(path => [path + " /index.html 200", path + "/ /index.html 200"]).join("\n") + "\n";
 }

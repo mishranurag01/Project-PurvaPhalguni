@@ -1,0 +1,12 @@
+# Phase 7.5 routing checkpoint
+
+Local fixes only; no push, deployment, DNS, Firebase or production changes.
+
+- Replaced obsolete GitHub Pages redirect with a standalone, responsive cosmic 404 requiring no JavaScript or network requests. Client navigation uses the matching cosmic view and explicit unknown-route state.
+- Cloudflare-mode website builds emit an exact `_redirects` allowlist, including trailing-slash variants, for login, policy/privacy/terms, client/admin/affiliate aliases, Ayurveda doshas and Ram Shalaka. No catch-all, API, asset or authentication-handler rewrite. Portal authorization remains unchanged. Unknown portal descendants/prefix lookalikes no longer resolve to authenticated portal shells.
+- Homepage tabs, Observatory/JHora and the existing 1.5-second Sixfold deferral remain unchanged. Intro is limited to the homepage so it cannot obscure the unknown-route view.
+- Existing Vite release plugin already generates public `release.json` and `RELEASE_COMMIT`; no replacement/fixture is necessary. Added no-store headers. Read-only staging `/release.json` returned **404 HTML**. The actual Cloudflare-mode build emitted both metadata and route artifacts successfully. Missing live metadata means the deployed artifact/configuration cannot be verified from that endpoint; identifying the current Pages deployment/upload directory requires later authorized deployment inspection. Do not upload older build-only staging fixtures.
+
+Verification: 4 focused routing/static-404/release tests passed; `npm run lint` passed; `CF_PAGES=1 npm run build` passed; built-artifact assertions and `git diff --check` passed. Initial sandbox test child failed without diagnostics; the same focused suite passed outside the sandbox. Build emitted bundle-size/timing warnings, without errors. No full Firebase/emulator suite or browser/Cloudflare deployment run was required or claimed for this bounded routing change.
+
+Remaining gates: owner review/approval to push and deploy the actual website artifact; verify direct-route reloads, unknown-path HTTP 404, API ingress and authentication in real Cloudflare staging. Worker `/api*` routing must remain separate. Local output `dist` is verification-only; nothing was deployed. Live release metadata remains absent until a reviewed deployment supplies the current artifact. Full Phase 7.5 staging acceptance remains blocked by prior infrastructure/IAM/E2E gates.
