@@ -71,6 +71,8 @@ credentials.json
 client_secret*.json
 oauth-creds*.json
 service-account*.json
+firebase-staging.json
+/purvaphalguni092-*.json
 serviceAccountKey*.json
 gserviceaccount*.json
 firebase-adminsdk*.json

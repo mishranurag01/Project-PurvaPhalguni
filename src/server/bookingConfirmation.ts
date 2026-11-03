@@ -1,4 +1,5 @@
 import { isActiveStatus } from '../shared/accountStatus';
+import { signalChange } from './changeSignals';
 import { assertTransactionAdmin } from './adminAuthorization';
 import type { Firestore } from 'firebase-admin/firestore';
 import { consentEvidenceCurrent } from './consentEligibility';
@@ -35,6 +36,7 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
       timezone: b.timezone, enabled: true, bookingId: null, publishedBy: uid, publishedAt: new Date().toISOString(), digest });
     tx.create(db.doc('bookingEvents/slot-' + id), { action:'availability_published', actorUid:uid, slotId:id,
       createdAt:new Date().toISOString(), startAt:b.startAt, endAt:b.endAt, practitionerId:b.practitionerId });
+    signalChange(db, tx, 'studioSignals/slots');
     return { id };
   });
 }
@@ -77,7 +79,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const [bank, client, practitioner, catalog, lock, appointments] = await Promise.all([
       free ? Promise.resolve(null) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
       tx.get(db.doc('users/' + s.practitionerId)), tx.get(db.doc('publicCatalog/vision')), tx.get(lockRef),
-      tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).limit(501)),
+      tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
     ]);
     if (free) {
       if (requestPrice(booking.get('serviceId'), catalog.get('services')).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
@@ -112,6 +114,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
       previousStatus:'pending_verification', newStatus:'confirmed', createdAt:now, slotId:b.slotId, confirmationBasis:free ? 'free_enabled_service' : 'manual_upi_reconciled',
       ...(free ? {} : { paymentMethod:'manual_upi_reconciled', bankTransactionId:verification.bankTransactionId }), notes:b.notes.trim(), startAt:s.startAt, endAt:s.endAt });
     tx.create(db.doc('adminNotifications/' + eventId), { bookingId:id, kind:'booking_confirmed', title:'Appointment confirmed', body:free ? 'Free-service eligibility and availability checks passed. Open Studio for details.' : 'Payment and availability checks passed. Open Studio for details.', createdAt:now, readBy:[] });
+    signalChange(db, tx, 'studioSignals/slots');
     return { success:true, version };
   });
 }

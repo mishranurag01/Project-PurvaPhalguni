@@ -3,6 +3,34 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Phase 7.2 read models: publicAdministration/{settings,services,reviews}
+    // contains only {schemaVersion:1,value:<trusted public field projection>}.
+    // administrationSignals/current contains resource revision counters and a
+    // trusted profile-schema readiness flag, never profile contents;
+    // studioSignals/{templates,slots} and studioPreferenceSignals/{uid} contain
+    // {revision:number}. All publications/signals are trusted-server writes.
+    function validPublicEnvelope(data) {
+      return data.keys().hasOnly(['schemaVersion', 'value']) &&
+        data.keys().hasAll(['schemaVersion', 'value']) && data.schemaVersion == 1;
+    }
+    match /publicAdministration/{key} {
+      allow get: if key in ['settings', 'services', 'reviews'] &&
+        (resource == null || validPublicEnvelope(resource.data));
+      allow list, create, update, delete: if false;
+    }
+    match /administrationSignals/current {
+      allow get: if isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioSignals/{key} {
+      allow get: if key in ['templates', 'slots'] && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioPreferenceSignals/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+
     // Global Safety Net: Default-deny catch-all
     match /{document=**} {
       allow read, write: if false;
@@ -168,27 +196,15 @@ service cloud.firestore {
         (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
     }
 
-    function isValidMessage(data) {
-      return data.keys().hasAll(['id', 'senderId', 'senderRole', 'recipientId', 'text', 'timestamp', 'isRead']) &&
-        data.keys().hasOnly(['id', 'senderId', 'senderName', 'senderRole', 'recipientId', 'recipientName', 'text', 'timestamp', 'isRead']) &&
-        data.id is string && data.id.size() <= 128 &&
-        isValidId(data.senderId) &&
-        isValidId(data.recipientId) &&
-        data.text is string && data.text.size() <= 3000 &&
-        data.isRead is bool && data.senderRole in ['client', 'affiliate', 'admin'] &&
-        isValidTimestamp(data.timestamp) &&
-        (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 120)) &&
-        (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 120));
-    }
-
-    function isValidMessageSender(data) {
-      return data.senderId == request.auth.uid && (
-        (data.senderRole == 'admin' && isAdmin()) ||
-        (data.senderRole in ['client', 'affiliate'] &&
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == data.senderRole &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeStatus', 'active') == 'active')
-      );
+    function canReadMessage(data) {
+      let caller = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let otherId = data.senderId == request.auth.uid ? data.recipientId : data.senderId;
+      let other = get(/databases/$(database)/documents/users/$(otherId)).data;
+      return caller.get('activeStatus', 'active') == 'active' &&
+        other.get('activeStatus', 'active') == 'active' &&
+        (data.senderId == request.auth.uid || data.recipientId == request.auth.uid) &&
+        ((caller.role == 'client' && other.role == 'affiliate' && hasClientAssignment(request.auth.uid, otherId)) ||
+         (caller.role == 'affiliate' && other.role == 'client' && hasClientAssignment(otherId, request.auth.uid)));
     }
 
     function hasClientAssignment(clientId, affiliateId) {
@@ -339,26 +355,11 @@ service cloud.firestore {
 
     // 5. Direct Messages Collection
     match /messages/{messageId} {
-      allow get: if isValidId(messageId) && isSignedIn() && (
-        isAdmin() ||
-        resource.data.senderId == request.auth.uid ||
-        resource.data.recipientId == request.auth.uid
-      );
-      allow list: if isSignedIn() && (
-        isAdmin() ||
-        resource.data.senderId == request.auth.uid ||
-        resource.data.recipientId == request.auth.uid
-      );
-      allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) &&
-        incoming().id == messageId && isValidMessageSender(incoming());
-      allow update: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) && existing().id == messageId && incoming().id == messageId && (
-        isAdmin() ||
-        (
-          resource.data.recipientId == request.auth.uid &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
-        )
-      );
-      allow delete: if isValidId(messageId) && isAdmin();
+      allow get: if isValidId(messageId) && isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      allow list: if isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      // Persisted ingestion is server-only: Rules cannot check Auth disablement
+      // or token revocation. The session-memory UI does not ingest here.
+      allow create, update, delete: if false;
     }
 
     // VISION public pricing: public read, trusted backend writes only.

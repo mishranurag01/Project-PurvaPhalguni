@@ -3,10 +3,15 @@ import { collection, onSnapshot, query, orderBy, limit, where, getDocFromServer,
 import { auth, db } from '../firebase';
 import { bookingFromRecord } from './bookingModel';
 import type { BookingSession } from '../../types/practice';
+import { SharedFeed } from '../sharedFeed';
+const adminFeeds = new WeakMap<object, SharedFeed<BookingFeed>>();
 
 export type BookingFeed = { bookings: BookingSession[]; source: 'firestore'; cached: boolean };
 export function subscribeAdminBookings(onData: (feed: BookingFeed) => void, onError: (error: Error) => void): Unsubscribe {
   if (!auth.currentUser) throw new Error('Administrator sign-in required');
+  let feed = adminFeeds.get(auth.currentUser);
+  if (!feed) {
+    feed = new SharedFeed<BookingFeed>((onData, onError) => {
   // Firestore rules authorize admins via /admins/{uid}. Client-side role claims are never trusted.
   return onSnapshot(query(collection(db, 'bookings'), orderBy('createdAt', 'desc'), limit(100)),
     { includeMetadataChanges: true },
@@ -15,6 +20,10 @@ export function subscribeAdminBookings(onData: (feed: BookingFeed) => void, onEr
       catch (error) { onError(error instanceof Error ? error : new Error('Booking schema requires review.')); }
     },
     error => onError(error));
+    });
+    adminFeeds.set(auth.currentUser, feed);
+  }
+  return feed.subscribe(onData, onError);
 }
 /** No direct browser create/update/delete methods are intentionally exported. */
 

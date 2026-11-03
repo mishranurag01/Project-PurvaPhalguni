@@ -1,4 +1,5 @@
 import { isActiveStatus } from '../shared/accountStatus';
+import { nodeFirebaseIdentity } from './firebaseIdentity';
 /** Unpaid request intake only. Never establishes payment or availability. */
 import { Router } from 'express';
 import { createHash } from 'node:crypto';
@@ -19,7 +20,7 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
   let uid: string;
   let email: string;
   try {
-    const identity = await getFirebaseAdminServices().auth.verifyIdToken(token, true);
+    const identity = await nodeFirebaseIdentity(getFirebaseAdminServices().auth).verifyFreshIdentity(token);
     uid = identity.uid;
     email = identity.email || '';
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); return; }

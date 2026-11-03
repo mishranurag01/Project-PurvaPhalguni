@@ -1,0 +1,82 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { resolveAppRoute } from "../shared/appRoutes";
+test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history resolution", () => {
+  for (const route of [
+    "/ayurveda/kapha",
+    "/ayurveda/pitta",
+    "/ayurveda/vata",
+    "/ram-shalaka",
+  ]) {
+    assert.equal(resolveAppRoute(route), route);
+    assert.equal(resolveAppRoute(route + "/"), route);
+    assert.equal(
+      resolveAppRoute(
+        "/Project-PurvaPhalguni" + route,
+        "/Project-PurvaPhalguni/",
+      ),
+      route,
+    );
+  }
+  assert.equal(resolveAppRoute("/ayurveda/unknown"), "/404");
+  assert.equal(
+    resolveAppRoute(
+      "/Project-PurvaPhalguni-wrong/ayurveda/vata",
+      "/Project-PurvaPhalguni/",
+    ),
+    "/404",
+  );
+  for (const [route, expected] of [
+    ["/admin", "/admin"],
+    ["/client", "/client"],
+    ["/affiliate", "/affiliate"],
+    ["/affiliated", "/affiliate"],
+    ["/login", "/login"],
+    ["/policy/privacy", "/policy"],
+    ["/", "/"],
+  ])
+    assert.equal(resolveAppRoute(route), expected);
+});
+
+import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { CosmicNotFound } from '../components/common/CosmicNotFound';
+import { PUBLIC_APP_PATHS, cloudflareAppRedirects } from '../shared/appRoutes';
+import { releaseMetadata } from '../../scripts/releaseMetadata';
+
+test('only explicit application paths are rewritten; APIs, assets and unknown routes remain untouched', () => {
+  const lines = cloudflareAppRedirects().trim().split('\n');
+  assert.equal(lines.length, PUBLIC_APP_PATHS.length * 2);
+  for (const route of PUBLIC_APP_PATHS) {
+    assert.notEqual(resolveAppRoute(route), '/404');
+    for (const suffix of ['', '/']) assert.ok(lines.includes(route + suffix + ' /index.html 200'));
+  }
+  for (const route of ['/api/session', '/assets/missing.js', '/release.json', '/login-evil', '/admin-evil',
+    '/client/unknown', '/policy-unknown', '/unknown', '/ayurveda/unknown']) {
+    assert.equal(resolveAppRoute(route), '/404');
+    assert.ok(!lines.some(line => line.split(' ')[0] === route));
+  }
+  assert.ok(!cloudflareAppRedirects().includes('*'));
+});
+test('cosmic fallback is accessible, non-redirecting and has no network or credential dependency', () => {
+  const html = readFileSync('public/404.html', 'utf8');
+  const component = renderToStaticMarkup(createElement(CosmicNotFound, { onReturnHome() {} }));
+  for (const markup of [html, component]) {
+    assert.match(markup, /Lost among the stars/);
+    assert.match(markup, /Return to the sanctuary/);
+    assert.doesNotMatch(markup, /sessionStorage|http-equiv|<script|location\.href/);
+  }
+  assert.match(html, /name="robots" content="noindex"/);
+  assert.match(component, /<main/); assert.match(component, /<h1/);
+});
+test('release metadata is emitted by the actual build plugin with public fields only', () => {
+  const emitted: any[] = [];
+  const plugin = releaseMetadata('website', 'local', 'synthetic-project');
+  (plugin.generateBundle as Function).call({ emitFile: (asset: any) => emitted.push(asset) });
+  const metadata = JSON.parse(emitted.find(asset => asset.fileName === 'release.json').source);
+  assert.deepEqual(Object.keys(metadata).sort(), ['application', 'sourceRevision', 'releaseId', 'environment', 'firebaseProject', 'adminContract'].sort());
+  assert.match(metadata.sourceRevision, /^[a-f0-9]{40}$/);
+  assert.equal(metadata.firebaseProject, 'synthetic-project');
+  assert.match(readFileSync('public/_headers', 'utf8'), /\/release\.json\n  Cache-Control: no-store/);
+});

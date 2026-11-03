@@ -20,6 +20,7 @@ const BookingWizard = lazy(() => import('./components/public/BookingWizard').the
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
 const AdminPortal = lazy(() => import('./components/admin/WebsiteAdmin').then(module => ({ default: module.WebsiteAdmin })));
+import { CosmicNotFound } from './components/common/CosmicNotFound';
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
@@ -87,6 +88,8 @@ function MainSanctuaryLayout() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
+
+      {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
 
       {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
@@ -331,7 +334,7 @@ function MainSanctuaryLayout() {
       />
 
       {/* Cinematic Celestial Ignition Opening Sequence */}
-      {showIntro && (
+      {showIntro && currentRoute === '/' && (
         <IntroSequence
           onComplete={() => setShowIntro(false)}
           reducedMotion={reducedMotion}

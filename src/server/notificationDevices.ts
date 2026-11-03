@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { signalChange } from './changeSignals';
 import { createHash } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { assertTransactionAdmin } from "./adminAuthorization";
@@ -195,6 +196,7 @@ notificationDevicesRouter.put("/preferences", async (req, res) => {
       tx.set(db.doc("notificationPreferences/" + res.locals.studioUid), {
         emailEnabled: req.body.emailEnabled,
       });
+      signalChange(db, tx, 'studioPreferenceSignals/' + res.locals.studioUid);
     });
     res.json({ success: true });
   } catch {

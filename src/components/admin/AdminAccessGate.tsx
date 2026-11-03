@@ -44,8 +44,8 @@ export function AccessScreen({
         <p className="eyebrow">PurvaPhalguni</p>
         <h1>Administration</h1>
         <p className="muted">Your private practice workspace.</p>
-        {state.phase === "checking" ? (
-          <p role="status">Verifying your administrator session…</p>
+        {state.phase === "checking" || state.phase === "signing_out" ? (
+          <p role="status">{state.phase === "signing_out" ? "Signing out securely…" : "Verifying your administrator session…"}</p>
         ) : (
           <>
             {state.message && <p role="alert">{state.message}</p>}
@@ -235,13 +235,13 @@ export function AuthGate({
       onRetry={() => void controller.current?.recheck()}
       onSignOut={logout}
       onSignIn={async (email, password) => {
+        if (controller.current?.allowSignIn() === false) throw new Error("Sign-out is still completing.");
         await setPersistence(auth, browserLocalPersistence);
         const result = await signInWithEmailAndPassword(
           auth,
           email.trim(),
           password,
         );
-        controller.current?.allowSignIn();
         controller.current?.identityChanged({
           uid: result.user.uid,
           email: result.user.email || "",

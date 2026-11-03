@@ -1,12 +1,11 @@
+import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
 import { subscribeAdminPublic } from '../services/adminPublic';
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db, auth } from '../services/firebase';
-import { subscribeVisionCatalog } from '../services/visionServiceCatalog';
+import { auth } from '../services/firebase';
 import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
 import { logError } from '../errors/errorHandler';
@@ -64,13 +63,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
-      const p = window.location.pathname;
-      if (p.startsWith('/login')) return '/login';
-      if (p.startsWith('/policy')) return '/policy';
-      if (p.startsWith('/client')) return '/client';
-      if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
-      if (p.startsWith('/admin')) return '/admin';
-      return '/';
+      return resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL);
     }
     return '/';
   });
@@ -90,7 +83,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const navigateTo = useCallback((path: string) => {
     if (PracticeStore.hasPendingAdministration) { window.dispatchEvent(new Event('admin-navigation-blocked')); return; }
     let target = path;
-    if (target.startsWith('/affiliated')) target = '/affiliate';
+    if (target === '/affiliated') target = '/affiliate';
 
     if (target === '/services' || target === '/about' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
@@ -101,7 +94,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       target = '/';
     }
 
-    setCurrentRoute(target);
+    setCurrentRoute(resolveAppRoute(target));
     if (typeof window !== 'undefined' && window.history?.pushState) {
       const browserUrl = target === '/' ? '/' : target;
       if (window.location.pathname !== browserUrl) {
@@ -114,45 +107,19 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window !== 'undefined' && window.location?.pathname) {
-        const p = window.location.pathname;
-        if (p.startsWith('/login')) setCurrentRoute('/login');
-        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
-        else if (p.startsWith('/client')) setCurrentRoute('/client');
-        else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
-        else if (p.startsWith('/admin')) setCurrentRoute('/admin');
-        else setCurrentRoute('/');
+        setCurrentRoute(resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL));
       }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Footer contact details are shared across visitors and admin sessions through
-  // Firestore. Do not treat session-only PracticeStore settings as globally saved.
-  useEffect(() => {
-    const unsubscribe = onSnapshot(doc(db, 'publicSettings', 'contact'), (snapshot) => {
-      if (!snapshot.exists()) return;
-      const data = snapshot.data();
-      const contact = {
-        contactEmail: typeof data.contactEmail === 'string' ? data.contactEmail : '',
-        contactPhone: typeof data.contactPhone === 'string' ? data.contactPhone : '',
-        officeLocation: typeof data.officeLocation === 'string' ? data.officeLocation : ''
-      };
-      setSettings(previous => ({ ...previous, ...contact }));
-    }, (error) => logError(error, 'public contact settings subscription'));
-    return unsubscribe;
-  }, []);
-
   // Sync state from PracticeStore event bus
   const refreshState = useCallback(() => {
     try {
-      // Preserve live Firestore footer values when unrelated in-memory data syncs.
-      setSettings(previous => ({
-        ...PracticeStore.getSettings(),
-        contactEmail: previous.contactEmail,
-        contactPhone: previous.contactPhone,
-        officeLocation: previous.officeLocation
-      }));
+      // The complete public projection now owns contact fields as well; keeping
+      // the previous footer fields would hide trusted cross-device updates.
+      setSettings({ ...PracticeStore.getSettings() });
       setServices(PracticeStore.getServices());
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
@@ -181,7 +148,6 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    const unsubscribeCatalog = subscribeVisionCatalog((error: Error) => logError(error, 'VISION catalog subscription'));
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
@@ -204,7 +170,6 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     );
 
     return () => {
-      unsubscribeCatalog();
       unsubscribeStore();
       unsubscribeAuth();
     };
@@ -386,7 +351,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     try {
       if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
       // Compatibility action uses the same backend as the unified workspace.
-      const state = await studioRequest<AdminState>('administration');
+      const state = await studioRequest<AdminState>('administration?resources=settings');
       const saved = await studioRequest<ResourceRecord>('administration/settings', 'PUT', { value: { ...state.settings.value, ...newSettings }, version: state.settings.version });
       PracticeStore.hydrateAdministration('settings', saved.value);
       setSettings(saved.value);

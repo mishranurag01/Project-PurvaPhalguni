@@ -110,7 +110,8 @@ export class PracticeStore {
     this.administrationPending = options?.pending ?? (() => false);
     this.administrationVersion = options?.version ?? (() => undefined);
     this.administrationFlush = options?.flush ?? (() => Promise.resolve());
-    return () => { if (this.administrationWriter === writer) { this.administrationWriter = null; this.administrationPending = () => false; this.administrationVersion = () => undefined; this.administrationFlush = () => Promise.resolve(); } };
+    this.notifySync('ADMIN_CONNECTION_CHANGED', {});
+    return () => { if (this.administrationWriter === writer) { this.administrationWriter = null; this.administrationPending = () => false; this.administrationVersion = () => undefined; this.administrationFlush = () => Promise.resolve(); this.notifySync('ADMIN_CONNECTION_CHANGED', {}); } };
   }
   static hydrateAdministration(key: string, value: any): void {
     this.memoryStore[key] = structuredClone(value);

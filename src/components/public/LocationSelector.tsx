@@ -77,7 +77,7 @@ export const LocationSelector: React.FC<{
           {currentLocation && (
             <div className="mb-6 p-4 bg-[#FAF8F5] rounded-lg border border-[#E8E2D8]">
               <div className="flex items-center gap-3">
-                <MapPin className="w-5 h-5 text-[#C59B4B]" />
+                <MapPin className="w-5 h-5 text-[#7A5B20]" />
                 <div>
                   <p className="text-sm font-semibold text-[#0F172A]">Current Location</p>
                   <p className="text-sm text-[#526071]">{currentLocation.place}</p>

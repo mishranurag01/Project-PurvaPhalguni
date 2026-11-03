@@ -1,4 +1,5 @@
 import { isActiveStatus } from '../shared/accountStatus';
+import { signalChange } from './changeSignals';
 import { assertTransactionAdmin } from './adminAuthorization';
 import { canonicalInstant } from "./bookingConfirmation";
 import type { Firestore } from "firebase-admin/firestore";
@@ -170,6 +171,8 @@ export async function removeAdminAffiliate(
       targetId: input.targetId || null,
       reason: input.reason,
     });
+    signalChange(db, tx, 'administrationSignals/current', ['users', 'audit_logs']);
+    signalChange(db, tx, 'studioSignals/slots');
     return { success: true, reassignedCount: users.size };
   });
 }

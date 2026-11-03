@@ -30,6 +30,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Install dependencies from lockfile
         run: npm ci
       - name: TypeScript check

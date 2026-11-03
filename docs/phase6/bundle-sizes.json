@@ -1,0 +1,62 @@
+[
+  {
+    "application": "dist",
+    "file": "index-D6_-aPfD.js",
+    "bytes": 994853,
+    "gzipBytes": 295409
+  },
+  {
+    "application": "dist-studio",
+    "file": "index-DVUy4gx_.js",
+    "bytes": 862639,
+    "gzipBytes": 259379
+  },
+  {
+    "application": "dist-studio",
+    "file": "UnifiedAdminWorkspace-kfoatAlv.js",
+    "bytes": 239173,
+    "gzipBytes": 52818
+  },
+  {
+    "application": "dist",
+    "file": "WebsiteAdmin-TojOMgUg.js",
+    "bytes": 197994,
+    "gzipBytes": 41388
+  },
+  {
+    "application": "dist",
+    "file": "SixfoldJourney-BPOeA-kO.js",
+    "bytes": 129636,
+    "gzipBytes": 42085
+  },
+  {
+    "application": "dist",
+    "file": "AffiliatePortal-Dz7G6gbb.js",
+    "bytes": 44913,
+    "gzipBytes": 9695
+  },
+  {
+    "application": "dist",
+    "file": "ClientPortal-CXPlokAn.js",
+    "bytes": 30435,
+    "gzipBytes": 7086
+  },
+  {
+    "application": "dist",
+    "file": "InteractiveKundali-DF4qNsJz.js",
+    "bytes": 29515,
+    "gzipBytes": 9558
+  },
+  {
+    "application": "dist",
+    "file": "pushNotifications-DkPnCWNH.js",
+    "bytes": 28045,
+    "gzipBytes": 8607
+  },
+  {
+    "application": "dist-studio",
+    "file": "pushNotifications-BZkyt8Q0.js",
+    "bytes": 27993,
+    "gzipBytes": 8572
+  }
+]

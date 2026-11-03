@@ -1,5 +1,9 @@
 # Unified administration update
 
+Phase 7 local staging preparation, candidate commands and owner deployment gates:
+[staging preparation runbook](../docs/PHASE7_STAGING_PREPARATION.md). No cloud
+deployment or production activation has been performed.
+
 Studio now exposes the complete shared administration workspace at `#/admin`; the website `/admin` uses the same workspace and trusted Firebase access gate. See [the feature-parity audit and release report](../docs/UNIFIED_ADMIN_PARITY.md) for central storage, legacy API retirement, tests and coordinated release instructions. Release builds must use the website Firebase project; a staging project requires both frontends to be configured together. The default Studio build remains emulator-only.
 
 # PurvaPhalguni Studio PWA (Phase 3)
@@ -16,7 +20,46 @@ Separate commands: `npm run dev:studio`, `npm run dev:studio:api`, `npm run stud
 
 An explicitly reviewed future release can use `STUDIO_FIREBASE_CONFIG_JSON='<public Firebase Web configuration>' npm run build:studio -- --mode release`. Only public Web config fields are accepted. This builds locally, does not deploy, and does not configure backend hosting. Public Firebase Web configuration is not a service credential. Never include service-account JSON or reconciliation evidence in a frontend build.
 
-## Architecture
+## Android USB testing (development only, no Docker or public endpoint)
+
+Install Android SDK Platform Tools (`adb`) on Linux. Enable Developer options → USB debugging on the phone, connect a USB data cable, unlock it and authorize this laptop's debugging key. Use only a trusted personal test device. Wi-Fi is not required.
+
+```bash
+# Terminal 1, from repository root (stop an existing studio:local first):
+npm run studio:local:android
+# Terminal 2, once both frontends are ready:
+adb devices -l
+npm run studio:android:connect
+```
+
+Desktop development remains at **http://127.0.0.1:3100**. On Android Chrome open exactly **http://127.0.0.1:3101/** for the built, installable preview; **http://127.0.0.1:3100/** is available for live development but deliberately does not register a service worker. Sign in with the fictional account above. In Chrome's menu choose **Add to Home screen → Install** (wording varies), then launch Studio from its icon. An existing installation may hide the install option. The preview is built once at startup; after source changes, stop/restart this stack to rebuild. Do not run a second stack on the same ports. The ordinary desktop-only command remains `npm run studio:local`.
+
+USB reverse forwarding maps phone loopback ports 3100/3101 to Vite and 9099/8080 to the laptop's Auth/Firestore emulators. API calls stay same-origin through Vite's `/api/studio` proxy to laptop loopback 3001. Port 3001 is never forwarded. Chrome treats loopback HTTP as potentially trustworthy, so this method needs neither HTTPS nor insecure browser flags. No LAN listeners, public emulator tunnel, Auth-domain relaxation, or production configuration is needed. Emulators have no production-grade authentication: keep USB debugging authorized only to trusted devices, use fictional fixtures, and never expose these forwards through network ADB.
+
+For multiple devices select explicitly: `ANDROID_SERIAL=<usb-device-serial> npm run studio:android:connect`. The default selects one physical USB device and fails if selection is ambiguous/unauthorized. Reconnect USB and rerun the command if forwarding disappears. Remove just these mappings when finished:
+
+```bash
+adb -d reverse --remove tcp:3100
+adb -d reverse --remove tcp:3101
+adb -d reverse --remove tcp:9099
+adb -d reverse --remove tcp:8080
+```
+
+Use `adb -s <usb-device-serial>` instead of `adb -d` for a selected device. Disable USB debugging afterward if no longer needed.
+
+LAN-IP failure is confirmed in code: `src/services/firebase.ts` deliberately throws during module initialization on non-loopback hosts in demo builds, before React's error boundary mounts. It also points the browser SDKs at loopback emulator addresses, which on a phone mean the phone itself. `--host 0.0.0.0` cannot repair either behavior. Ordinary LAN HTTP also lacks secure-context PWA support, and the install-origin allowlist excludes LAN IPs. These protections remain intact. The precise observed device failure still requires on-device confirmation.
+
+Device acceptance: sign in, navigate `#/admin` and settings, check narrow screens/keyboard and sign-out/reopen. Install from the built preview, close browser tabs, reopen standalone. For offline testing **remove the four reverse mappings or disconnect USB** (airplane mode alone can leave USB forwarding working), reload and confirm the generic reconnect page with no private records. Reconnect USB, rerun forwarding, reload and verify authorization is checked before records return. Inspect CacheStorage via desktop Chrome `chrome://inspect/#devices`: only public shell assets may be cached. Confirm desktop :3100 stays usable while :3101 runs. Automated mobile-sized Chromium tests do not certify real Android installation, touch behavior, or USB forwarding.
+
+Automated real-stack mobile regression (requires Playwright/Chromium already installed; use `PLAYWRIGHT_MODULE_PATH` if installed outside this repository):
+
+```bash
+npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:studio:android:browser"
+```
+
+Run it with no other API/emulator stack running. Its frontends use ports 3110/3111 so an existing standalone Vite on 3100 can stay open; API/emulator ports remain 3001/9099/8080. It builds the local preview, signs in on both frontends through the real API/emulators, checks the mobile secure context, service worker, offline fallback and reauthorization after reconnect. USB transport and Chrome's installation UI still require a real phone. See [Chrome port forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server) and the [secure-context loopback definition](https://www.w3.org/TR/secure-contexts/#is-origin-trustworthy).
+
+## Architecture (connections)
 
 ```mermaid
 flowchart TD
@@ -56,7 +99,7 @@ Manual browser/device acceptance must be completed before release:
 3. Exercise search/filter/deep links, review/cancel, stale versions, availability and overlapping slots. Confirm paid requests cannot bypass independent reconciliation. Confirm legitimate zero-price requests without a fake payment. Withdraw consent concurrently and verify server denial.
 4. Edit a template, reload, verify persistence; test absent/withdrawn WhatsApp consent, preview substitutions, and manual WhatsApp launch. Toggle read/unread, reload and follow booking link (including records outside latest 100).
 5. With a built preview, inspect Application → manifest/service worker/CacheStorage. Only allowlisted public artifacts may appear. Exercise APIs and payment review; ensure responses, bank details, tokens and index HTML never enter CacheStorage. Go offline: reconnect page/locked workspace, no write promises. Close all windows and reopen to test updates.
-6. On real Android Chrome over an owner-approved HTTPS staging origin, inspect icon/maskable safe area, menu Install app/Add to Home screen, launch standalone, keyboard and bottom navigation, sign-out/reopen and airplane mode. Desktop localhost tests cannot certify Android installability. No real-device acceptance is claimed by automated tests.
+6. On real Android Chrome using the USB loopback workflow above (or an owner-approved HTTPS staging origin), inspect icon/maskable safe area, menu Install app/Add to Home screen, launch standalone, keyboard and bottom navigation, sign-out/reopen and offline behavior. Disconnect USB for the local offline check. Desktop localhost tests cannot certify Android installability. No real-device acceptance is claimed by automated tests.
 
 ## Future deployment plan — approval required, not executed
 

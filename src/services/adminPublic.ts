@@ -1,40 +1,40 @@
-import { PracticeStore } from "./store";
-/** Public projection only; private administrative datasets are never returned here. */
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from './firebase';
+import { publicAdminProjection } from '../shared/publicProjection';
+import { PracticeStore } from './store';
+import { subscribePublicReadModel } from './publicSubscription';
+/** Field-allowlisted trusted publications only. No API polling or private listeners. */
 export function subscribeAdminPublic(onError?: (error: Error) => void) {
   let active = true;
-  let busy = false;
-  const refresh = async () => {
-    if (busy || !active || document.visibilityState === "hidden") return;
-    busy = true;
-    try {
-      const response = await fetch("/api/administration-public", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-      });
-      if (response.status === 503 || response.status === 404) return; // Backend may not yet be enabled.
-      if (!response.ok)
-        throw new Error("Public administration refresh failed.");
-      const data = await response.json();
-      if (active && !PracticeStore.hasAdministrationConnection) {
-        if (data.settings)
-          PracticeStore.hydrateAdministration("settings", data.settings);
-        if (data.services)
-          PracticeStore.hydrateAdministration("services", data.services);
-        if (data.reviews)
-          PracticeStore.hydrateAdministration("reviews", data.reviews);
+  let connected = PracticeStore.hasAdministrationConnection;
+  const latest = new Map<string, unknown>();
+  const stopStore = PracticeStore.subscribe(() => {
+    const next = PracticeStore.hasAdministrationConnection;
+    if (connected && !next) queueMicrotask(() => {
+      if (active && !PracticeStore.hasAdministrationConnection)
+        latest.forEach((value, key) => PracticeStore.hydrateAdministration(key, value));
+    });
+    connected = next;
+  });
+  const stopModel = subscribePublicReadModel({
+    listen: (key, next, error) => onSnapshot(doc(db, 'publicAdministration', key), snapshot => {
+      const data = snapshot.data();
+      if (data?.schemaVersion === 1 && data.value !== undefined) {
+        try { next(publicAdminProjection(key, data.value)); } catch { error(); }
       }
-    } catch (error) {
-      if (active) onError?.(error as Error);
-    } finally {
-      busy = false;
-    }
-  };
-  void refresh();
-  const interval = setInterval(() => void refresh(), 5000);
-  window.addEventListener("focus", refresh);
-  return () => {
-    active = false;
-    clearInterval(interval);
-    window.removeEventListener("focus", refresh);
-  };
+      else if (!snapshot.metadata.fromCache) next(undefined, true);
+    }, () => error()),
+    apply: (key, value) => {
+      latest.set(key, structuredClone(value));
+      if (!PracticeStore.hasAdministrationConnection) PracticeStore.hydrateAdministration(key, value);
+    },
+    fallback: async () => {
+      try {
+        const response = await fetch('/api/administration-public', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        if (!response.ok) return {};
+        return await response.json();
+      } catch (error) { onError?.(error as Error); return {}; }
+    },
+  });
+  return () => { active = false; stopStore(); stopModel(); };
 }

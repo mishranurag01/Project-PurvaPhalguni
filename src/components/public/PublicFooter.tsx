@@ -124,7 +124,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
             </div>
 
             <div className="pt-2 border-t border-[#1E293B] space-y-2 text-xs">
-              <span className="text-[10px] uppercase tracking-wider text-[#64748B] block font-mono">
+              <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] block font-mono">
                 Practice Access:
               </span>
               <div>
@@ -141,7 +141,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
         </div>
 
         {/* Bottom Legal Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#64748B] gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#94A3B8] gap-4">
           <p>© {new Date().getFullYear()} PURVAPHALGUNI. All rights reserved.</p>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px]">

@@ -51,7 +51,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
   return (
     <section id="faq" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
       <div className="text-center max-w-3xl mx-auto mb-14">
-        <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
+        <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
           Transparency & Clarity
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
@@ -84,7 +84,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
                 >
                   <div className="flex items-start gap-3">
                     {isMedicalFaq ? (
-                      <ShieldAlert className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                      <ShieldAlert className="w-4.5 h-4.5 text-[#7A5B20] shrink-0 mt-0.5" />
                     ) : (
                       <HelpCircle className="w-4.5 h-4.5 text-[#78716C] shrink-0 mt-0.5" />
                     )}
@@ -94,7 +94,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
                   </div>
                   <ChevronDown
                     className={`w-4.5 h-4.5 text-[#78716C] transition-transform duration-200 shrink-0 mt-1 ${
-                      isOpen ? 'rotate-180 text-[#C59B4B]' : ''
+                      isOpen ? 'rotate-180 text-[#7A5B20]' : ''
                     }`}
                   />
                 </button>
@@ -130,7 +130,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
                 >
                   <div className="flex items-start gap-3">
                     {isMedicalFaq ? (
-                      <ShieldAlert className="w-4.5 h-4.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                      <ShieldAlert className="w-4.5 h-4.5 text-[#7A5B20] shrink-0 mt-0.5" />
                     ) : (
                       <HelpCircle className="w-4.5 h-4.5 text-[#78716C] shrink-0 mt-0.5" />
                     )}
@@ -140,7 +140,7 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
                   </div>
                   <ChevronDown
                     className={`w-4.5 h-4.5 text-[#78716C] transition-transform duration-200 shrink-0 mt-1 ${
-                      isOpen ? 'rotate-180 text-[#C59B4B]' : ''
+                      isOpen ? 'rotate-180 text-[#7A5B20]' : ''
                     }`}
                   />
                 </button>

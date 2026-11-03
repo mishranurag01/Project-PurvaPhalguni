@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(
   process.env.PLAYWRIGHT_MODULE_PATH || "playwright",
 );
-const output = path.resolve("dist-studio");
+const output = path.resolve(process.env.STUDIO_PWA_OUTPUT || "dist-studio");
 const app = express();
 let revision = 1;
 app.use((_req, res, next) => {

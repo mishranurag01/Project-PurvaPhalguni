@@ -521,3 +521,49 @@ test('Phase 5 stable-device renewal replaces tokens, tombstones disable and reje
   await db.doc('notificationTokenOwners/'+ownerId).set({uid:'different-admin',deviceId:'unrelated'});
   assert.equal((await request('/notification-devices',adminToken,'PUT',{deviceId,token:token+'-foreign',enabled:true})).status,403);
 });
+
+test('selective administration and user deltas remain authenticated, complete and version-compatible', async () => {
+  const { db } = getFirebaseAdminServices();
+  const state = await (await request('/administration?resources=services', adminToken)).json() as any;
+  assert.deepEqual(Object.keys(state), ['services']);
+  const ids = ['studio-client', 'studio-affiliate', 'missing-delta-profile'];
+  const response = await request('/administration?resources=users&userIds=' + encodeURIComponent(JSON.stringify(ids)), adminToken);
+  assert.equal(response.status, 200);
+  const changes = (await response.json() as any).userChanges;
+  assert.equal(changes.length, 3);
+  assert.equal(changes.find((change: any) => change.id === ids[2]).value, null);
+  assert.ok(changes.find((change: any) => change.id === ids[0]).value);
+  for (const query of ['resources=unknown', 'resources=users,users', 'resources=users&userIds=bad', 'resources=users&userIds=' + encodeURIComponent(JSON.stringify(Array(51).fill('studio-client')))])
+    assert.equal((await request('/administration?' + query, adminToken)).status, 400);
+  assert.equal((await request('/administration?resources=users', clientToken)).status, 403);
+  const { publishPublicReadModels } = await import('../server/publicReadModels');
+  await db.doc('users/legacy-credential-canary').set({ passwordHash: 'SYNTHETIC_NOT_A_CREDENTIAL' });
+  try {
+    await assert.rejects(publishPublicReadModels(db), /Legacy credential fields/);
+    assert.equal((await db.doc('administrationSignals/current').get()).get('profileFeedReady'), false);
+  }
+  finally { await db.doc('users/legacy-credential-canary').delete(); }
+  await publishPublicReadModels(db);
+  assert.equal((await db.doc('administrationSignals/current').get()).get('profileFeedReady'), true);
+  for (const key of ['settings', 'services', 'reviews']) {
+    const publication = (await db.doc('publicAdministration/' + key).get()).data()!;
+    assert.deepEqual(Object.keys(publication).sort(), ['schemaVersion', 'value']);
+    assert.equal(publication.schemaVersion, 1);
+    assert.doesNotMatch(JSON.stringify(publication), /passwordHash|passwordSalt|bankTransaction|birthDetails/);
+  }
+});
+
+test('active appointment query retains every conflict candidate including invalid legacy dates', async () => {
+  const { db } = getFirebaseAdminServices();
+  const practitioner = 'traffic-conflict-fixture';
+  const batch = db.batch();
+  for (let i = 0; i < 20; i++) batch.set(db.doc('bookings/traffic-old-' + i), { affiliateId: practitioner, status: i % 2 ? 'completed' : 'cancelled' });
+  batch.set(db.doc('bookings/traffic-active'), { affiliateId: practitioner, status: 'confirmed', appointmentStartAt: '2099-01-01T12:00:00.000Z' });
+  batch.set(db.doc('bookings/traffic-legacy-active'), { affiliateId: practitioner, status: 'rescheduled' });
+  await batch.commit();
+  const old = await db.collection('bookings').where('affiliateId', '==', practitioner).limit(501).get();
+  const optimized = await db.collection('bookings').where('affiliateId', '==', practitioner).where('status', 'in', ['confirmed', 'rescheduled']).limit(501).get();
+  assert.equal(old.size, 22); assert.equal(optimized.size, 2);
+  assert.deepEqual(optimized.docs.map(record => record.id).sort(), old.docs.filter(record => ['confirmed', 'rescheduled'].includes(record.get('status'))).map(record => record.id).sort());
+  assert.ok(optimized.docs.some(record => record.get('appointmentStartAt') === undefined), 'legacy active appointments must reach the fail-closed validator');
+});

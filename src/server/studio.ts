@@ -1,4 +1,6 @@
 import { notificationDevicesRouter } from './notificationDevices';
+import { signalChange } from './changeSignals';
+import { nodeFirebaseIdentity } from './firebaseIdentity';
 import { ADMIN_CONTRACT } from '../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 import { assertTransactionAdmin } from './adminAuthorization';
@@ -25,7 +27,7 @@ studioRouter.use(async (req, res, next) => {
   if (!token) { res.status(401).json({ error: 'Firebase sign-in required.' }); return; }
   try {
     const { auth, db } = getFirebaseAdminServices();
-    const identity = await auth.verifyIdToken(token, true);
+    const identity = await nodeFirebaseIdentity(auth).verifyFreshIdentity(token);
     const admin = await db.collection('admins').doc(identity.uid).get();
     if (!admin.exists || !isActiveAdminMembership(admin.data())) { res.status(403).json({ error: 'Administrator access required.' }); return; }
     const profile = await db.collection('users').doc(identity.uid).get();
@@ -83,6 +85,7 @@ studioRouter.put('/templates/:id', async (req, res) => {
       if (current !== req.body.version) return null;
       tx.set(ref, { body: req.body.body, version: current + 1, updatedBy: res.locals.studioUid,
         updatedAt: new Date().toISOString() });
+      signalChange(db, tx, 'studioSignals/templates');
       return current + 1;
     });
     if (version === null) { res.status(409).json({ error: 'Template changed. Reload before saving.' }); return; }
@@ -125,7 +128,7 @@ studioRouter.get('/bookings/:id/payment-review', async (req, res) => {
 });
 studioRouter.get('/slots', async (_req, res) => {
   try {
-    const snapshot = await getFirebaseAdminServices().db.collection('bookingSlots').where('enabled','==',true).limit(200).get();
+    const snapshot = await getFirebaseAdminServices().db.collection('bookingSlots').where('enabled','==',true).where('startAt','>',new Date().toISOString()).limit(200).get();
     res.json(snapshot.docs.filter(doc => !doc.get('bookingId') && doc.get('startAt') > new Date().toISOString()).map(doc => ({ id:doc.id, practitionerId:doc.get('practitionerId'), serviceId:doc.get('serviceId'), startAt:doc.get('startAt'), endAt:doc.get('endAt'), timezone:doc.get('timezone') })));
   } catch { res.status(503).json({error:'Availability unavailable.'}); }
 });

@@ -106,6 +106,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   }
 
   const [activeTab, setActiveTab] = useState<AdminFeature>('dashboard');
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: activeTab }));
+    return () => { window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: null })); };
+  }, [activeTab]);
 
   // Website Settings Form State
   const [settings, setSettings] = useState<WebsiteSettings>(initialSettings);

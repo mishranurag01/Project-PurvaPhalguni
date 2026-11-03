@@ -1,3 +1,5 @@
+import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
+import { auth } from '../../services/firebase';
 import {NotificationDiagnostics} from "./NotificationDiagnostics";
 import React, { useEffect, useState } from "react";
 import { studioRequest } from "../../services/studio/studioApi";
@@ -13,23 +15,18 @@ export function NotificationControls() {
   const [email, setEmail] = useState(false);
   useEffect(() => {
     let active = true;
-    const refresh = () => {
-      void studioRequest<{ emailEnabled: boolean }>(
+    const refresh = async () => {
+      await studioRequest<{ emailEnabled: boolean }>(
         "notification-devices/preferences",
       )
         .then((value) => {
           if (active) setEmail(value.emailEnabled);
         })
-        .catch(() => {});
+        .catch(error => { throw error; });
     };
-    refresh();
-    const timer = window.setInterval(refresh, 30000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      active = false;
-    };
+    const uid = auth.currentUser?.uid;
+    const stop = uid ? watchStudioSignal('studioPreferenceSignals/' + uid, refresh) : () => {};
+    return () => { active = false; stop(); };
   }, []);
   const change = async (enable: boolean) => {
     setBusy(true);
