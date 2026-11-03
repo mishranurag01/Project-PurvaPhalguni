@@ -12,6 +12,9 @@ export interface ProxyEnvironment {
   STAGING_PROXY_TOKEN: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
+function originsForHealthOnly(raw: string) {
+  return stagingOrigins(raw, true)[0];
+}
 function response(
   body: BodyInit | null,
   status: number,
@@ -28,7 +31,7 @@ export async function stagingProxy(
   request: Request,
   env: ProxyEnvironment,
   upstreamFetch: typeof fetch = fetch,
-  options: { healthOnly?: boolean } = {},
+  options: { healthOnly?: boolean; testingOrigin?: string } = {},
 ) {
   const url = new URL(request.url);
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/"))
@@ -40,7 +43,7 @@ export async function stagingProxy(
     if (
       origins.includes(backend) ||
       productionOrigin(backend) ||
-      !origins.includes(url.origin) ||
+      !(origins.includes(url.origin) || (options.healthOnly === true && url.origin === options.testingOrigin)) ||
       !/^[a-zA-Z0-9_-]{32,256}$/.test(env.STAGING_PROXY_TOKEN || "")
     )
       throw new Error("Invalid proxy configuration");
@@ -60,7 +63,7 @@ export async function stagingProxy(
     return response("Endpoint unavailable", 404);
   const headers = new Headers({
     "X-Staging-Proxy-Token": env.STAGING_PROXY_TOKEN,
-    Origin: url.origin,
+    Origin: options.healthOnly === true && url.origin === options.testingOrigin ? originsForHealthOnly(env.STAGING_FRONTEND_ORIGINS) : url.origin,
   });
   const authorization = request.headers.get("authorization");
   if (authorization) headers.set("Authorization", authorization);
