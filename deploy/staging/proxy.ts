@@ -28,6 +28,7 @@ export async function stagingProxy(
   request: Request,
   env: ProxyEnvironment,
   upstreamFetch: typeof fetch = fetch,
+  options: { healthOnly?: boolean } = {},
 ) {
   const url = new URL(request.url);
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/"))
@@ -35,7 +36,7 @@ export async function stagingProxy(
   let backend: string;
   try {
     backend = httpsOrigin(env.STAGING_API_ORIGIN);
-    const origins = stagingOrigins(env.STAGING_FRONTEND_ORIGINS);
+    const origins = stagingOrigins(env.STAGING_FRONTEND_ORIGINS, options.healthOnly === true);
     if (
       origins.includes(backend) ||
       productionOrigin(backend) ||
@@ -51,7 +52,11 @@ export async function stagingProxy(
     request.headers.get("origin") !== url.origin
   )
     return response("Origin denied", 403);
-  if (!stagingRoute(url.pathname, request.method))
+  const health = options.healthOnly === true && url.pathname === '/api/staging/health';
+  const allowed = options.healthOnly
+    ? ['GET', 'HEAD'].includes(request.method) && (health || url.pathname === '/api/studio/session')
+    : stagingRoute(url.pathname, request.method);
+  if (!allowed)
     return response("Endpoint unavailable", 404);
   const headers = new Headers({
     "X-Staging-Proxy-Token": env.STAGING_PROXY_TOKEN,
@@ -60,7 +65,9 @@ export async function stagingProxy(
   const authorization = request.headers.get("authorization");
   if (authorization) headers.set("Authorization", authorization);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  // Only the public liveness mapping may wait for a sleeping Render Free service.
+  // All existing API deadlines and no-retry mutation semantics remain unchanged.
+  const timer = setTimeout(() => controller.abort(), health ? 60000 : 15000);
   try {
     let body: Uint8Array | undefined;
     if (!["GET", "HEAD"].includes(request.method)) {
@@ -105,7 +112,7 @@ export async function stagingProxy(
       headers.set("Content-Type", "application/json");
     }
     if (controller.signal.aborted) return response("Upstream timeout", 504);
-    const upstream = await upstreamFetch(backend + url.pathname + url.search, {
+    const upstream = await upstreamFetch(backend + (health ? '/healthz' : url.pathname + url.search), {
       method: request.method,
       headers,
       body: body as BodyInit | undefined,

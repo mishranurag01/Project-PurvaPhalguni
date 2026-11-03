@@ -2,7 +2,7 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const entries = ['deploy/migration/worker.ts', 'deploy/migration/portable.ts'];
+const entries = ['deploy/migration/worker.ts', 'deploy/migration/portable.ts', 'deploy/migration/healthIngress.ts'];
 const results = [];
 for (const entry of entries) {
   const bundle = await build({ entryPoints: [entry], bundle: true, platform: 'browser',

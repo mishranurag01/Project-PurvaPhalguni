@@ -11,10 +11,11 @@ const require = createRequire(import.meta.url);
 const { Miniflare, Response: RuntimeResponse, convertV4MiniflareOptions } = require(modulePath);
 const origin = 'https://studio-stage.example.com';
 const api = 'https://api-stage.example.com';
+let allowedApi = api;
 const token = 'SYNTHETIC_LOCAL_ONLY_'.padEnd(48, 'x');
 const previousGate = process.env.STUDIO_BACKEND_ENABLED;
 process.env.STUDIO_BACKEND_ENABLED = 'false';
-const app = createStagingApp(token, ['https://website-stage.example.com', origin]);
+const app = createStagingApp(token, ['https://website-stage.example.com', origin, 'https://test.purvaphalguni.com']);
 const server = app.listen(0, '127.0.0.1');
 await new Promise<void>(resolve => server.once('listening', resolve));
 const local = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -35,7 +36,7 @@ const options = {
   // hosts or external providers can occur. Only this explicit loopback bridge runs.
   outboundService: async (request: any) => {
     const url = new URL(request.url);
-    assert.equal(url.origin, api, 'Unexpected outbound destination');
+    assert.equal(url.origin, allowedApi, 'Unexpected outbound destination');
     calls++; lastPath = url.pathname + url.search;
     lastHeaders = new Headers(request.headers);
     lastBody = ['GET', 'HEAD'].includes(request.method) ? '' : await request.text();
@@ -100,6 +101,29 @@ try {
   assert.equal(calls, disabledCalls);
   assert.equal(await (await dispatch('/')).text(), 'public-static-canary');
   pass('edge rollback gate stops new API dispatch while static assets remain available');
+  const healthCode = await build({ entryPoints: ['deploy/migration/healthIngress.ts'], bundle: true,
+    platform: 'browser', target: 'es2022', format: 'esm', write: false });
+  const healthOrigin = 'https://test.purvaphalguni.com';
+  allowedApi = 'https://purvaphalguni-api-staging-v2.onrender.com';
+  reply = 'node';
+  await runtime.setOptions(convertV4MiniflareOptions({ ...shared, workers: [{ ...options,
+    script: healthCode.outputFiles[0].text, serviceBindings: {}, bindings: {
+      MIGRATION_MODE: 'health-only', MIGRATION_ENABLED: 'true', STAGING_API_ORIGIN: allowedApi,
+      STAGING_FRONTEND_ORIGINS: healthOrigin, STAGING_PROXY_TOKEN: token,
+    } }] }));
+  const health = await runtime.dispatchFetch(healthOrigin + '/api/staging/health');
+  assert.equal(health.status, 200); assert.equal(lastPath, '/healthz');
+  assert.equal((await health.json()).status, 'process-ready');
+  pass('standalone native health ingress maps the pinned Render origin to local Node liveness without touching website assets');
+  assert.equal((await runtime.dispatchFetch(healthOrigin + '/api/studio/session')).status, 503);
+  assert.equal(lastHeaders.get('origin'), healthOrigin);
+  pass('single-origin health profile authenticates ingress but preserves the disabled backend');
+  const blockedStart = calls;
+  for (const path of ['/api/bookings', '/api/studio/bookings/synthetic/manual-upi', '/api/studio/notification-devices'])
+    assert.equal((await runtime.dispatchFetch(healthOrigin + path, { method: 'POST' })).status, 404);
+  assert.equal((await runtime.dispatchFetch(healthOrigin + '/api/studio/administration')).status, 404);
+  assert.equal(calls, blockedStart);
+  pass('native health profile never forwards bookings, payments, notification writes or administration reads');
   mkdirSync('build/migration', { recursive: true });
   writeFileSync('build/migration/native-runtime.json', JSON.stringify({
     classification: 'LOCAL WORKERD WITH LOOPBACK NODE; NOT DEPLOYED STAGING',

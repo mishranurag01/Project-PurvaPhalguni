@@ -2,6 +2,9 @@ import { requireStagingRuntime } from "../deploy/staging/config";
 import { validateStagingCredentialFile } from '../src/server/stagingCredentials';
 const origins = requireStagingRuntime(process.env);
 validateStagingCredentialFile(process.env);
+if (process.env.RENDER === 'true' && !process.env.STAGING_RELEASE_ID &&
+  /^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT || ''))
+  process.env.STAGING_RELEASE_ID = process.env.RENDER_GIT_COMMIT;
 const port = Number(process.env.PORT || 8080);
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Invalid staging PORT");
