@@ -25,7 +25,7 @@ export default function AboutPage(){
  const audioRef=useRef<HTMLAudioElement|null>(null);
  const [playingLanguage,setPlayingLanguage]=useState<"en"|"hi"|null>(null);
  const [audioError,setAudioError]=useState<string|null>(null);
- const audioSources={en:"/audio/about/purvaphalguni-en.opus",hi:"/audio/about/purvaphalguni-hi.opus"};
+ const audioSources={en:"/purvaphalguni-en.opus",hi:"/purvaphalguni-hi.opus"};
  const toggleNarration=async(language:"en"|"hi")=>{
   const audio=audioRef.current;
   if(!audio)return;
