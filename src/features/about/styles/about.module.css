@@ -130,3 +130,15 @@
   width: 40px;
   margin: 0;
 }
+
+/* Use one consistent reading font in every About chapter, including My Name. */
+.aboutRoot .section .sectionGrid p {
+  font-family: Inter, "Plus Jakarta Sans", Arial, sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-variant: normal;
+  font-stretch: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+}
