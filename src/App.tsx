@@ -16,6 +16,7 @@ const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').t
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
+const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
@@ -82,6 +83,10 @@ function MainSanctuaryLayout() {
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
+
+  if (currentRoute === '/feedback') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#070a12]" aria-busy="true" />}><FeedbackPage /></Suspense>;
+  }
 
   // Keep the cinematic route outside all shared site chrome and effects.
   if (currentRoute === '/about') {
