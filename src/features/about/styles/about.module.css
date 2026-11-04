@@ -49,3 +49,8 @@
 .footer{padding-top:clamp(75px,8vw,120px)}
 .footer p{max-width:1000px;margin:0 auto 16px;line-height:1.75}
 @media(max-width:700px){.section{padding:66px 22px}.sectionGrid{gap:20px}.section h2{margin-bottom:26px}.section p{font-size:16.5px;line-height:1.75;margin-bottom:17px}}
+
+/* Keep narrative typography natural and independent of global text utilities. */
+.aboutRoot .section h2{letter-spacing:-.025em;word-spacing:normal;text-align:left;text-align-last:auto}
+.aboutRoot .section p{letter-spacing:normal;word-spacing:normal;text-align:left;text-align-last:auto;font-kerning:normal}
+.aboutRoot .section .label{letter-spacing:.08em;word-spacing:normal}
