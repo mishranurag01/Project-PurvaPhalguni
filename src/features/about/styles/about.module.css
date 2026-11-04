@@ -54,3 +54,12 @@
 .aboutRoot .section h2{letter-spacing:-.025em;word-spacing:normal;text-align:left;text-align-last:auto}
 .aboutRoot .section p{letter-spacing:normal;word-spacing:normal;text-align:left;text-align-last:auto;font-kerning:normal}
 .aboutRoot .section .label{letter-spacing:.08em;word-spacing:normal}
+
+/* Prevent desktop hero headline clipping at narrow windows and browser zoom. */
+.aboutRoot .hero .heroText{min-width:0;width:100%;max-width:min(1200px,100%)}
+.aboutRoot .heroHeadline{max-width:100%;overflow-wrap:normal}
+.aboutRoot .heroHeadline span{white-space:normal;display:block;text-wrap:balance}
+@media(min-width:1100px){.aboutRoot .heroHeadline{font-size:clamp(39px,4.8vw,76px)!important}}
+/* Keep long narrative headings and the footer title within their columns. */
+.aboutRoot .sectionGrid,.aboutRoot .sectionGrid>div:last-child{min-width:0}
+.aboutRoot .section h2,.aboutRoot .footer h2{max-width:100%;overflow-wrap:break-word;text-wrap:balance}
