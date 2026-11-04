@@ -176,3 +176,19 @@
   object-position: center;
   border-radius: 0;
 }
+
+/* Let the border hug the actual OG image instead of a preset frame ratio. */
+.aboutRoot .section .portraitPlaceholder {
+  width: min(100%, 780px);
+  height: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+.aboutRoot .section .portraitPlaceholder .founderPortraitImage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: initial;
+}
