@@ -69,7 +69,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (p.startsWith('/client')) return '/client';
       if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
       if (p.startsWith('/admin')) return '/admin';
-      return '/';
+      if (p === '/' || p === '') return '/';
+      return '/404';
     }
     return '/';
   });
@@ -97,7 +98,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       target = '/';
     }
 
-    setCurrentRoute(target);
+    const validRoutes = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
+    setCurrentRoute(validRoutes.has(target) ? target : '/404');
     if (typeof window !== 'undefined' && window.history?.pushState) {
       const browserUrl = target === '/' ? '/' : target;
       if (window.location.pathname !== browserUrl) {
@@ -118,7 +120,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
         else if (p.startsWith('/client')) setCurrentRoute('/client');
         else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
         else if (p.startsWith('/admin')) setCurrentRoute('/admin');
-        else setCurrentRoute('/');
+        else setCurrentRoute(p === '/' ? '/' : '/404');
       }
     };
     window.addEventListener('popstate', handlePopState);
