@@ -21,7 +21,7 @@ export default function Starfield(){
   const intersection=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});intersection.observe(canvas);
   const draw=(t:number)=>{
    raf=requestAnimationFrame(draw);if(!visible||document.hidden)return;
-   if(++frame%2!==0&&!reduced)return;
+   if(++frame%(reduced?120:3)!==0)return;
    ctx.clearRect(0,0,w,h);
    for(const star of stars){
     const twinkle=reduced?0.5:(.5+.5*Math.sin(t*.001*star.speed+star.phase));
