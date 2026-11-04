@@ -34,6 +34,13 @@ import { ShieldCheck } from 'lucide-react';
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [loadSixfold, setLoadSixfold] = useState(false);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  useEffect(() => {
+    const syncConnectivity = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', syncConnectivity);
+    window.addEventListener('offline', syncConnectivity);
+    return () => { window.removeEventListener('online', syncConnectivity); window.removeEventListener('offline', syncConnectivity); };
+  }, []);
   const returnTab = useRef<'home' | 'services' | 'about' | 'booking'>('home');
 
   const {
@@ -90,6 +97,10 @@ function MainSanctuaryLayout() {
   const preview = import.meta.env.DEV ? window.location.pathname.match(/^\/__preview\/(500|503|offline)\/?$/)?.[1] : undefined;
   if (preview === '500' || preview === '503' || preview === 'offline') {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
+  }
+
+  if (isOffline) {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind="offline" onRetry={() => { if (navigator.onLine) { setIsOffline(false); } else { window.alert('Still offline. Please reconnect and try again.'); } }} /></Suspense>;
   }
 
   if (currentRoute === '/404') {
