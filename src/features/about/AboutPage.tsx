@@ -9,7 +9,7 @@ function DeferredTorch(){
  const ref=useRef<HTMLDivElement>(null);
  const [load,setLoad]=useState(false);
  useEffect(()=>{if(load)return;const node=ref.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setLoad(true);observer.disconnect();}},{rootMargin:"600px 0px"});observer.observe(node);return()=>observer.disconnect();},[load]);
- return <div ref={ref}>{load?<Suspense fallback={<div style={{minHeight:"100vh",background:"#010102"}} aria-busy="true"/>}><TorchStory/></Suspense>:<div style={{minHeight:"100vh",background:"#010102"}} aria-hidden="true"/>}</div>;
+ return <div ref={ref}>{load?<Suspense fallback={<div style={{minHeight:"400vh",background:"#010102"}} aria-busy="true"/>}><TorchStory/></Suspense>:<div style={{minHeight:"100vh",background:"#010102"}} aria-hidden="true"/>}</div>;
 }
 
 // Keep the original story intact while combining sentence-sized entries into readable paragraphs.
