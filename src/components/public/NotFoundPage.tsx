@@ -1,10 +1,11 @@
 import { ArrowLeft, Orbit } from 'lucide-react';
+import Starfield from '../../features/about/scene/Starfield';
 
 export default function NotFoundPage() {
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#03050c] px-6 py-20 text-center text-[#f1e9d8]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{background:'radial-gradient(ellipse at 50% 45%, #19233c 0%, #070b16 45%, #03050c 85%)'}}/>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-70" style={{backgroundImage:'radial-gradient(1px 1px at 12% 18%, #fff 99%, transparent), radial-gradient(1px 1px at 70% 35%, #d9c69c 99%, transparent), radial-gradient(2px 2px at 85% 75%, #fff 99%, transparent), radial-gradient(1px 1px at 35% 80%, #fff 99%, transparent)',backgroundSize:'270px 240px'}}/>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-90"><Starfield/></div>
       <div className="relative z-10 mx-auto max-w-2xl">
         <Orbit size={54} strokeWidth={1} className="mx-auto mb-7 text-[#c6a66b]" aria-hidden="true"/>
         <p className="text-xs uppercase tracking-[.35em] text-[#c6a66b]">PurvaPhalguni / Lost in the cosmos</p>
