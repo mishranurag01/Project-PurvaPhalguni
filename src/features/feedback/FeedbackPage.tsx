@@ -35,10 +35,11 @@ export default function FeedbackPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rating, category, comment: comment.trim(), name: name.trim(), email: email.trim(), website }),
       });
+      if (response.status === 503 || response.status === 502 || response.status === 504) throw new Error('503 — The Observatory Is Resting. Feedback delivery is temporarily unavailable; your message is preserved. Please retry shortly.');
       if (!response.ok) throw new Error('Submission unavailable. Please try again later.');
       setStatus('sent');
-    } catch {
-      setError('We could not submit your feedback. Please try again later.');
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message.startsWith('503 —') ? cause.message : 'We could not submit your feedback. Please check your connection and try again.');
       setStatus('error');
     }
   }
