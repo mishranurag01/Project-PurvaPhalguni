@@ -89,3 +89,44 @@
   white-space: normal !important;
   overflow-wrap: anywhere;
 }
+
+/* Section eyebrow labels: ensure chapter numbers and titles remain visible.
+   Keep the rule scoped to About so global typography cannot suppress them. */
+.aboutRoot .section .sectionGrid > .label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 2;
+  opacity: 1;
+  visibility: visible;
+  color: #c6a66b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: .08em;
+  text-align: left;
+  white-space: normal;
+}
+.aboutRoot .section .sectionGrid > .label > span {
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  color: inherit;
+  opacity: 1;
+  visibility: visible;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.aboutRoot .section .sectionGrid > .label > .line {
+  flex: 0 0 40px;
+  width: 40px;
+  margin: 0;
+}
