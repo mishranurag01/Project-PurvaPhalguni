@@ -164,7 +164,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </button>
 
           <button
-            onClick={() => handleNavClick('about-section', 'about')}
+            onClick={() => onNavigate('about')}
             className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'about-section'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
@@ -251,7 +251,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             Insights
           </button>
           <button
-            onClick={() => handleNavClick('about-section', 'about')}
+            onClick={() => onNavigate('about')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             About & Ethics

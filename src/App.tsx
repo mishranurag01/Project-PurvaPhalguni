@@ -15,7 +15,7 @@ import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
-const AboutPage = lazy(() => import('./components/public/AboutPage').then(module => ({ default: module.AboutPage })));
+const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
@@ -82,6 +82,15 @@ function MainSanctuaryLayout() {
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
+
+  // Keep the cinematic route outside all shared site chrome and effects.
+  if (currentRoute === '/about') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050711]" aria-busy="true" />}>
+        <AboutPage />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
@@ -204,12 +213,7 @@ function MainSanctuaryLayout() {
               </Suspense>
             )}
 
-            {/* ABOUT PAGE */}
-            {publicTab === 'about' && (
-              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-              <AboutPage settings={settings} />
-              </Suspense>
-            )}
+
 
             {/* BOOKING PAGE / WIZARD */}
             {publicTab === 'booking' && (

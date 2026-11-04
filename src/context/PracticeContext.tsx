@@ -62,6 +62,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
       const p = window.location.pathname;
+      if (p === '/about' || p === '/about/') return '/about';
       if (p.startsWith('/login')) return '/login';
       if (p.startsWith('/policy')) return '/policy';
       if (p.startsWith('/client')) return '/client';
@@ -86,7 +87,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     let target = path;
     if (target.startsWith('/affiliated')) target = '/affiliate';
 
-    if (target === '/services' || target === '/about' || target === '/booking') {
+    if (target === '/services' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
       setPublicTabState(tab);
       target = '/';
@@ -109,7 +110,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     const handlePopState = () => {
       if (typeof window !== 'undefined' && window.location?.pathname) {
         const p = window.location.pathname;
-        if (p.startsWith('/login')) setCurrentRoute('/login');
+        if (p === '/about' || p === '/about/') setCurrentRoute('/about');
+        else if (p.startsWith('/login')) setCurrentRoute('/login');
         else if (p.startsWith('/policy')) setCurrentRoute('/policy');
         else if (p.startsWith('/client')) setCurrentRoute('/client');
         else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
@@ -361,9 +363,13 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [navigateTo]);
 
   const setPublicTab = useCallback((tab: 'home' | 'services' | 'about' | 'booking') => {
+    if (tab === 'about') {
+      navigateTo('/about');
+      return;
+    }
     setPublicTabState(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [navigateTo]);
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
     setPreselectedService(service);
