@@ -192,3 +192,7 @@
   aspect-ratio: auto;
   object-fit: initial;
 }
+
+/* Keep footer link labels and their icons together on one line. */
+.aboutRoot .actions a{display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap}
+.aboutRoot .actions a svg{display:block;flex:0 0 auto}
