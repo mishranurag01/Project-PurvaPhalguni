@@ -18,6 +18,7 @@ const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').t
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
+const CosmicErrorPage = lazy(() => import('./components/public/CosmicErrorPage'));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
@@ -84,6 +85,12 @@ function MainSanctuaryLayout() {
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
+
+  // Visual previews only; never expose simulated failures on production routes.
+  const preview = import.meta.env.DEV ? window.location.pathname.match(/^\/__preview\/(500|503|offline)\/?$/)?.[1] : undefined;
+  if (preview === '500' || preview === '503' || preview === 'offline') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
+  }
 
   if (currentRoute === '/404') {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" aria-busy="true" />}><NotFoundPage /></Suspense>;
