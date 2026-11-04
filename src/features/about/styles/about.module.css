@@ -154,3 +154,25 @@
 /* Preserve the entire landscape OG artwork inside the portrait-shaped frame. */
 .aboutRoot .portraitPlaceholder{overflow:hidden;padding:12px;box-sizing:border-box}
 .aboutRoot .founderPortraitImage{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:2px}
+
+/* Founder OG artwork: landscape presentation instead of a tall portrait box. */
+.aboutRoot .section .portraitPlaceholder {
+  width: min(100%, 780px);
+  max-width: 780px;
+  height: auto;
+  aspect-ratio: 1.91 / 1;
+  padding: 0;
+  margin: 0 auto 40px;
+  overflow: hidden;
+  display: block;
+  background: #0e121a;
+  border: 1px solid #c6a66b55;
+}
+.aboutRoot .section .portraitPlaceholder .founderPortraitImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
+}
