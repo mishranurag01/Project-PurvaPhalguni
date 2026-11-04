@@ -56,24 +56,17 @@ interface PracticeContextType {
 
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
+const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
+function resolveRoute(pathname: string): string {
+  const normalized = pathname.replace(/\\/+/g, '/').replace(/\\/$/, '') || '/';
+  if (normalized === '/affiliated') return '/affiliate';
+  return PUBLIC_ROUTES.has(normalized) ? normalized : '/404';
+}
+
 export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentRole, setCurrentRole] = useState<UserRole>('public');
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
-  const [currentRoute, setCurrentRoute] = useState<string>(() => {
-    if (typeof window !== 'undefined' && window.location?.pathname) {
-      const p = window.location.pathname;
-      if (p === '/about' || p === '/about/') return '/about';
-      if (p === '/feedback' || p === '/feedback/') return '/feedback';
-      if (p.startsWith('/login')) return '/login';
-      if (p.startsWith('/policy')) return '/policy';
-      if (p.startsWith('/client')) return '/client';
-      if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) return '/affiliate';
-      if (p.startsWith('/admin')) return '/admin';
-      if (p === '/' || p === '') return '/';
-      return '/404';
-    }
-    return '/';
-  });
+  const [currentRoute, setCurrentRoute] = useState<string>(() => resolveRoute(typeof window === 'undefined' ? '/' : window.location.pathname));
   const [publicTab, setPublicTabState] = useState<'home' | 'services' | 'about' | 'booking'>('home');
   const [settings, setSettings] = useState<WebsiteSettings>(() => PracticeStore.getSettings());
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
@@ -87,7 +80,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Browser navigation and URL synchronization
   const navigateTo = useCallback((path: string) => {
     let target = path;
-    if (target.startsWith('/affiliated')) target = '/affiliate';
+    if (target === '/affiliated') target = '/affiliate';
 
     if (target === '/services' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
@@ -98,8 +91,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       target = '/';
     }
 
-    const validRoutes = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
-    setCurrentRoute(validRoutes.has(target) ? target : '/404');
+    setCurrentRoute(resolveRoute(target));
     if (typeof window !== 'undefined' && window.history?.pushState) {
       const browserUrl = target === '/' ? '/' : target;
       if (window.location.pathname !== browserUrl) {
@@ -111,17 +103,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   useEffect(() => {
     const handlePopState = () => {
-      if (typeof window !== 'undefined' && window.location?.pathname) {
-        const p = window.location.pathname;
-        if (p === '/about' || p === '/about/') setCurrentRoute('/about');
-        else if (p === '/feedback' || p === '/feedback/') setCurrentRoute('/feedback');
-        else if (p.startsWith('/login')) setCurrentRoute('/login');
-        else if (p.startsWith('/policy')) setCurrentRoute('/policy');
-        else if (p.startsWith('/client')) setCurrentRoute('/client');
-        else if (p.startsWith('/affiliate') || p.startsWith('/affiliated')) setCurrentRoute('/affiliate');
-        else if (p.startsWith('/admin')) setCurrentRoute('/admin');
-        else setCurrentRoute(p === '/' ? '/' : '/404');
-      }
+      setCurrentRoute(resolveRoute(window.location.pathname));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
