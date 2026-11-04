@@ -43,6 +43,7 @@ feedbackRouter.post('/', async (req: Request, res: Response) => {
         const to = process.env.FEEDBACK_TO_EMAIL || 'feedback@purvaphalguni.com';
         const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
+          signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             from: `PurvaPhalguni Feedback <${from}>`, to: [to],
