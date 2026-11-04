@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from 'express';
-import { getFirebaseAdminServices } from './firebaseAdmin';
 
 export const feedbackRouter = Router();
 const ratings = new Set(['bad', 'okay', 'good', 'amazing']);
@@ -35,14 +34,11 @@ feedbackRouter.post('/', async (req: Request, res: Response) => {
   }
   hits.set(key, { count: current && current.expires > now ? current.count + 1 : 1, expires: current && current.expires > now ? current.expires : now + WINDOW });
   try {
-    const { db } = getFirebaseAdminServices();
-    const doc = await db.collection('feedback').add({
-      rating, category, comment, name: name || null, email: email || null,
-      status: 'received', createdAt: new Date()
-    });
     const apiKey = process.env.RESEND_API_KEY;
-    if (apiKey) {
-      try {
+    if (!apiKey) {
+      res.status(503).json({ success: false, error: 'Feedback delivery is temporarily unavailable.' }); return;
+    }
+    {
         const from = process.env.RESEND_FROM_EMAIL || 'notifications@notify.purvaphalguni.com';
         const to = process.env.FEEDBACK_TO_EMAIL || 'feedback@purvaphalguni.com';
         const response = await fetch('https://api.resend.com/emails', {
@@ -51,22 +47,15 @@ feedbackRouter.post('/', async (req: Request, res: Response) => {
           body: JSON.stringify({
             from: `PurvaPhalguni Feedback <${from}>`, to: [to],
             subject: `New feedback: ${rating} · ${category}`,
-            html: `<h2>New website feedback</h2><p><b>Rating:</b> ${escapeHtml(rating)}</p><p><b>Category:</b> ${escapeHtml(category)}</p><p><b>Name:</b> ${escapeHtml(name || 'Anonymous')}</p><p><b>Email:</b> ${escapeHtml(email || 'Not provided')}</p><p style="white-space:pre-wrap">${escapeHtml(comment)}</p><p>Reference: ${escapeHtml(doc.id)}</p>`,
+            html: `<h2>New website feedback</h2><p><b>Rating:</b> ${escapeHtml(rating)}</p><p><b>Category:</b> ${escapeHtml(category)}</p><p><b>Name:</b> ${escapeHtml(name || 'Anonymous')}</p><p><b>Email:</b> ${escapeHtml(email || 'Not provided')}</p><p style="white-space:pre-wrap">${escapeHtml(comment)}</p><p>Submitted via PurvaPhalguni feedback form</p>`,
             ...(email ? { reply_to: email } : {})
           })
         });
         if (!response.ok) throw new Error(`Resend status ${response.status}`);
-        await doc.update({ notificationStatus: 'sent' });
-      } catch (error) {
-        console.error('Feedback notification failed', error);
-        await doc.update({ notificationStatus: 'failed' }).catch(() => {});
-      }
-    } else {
-      await doc.update({ notificationStatus: 'not_configured' });
     }
     res.status(201).json({ success: true });
   } catch (error) {
-    console.error('Feedback storage failed', error);
+    console.error('Feedback delivery failed', error);
     res.status(503).json({ success: false, error: 'Feedback is temporarily unavailable.' });
   }
 });
