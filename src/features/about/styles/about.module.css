@@ -63,3 +63,29 @@
 /* Keep long narrative headings and the footer title within their columns. */
 .aboutRoot .sectionGrid,.aboutRoot .sectionGrid>div:last-child{min-width:0}
 .aboutRoot .section h2,.aboutRoot .footer h2{max-width:100%;overflow-wrap:break-word;text-wrap:balance}
+
+/* Fix desktop narrative text running beyond the viewport.
+   Explicitly override any inherited nowrap and allow grid content to shrink. */
+.aboutRoot .section,
+.aboutRoot .sectionGrid,
+.aboutRoot .sectionGrid > div,
+.aboutRoot .sectionGrid > div:last-child {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.aboutRoot .section p {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-wrap: wrap;
+}
+.aboutRoot .section h2 {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
