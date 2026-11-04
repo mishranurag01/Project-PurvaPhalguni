@@ -51,7 +51,7 @@ export const aboutContent = {
       ]
     },
     {
-      "id": "name",
+      "id": "my-name",
       "label": "02 / MY NAME",
       "headline": "My Name — A Connection Written in the Stars",
       "paragraphs": [
