@@ -17,6 +17,7 @@ const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(
 const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
+const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
@@ -83,6 +84,10 @@ function MainSanctuaryLayout() {
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
+
+  if (currentRoute === '/404') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" aria-busy="true" />}><NotFoundPage /></Suspense>;
+  }
 
   if (currentRoute === '/feedback') {
     return <Suspense fallback={<div className="min-h-screen bg-[#070a12]" aria-busy="true" />}><FeedbackPage /></Suspense>;
