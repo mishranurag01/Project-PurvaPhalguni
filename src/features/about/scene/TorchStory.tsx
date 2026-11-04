@@ -101,7 +101,7 @@ export default function TorchStory(){
   const el=section.current,cv=canvas.current;if(!el||!cv)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const gl=cv.getContext("webgl",{alpha:false,antialias:false,powerPreference:"low-power"});
-  let ctx:CanvasRenderingContext2D|null=null,program:WebGLProgram|null=null,raf=0,disposed=false,progress=0,last=performance.now(),start=last;
+  let ctx:CanvasRenderingContext2D|null=null,program:WebGLProgram|null=null,raf=0,disposed=false,visible=false,progress=0,last=performance.now(),start=last;
   const uniforms:Record<string,WebGLUniformLocation|null>={};
   if(gl){
    const compile=(type:number,source:string)=>{const sh=gl.createShader(type);if(!sh)return null;gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.warn("Torch shader:",gl.getShaderInfoLog(sh));gl.deleteShader(sh);return null;}return sh;};
@@ -119,8 +119,11 @@ export default function TorchStory(){
   const onContextLost=(event:Event)=>{event.preventDefault();disposed=true;cancelAnimationFrame(raf);};
   cv.addEventListener("webglcontextlost",onContextLost);
   resize();window.addEventListener("resize",resize,{passive:true});
+  const visibilityObserver=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??false;},{rootMargin:"150px 0px"});
+  visibilityObserver.observe(el);
   const render=(now:number)=>{
    if(disposed)return;
+   if(!visible||document.hidden){last=now;raf=requestAnimationFrame(render);return;}
    const dt=Math.min(.05,(now-last)/1000);last=now;
    const bounds=el.getBoundingClientRect(),distance=Math.max(1,bounds.height-window.innerHeight);
    const target=Math.max(0,Math.min(1,-bounds.top/distance));
@@ -148,7 +151,7 @@ export default function TorchStory(){
    raf=requestAnimationFrame(render);
   };
   raf=requestAnimationFrame(render);
-  return()=>{disposed=true;cancelAnimationFrame(raf);window.removeEventListener("resize",resize);cv.removeEventListener("webglcontextlost",onContextLost);if(gl&&program)gl.deleteProgram(program);};
+  return()=>{disposed=true;cancelAnimationFrame(raf);window.removeEventListener("resize",resize);visibilityObserver.disconnect();cv.removeEventListener("webglcontextlost",onContextLost);if(gl&&program)gl.deleteProgram(program);};
  },[]);
  return <section ref={section} className={styles.story} aria-label="The torch experiment: explore a dark room using a moving beam of light">
   <div className={styles.sticky}><canvas ref={canvas} className={styles.canvas} role="img" aria-label="A dark furnished room revealed by a moving torch as you scroll"/></div>
