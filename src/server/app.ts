@@ -7,6 +7,7 @@
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { apiRouter } from './api';
+import { feedbackRouter } from './feedback';
 
 export function createApp(): Express {
   const app = express();
@@ -63,6 +64,9 @@ export function createApp(): Express {
     }
     next();
   });
+
+  // Public feedback, validated and rate-limited server-side.
+  app.use('/api/feedback', feedbackRouter);
 
   // Mount API Router under /api
   app.use('/api', apiRouter);
