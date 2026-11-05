@@ -78,5 +78,10 @@ test('release metadata is emitted by the actual build plugin with public fields 
   assert.deepEqual(Object.keys(metadata).sort(), ['application', 'sourceRevision', 'releaseId', 'environment', 'firebaseProject', 'adminContract'].sort());
   assert.match(metadata.sourceRevision, /^[a-f0-9]{40}$/);
   assert.equal(metadata.firebaseProject, 'synthetic-project');
-  assert.match(readFileSync('public/_headers', 'utf8'), /\/release\.json\n  Cache-Control: no-store/);
+  for (const headers of ['public/_headers', 'studio/public/_headers']) {
+    const content = readFileSync(headers, 'utf8');
+    for (const path of ['/release.json', '/RELEASE_COMMIT']) {
+      assert.ok(content.includes(path + '\n  Cache-Control: no-store'), `${headers}: ${path} must not be cached`);
+    }
+  }
 });
