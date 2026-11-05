@@ -1,3 +1,4 @@
+import { studioRequest } from '../../services/studio/studioApi';
 import React, { useState } from 'react';
 import { UserProfile } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -53,7 +54,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
     (a) => a.id !== affiliate.id && (a.activeStatus === 'active' || !a.activeStatus)
   );
 
-  const handleExecute = (e: React.FormEvent) => {
+  const handleExecute = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -66,6 +67,15 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
       deactivationReason === 'Other (Custom reason)'
         ? customReason.trim() || 'Administrative pause'
         : deactivationReason;
+
+    if (PracticeStore.hasAdministrationConnection) {
+      try {
+        const result = await studioRequest<{ success: boolean; reassignedCount: number }>(`administration/affiliates/${affiliate.id}/remove`, 'POST', { reason: finalReason, targetId: reassignToId || '' });
+        window.dispatchEvent(new Event('admin-refresh'));
+        onRemoved(result); onClose();
+      } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Practitioner transfer failed.'); }
+      return;
+    }
 
     if (actionType === 'deactivate') {
       const res = PracticeStore.deactivateAffiliate(

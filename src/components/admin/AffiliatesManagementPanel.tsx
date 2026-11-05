@@ -277,7 +277,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
       </div>
 
       {/* Sub-Panel Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E8E2D8] pb-1 text-xs">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E8E2D8] pb-1 text-xs">
         <button
           onClick={() => setSubTab('accounts')}
           className={`pb-2.5 px-3.5 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${

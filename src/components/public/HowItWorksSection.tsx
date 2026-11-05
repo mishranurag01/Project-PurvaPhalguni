@@ -38,7 +38,7 @@ export const HowItWorksSection: React.FC = () => {
   return (
     <section id="how-it-works" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
       <div className="text-center max-w-3xl mx-auto mb-16">
-        <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
+        <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
           Seamless Journey
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
@@ -59,9 +59,9 @@ export const HowItWorksSection: React.FC = () => {
             >
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D8]/60">
-                  <span className="text-2xl font-serif font-bold text-[#C59B4B] group-hover:scale-110 transition-transform duration-300 inline-block">{st.num}</span>
+                  <span className="text-2xl font-serif font-bold text-[#7A5B20] group-hover:scale-110 transition-transform duration-300 inline-block">{st.num}</span>
                   <div className="w-8 h-8 rounded-lg bg-[#FAF8F5] group-hover:bg-[#FAF3E3] group-hover:scale-110 border border-[#E8E2D8] group-hover:border-[#C59B4B] flex items-center justify-center text-[#0F172A] transition-all duration-300">
-                    <Icon className="w-4 h-4 text-[#C59B4B]" />
+                    <Icon className="w-4 h-4 text-[#7A5B20]" />
                   </div>
                 </div>
 
@@ -74,7 +74,7 @@ export const HowItWorksSection: React.FC = () => {
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-[#E8E2D8]/40 text-[10px] text-[#94A3B8] font-mono">
+              <div className="mt-4 pt-3 border-t border-[#E8E2D8]/40 text-[10px] text-[#526071] font-mono">
                 Step {i + 1} of 5
               </div>
             </div>

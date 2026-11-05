@@ -15,7 +15,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
         <div className="lg:col-span-7 space-y-6">
           <div className="inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#C59B4B]" />
-            <span className="text-xs uppercase tracking-wider text-[#A87F32] font-semibold">
+            <span className="text-xs uppercase tracking-wider text-[#7A5B20] font-semibold">
               The Reflective Art of Iatromathematics
             </span>
           </div>
@@ -35,7 +35,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
           <div className="pt-2">
             <button
               onClick={onReadMore}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] hover:text-[#C59B4B] transition-colors border-b border-[#0F172A] pb-1 hover:border-[#C59B4B]"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] hover:text-[#7A5B20] transition-colors border-b border-[#0F172A] pb-1 hover:border-[#C59B4B]"
             >
               <span>Explore Our Full Philosophy & Ethics</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -47,11 +47,11 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
         <div className="lg:col-span-5">
           <div className="bg-white rounded-3xl border border-[#E8E2D8] p-7 sm:p-8 shadow-sm relative overflow-hidden">
             <div className="flex items-center gap-4 pb-5 border-b border-[#E8E2D8]/80">
-              <div className="w-14 h-14 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] flex items-center justify-center text-[#C59B4B]">
+              <div className="w-14 h-14 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] flex items-center justify-center text-[#7A5B20]">
                 <User className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-[#A87F32] font-semibold">
+                <span className="text-[11px] uppercase tracking-wider text-[#7A5B20] font-semibold">
                   Lead Practitioner & Founder
                 </span>
                 <h3 className="text-xl font-serif font-bold text-[#0F172A]">
@@ -74,11 +74,11 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
                   <span>Licensed Bioethics & Non-Diagnostic Oath</span>
                 </div>
                 <div className="flex items-center gap-2 text-[#0F172A] font-medium">
-                  <Feather className="w-4 h-4 text-[#C59B4B]" />
+                  <Feather className="w-4 h-4 text-[#7A5B20]" />
                   <span>Sidereal Lahiri Mathematical Calculation</span>
                 </div>
                 <div className="flex items-center gap-2 text-[#0F172A] font-medium">
-                  <HeartPulse className="w-4 h-4 text-[#8E7CC3]" />
+                  <HeartPulse className="w-4 h-4 text-[#6D58A0]" />
                   <span>Reflective Vitality & Rest Scheduling</span>
                 </div>
               </div>

@@ -1,0 +1,19 @@
+/release.json
+  Cache-Control: no-store
+/RELEASE_COMMIT
+  Cache-Control: no-store
+/api/*
+  Cache-Control: no-store
+/index.html
+  Cache-Control: no-store
+/
+  Cache-Control: no-store
+/sw.js
+  Cache-Control: no-cache
+/asset-manifest.js
+  Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -1,3 +1,4 @@
+import { useDialogFocus } from './useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import {
   loadConsentRecord,
@@ -22,6 +23,7 @@ export const CookieSettingsPanel: React.FC<{
   isOpen: boolean;
   onClose: () => void;
 }> = ({ isOpen, onClose }) => {
+  const dialogRef = useDialogFocus(isOpen, onClose);
   const [preferences, setPreferences] = useState<ConsentPreferences>(
     getConsentPreferences()
   );
@@ -79,7 +81,9 @@ export const CookieSettingsPanel: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 overflow-y-auto"
+      className="fixed inset-0 bg-black bg-opacity-70 flex items-start justify-center z-50 overflow-y-auto"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-labelledby="cookie-settings-title"
       aria-modal="true"
@@ -96,7 +100,7 @@ export const CookieSettingsPanel: React.FC<{
             </h2>
             <button
               onClick={onClose}
-              className="text-[#526071] hover:text-[#0F172A] text-2xl leading-none"
+              className="min-h-11 min-w-11 text-[#526071] hover:text-[#0F172A] text-2xl leading-none"
               aria-label="Close"
             >
               ×
@@ -119,7 +123,7 @@ export const CookieSettingsPanel: React.FC<{
                   type="checkbox"
                   checked={true}
                   disabled
-                  className="mt-1 h-5 w-5 text-[#C59B4B] rounded focus:ring-[#C59B4B]"
+                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B]"
                   aria-label="Strictly necessary cookies (always active)"
                 />
                 <div className="flex-1">
@@ -148,7 +152,7 @@ export const CookieSettingsPanel: React.FC<{
                   type="checkbox"
                   checked={preferences.functional}
                   onChange={(e) => handleToggle('functional', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#C59B4B] rounded focus:ring-[#C59B4B] cursor-pointer"
+                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
                   aria-label="Functional cookies"
                 />
                 <div className="flex-1">
@@ -177,7 +181,7 @@ export const CookieSettingsPanel: React.FC<{
                   type="checkbox"
                   checked={preferences.analytics}
                   onChange={(e) => handleToggle('analytics', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#C59B4B] rounded focus:ring-[#C59B4B] cursor-pointer"
+                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
                   aria-label="Analytics cookies"
                 />
                 <div className="flex-1">
@@ -203,7 +207,7 @@ export const CookieSettingsPanel: React.FC<{
                   type="checkbox"
                   checked={preferences.marketing}
                   onChange={(e) => handleToggle('marketing', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#C59B4B] rounded focus:ring-[#C59B4B] cursor-pointer"
+                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
                   aria-label="Marketing cookies"
                 />
                 <div className="flex-1">
@@ -236,7 +240,7 @@ export const CookieSettingsPanel: React.FC<{
               For more information, see our{' '}
               <a
                 href="/privacy"
-                className="text-[#C59B4B] hover:underline"
+                className="text-[#7A5B20] hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -245,7 +249,7 @@ export const CookieSettingsPanel: React.FC<{
               and{' '}
               <a
                 href="/cookie-policy"
-                className="text-[#C59B4B] hover:underline"
+                className="text-[#7A5B20] hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -272,7 +276,7 @@ export const CookieSettingsPanel: React.FC<{
               </button>
               <button
                 onClick={handleSave}
-                className="px-6 py-2 bg-[#C59B4B] text-white rounded hover:bg-[#B38A3D] transition-colors"
+                className="px-6 py-2 bg-[#7A5B20] text-white rounded hover:bg-[#634919] transition-colors"
               >
                 Save Preferences
               </button>

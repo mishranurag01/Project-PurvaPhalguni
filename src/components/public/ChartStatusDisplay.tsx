@@ -46,7 +46,7 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
 
         {/* Location Display */}
         <div className="flex items-center gap-2 text-sm text-[#526071]">
-          <MapPin className="w-4 h-4 text-[#C59B4B]" />
+          <MapPin className="w-4 h-4 text-[#7A5B20]" />
           <span className="font-medium text-[#0F172A]">{location.place}</span>
           <span className="text-xs bg-white px-2 py-1 rounded border border-[#E8E2D8]">
             {sourceLabel}

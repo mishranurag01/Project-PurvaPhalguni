@@ -2,10 +2,8 @@
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
-  push:
-    branches: ["main"]
-
+  # Legacy GitHub Pages is not the coordinated Cloudflare production path.
+  # Automatic website-only publication is disabled to prevent release drift.
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
@@ -38,16 +36,23 @@ jobs:
           node-version: 24
           cache: 'npm'
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Build static site
-        run: npm run build
+      - name: Verify both applications before any legacy manual publication
+        run: npm run verify:admin
+      - name: Verify paired artifacts
+        run: npx tsx scripts/verifyRelease.ts
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

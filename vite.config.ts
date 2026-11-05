@@ -1,16 +1,25 @@
+import { previewFirebaseConfig } from './studio/config.ts';
+import websiteFirebaseConfig from './firebase-applet-config.json';
+import { cloudflareAppRedirects } from './src/shared/appRoutes.ts';
+import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const releaseEnvironment = process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : (process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true') ? (process.env.CF_PAGES_BRANCH === 'main' ? 'production' : 'preview') : 'local';
+  const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
   return {
+    define: previewConfig ? { "import.meta.env.VITE_STUDIO_FIREBASE_CONFIG": JSON.stringify(JSON.stringify(previewConfig)) } : {},
     // GitHub Pages serves this repository from a subpath; Cloudflare Pages serves
     // the project from its site root. CF_PAGES is set by Cloudflare Pages builds.
     base: process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true'
       ? '/'
       : '/Project-PurvaPhalguni/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), { name: "cloudflare-valid-spa-routes", generateBundle() {
+      if (["1", "true"].includes(process.env.CF_PAGES || "")) this.emitFile({ type: "asset", fileName: "_redirects", source: cloudflareAppRedirects() });
+    } }, releaseMetadata('website', releaseEnvironment, previewConfig?.projectId || websiteFirebaseConfig.projectId)],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

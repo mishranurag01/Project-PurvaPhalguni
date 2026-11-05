@@ -1,0 +1,135 @@
+name: Verify coordinated administration
+on:
+  pull_request:
+  push:
+    branches: ["feature/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: coordinated-admin-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - name: Load backend modules without listeners or providers
+        env:
+          NODE_ENV: test
+        run: npm start
+      - run: npm run verify:admin
+      - run: npm run check:migration
+      - run: npx tsx scripts/verifyRelease.ts
+      - name: Compile and smoke-test isolated staging preparation (no deployment)
+        run: |
+          npm run staging:prepare -- deploy/staging/config.example.json --fixture
+          npm run staging:verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-build-only-${{ github.sha }}
+          path: build/staging/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 7
+  browser-acceptance:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.0
+      - run: npx playwright install --with-deps chromium --only-shell
+      - uses: actions/download-artifact@v4
+        with:
+          name: local-verification-only-${{ github.sha }}
+      - run: npm run test:studio:pwa:browser
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-build-only-${{ github.sha }}
+          path: build/staging/
+      - name: Validate staging candidate PWA without live Firebase
+        env:
+          STUDIO_PWA_OUTPUT: build/staging/studio
+        run: npm run test:studio:pwa:browser
+      - name: Audit public functionality and accessibility
+        id: public_audit
+        continue-on-error: true
+        env:
+          PUBLIC_WEBSITE_OUTPUT: build/staging/website
+        run: npm run test:public:browser
+      - name: Measure local browser and emulator traffic (no deployment)
+        env:
+          METADATA_SERVER_DETECTION: none
+          AUDIT_BROWSER_RESULT: /tmp/studio-phase5-artifacts/admin-results.json
+        run: npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni "npm run test:admin:browser && npm run measure:traffic && npm run model:traffic"
+      - name: Enforce public accessibility and functional quality gate
+        if: always() && steps.public_audit.outcome == 'failure'
+        run: |
+          echo "Public QA has unresolved findings; review the uploaded evidence before release."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-browser-evidence-${{ github.sha }}
+          path: |
+            /tmp/studio-phase5-artifacts/
+            /tmp/phase6-artifacts/
+            /tmp/purva-traffic-artifacts/
+          if-no-files-found: ignore
+  release-candidate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [verify, browser-acceptance]
+    environment: coordinated-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compile paired production candidates (no deployment)
+        env:
+          CF_PAGES: "1"
+          ADMIN_RELEASE_ENV: production
+          ADMIN_RELEASE_ID: ${{ github.sha }}
+          STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
+          VITE_STUDIO_VAPID_KEY: ${{ vars.VITE_STUDIO_VAPID_KEY }}
+        run: |
+          npm run build
+          npm run build:studio -- --mode release
+          npx tsx scripts/verifyRelease.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coordinated-production-candidate-${{ github.sha }}
+          path: |
+            dist/
+            dist-studio/
+          retention-days: 30

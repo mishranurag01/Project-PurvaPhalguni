@@ -3,6 +3,34 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Phase 7.2 read models: publicAdministration/{settings,services,reviews}
+    // contains only {schemaVersion:1,value:<trusted public field projection>}.
+    // administrationSignals/current contains resource revision counters and a
+    // trusted profile-schema readiness flag, never profile contents;
+    // studioSignals/{templates,slots} and studioPreferenceSignals/{uid} contain
+    // {revision:number}. All publications/signals are trusted-server writes.
+    function validPublicEnvelope(data) {
+      return data.keys().hasOnly(['schemaVersion', 'value']) &&
+        data.keys().hasAll(['schemaVersion', 'value']) && data.schemaVersion == 1;
+    }
+    match /publicAdministration/{key} {
+      allow get: if key in ['settings', 'services', 'reviews'] &&
+        (resource == null || validPublicEnvelope(resource.data));
+      allow list, create, update, delete: if false;
+    }
+    match /administrationSignals/current {
+      allow get: if isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioSignals/{key} {
+      allow get: if key in ['templates', 'slots'] && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioPreferenceSignals/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+
     // Global Safety Net: Default-deny catch-all
     match /{document=**} {
       allow read, write: if false;
@@ -34,30 +62,38 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // Both administration shells and direct SDK access honor active membership.
+      return isStudioAdmin();
     }
 
-    // Public footer contact details: public read, authenticated admins only write.
+    // Studio read models match the trusted API's active membership checks.
+    function isStudioAdmin() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+
+      return isSignedIn() && exists(adminPath) &&
+        get(adminPath).data.get('activeStatus', 'active') == 'active' && get(adminPath).data.get('enabled', true) == true &&
+        (!exists(profilePath) || get(profilePath).data.get('activeStatus', 'active') == 'active');
+    }
+
+    // Public footer contact details: public read, trusted backend writes only.
     // Only explicitly public contact fields may be stored here; no private settings.
     match /publicSettings/contact {
       allow get: if true;
       allow list, delete: if false;
-      allow create, update: if isAdmin() &&
-        request.resource.data.keys().hasOnly(['contactEmail', 'contactPhone', 'officeLocation']) &&
-        request.resource.data.keys().hasAll(['contactEmail', 'contactPhone', 'officeLocation']) &&
-        request.resource.data.contactEmail is string && request.resource.data.contactEmail.size() <= 256 &&
-        request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 40 &&
-        request.resource.data.officeLocation is string && request.resource.data.officeLocation.size() <= 300;
+      // Publication is validated and versioned by the shared trusted backend.
+      allow create, update: if false;
     }
 
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
-        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt', 'createdAt', 'activeStatus']) &&
         data.id is string && data.id.size() <= 128 &&
         data.email is string && data.email.size() <= 256 &&
         data.name is string && data.name.size() <= 120 &&
         data.role in ['client', 'affiliate', 'admin'] &&
+        (!('activeStatus' in data) || data.activeStatus in ['active', 'pending', 'suspended', 'deactivated']) &&
         (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
         (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 10 && data.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
         (!('birthTime' in data) || (data.birthTime is string && data.birthTime.size() <= 5 && data.birthTime.matches('^[0-9]{2}:[0-9]{2}$'))) &&
@@ -66,7 +102,28 @@ service cloud.firestore {
         (!('assignedAffiliateId' in data) || (data.assignedAffiliateId is string && data.assignedAffiliateId.size() <= 128)) &&
         (!('consentGiven' in data) || data.consentGiven is bool) &&
         (!('consentWithdrawn' in data) || data.consentWithdrawn is bool) &&
+        (!('consentUpdatedAt' in data) || data.consentUpdatedAt is timestamp) &&
+        (!('lastConsentWithdrawalAt' in data) || data.lastConsentWithdrawalAt is timestamp) &&
         (!('createdAt' in data) || isValidTimestamp(data.createdAt));
+    }
+
+    // Consent audit markers are server timestamps; withdrawal history cannot be erased.
+    function validConsentChange() {
+      return !incoming().diff(existing()).affectedKeys().hasAny(['consentGiven','consentWithdrawn','consentUpdatedAt','lastConsentWithdrawalAt']) ||
+        (incoming().consentGiven is bool && incoming().consentWithdrawn == !incoming().consentGiven &&
+         incoming().consentUpdatedAt == request.time &&
+         ((incoming().consentWithdrawn && incoming().lastConsentWithdrawalAt == request.time) ||
+          (!incoming().consentWithdrawn && incoming().get('lastConsentWithdrawalAt', null) == existing().get('lastConsentWithdrawalAt', null))));
+    }
+    function bookingAffiliateAccess(data) {
+      return isSignedIn() && data.get('affiliateId','') == request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeStatus','active') == 'active' &&
+        exists(/databases/$(database)/documents/users/$(data.clientId)) &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentWithdrawn',false) == false &&
+        hasClientAssignment(data.clientId, request.auth.uid);
     }
 
     function isValidBooking(data) {
@@ -139,31 +196,24 @@ service cloud.firestore {
         (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
     }
 
-    function isValidMessage(data) {
-      return data.keys().hasAll(['id', 'senderId', 'senderRole', 'recipientId', 'text', 'timestamp', 'isRead']) &&
-        data.keys().hasOnly(['id', 'senderId', 'senderName', 'senderRole', 'recipientId', 'recipientName', 'text', 'timestamp', 'isRead']) &&
-        data.id is string && data.id.size() <= 128 &&
-        isValidId(data.senderId) &&
-        isValidId(data.recipientId) &&
-        data.text is string && data.text.size() <= 3000 &&
-        data.isRead is bool && data.senderRole in ['client', 'affiliate', 'admin'] &&
-        isValidTimestamp(data.timestamp) &&
-        (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 120)) &&
-        (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 120));
-    }
-
-    function isValidMessageSender(data) {
-      return data.senderId == request.auth.uid && (
-        (data.senderRole == 'admin' && isAdmin()) ||
-        (data.senderRole in ['client', 'affiliate'] &&
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == data.senderRole)
-      );
+    function canReadMessage(data) {
+      let caller = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let otherId = data.senderId == request.auth.uid ? data.recipientId : data.senderId;
+      let other = get(/databases/$(database)/documents/users/$(otherId)).data;
+      return caller.get('activeStatus', 'active') == 'active' &&
+        other.get('activeStatus', 'active') == 'active' &&
+        (data.senderId == request.auth.uid || data.recipientId == request.auth.uid) &&
+        ((caller.role == 'client' && other.role == 'affiliate' && hasClientAssignment(request.auth.uid, otherId)) ||
+         (caller.role == 'affiliate' && other.role == 'client' && hasClientAssignment(otherId, request.auth.uid)));
     }
 
     function hasClientAssignment(clientId, affiliateId) {
-      return exists(/databases/$(database)/documents/users/$(clientId)) &&
+      return exists(/databases/$(database)/documents/users/$(affiliateId)) &&
+        get(/databases/$(database)/documents/users/$(affiliateId)).data.get('activeStatus', 'active') == 'active' &&
+        exists(/databases/$(database)/documents/users/$(clientId)) &&
         get(/databases/$(database)/documents/users/$(clientId)).data.role == 'client' &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentWithdrawn',false) == false &&
         get(/databases/$(database)/documents/users/$(clientId)).data.assignedAffiliateId == affiliateId;
     }
 
@@ -181,37 +231,9 @@ service cloud.firestore {
         get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.clientId == data.clientId &&
         (isAdmin() || (
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
-          get(/databases/$(database)/documents/users/$(data.clientId)).data.assignedAffiliateId == request.auth.uid &&
+          hasClientAssignment(data.clientId, request.auth.uid) &&
           get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.affiliateId == request.auth.uid
         ));
-    }
-
-    function isValidVisionPricing(pricing) {
-      return pricing == null || (pricing is map &&
-        (pricing.keys().size() == 7 || (pricing.keys().size() == 8 && 'activeTier' in pricing)) &&
-        (!('activeTier' in pricing) || pricing.activeTier in ['original', 'discounted', 'festive']) &&
-        pricing.original is number && pricing.original >= 0 &&
-        pricing.discounted is number && pricing.discounted >= 0 &&
-        pricing.festive is number && pricing.festive >= 0 &&
-        pricing.showOriginal is bool && pricing.showDiscounted is bool && pricing.serviceEnabled is bool &&
-        pricing.buttonLabel is string && pricing.buttonLabel.size() <= 60);
-    }
-
-    function isValidVisionService(serviceRecord) {
-      return serviceRecord is map &&
-        serviceRecord.keys().hasOnly(['id', 'price', 'currency', 'isActive', 'visionPricing']) &&
-        serviceRecord.id is string && serviceRecord.id.size() <= 64 &&
-        serviceRecord.price is number && serviceRecord.price >= 0 &&
-        serviceRecord.currency == 'INR' && serviceRecord.isActive is bool &&
-        isValidVisionPricing(serviceRecord.visionPricing);
-    }
-
-    function isValidVisionCatalog(data) {
-      return data.keys().hasOnly(['services']) && data.keys().hasAll(['services']) &&
-        data.services is list && data.services.size() == 6 &&
-        isValidVisionService(data.services[0]) && isValidVisionService(data.services[1]) &&
-        isValidVisionService(data.services[2]) && isValidVisionService(data.services[3]) &&
-        isValidVisionService(data.services[4]) && isValidVisionService(data.services[5]);
     }
 
     // 1. Users Collection: Strict PII Isolation
@@ -220,17 +242,18 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.id == request.auth.uid || isAdmin());
       allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
                     incoming().id == userId && incoming().createdAt == request.time &&
+                    !('consentUpdatedAt' in incoming()) && !('lastConsentWithdrawalAt' in incoming()) &&
                     ((isAdmin() && hasValidAffiliateAssignment(incoming())) ||
                       (request.auth.uid == userId && incoming().role == 'client' && !('assignedAffiliateId' in incoming())));
-      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && (
+      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && validConsentChange() && (
         (isAdmin() && hasValidAffiliateAssignment(incoming()) &&
           (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)) ||
         (
           request.auth.uid == userId &&
           incoming().id == existing().id &&
           incoming().role == existing().role &&
-          incoming().assignedAffiliateId == existing().assignedAffiliateId &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn'])
+          incoming().get('assignedAffiliateId',null) == existing().get('assignedAffiliateId',null) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt'])
         )
       );
       allow delete: if isValidId(userId) && isAdmin();
@@ -239,17 +262,27 @@ service cloud.firestore {
     // 2. Bookings Collection
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isSignedIn() && (
-        isAdmin() ||
+        isStudioAdmin() ||
         resource.data.clientId == request.auth.uid ||
-        resource.data.affiliateId == request.auth.uid
+        bookingAffiliateAccess(resource.data)
       );
       allow list: if isSignedIn() && (
-        isAdmin() ||
+        isStudioAdmin() ||
         resource.data.clientId == request.auth.uid ||
-        resource.data.affiliateId == request.auth.uid
+        bookingAffiliateAccess(resource.data)
       );
       // Booking writes are performed only by trusted server-side services.
       // Client SDK requests cannot establish payment verification or consent.
+      allow create, update, delete: if false;
+    }
+
+    // Studio notification inbox: trusted server writes only. No browser may
+    // forge alerts, read another role's alerts, or mark payments as verified.
+    match /adminNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isStudioAdmin();
+      // Collection queries cannot prove per-document ID validation. Membership
+      // is the authorization boundary; all notification writes stay server-only.
+      allow list: if isStudioAdmin();
       allow create, update, delete: if false;
     }
 
@@ -322,33 +355,18 @@ service cloud.firestore {
 
     // 5. Direct Messages Collection
     match /messages/{messageId} {
-      allow get: if isValidId(messageId) && isSignedIn() && (
-        isAdmin() ||
-        resource.data.senderId == request.auth.uid ||
-        resource.data.recipientId == request.auth.uid
-      );
-      allow list: if isSignedIn() && (
-        isAdmin() ||
-        resource.data.senderId == request.auth.uid ||
-        resource.data.recipientId == request.auth.uid
-      );
-      allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) &&
-        incoming().id == messageId && isValidMessageSender(incoming());
-      allow update: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming()) && existing().id == messageId && incoming().id == messageId && (
-        isAdmin() ||
-        (
-          resource.data.recipientId == request.auth.uid &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
-        )
-      );
-      allow delete: if isValidId(messageId) && isAdmin();
+      allow get: if isValidId(messageId) && isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      allow list: if isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      // Persisted ingestion is server-only: Rules cannot check Auth disablement
+      // or token revocation. The session-memory UI does not ingest here.
+      allow create, update, delete: if false;
     }
 
-    // VISION public pricing: public read, admin-only writes, no customer price tampering.
+    // VISION public pricing: public read, trusted backend writes only.
     match /publicCatalog/vision {
       allow get: if true;
       allow list, delete: if false;
-      allow create, update: if isAdmin() && isValidVisionCatalog(request.resource.data);
+      allow create, update: if false; // Shared administration API only.
     }
 
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin

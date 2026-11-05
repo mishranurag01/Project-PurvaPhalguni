@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { validAdminResource } from '../../shared/adminResources';
+import { AdminOverview } from './AdminOverview';
+import { ADMIN_FEATURES, type AdminFeature } from '../../shared/adminFeatures';
+import { subscribeAdminBookings } from '../../services/studio/bookingRepository';
+import React, { useState, useEffect, useRef } from 'react';
+import { StudioManagementPanel } from './StudioManagementPanel';
 import { VISION_INITIAL_PRICES, visionPriceDisplay, formatVisionINR, type VisionPriceConfig } from '../../utils/visionPricing';
 import {
   UserProfile,
@@ -17,7 +22,8 @@ import {
   BulletinPriority
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
-import { saveVisionCatalogService } from '../../services/visionServiceCatalog';
+import { auth } from '../../services/firebase';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { JHoraService } from '../../services/jhoraService';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { PlanetaryMatrix } from '../PlanetaryMatrix';
@@ -76,7 +82,7 @@ import { PermissionDenied } from '../common/PermissionDenied';
 interface AdminPortalProps {
   admin: UserProfile;
   settings: WebsiteSettings;
-  onUpdateSettings: (newSettings: WebsiteSettings) => Promise<void>;
+  onUpdateSettings: (newSettings: WebsiteSettings, version?: string) => Promise<void>;
   onExitPortal: () => void;
   reducedMotion?: boolean;
 }
@@ -99,25 +105,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     );
   }
 
-  const [activeTab, setActiveTab] = useState<
-    | 'dashboard'
-    | 'content'
-    | 'reviews'
-    | 'services'
-    | 'bookings'
-    | 'clients'
-    | 'affiliates'
-    | 'payments'
-    | 'astrology'
-    | 'knowledge'
-    | 'research'
-    | 'audit'
-    | 'settings'
-  >('dashboard');
+  const [activeTab, setActiveTab] = useState<AdminFeature>('dashboard');
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: activeTab }));
+    return () => { window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: null })); };
+  }, [activeTab]);
 
   // Website Settings Form State
   const [settings, setSettings] = useState<WebsiteSettings>(initialSettings);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState(false);
+  const settingsDirty = useRef(false);
+  const settingsVersion = useRef<string | undefined>(undefined);
+  useEffect(() => { if (!settingsDirty.current) setSettings(initialSettings); }, [initialSettings]);
+  const priceVersions = useRef<Record<string, string | undefined>>({});
 
   // Data Collections
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -131,6 +131,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
     };
   const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+    if (!priceDrafts[service.id]) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
     setPriceDrafts(previous => ({
       ...previous,
       [service.id]: { ...(previous[service.id] ?? getPriceDraft(service)), ...patch }
@@ -144,10 +145,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
     setSavingPriceId(service.id);
     try {
-      await saveVisionCatalogService({ ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled });
+      const nextServices = services.map(item => item.id === service.id ? { ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled } : item);
+      if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, duration and button text.');
+      PracticeStore.saveServices(nextServices, priceVersions.current[service.id]);
+      await PracticeStore.waitForAdministration();
+      delete priceVersions.current[service.id];
       setServices(PracticeStore.getServices());
       setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
-      setActionNotification('Pricing saved to Firestore.');
+      setActionNotification('Pricing saved centrally.');
     } catch (error) {
       setActionNotification(error instanceof Error ? `Price update failed: ${error.message}` : 'Price update failed.');
     } finally {
@@ -155,6 +160,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
   };
 
+  const [bookingFeedState, setBookingFeedState] = useState('Loading persistent bookings…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [knowledgeNotes, setKnowledgeNotes] = useState<KnowledgeNote[]>([]);
@@ -200,7 +206,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       loadAllData();
     });
 
-    return () => unsubscribe();
+    let stopBookings = () => {};
+    try { stopBookings = subscribeAdminBookings(feed => { setBookings(feed.bookings); PracticeStore.hydrateAdministration('bookings', feed.bookings); setBookingFeedState(feed.cached ? 'Offline or synchronizing: showing cached records; changes require the backend.' : ''); }, () => { setBookings([]); setBookingFeedState('Persistent bookings unavailable. Check sign-in, permissions and connection.'); }); }
+    catch { setBookingFeedState('Administrator sign-in required for persistent bookings.'); }
+    return () => { unsubscribe(); stopBookings(); };
   }, []);
 
   useEffect(() => {
@@ -215,10 +224,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const loadAllData = () => {
     setUsers(PracticeStore.getUsers());
     setServices(PracticeStore.getServices());
-    setBookings(PracticeStore.getBookings());
+
     setReviews(PracticeStore.getReviews());
     setKnowledgeNotes(PracticeStore.getKnowledgeNotes());
     setDocuments(PracticeStore.getDocuments());
+    setResearchStudy(PracticeStore.getResearchStudy());
     setResearchParticipants(PracticeStore.getResearchParticipants());
     setAuditLogs(PracticeStore.getAuditLogs());
     setPayouts(PracticeStore.getPayouts());
@@ -236,13 +246,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const handleSaveWebsiteContent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await onUpdateSettings(settings);
+      if (!validAdminResource('settings', settings)) throw new Error('Check the website settings before saving.');
+      await onUpdateSettings(settings, settingsVersion.current);
+      settingsDirty.current = false;
+      settingsVersion.current = undefined;
       soundSynth.playCelestialChime();
       setSettingsSavedMsg(true);
       setTimeout(() => setSettingsSavedMsg(false), 2500);
-    } catch {
+    } catch (error) {
       setSettingsSavedMsg(false);
-      // Context displays a failure toast; do not claim global publication.
+      setActionNotification(error instanceof Error ? error.message : 'Website settings could not be saved.');
     }
   };
 
@@ -272,20 +285,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
     setIsUpdatingPassword(true);
     try {
-      const isCurrentValid = await PracticeStore.verifyUserPassword(admin.id, currentPasswordInput);
-      if (!isCurrentValid) {
-        setPasswordError('Current password is incorrect. Please verify your existing password.');
-        setIsUpdatingPassword(false);
-        return;
-      }
-
-      await PracticeStore.updateUserPassword(admin.id, newPasswordInput);
-      soundSynth.playCelestialChime();
-      setPasswordSuccess('Admin password updated successfully with salted SHA-256 cryptographic digest.');
+      const user = auth.currentUser;
+      if (!user?.email || user.uid !== admin.id) throw new Error('Sign in again with the administrator account.');
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPasswordInput));
+      await updatePassword(user, newPasswordInput);
+      setPasswordSuccess('Firebase administrator password updated. Use this password in both interfaces.');
+      PracticeStore.logAction(admin.id, admin.name, 'admin', 'PASSWORD_CHANGED', 'Firebase password change reported by administrator.', true);
       setCurrentPasswordInput('');
       setNewPasswordInput('');
       setConfirmPasswordInput('');
-      showToast('Admin password updated and cryptographically salted.');
+      showToast('Firebase administrator password updated.');
     } catch (err: any) {
       setPasswordError(err?.message || 'Failed to update password.');
     } finally {
@@ -323,10 +332,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     soundSynth.playSoftTap();
     const current = services.find((s) => s.id === serviceId);
     if (!current) return;
-    const updated = PracticeStore.updateService(serviceId, { isActive: !current.isActive });
+    const updated = PracticeStore.updateService(serviceId, { isActive: !current.isActive, ...(current.visionPricing ? { visionPricing: { ...current.visionPricing, serviceEnabled: !current.isActive } } : {}) });
     if (updated) {
       setServices(PracticeStore.getServices());
-      setActionNotification(`Service "${updated.name}" is now ${updated.isActive ? 'Active' : 'Archived'}. Event broadcasted.`);
+      setActionNotification(`Service "${updated.name}" is now ${updated.isActive ? 'Active' : 'Archived'}. Check central save status.`);
       setTimeout(() => setActionNotification(null), 4000);
     }
   };
@@ -440,14 +449,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   };
 
   // Astrology calculation target
-  const currentAstrologyClient = users.find((u) => u.id === astrologyClientId) || users[3];
-  const chartRes = currentAstrologyClient
-    ? JHoraService.calculateClientChart(currentAstrologyClient, {
-        id: admin.id,
-        name: admin.name,
-        role: 'admin'
-      })
-    : null;
+  const currentAstrologyClient = users.find((u) => u.id === astrologyClientId && u.role === 'client') || users.find(u => u.role === 'client');
+  const [chartRes, setChartRes] = useState<ReturnType<typeof JHoraService.calculateClientChart> | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'astrology' || !currentAstrologyClient) { setChartRes(null); return; }
+    setChartRes(JHoraService.calculateClientChart(currentAstrologyClient, { id: admin.id, name: admin.name, role: 'admin' }));
+  }, [activeTab, currentAstrologyClient, admin.id, admin.name]);
 
   const totalRevenue = bookings
     .filter((b) => b.paymentStatus === 'paid')
@@ -492,24 +499,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {/* Main Grid: Navigation Tabs + Workspace Area */}
       <div className="pp-admin-shell">
         {/* Navigation Sidebar */}
-        <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2"><section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Overview</h2><button type="button" onClick={() => setActiveTab('dashboard')} aria-current={activeTab === 'dashboard' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'dashboard' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><TrendingUp className="w-4 h-4 shrink-0" /><span>Dashboard</span></button>
-<button type="button" onClick={() => setActiveTab('bookings')} aria-current={activeTab === 'bookings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'bookings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Calendar className="w-4 h-4 shrink-0" /><span>Bookings & Consultations</span></button>
-<button type="button" onClick={() => setActiveTab('clients')} aria-current={activeTab === 'clients' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'clients' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Users className="w-4 h-4 shrink-0" /><span>Clients & Assignments</span></button></section>
-<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Management</h2><button type="button" onClick={() => setActiveTab('services')} aria-current={activeTab === 'services' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'services' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><FileText className="w-4 h-4 shrink-0" /><span>Services & Pricing</span></button>
-<button type="button" onClick={() => setActiveTab('payments')} aria-current={activeTab === 'payments' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'payments' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><DollarSign className="w-4 h-4 shrink-0" /><span>Payments & Refunds</span></button>
-<button type="button" onClick={() => setActiveTab('affiliates')} aria-current={activeTab === 'affiliates' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'affiliates' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><ShieldCheck className="w-4 h-4 shrink-0" /><span>Affiliate Practitioners</span></button></section>
-<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Website & Community</h2><button type="button" onClick={() => setActiveTab('content')} aria-current={activeTab === 'content' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'content' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Edit3 className="w-4 h-4 shrink-0" /><span>Website Content & Brand</span></button>
-<button type="button" onClick={() => setActiveTab('reviews')} aria-current={activeTab === 'reviews' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'reviews' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Star className="w-4 h-4 shrink-0" /><span>Client Reviews</span></button></section>
-<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">Professional Workspace</h2><button type="button" onClick={() => setActiveTab('astrology')} aria-current={activeTab === 'astrology' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'astrology' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Sparkles className="w-4 h-4 shrink-0" /><span>Astrology Workspace</span></button>
-<button type="button" onClick={() => setActiveTab('knowledge')} aria-current={activeTab === 'knowledge' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'knowledge' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><BookOpen className="w-4 h-4 shrink-0" /><span>Knowledge Centre</span></button>
-<button type="button" onClick={() => setActiveTab('research')} aria-current={activeTab === 'research' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'research' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Activity className="w-4 h-4 shrink-0" /><span>Research Workspace</span></button></section>
-<section className="space-y-1.5"><h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">System Administration</h2><button type="button" onClick={() => setActiveTab('audit')} aria-current={activeTab === 'audit' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'audit' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Lock className="w-4 h-4 shrink-0" /><span>Security & Audit Logs</span></button>
-<button type="button" onClick={() => setActiveTab('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-colors ${activeTab === 'settings' ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}><Key className="w-4 h-4 shrink-0" /><span>Settings & Admin Account</span></button></section></nav>
+        <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2">
+          {[...new Set(ADMIN_FEATURES.map(feature => feature.group))].map(group => <section key={group} className="space-y-1.5">
+            <h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">{group}</h2>
+            {ADMIN_FEATURES.filter(feature => feature.group === group).map(feature => <button key={feature.id} type="button" onClick={() => setActiveTab(feature.id)} aria-current={activeTab === feature.id ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${activeTab === feature.id ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}>{feature.label}</button>)}
+          </section>)}
+        </nav>
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
         <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
+          {bookingFeedState && activeTab !== 'bookings' && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{bookingFeedState}</p>}
           {/* TAB 1: DASHBOARD */}
-          {activeTab === 'dashboard' && (
+          {activeTab === 'dashboard' && (<><AdminOverview user={{ uid: admin.id, email: admin.email, name: admin.name }} onNavigate={href => { setActiveTab(href.includes('notifications') ? 'studio' : 'bookings'); const id = /^#\/bookings\/([a-zA-Z0-9_-]+)$/.exec(href)?.[1]; if (id) setSelectedBookingId(id); }} />
             <div className="space-y-5">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div><h2 className="text-xl font-bold text-[#183039]">Overview</h2><p className="text-xs text-[#607982]">Welcome, {admin.name}. Your practice at a glance.</p></div>
@@ -517,8 +518,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <div className="pp-admin-kpis grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
-                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
-                  { label: 'Total Bookings', value: String(bookings.length), note: 'All recorded bookings', tab: 'bookings' as const, Icon: Calendar },
+                  { label: 'Recorded Paid This Month', value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(bookings.filter(b => b.paymentStatus === 'paid' && b.currency === 'INR' && b.createdAt.slice(0,7) === new Date().toISOString().slice(0,7)).reduce((sum,b) => sum + b.amount,0)), note: 'Recorded paid amounts (not reconciled)', tab: 'payments' as const, Icon: Wallet },
+                  { label: 'Total Bookings', value: String(bookings.length), note: 'Latest loaded Firestore records (up to 100)', tab: 'bookings' as const, Icon: Calendar },
                   { label: 'Registered Clients', value: String(users.filter(u => u.role === 'client').length), note: 'Client accounts', tab: 'clients' as const, Icon: Users },
                   { label: 'Active Practitioners', value: String(users.filter(u => u.role === 'affiliate').length), note: 'All affiliate accounts', tab: 'affiliates' as const, Icon: ShieldCheck }
                 ].map(item => <button key={item.tab} type="button" onClick={() => setActiveTab(item.tab)} className="pp-admin-kpi text-left bg-white p-5 rounded-2xl border border-[#dce9e9] hover:border-[#087e80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087e80] transition-colors">
@@ -530,9 +531,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <section className="bg-white rounded-2xl border border-[#dce9e9] p-5">
                 <h3 className="text-sm font-bold text-[#183039] flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-[#087e80]"/>Attention Required</h3>
                 <div className="mt-3 space-y-2">
-                  {bookings.some(b => b.paymentStatus === 'pending') && (
+                  {bookings.some(b => b.paymentStatus === 'pending' && b.amount > 0) && (
                     <button type="button" onClick={() => { setBookingFilter('pending'); setActiveTab('bookings'); }} className="w-full text-left rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                      {bookings.filter(b => b.paymentStatus === 'pending').length} bookings have pending payment records. Check the bank/UPI receipt before approving any payment.
+                      {bookings.filter(b => b.paymentStatus === 'pending' && b.amount > 0).length} bookings have pending payment records. Use Message Studio to reconcile against authoritative bank records.
                     </button>
                   )}
                   {bookings.some(b => b.status === 'confirmed' && isUnassigned(b)) && (
@@ -548,7 +549,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="mt-3 divide-y divide-[#e7eeee]">{[...bookings].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,3).map(b => <div key={b.id} className="py-3 flex justify-between gap-3 items-start text-xs"><div><div className="font-semibold text-[#183039]">{b.clientName}</div><div className="text-[#607982] mt-1">{b.serviceName} · {b.date} · {b.timeSlot}</div></div><span className="capitalize text-[#087e80] font-semibold">{b.status}</span></div>)}{bookings.length === 0 && <p className="py-4 text-xs text-[#63838a]">No bookings yet.</p>}</div>
               </section>
             </div>
-          )}
+          </>)}
 
           {/* TAB 2: WEBSITE CONTENT (LIVE BRAND & TEXT EDITOR) */}
           {activeTab === 'content' && (
@@ -565,11 +566,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {settingsSavedMsg && (
                 <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl text-xs flex items-center gap-2 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Footer contact details published globally. Other content settings are session-only.</span>
+                  <span>Website settings saved centrally.</span>
                 </div>
               )}
 
-              <form onSubmit={handleSaveWebsiteContent} className="space-y-4 text-xs">
+              <form onChangeCapture={() => {
+                if (!settingsDirty.current) settingsVersion.current = PracticeStore.getAdministrationVersion('settings');
+                settingsDirty.current = true;
+              }} onSubmit={handleSaveWebsiteContent} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
@@ -804,6 +808,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             onChange={(e) => handleUpdateServiceDuration(s.id, parseInt(e.target.value, 10))}
                             className="bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
                           >
+                            {![30,45,60,75,90,120].includes(s.durationMinutes) && <option value={s.durationMinutes}>{s.durationMinutes} min</option>}
                             <option value={30}>30 min</option>
                             <option value={45}>45 min</option>
                             <option value={60}>60 min</option>
@@ -842,7 +847,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </label>
                       <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
                         <input type="checkbox" checked={getPriceDraft(s).serviceEnabled}
-                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> Service enabled
+                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> {getPriceDraft(s).serviceEnabled ? "Enabled — uncheck to lock" : "Locked — check to unlock"}
                       </label>
                       
                     </div>
@@ -867,10 +872,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           )}
 
           {/* TAB 5: BOOKINGS & REFUNDS */}
+          {activeTab === 'studio' && <StudioManagementPanel />}
           {activeTab === 'bookings' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
-                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2><p className="text-xs text-[#607982] mt-1">Review bookings and payment exceptions. During testing, payments use your supplied QR and require manual verification; Razorpay is planned for launch.</p></div>
+                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2>{bookingFeedState && <p role="status" className="text-xs text-amber-800">{bookingFeedState}</p>}<p className="text-xs text-[#607982] mt-1">Authoritative Firestore requests and appointments. Open Message Studio to review or cancel a pending request. Checkout is disabled. Manual UPI reconciliation requires an independently imported bank credit.</p></div>
                 <div className="grid grid-cols-3 gap-2">{[
                   { label: 'Upcoming', count: bookings.filter(b => b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)).length },
                   { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length },
@@ -881,7 +887,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th className="p-3">Booking / Client</th><th className="p-3">Service</th><th className="p-3">Date / Time</th><th className="p-3">Practitioner</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
                   const q = bookingSearch.trim().toLowerCase();
                   const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
-                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending') || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
+                  const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending' && b.amount > 0) || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
                   return matchesSearch && matchesFilter;
                 }).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(b => <tr key={b.id} className="hover:bg-[#f5faf9]"><td className="p-3"><div className="font-semibold">{b.clientName}</div><div className="text-[10px] text-[#607982]">{b.id}</div></td><td className="p-3">{b.serviceName}</td><td className="p-3">{b.date} · {b.timeSlot}</td><td className="p-3">{isUnassigned(b) ? 'Unassigned' : b.affiliateName}</td><td className="p-3 capitalize">{b.paymentStatus}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><button type="button" onClick={() => setSelectedBookingId(b.id)} className="font-semibold text-[#087e80] hover:underline">View</button></td></tr>)}</tbody></table></div>
               </div>
@@ -889,8 +895,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 const b = bookings.find(item => item.id === selectedBookingId);
                 return b ? <div role="dialog" aria-modal="true" aria-label="Booking details" className="fixed inset-0 z-50 flex justify-end bg-[#102f35]/50"><div className="bg-white h-full w-full sm:max-w-lg overflow-y-auto shadow-2xl p-6 space-y-5">
                   <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-[#183039]">Booking Details</h3><button type="button" onClick={() => setSelectedBookingId(null)} className="rounded-lg border px-3 py-1.5 text-xs">Close</button></div>
-                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + ' (currency unverified)'],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
-                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Testing mode: manual QR / UPI payments. Verify the receipt independently in the bank or UPI account; screenshots and transaction IDs alone are not proof. This view is read-only pending secure backend workflows.</p>
+                  <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot + ' ' + (b.appointmentTimezone || '(timezone not recorded)')],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + (b.currency === 'INR' ? ' INR' : ' (currency unverified)')],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
+                  <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Open Message Studio for bank-backed manual UPI reconciliation and checked slot reservation. Screenshots and transaction IDs alone do not establish payment.</p>
                 </div></div> : null;
               })()}
             </div>
@@ -1571,7 +1577,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Password Policy Status</span>
                   <div className="font-mono font-bold text-[#A87F32] mt-1">
-                    {admin.passwordHash ? 'Custom Hash Saved' : 'Protected'}
+                    {admin.passwordHash ? 'Firebase managed' : 'Firebase managed'}
                   </div>
                   <span className="text-[10px] text-[#78716C]">
                     {admin.passwordLastChanged ? `Changed: ${new Date(admin.passwordLastChanged).toLocaleDateString()}` : 'Initial state'}
@@ -1579,9 +1585,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
-                  <span className="text-xs text-[#78716C]">Digest Verification</span>
-                  <div className="font-semibold text-emerald-800 mt-1">Salted SHA-256 Verified</div>
-                  <span className="text-[10px] text-[#78716C]">Client-side zero knowledge</span>
+                  <span className="text-xs text-[#78716C]">Identity Provider</span>
+                  <div className="font-semibold text-emerald-800 mt-1">Firebase Authentication</div>
+                  <span className="text-[10px] text-[#78716C]">Shared administrator identity</span>
                 </div>
               </div>
             </div>

@@ -22,7 +22,8 @@ const CosmicErrorPage = lazy(() => import('./components/public/CosmicErrorPage')
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
-const AdminPortal = lazy(() => import('./components/admin/AdminPortal').then(module => ({ default: module.AdminPortal })));
+const AdminPortal = lazy(() => import('./components/admin/WebsiteAdmin').then(module => ({ default: module.WebsiteAdmin })));
+import { CosmicNotFound } from './components/common/CosmicNotFound';
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
@@ -124,6 +125,8 @@ function MainSanctuaryLayout() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
+
+      {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
 
       {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
@@ -251,6 +254,7 @@ function MainSanctuaryLayout() {
                 practitioners={users.filter((u) => u.role === 'affiliate')}
                 settings={settings}
                 preselectedService={preselectedService}
+                onSignIn={() => navigateTo('/login')}
                 onBookingCompleted={() => {
                   // Handled via PracticeStore listener
                 }}
@@ -346,33 +350,12 @@ function MainSanctuaryLayout() {
         </div>
       )}
 
-      {/* 5. ADMIN PORTAL DESTINATION ROUTE (/admin) — Identity-based authorization */}
+      {/* Administrator authorization belongs to the same trusted gate as Studio. */}
       {currentRoute === '/admin' && (
         <div className="relative z-10">
-          {currentUser && currentUser.role === 'admin' ? (
-            <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-              <AdminPortal
-              admin={currentUser}
-              settings={settings}
-              onUpdateSettings={updateSettings}
-              onExitPortal={() => signOut()}
-              reducedMotion={reducedMotion}
-            />
-              </Suspense>
-          ) : currentUser && currentUser.role !== 'admin' ? (
-            <PermissionDenied
-              requiredRoleName="Practice Administrators"
-              customMessage="Only verified practice administrators with an active administrative session have permission to access the Executive Admin Suite."
-              onReturnHome={() => navigateTo('/')}
-              onSwitchAccount={() => navigateTo('/login')}
-            />
-          ) : (
-            <NotAuthenticated
-              requiredPortalName="Executive Admin Suite"
-              onSignIn={() => navigateTo('/login')}
-              onReturnHome={() => navigateTo('/')}
-            />
-          )}
+          <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+            <AdminPortal onExit={() => signOut()} />
+          </Suspense>
         </div>
       )}
 
@@ -383,7 +366,7 @@ function MainSanctuaryLayout() {
       />
 
       {/* Cinematic Celestial Ignition Opening Sequence */}
-      {showIntro && (
+      {showIntro && currentRoute === '/' && (
         <IntroSequence
           onComplete={() => setShowIntro(false)}
           reducedMotion={reducedMotion}

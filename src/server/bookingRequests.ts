@@ -1,0 +1,84 @@
+import { isActiveStatus } from '../shared/accountStatus';
+import { nodeFirebaseIdentity } from './firebaseIdentity';
+/** Unpaid request intake only. Never establishes payment or availability. */
+import { Router } from 'express';
+import { createHash } from 'node:crypto';
+import { getFirebaseAdminServices } from './firebaseAdmin';
+import type { BookingSession } from '../types/practice';
+import { normalizeRequest, requestPrice, RequestError } from './bookingValidation';
+
+export const bookingRequestsRouter = Router();
+bookingRequestsRouter.post('/', async (req, res, next) => {
+  // All checkout and legacy semantics retain their original gate.
+  if (req.body?.workflow !== 'unpaid_request') { next(); return; }
+  res.setHeader('Cache-Control', 'no-store');
+  if (process.env.STUDIO_BACKEND_ENABLED !== 'true') {
+    res.status(503).json({ error: 'Consultation requests are not enabled.' }); return;
+  }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || '')?.[1];
+  if (!token) { res.status(401).json({ error: 'Sign in to submit a request.' }); return; }
+  let uid: string;
+  let email: string;
+  try {
+    const identity = await nodeFirebaseIdentity(getFirebaseAdminServices().auth).verifyFreshIdentity(token);
+    uid = identity.uid;
+    email = identity.email || '';
+  } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); return; }
+  try {
+    const input = normalizeRequest(req.body);
+    const { db } = getFirebaseAdminServices();
+    const digest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    const id = 'request-' + createHash('sha256').update(uid + ':' + input.idempotencyKey).digest('hex');
+    const bookingRef = db.collection('bookings').doc(id);
+    const result = await db.runTransaction(async tx => {
+      const [profile, previous, catalog] = await Promise.all([
+        tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')),
+      ]);
+      if (!profile.exists || profile.get('id') !== uid || profile.get('role') !== 'client' ||
+          profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || !isActiveStatus(profile.get('activeStatus'))) {
+        throw new RequestError(403, 'An active client account is required.');
+      }
+      if (previous.exists) {
+        if (previous.get('requestDigest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
+        return { booking: { ...previous.data(), id } as BookingSession, replay: true };
+      }
+      if (Date.parse(input.requestedStartAt) <= Date.now()) throw new RequestError(400, 'Choose a future date/time preference.');
+      const service = requestPrice(input.serviceId, catalog.data()?.services);
+      const now = new Date().toISOString();
+      const booking: BookingSession = {
+        id, clientId: uid, clientName: input.clientName, clientEmail: email,
+        practitionerPreference: input.practitionerPreference,
+        clientPhone: input.clientPhone, whatsappConsent: input.whatsappConsent,
+        whatsappConsentAt: input.whatsappConsent ? now : null,
+        affiliateId: 'unassigned', affiliateName: 'Pending assignment',
+        serviceId: input.serviceId, serviceCode: service.code, serviceName: service.name,
+        date: input.date, timeSlot: input.time, requestedStartAt: input.requestedStartAt,
+        appointmentTimezone: input.timezone, status: 'pending_verification', paymentStatus: 'pending',
+        amount: service.amount, currency: 'INR', version: 1,
+        pricingSnapshot: { amount: service.amount, currency: 'INR', activeTier: service.activeTier, source: 'publicCatalog/vision', recordedAt: now },
+        clientIntention: input.clientIntention, birthDetailsSnapshot: input.birthDetails,
+        consentSnapshot: { agreedAt: now, version: input.consentVersion, disclaimerAcknowledged: true },
+        createdAt: now,
+      };
+      tx.create(bookingRef, { ...booking, requestDigest: digest });
+      tx.create(db.collection('bookingEvents').doc(id + '-created'), {
+        bookingId: id, actorUid: uid, source: 'unpaid_request', createdAt: now,
+        previousStatus: null, newStatus: 'pending_verification',
+      });
+      tx.create(db.collection('adminNotifications').doc(id + '-created'), {
+        bookingId: id, kind: 'booking_requested', title: 'Consultation request received',
+        body: 'Review the request in Studio. Appointment and payment are pending.',
+        createdAt: now, readBy: [],
+      });
+      return { booking, replay: false };
+    });
+    // Never return internal request digest, birth details or consultation intentions.
+    const b = result.booking;
+    res.status(result.replay ? 200 : 201).json({ id: b.id, status: b.status, paymentStatus: b.paymentStatus,
+      amount: b.amount, currency: b.currency, serviceName: b.serviceName,
+      date: b.date, timeSlot: b.timeSlot, appointmentTimezone: b.appointmentTimezone, createdAt: b.createdAt,
+      message: 'Request received. No appointment is confirmed and no payment was collected.' });
+  } catch (error) {
+    res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Request could not be recorded. Retry with the same submission key.' });
+  }
+});

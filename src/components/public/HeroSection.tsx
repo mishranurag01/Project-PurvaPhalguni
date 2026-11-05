@@ -11,6 +11,12 @@ interface HeroSectionProps {
 }
 
 const houses = Array.from({ length: 12 }, (_, i) => i);
+const backgroundStars = Array.from({ length: 76 }, (_, i) => ({
+  x: ((i * 73 + 17) % 997) / 9.97,
+  y: ((i * 137 + 43) % 991) / 9.91,
+  delay: `${(i % 17) * -0.37}s`,
+  duration: `${3 + (i % 7) * 0.7}s`,
+}));
 const stars = [
   [80, 62], [320, 45], [363, 127], [50, 270], [335, 342], [125, 348],
   [206, 32], [378, 248], [34, 168], [285, 370], [115, 113], [288, 106],
@@ -49,7 +55,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
         <circle cx="210" cy="210" r="9" fill="#E5B78B" />
         <circle cx="210" cy="210" r="3" fill="#0F172A" />
       </svg>
-      <div className="absolute top-[5%] left-1/2 -translate-x-1/2 px-3 py-1 bg-[#FAF8F5] text-[#D9A87B] text-[10px] uppercase tracking-[.28em] font-mono whitespace-nowrap">The celestial atlas</div>
+      <div className="absolute top-[5%] left-1/2 -translate-x-1/2 px-3 py-1 bg-[#FAF8F5] text-[#8B5E38] text-[10px] uppercase tracking-[.28em] font-mono whitespace-nowrap">The celestial atlas</div>
       <div className="absolute bottom-[8%] left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#171B2D] border border-[#D9A87B]/40 text-[#D9C6B7] text-[10px] tracking-[.18em] uppercase font-mono whitespace-nowrap">Twelve houses · One perspective</div>
     </div>
   );
@@ -61,6 +67,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   reducedMotion = false
 }) => (
   <section className="relative isolate overflow-hidden bg-[#171B2D] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
+    <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+      {backgroundStars.map((star, i) => (
+        <span key={i} className="absolute rounded-full bg-[#F8E8CD]" style={{
+          left: `${star.x}%`, top: `${star.y}%`, width: i % 9 === 0 ? 2 : 1,
+          height: i % 9 === 0 ? 2 : 1, opacity: 0.55,
+          animation: reducedMotion ? undefined : `vision-star-twinkle ${star.duration} ease-in-out ${star.delay} infinite alternate`,
+        }} />
+      ))}
+    </div>
+    <style>{`@keyframes vision-star-twinkle { from { opacity: .18; transform: scale(.8); } to { opacity: .85; transform: scale(1.3); } }`}</style>
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
     <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
       <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-6 lg:gap-10 xl:gap-14 text-left">

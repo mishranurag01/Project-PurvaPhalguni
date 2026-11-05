@@ -8,6 +8,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   deleteDoc,
+  deleteField,
   collection,
   doc,
   getDocs,
@@ -26,6 +27,8 @@ const clientProfile = {
   email: 'client1@example.test',
   name: 'Test Client',
   role: 'client',
+  consentGiven: true,
+  consentWithdrawn: false,
 };
 
 const booking = {
@@ -88,6 +91,8 @@ before(async () => {
     },
   });
 
+  // Every invocation owns a fresh disposable demo fixture set.
+  await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
 
@@ -482,8 +487,8 @@ test('A message sender can read their message', async () => {
   await assertSucceeds(getDoc(doc(dbFor('client1'), 'messages/message1')));
 });
 
-test('A client can send a well-formed message as their authenticated role', async () => {
-  await assertSucceeds(setDoc(doc(dbFor('client1'), 'messages/newMessage'), {
+test('Even a legitimate client cannot bypass trusted message ingestion', async () => {
+  await assertFails(setDoc(doc(dbFor('client1'), 'messages/newMessage'), {
     ...message, id: 'newMessage', timestamp: '2026-10-01T00:00:00Z',
   }));
 });
@@ -508,8 +513,8 @@ test('A client cannot send a message using another sender ID', async () => {
   );
 });
 
-test('The recipient can mark a message as read', async () => {
-  await assertSucceeds(
+test('Recipient read-state writes also require trusted ingestion', async () => {
+  await assertFails(
     updateDoc(doc(dbFor('affiliate1'), 'messages/message1'), {
       isRead: true,
     }),
@@ -553,8 +558,10 @@ test('Message IDs, timestamps, and name fields are validated', async () => {
   }));
 });
 
-test('Message list queries must constrain the caller to a participant', async () => {
-  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'))));
+test('Message list queries must constrain both participants to an authorized conversation', async () => {
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'), where('recipientId', '==', 'affiliate1'))));
+  await assertFails(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'))));
+  await assertFails(getDocs(query(collection(dbFor('client1'), 'messages'), where('senderId', '==', 'client1'), where('recipientId', '==', 'client2'))));
   await assertFails(getDocs(collection(dbFor('client1'), 'messages')));
 });
 
@@ -598,7 +605,7 @@ test('An admin cannot assign a client to an unknown or non-affiliate UID', async
   }));
 });
 
-test('An authorized admin can write valid public catalog pricing', async () => {
+test('Browser administrators must publish valid catalog pricing through the trusted backend', async () => {
   const service = (id: string, price: number) => ({
     id, price, currency: 'INR', isActive: true,
     visionPricing: {
@@ -607,7 +614,7 @@ test('An authorized admin can write valid public catalog pricing', async () => {
       buttonLabel: 'Explore service',
     },
   });
-  await assertSucceeds(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
+  await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
     service('service-c', 399), service('service-a', 499), service('service-m', 799),
     service('service-ma', 1199), service('service-mca', 999), service('service-mac', 1499),
   ] }));
@@ -634,4 +641,213 @@ test('Public catalog rejects malformed nested pricing and oversized service list
     validService('service-c'), validService('service-a'), validService('service-m'),
     validService('service-ma'), validService('service-mca'), validService('service-mac'),
   ] }));
+});
+
+test('Studio notifications are admin-only and no browser can forge events or receipts', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'adminNotifications/security-event'), {
+      bookingId: 'booking1', kind: 'booking_requested', title: 'Review request', body: 'Open Studio', createdAt: '2026-10-30T12:00:00Z', readBy: [],
+    });
+  });
+  for (const uid of [undefined, 'client1', 'affiliate1']) {
+    await assertFails(getDoc(doc(dbFor(uid), 'adminNotifications/security-event')));
+    await assertFails(getDocs(collection(dbFor(uid), 'adminNotifications')));
+  }
+  await assertSucceeds(getDoc(doc(dbFor('admin1'), 'adminNotifications/security-event')));
+  await assertSucceeds(getDocs(collection(dbFor('admin1'), 'adminNotifications')));
+  for (const uid of ['client1', 'affiliate1', 'admin1']) {
+    await assertFails(setDoc(doc(dbFor(uid), 'adminNotifications/forged-event'), {kind:'payment_verified'}));
+    await assertFails(updateDoc(doc(dbFor(uid), 'adminNotifications/security-event'), {readBy:[uid]}));
+    await assertFails(setDoc(doc(dbFor(uid), 'studioTemplates/request_received'), {body:'Forged',version:1}));
+    await assertFails(setDoc(doc(dbFor(uid), 'bookingEvents/forged'), {newStatus:'confirmed'}));
+  }
+});
+
+test('Bank evidence, claims, import provenance and scheduling are private server-only records', async () => {
+  const paths=['bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await Promise.all(paths.map(path=>setDoc(doc(context.firestore(),path),{status:'settled',amountPaise:49900})));
+  });
+  for (const uid of [undefined,'client1','affiliate1','admin1']) for (const path of paths) {
+    await assertFails(getDoc(doc(dbFor(uid),path)));
+    await assertFails(setDoc(doc(dbFor(uid),path),{status:'settled',amountPaise:49900}));
+    await assertFails(updateDoc(doc(dbFor(uid),path),{matchedBookingId:'forged'}));
+    await assertFails(deleteDoc(doc(dbFor(uid),path)));
+  }
+});
+
+test('Unassigned clients can persist consent; timestamps and withdrawal history cannot be forged',async()=>{
+ const ref=doc(dbFor('client2'),'users/client2');
+ await assertFails(updateDoc(ref,{consentGiven:false,consentWithdrawn:true}));
+ await assertSucceeds(updateDoc(ref,{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:deleteField()}));
+ await assertFails(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:'2020-01-01T00:00:00Z'}));
+ await assertSucceeds(updateDoc(ref,{consentGiven:true,consentWithdrawn:false,consentUpdatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(dbFor('client1'),'users/client2'),{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{name:'Allowed name',role:'admin'}));
+ await assertSucceeds(updateDoc(ref,{name:'Allowed name'}));
+});
+test('Withdrawal removes affiliate access to bookings, private summaries and notes; owner/admin retain booking access',async()=>{
+ const own=doc(dbFor('client1'),'users/client1');
+ await assertSucceeds(getDoc(doc(dbFor('affiliate1'),'bookings/booking1')));
+ await assertFails(getDocs(query(collection(dbFor('affiliate1'),'bookings'),where('affiliateId','==','affiliate1'))));
+ await assertSucceeds(getDocs(query(collection(dbFor('affiliate1'),'bookings'),where('affiliateId','==','affiliate1'),where('clientId','==','client1'))));
+ await assertSucceeds(updateDoc(own,{consentGiven:false,consentWithdrawn:true,consentUpdatedAt:serverTimestamp(),lastConsentWithdrawalAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'bookings/booking1')));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'practitionerNotes/note1')));
+ await assertFails(getDoc(doc(dbFor('affiliate1'),'readingSummaries/summaryPrivate')));
+ await assertSucceeds(getDoc(doc(dbFor('client1'),'bookings/booking1')));
+ await assertSucceeds(getDoc(doc(dbFor('admin1'),'bookings/booking1')));
+});
+
+test('suspended administrator membership and deactivated profile revoke private reads', async () => {
+  const uid='studio-rule-revoked';
+  const db=testEnv.authenticatedContext(uid).firestore();
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'admins',uid),{activeStatus:'suspended'});
+  });
+  await assertFails(getDocs(collection(db,'bookings')));
+  await assertFails(getDocs(collection(db,'adminNotifications')));
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'admins',uid),{});
+    await setDoc(doc(context.firestore(),'users',uid),{activeStatus:'deactivated'});
+  });
+  await assertFails(getDocs(collection(db,'bookings')));
+  await assertFails(getDocs(collection(db,'adminNotifications')));
+});
+
+test('central administration resources and audit events are backend-only for every browser role', async () => {
+  for (const uid of ['admin1','client1','affiliate1']) {
+    const db = dbFor(uid);
+    for (const path of ['administration/settings','administrationEvents/forged']) {
+      await assertFails(getDoc(doc(db,path)));
+      await assertFails(setDoc(doc(db,path),{value:{},actorId:uid}));
+    }
+  }
+});
+test('suspended administrators cannot use legacy SDK paths to change the shared public catalog or contact', async () => {
+  const uid = 'unified-suspended-rule';
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(),'admins',uid),{activeStatus:'suspended'});
+  });
+  const db = dbFor(uid);
+  await assertFails(setDoc(doc(db,'publicSettings/contact'),{contactEmail:'x@example.test',contactPhone:'',officeLocation:''}));
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const services = DEMO_SERVICES.map(s => ({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}));
+  await assertFails(setDoc(doc(db,'publicCatalog/vision'),{services}));
+});
+
+test('malformed membership flags and statuses never authorize private admin reads',async()=>{
+  const uid='audit-invalid-member'; const actor=dbFor(uid);
+  for(const data of [{activeStatus:false},{activeStatus:null},{activeStatus:'disabled'},{enabled:false},{enabled:'true'}]) {
+    await testEnv.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'admins',uid),data);});
+    await assertFails(getDocs(collection(actor,'adminNotifications')));
+    await assertFails(getDoc(doc(actor,'bookings/booking1')));
+  }
+});
+test('inactive practitioners and former assignees cannot retain client-private access',async()=>{
+  const db=dbFor('affiliate1');
+  try {
+    await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/client1'),{consentGiven:true,consentWithdrawn:false,assignedAffiliateId:'affiliate1'});await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'suspended'});});
+    for(const path of ['bookings/booking1','practitionerNotes/note1','readingSummaries/summaryPrivate']) await assertFails(getDoc(doc(db,path)));
+    await assertFails(setDoc(doc(db,'messages/audit-inactive'),{...message,id:'audit-inactive',senderId:'affiliate1',senderRole:'affiliate',recipientId:'client1'}));
+    await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'active'});await updateDoc(doc(c.firestore(),'users/client1'),{assignedAffiliateId:'different-practitioner'});});
+    await assertFails(getDoc(doc(db,'bookings/booking1')));
+  } finally {await testEnv.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),'users/affiliate1'),{activeStatus:'active'});await updateDoc(doc(c.firestore(),'users/client1'),{assignedAffiliateId:'affiliate1'});});}
+});
+test('owners can preserve an active-status field but cannot change it or their role',async()=>{
+  const uid='audit-owner-profile';
+  await testEnv.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'users',uid),{id:uid,email:'owner@example.test',name:'Owner',role:'client',activeStatus:'active'});});
+  await assertSucceeds(updateDoc(doc(dbFor(uid),'users',uid),{name:'Updated'}));
+  await assertFails(updateDoc(doc(dbFor(uid),'users',uid),{activeStatus:'suspended'}));
+  await assertFails(updateDoc(doc(dbFor(uid),'users',uid),{role:'admin'}));
+});
+test('default-deny protects payment evidence, templates, slots, locks and unknown descendants even from browsers with admin membership',async()=>{
+  for(const uid of [undefined,'admin1','client1','affiliate1']) for(const path of ['bankTransactions/audit','manualPaymentClaims/audit','bookingEvents/audit','studioTemplates/audit','bookingSlots/audit','practitionerScheduleLocks/audit','administration/settings','administrationEvents/audit','unknown/audit','users/client1/private/audit']) {
+    const db=dbFor(uid);await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,path),{paymentStatus:'paid',verifiedBy:uid||'anonymous'}));
+  }
+});
+
+test('Phase 5 delivery secrets and preferences remain default-deny even for browser admins',async()=>{
+  const db=testEnv.authenticatedContext('admin1').firestore();
+  for(const collectionName of ['messageBudgets','notificationDevices','notificationDeliveries','notificationPreferences','notificationDeliveryAudits','notificationEventProcessing','notificationWorkerState','notificationTokenOwners','notificationDeviceRevocations','notificationPushBudgets']) {
+    await assertFails(getDoc(doc(db,collectionName,'private')));
+    await assertFails(setDoc(doc(db,collectionName,'private'),{uid:'admin1',enabled:true}));
+  }
+});
+
+// Direct SDK bypasses are denied independently of UI and request shape.
+for (const uid of [undefined, 'client1', 'affiliate1', 'admin1', 'client2']) {
+  test(`Message ingestion is server-only for ${uid || 'anonymous'}`, async () => {
+    const db = dbFor(uid);
+    for (const recipientId of ['affiliate1', 'client2', 'missing-recipient']) {
+      await assertFails(setDoc(doc(db, 'messages/bypass'), { ...message, id: 'bypass', recipientId }));
+    }
+    await assertFails(deleteDoc(doc(db, 'messages/message1')));
+  });
+}
+
+test('Message reads require active accounts and a current trusted assignment', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users/message-read-client'), {
+      role: 'client', activeStatus: 'active', assignedAffiliateId: 'message-read-affiliate', consentGiven: true,
+    });
+    await setDoc(doc(db, 'users/message-read-affiliate'), { role: 'affiliate', activeStatus: 'active' });
+    await setDoc(doc(db, 'messages/message-read'), {
+      ...message, id: 'message-read', senderId: 'message-read-client', recipientId: 'message-read-affiliate',
+    });
+  });
+  await assertSucceeds(getDoc(doc(dbFor('message-read-client'), 'messages/message-read')));
+  for (const change of [{ activeStatus: 'suspended' }, { activeStatus: 'active', consentWithdrawn: true }, { consentWithdrawn: false, assignedAffiliateId: 'affiliate1' }]) {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'users/message-read-client'), change);
+    });
+    await assertFails(getDoc(doc(dbFor('message-read-client'), 'messages/message-read')));
+    await assertFails(getDoc(doc(dbFor('message-read-affiliate'), 'messages/message-read')));
+  }
+});
+
+test('optimization read models are get-only, public projections are isolated, and private signals require active membership', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const uid of ['opt-admin', 'opt-other', 'opt-off']) {
+      await setDoc(doc(db, 'admins/' + uid), { enabled: true, activeStatus: uid === 'opt-off' ? 'suspended' : 'active' });
+      await setDoc(doc(db, 'users/' + uid), { id: uid, role: 'admin', activeStatus: 'active' });
+    }
+    for (const key of ['settings', 'services', 'reviews'])
+      await setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: key === 'settings' ? { brandName: 'Public' } : [] });
+    await setDoc(doc(db, 'publicAdministration/secret'), { schemaVersion: 1, value: 'PRIVATE_CANARY' });
+    await setDoc(doc(db, 'administrationSignals/current'), { settings: 1 });
+    await setDoc(doc(db, 'studioSignals/templates'), { revision: 1 });
+    await setDoc(doc(db, 'studioSignals/slots'), { revision: 1 });
+    await setDoc(doc(db, 'studioPreferenceSignals/opt-admin'), { revision: 1 });
+  });
+  const anon = testEnv.unauthenticatedContext().firestore();
+  const admin = dbFor('opt-admin'), other = dbFor('opt-other'), off = dbFor('opt-off');
+  for (const key of ['settings', 'services', 'reviews']) {
+    await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
+    for (const db of [anon, dbFor('client1'), admin]) {
+      await assertFails(setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: {} }));
+      await assertFails(updateDoc(doc(db, 'publicAdministration/' + key), { value: 'forged' }));
+      await assertFails(deleteDoc(doc(db, 'publicAdministration/' + key)));
+    }
+  }
+  await assertFails(getDocs(collection(anon, 'publicAdministration')));
+  await assertFails(getDoc(doc(anon, 'publicAdministration/secret')));
+  await assertFails(getDoc(doc(anon, 'administration/settings')));
+  for (const path of ['administrationSignals/current', 'studioSignals/templates', 'studioSignals/slots']) {
+    await assertSucceeds(getDoc(doc(admin, path)));
+    for (const db of [anon, dbFor('client1'), off]) await assertFails(getDoc(doc(db, path)));
+    await assertFails(setDoc(doc(admin, path), { revision: 999 }));
+    await assertFails(deleteDoc(doc(admin, path)));
+  }
+  await assertSucceeds(getDoc(doc(admin, 'studioPreferenceSignals/opt-admin')));
+  for (const db of [anon, other, off]) await assertFails(getDoc(doc(db, 'studioPreferenceSignals/opt-admin')));
+  await assertFails(setDoc(doc(admin, 'studioPreferenceSignals/opt-admin'), { revision: 999 }));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), 'admins/opt-admin'), { enabled: false });
+  });
+  await assertFails(getDoc(doc(admin, 'administrationSignals/current')));
+  await assertFails(getDoc(doc(admin, 'studioPreferenceSignals/opt-admin')));
 });

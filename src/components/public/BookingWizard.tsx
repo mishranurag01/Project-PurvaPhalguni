@@ -1,778 +1,645 @@
-import { formatVisionINR } from '../../utils/visionPricing';
-import React, { useState, useEffect } from 'react';
-import { ServicePlan, UserProfile, BookingSession, WebsiteSettings } from '../../types/practice';
-import { PracticeStore } from '../../services/store';
-import { MagneticButton } from '../MagneticButton';
+import React, { useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck, User } from 'lucide-react';
+import type { ServicePlan, UserProfile, WebsiteSettings } from '../../types/practice';
+import { auth } from '../../services/firebase';
 import {
-  CheckCircle2,
-  Calendar,
-  Clock,
-  User,
-  ShieldCheck,
-  CreditCard,
-  Download,
-  Mail,
-  Sparkles,
-  ArrowRight,
-  ArrowLeft,
-  HeartPulse,
-  MapPin,
-  Lock,
-  AlertCircle
-} from 'lucide-react';
-import { soundSynth } from '../../utils/soundAmbience';
+  submitConsultationRequest,
+  RequestSubmissionError,
+  type RequestReceipt,
+} from '../../services/studio/bookingRequests';
+import {
+  BOOKING_STEPS,
+  firstWizardError,
+  requestableService,
+  wizardStepError,
+} from '../../shared/bookingWizard';
+import { formatVisionINR } from '../../utils/visionPricing';
+import { MagneticButton } from '../MagneticButton';
 
 interface BookingWizardProps {
   services: ServicePlan[];
   practitioners: UserProfile[];
   settings: WebsiteSettings;
   preselectedService?: ServicePlan | null;
-  onBookingCompleted: (booking: BookingSession) => void;
+  onBookingCompleted: (booking: RequestReceipt) => void;
   onCancel: () => void;
+  onSignIn?: () => void;
   reducedMotion?: boolean;
 }
-
-export const BookingWizard: React.FC<BookingWizardProps> = ({
+const inputClass =
+  'block mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] p-3 text-sm text-[#0F172A] focus:outline-2 focus:outline-[#C59B4B]';
+const times = ['09:30', '11:00', '14:00', '16:30', '19:00'];
+export function BookingWizard({
   services,
   practitioners,
   settings,
   preselectedService = null,
   onBookingCompleted,
   onCancel,
-  reducedMotion = false
-}) => {
-  // Step 1 to 9
-  const [currentStep, setCurrentStep] = useState<number>(1);
-
-  // Form State
-  const [selectedService, setSelectedService] = useState<ServicePlan>(preselectedService || services[0]);
-  const [selectedPractitioner, setSelectedPractitioner] = useState<UserProfile>(practitioners[0] || null);
-  const [bookingDate, setBookingDate] = useState<string>('');
-  const [bookingTime, setBookingTime] = useState<string>('');
-
-  // Account / Client info (Fictional Demo Defaults)
-  const [clientName, setClientName] = useState<string>('Demo Client');
-  const [clientEmail, setClientEmail] = useState<string>('demo.client@example.com');
-  const [clientPhone, setClientPhone] = useState<string>('+1 (555) 010-0099');
-
-  // Birth details (Fictional Demo Coordinates)
-  const [birthDate, setBirthDate] = useState<string>('2000-01-01');
-  const [birthTime, setBirthTime] = useState<string>('12:00');
-  const [birthCity, setBirthCity] = useState<string>('Example City');
-  const [birthLat, setBirthLat] = useState<number>(37.7749);
-  const [birthLon, setBirthLon] = useState<number>(-122.4194);
-
-  // Question/Intention
-  const [clientIntention, setClientIntention] = useState<string>(
-    'Inquiring into seasonal vitality rhythms and grounding my creative studio deliverables during autumn.'
+  onSignIn,
+  reducedMotion = false,
+}: BookingWizardProps) {
+  const [step, setStep] = useState(1);
+  const [serviceId, setServiceId] = useState(
+    preselectedService?.id || services.find(requestableService)?.id || ''
   );
-
-  // Consent
-  const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
-  const [nonMedicalConfirmed, setNonMedicalConfirmed] = useState<boolean>(false);
-
-  const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
-
-  // Completed booking reference
-  const [createdBooking, setCreatedBooking] = useState<BookingSession | null>(null);
-
+  const service = services.find((s) => s.id === serviceId);
+  const [practitionerId, setPractitionerId] = useState('');
+  const practitioner = practitioners.find((p) => p.id === practitionerId);
+  const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
+  const [name, setName] = useState(auth.currentUser?.displayName || '');
+  const [phone, setPhone] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [birthTime, setBirthTime] = useState('');
+  const [birthCity, setBirthCity] = useState('');
+  const [latitude, setLatitude] = useState<number | ''>('');
+  const [longitude, setLongitude] = useState<number | ''>('');
+  const [intention, setIntention] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [nonMedical, setNonMedical] = useState(false);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [error, setError] = useState('');
+  const [receipt, setReceipt] = useState<RequestReceipt | null>(null);
+  const submission = useRef<{ payload: string; key: string; uid: string } | null>(null);
+  const submitting = useRef(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (current) => {
+        setUser(current);
+        if (current?.displayName) setName((previous) => previous || current.displayName || '');
+      }),
+    []
+  );
   useEffect(() => {
-    if (selectedService) {
-      const match = services.find((s) => s.id === selectedService.id);
-      if (
-        match &&
-        (match.price !== selectedService.price ||
-          match.duration !== selectedService.duration ||
-          match.name !== selectedService.name)
-      ) {
-        setSelectedService(match);
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step, receipt]);
+  const fields = {
+    service,
+    signedIn: !!user?.email,
+    name,
+    phone,
+    date,
+    time,
+    birthDate,
+    birthTime,
+    birthCity,
+    latitude,
+    longitude,
+    intention,
+    consent,
+    nonMedical,
+    whatsappConsent,
+  };
+  const showError = (message: string) => {
+    setError(message);
+    requestAnimationFrame(() => errorRef.current?.focus());
+  };
+  const advance = () => {
+    if (busy || uncertain) return;
+    const message = wizardStepError(step, fields);
+    if (message) {
+      showError(message);
+      return;
+    }
+    setError('');
+    setStep((previous) => Math.min(previous + 1, BOOKING_STEPS.length));
+  };
+  const submit = async () => {
+    if (submitting.current || receipt) return;
+    if (!uncertain) {
+      const invalid = firstWizardError(fields);
+      if (invalid) {
+        setStep(invalid.step);
+        showError(invalid.message);
+        return;
       }
     }
-  }, [services, selectedService]);
-
-  // Illustrative only: never represent these as real-time availability.
-  const availableTimeSlots = [
-    '09:30 GMT (Morning Quiet)',
-    '11:00 GMT (Solar Ascent)',
-    '14:00 GMT (Midday Zenith)',
-    '16:30 GMT (Twilight Pacing)',
-    '19:00 GMT (Evening Haven)'
-  ];
-
-  const handleNext = () => {
-    soundSynth.playSoftTap();
-    setCurrentStep((prev) => Math.min(prev + 1, 9));
-  };
-
-  const handleBack = () => {
-    soundSynth.playSoftTap();
-    setCurrentStep((prev) => Math.max(prev - 1, 1));
-  };
-
-  const handleProcessPayment = () => {
-    if (!import.meta.env.DEV || !selectedService.isActive || !bookingDate || !bookingTime) return;
-    setIsProcessingPayment(true);
-    soundSynth.playCelestialChime();
-
-    setTimeout(() => {
-      const newBooking: BookingSession = {
-        id: `book-${Date.now()}`,
-        clientId: 'user-client-1',
-        clientName,
-        clientEmail,
-        affiliateId: selectedPractitioner.id,
-        affiliateName: selectedPractitioner.name,
-        serviceId: selectedService.id,
-        serviceCode: selectedService.code,
-        serviceName: selectedService.name,
-        date: bookingDate,
-        timeSlot: bookingTime,
-        status: 'confirmed',
-        paymentStatus: 'pending',
-        amount: selectedService.price,
-        clientIntention,
-        birthDetailsSnapshot: {
-          date: birthDate,
-          time: birthTime,
-          city: birthCity,
-          latitude: birthLat,
-          longitude: birthLon
-        },
-        consentSnapshot: {
-          agreedAt: new Date().toISOString(),
-          version: 'v2.4',
-          disclaimerAcknowledged: true
-        },
-        meetingUrl: undefined,
-        hasSummaryShared: false,
-        createdAt: new Date().toISOString()
+    if (!auth.currentUser) {
+      showError('Sign in before submitting or retrying your request.');
+      return;
+    }
+    if (submission.current && submission.current.uid !== auth.currentUser.uid) {
+      showError('Sign back into the account used for this request before retrying.');
+      return;
+    }
+    const payload = {
+      workflow: 'unpaid_request',
+      serviceId: serviceId,
+      clientName: name,
+      clientPhone: phone,
+      practitionerPreference: practitioner?.name || '',
+      whatsappConsent,
+      date,
+      time,
+      timezone: 'Etc/UTC',
+      consentVersion: 'v2.4',
+      consentAccepted: consent,
+      nonMedicalConfirmed: nonMedical,
+      clientIntention: intention,
+      birthDetails: { date: birthDate, time: birthTime, city: birthCity, latitude, longitude },
+    };
+    if (!submission.current)
+      submission.current = {
+        payload: JSON.stringify(payload),
+        key: crypto.randomUUID(),
+        uid: auth.currentUser.uid,
       };
-
-      const existingBookings = PracticeStore.getBookings();
-      PracticeStore.saveBookings([newBooking, ...existingBookings]);
-
-      // Audit Log
-      PracticeStore.logAction(
-        'user-client-1',
-        clientName,
-        'client',
-        'LOGIN',
-        `Booked session ${selectedService.name} with ${selectedPractitioner.name} for ${bookingDate}.`,
-        false
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await submitConsultationRequest({
+        ...JSON.parse(submission.current.payload),
+        idempotencyKey: submission.current.key,
+      });
+      setReceipt(result);
+      setUncertain(false);
+      onBookingCompleted(result);
+    } catch (error) {
+      const canCorrect = error instanceof RequestSubmissionError && error.canCorrect;
+      if (canCorrect) submission.current = null;
+      setUncertain(!canCorrect);
+      showError(
+        error instanceof Error
+          ? error.message
+          : 'Request outcome is unknown. Retry the original submission.'
       );
-
-      setCreatedBooking(newBooking);
-      setIsProcessingPayment(false);
-      setCurrentStep(9);
-      onBookingCompleted(newBooking);
-    }, 1200);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
-
+  const title = receipt ? 'Request received' : `${step}. ${BOOKING_STEPS[step - 1]}`;
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-6xl xl:max-w-7xl mx-auto">
-      {/* Obvious return path for visitors exploring the booking flow. */}
-      <div className="mb-5 flex items-center justify-start">
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Back to home page"
-          className="group inline-flex min-h-11 items-center gap-2.5 rounded-full border border-[#E8E2D8] bg-white px-4 py-2.5 text-sm font-medium text-[#171B2D] shadow-sm transition-colors hover:border-[#A66C4E]/50 hover:bg-[#F4ECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A66C4E]"
-        >
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
-          <span>Back to home</span>
-        </button>
-      </div>
-      {/* Wizard Header Progress */}
-      <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm mb-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
-          <div>
-            <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-              Reservation Flow
-            </span>
-            <h2 className="text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
-              Book a <em className="text-[#A66C4E]">Confidential Consultation</em>
-            </h2>
-          </div>
-          <div className="text-xs font-mono text-[#78716C] bg-[#FAF8F5] px-3 py-1.5 rounded-lg border border-[#E8E2D8]">
-            Step {currentStep} of 9
-          </div>
-        </div>
-
-        {/* 9 Step Square Tabs Progress Navigation */}
-        <div className="mt-5 grid grid-cols-9 gap-1 sm:gap-2.5">
-          {[
-            { num: 1, label: 'Modality' },
-            { num: 2, label: 'Practitioner' },
-            { num: 3, label: 'Schedule' },
-            { num: 4, label: 'Profile' },
-            { num: 5, label: 'Birth Data' },
-            { num: 6, label: 'Consent' },
-            { num: 7, label: 'Payment' },
-            { num: 8, label: 'Review' },
-            { num: 9, label: 'Sanctuary' }
-          ].map((step) => {
-            const isCurrent = currentStep === step.num;
-            const isCompleted = currentStep > step.num;
-            const isAccessible = step.num <= currentStep;
-
-            return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={busy}
+        className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E8E2D8] bg-white px-4 text-sm text-[#171B2D]"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to home
+      </button>
+      <header className="mb-6 min-w-0 rounded-3xl border border-[#E8E2D8] bg-white p-4 shadow-sm sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#A87F32]">
+          Confidential consultation request
+        </p>
+        <h1 className="mt-1 text-2xl font-serif font-bold text-[#0F172A]">
+          Your <em className="text-[#A66C4E]">Consultation</em>
+        </h1>
+        <p className="mt-2 text-sm text-[#526071]" role="status">
+          {receipt
+            ? 'Request received — awaiting administrator review'
+            : `Step ${step} of ${BOOKING_STEPS.length}: ${BOOKING_STEPS[step - 1]}`}
+        </p>
+        {!receipt && (
+          <nav
+            aria-label="Request progress"
+            className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2"
+          >
+            {BOOKING_STEPS.map((label, index) => (
               <button
-                key={step.num}
                 type="button"
-                disabled={!isAccessible}
+                key={label}
+                aria-current={step === index + 1 ? 'step' : undefined}
+                aria-label={`Step ${index + 1}: ${label}`}
+                disabled={busy || uncertain || index + 1 >= step}
                 onClick={() => {
-                  if (isAccessible) {
-                    soundSynth.playSoftTap();
-                    setCurrentStep(step.num);
-                    window.scrollTo({ top: 100, behavior: 'smooth' });
-                  }
+                  setStep(index + 1);
+                  setError('');
                 }}
-                className={`py-2.5 px-1 rounded-xl text-center flex flex-col items-center justify-center transition-all duration-300 transform select-none ${
-                  isCurrent
-                    ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border border-[#C59B4B] scale-105 shadow-md ring-2 ring-[#C59B4B]/30 z-10'
-                    : isCompleted
-                    ? 'bg-white text-[#C59B4B] border border-[#E8E2D8] hover:border-[#C59B4B] hover:scale-105 cursor-pointer shadow-2xs'
-                    : 'bg-[#F5F2EB]/50 text-[#A8A29E] border border-transparent cursor-not-allowed opacity-60'
-                }`}
-                title={`Step ${step.num}: ${step.label}`}
+                className={`min-h-11 min-w-20 shrink-0 rounded-xl border px-2 py-2 text-xs ${step === index + 1 ? 'border-[#C59B4B] bg-[#FAF3E3] font-bold text-[#0F172A]' : 'border-[#E8E2D8] text-[#526071] disabled:opacity-60'}`}
               >
-                <span className={`text-xs font-mono font-bold leading-none ${isCurrent ? 'text-[#C59B4B]' : ''}`}>
-                  0{step.num}
-                </span>
-                <span className="hidden sm:inline text-[9px] md:text-[10px] truncate max-w-full mt-1 tracking-tight">
-                  {step.label}
-                </span>
+                <span className="block font-mono">{index + 1}</span>
+                {label}
               </button>
-            );
-          })}
-        </div>
-
-        {/* Encrypted Sanctuary Intake Assurance */}
-        <div className="mt-4 p-3 rounded-2xl bg-[#F8F6F0] border border-[#E2D8C3] text-xs text-[#526071] flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-[#C59B4B] shrink-0" />
-          <span><strong>Secure Consultation Intake:</strong> Your personal details, birth coordinates, and inquiry notes are encrypted and held under strict professional confidentiality standards.</span>
-        </div>
-      </div>
-
-      {/* Main Wizard Form Container */}
-      <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-sm relative">
-        {/* Step 1: Select Service */}
-        {currentStep === 1 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              1. Select Your Reading Modality
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Choose the depth of celestial chronobiology and cartomantic inquiry that serves your current inquiry.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {services.filter(s => s.isActive).map((s) => (
-                <div
-                  key={s.id}
-                  onClick={() => setSelectedService(s)}
-                  className={`p-5 rounded-2xl border cursor-pointer transition-all duration-300 transform active:scale-95 ${
-                    selectedService.id === s.id
-                      ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/80 scale-[1.03] shadow-md -translate-y-1'
-                      : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.015] hover:shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                    <span className="text-lg font-serif font-bold text-[#0F172A]">{formatVisionINR(s.price)}</span>
-                  </div>
-                  <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-2">{s.name}</h4>
-                  <div className="flex items-center gap-1 text-[11px] text-[#78716C] mt-2">
-                    <Clock className="w-3 h-3 text-[#C59B4B]" />
-                    <span>{s.duration}</span>
-                  </div>
-                  <p className="text-xs text-[#526071] mt-3 line-clamp-3 leading-relaxed">
-                    {s.shortDesc}
+            ))}
+          </nav>
+        )}
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#E2D8C3] bg-[#F8F6F0] p-3 text-xs text-[#526071]">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[#A87F32]" />
+          Submitting a request does not confirm an appointment, reserve a time or collect payment.
+        </p>
+      </header>
+      <section className="min-w-0 rounded-3xl border border-[#E8E2D8] bg-white p-4 shadow-sm sm:p-8">
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="mb-4 text-xl font-serif font-bold text-[#0F172A] outline-none"
+        >
+          {title}
+        </h2>
+        {error && (
+          <p
+            ref={errorRef}
+            tabIndex={-1}
+            role="alert"
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {error}
+          </p>
+        )}
+        {!receipt && (
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (step < BOOKING_STEPS.length) advance();
+              else void submit();
+            }}
+          >
+            <fieldset disabled={busy || uncertain} className="min-w-0 space-y-5">
+              {step === 1 && (
+                <>
+                  <p className="text-sm text-[#526071]">
+                    Choose an enabled service. Prices shown here are checked again by the server.
                   </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-6 flex justify-end">
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Continue to Practitioner Selection</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Select Practitioner */}
-        {currentStep === 2 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              2. Select Assigned Practitioner
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Our practitioners are bound by ethical non-diagnostic pledges and trained in Parashari Jyotish and Hermetic Cartomancy.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {practitioners.map((practitioner) => (
-                <div
-                  key={practitioner.id}
-                  onClick={() => setSelectedPractitioner(practitioner)}
-                  className={`p-6 rounded-2xl border cursor-pointer transition-all duration-300 transform active:scale-95 ${
-                    selectedPractitioner?.id === practitioner.id
-                      ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/80 scale-[1.03] shadow-md -translate-y-1'
-                      : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.015] hover:shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-white border border-[#E8E2D8] flex items-center justify-center text-[#C59B4B]">
-                      <User className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h4 className="font-serif text-lg font-bold text-[#0F172A]">
-                        {practitioner.name}
-                      </h4>
-                      <p className="text-xs text-[#A87F32] font-medium">{practitioner.specialty}</p>
-                    </div>
+                  {services.length === 0 && (
+                    <p role="status">No services available. Please return later.</p>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {services.map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        disabled={!requestableService(item)}
+                        aria-pressed={serviceId === item.id}
+                        onClick={() => setServiceId(item.id)}
+                        className={`min-h-28 rounded-2xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${serviceId === item.id ? 'border-[#C59B4B] bg-[#FAF3E3] ring-1 ring-[#C59B4B]' : 'border-[#E8E2D8] bg-[#FCFBF9]'}`}
+                      >
+                        <span className="font-serif font-semibold text-[#0F172A]">{item.name}</span>
+                        <span className="mt-2 block text-sm">
+                          {formatVisionINR(item.price)} · {item.duration}
+                        </span>
+                        <span className="mt-1 block text-xs">
+                          {requestableService(item)
+                            ? 'Available for requests'
+                            : 'Coming soon · unavailable'}
+                        </span>
+                      </button>
+                    ))}
                   </div>
-                  <p className="text-xs text-[#526071] mt-3 leading-relaxed">{practitioner.bio}</p>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <p className="text-sm text-[#526071]">
+                    A preference is optional. Assignment is reviewed separately and is not reserved
+                    here.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[{ id: '', name: 'No preference' }, ...practitioners].map((person) => (
+                      <button
+                        type="button"
+                        key={person.id}
+                        aria-pressed={practitionerId === person.id}
+                        onClick={() => setPractitionerId(person.id)}
+                        className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 text-left ${practitionerId === person.id ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8] bg-[#FCFBF9]'}`}
+                      >
+                        <User className="h-5 w-5 text-[#A87F32]" />
+                        {person.name}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {step === 3 && (
+                <>
+                  <p className="text-sm text-[#526071]">
+                    Choose a preferred date and time in UTC/GMT (India time is UTC +05:30). These
+                    are preferences, not live availability.
+                  </p>
+                  <label className="block text-sm">
+                    Preferred date (UTC)
+                    <input
+                      type="date"
+                      min={new Date().toISOString().slice(0, 10)}
+                      value={date}
+                      onChange={(event) => setDate(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <fieldset>
+                    <legend className="mb-2 text-sm">Preferred time (UTC/GMT)</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {times.map((value) => (
+                        <button
+                          type="button"
+                          key={value}
+                          aria-pressed={time === value}
+                          onClick={() => setTime(value)}
+                          className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8]'}`}
+                        >
+                          <Clock className="h-4 w-4" />
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                </>
+              )}
+              {step === 4 && (
+                <>
+                  {!user?.email && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+                      <p>
+                        Sign in before entering personal details. This form does not create an
+                        account. Leaving to sign in clears this unsent form.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onSignIn || (() => window.location.assign('/login'))}
+                        className="mt-2 min-h-11 underline"
+                      >
+                        Sign in or create a client account
+                      </button>
+                    </div>
+                  )}
+                  <label className="block text-sm">
+                    Full name
+                    <input
+                      autoComplete="name"
+                      maxLength={120}
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    Signed-in email
+                    <input type="email" readOnly value={user?.email || ''} className={inputClass} />
+                  </label>
+                  <label className="block text-sm">
+                    Phone (optional; include + and country code)
+                    <input
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={40}
+                      placeholder="+91…"
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                </>
+              )}
+              {step === 5 && (
+                <>
+                  <p className="text-sm text-[#526071]">
+                    Enter known birth details. Coordinates and birth timezone are not resolved
+                    automatically.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      Date of birth
+                      <input
+                        type="date"
+                        max={new Date().toISOString().slice(0, 10)}
+                        value={birthDate}
+                        onChange={(event) => setBirthDate(event.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Birth time (24-hour local birth time)
+                      <input
+                        type="time"
+                        value={birthTime}
+                        onChange={(event) => setBirthTime(event.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+                  <label className="block text-sm">
+                    Birth city and country
+                    <input
+                      maxLength={120}
+                      value={birthCity}
+                      onChange={(event) => setBirthCity(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      Latitude (−90 to 90)
+                      <input
+                        type="number"
+                        step="any"
+                        min={-90}
+                        max={90}
+                        value={latitude}
+                        onChange={(event) =>
+                          setLatitude(event.target.value === '' ? '' : Number(event.target.value))
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Longitude (−180 to 180)
+                      <input
+                        type="number"
+                        step="any"
+                        min={-180}
+                        max={180}
+                        value={longitude}
+                        onChange={(event) =>
+                          setLongitude(event.target.value === '' ? '' : Number(event.target.value))
+                        }
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+              {step === 6 && (
+                <label className="block text-sm">
+                  Question or intention (optional)
+                  <textarea
+                    maxLength={1000}
+                    rows={5}
+                    value={intention}
+                    onChange={(event) => setIntention(event.target.value)}
+                    className={inputClass}
+                  />
+                  <span className="mt-1 block text-xs text-[#526071]">
+                    {intention.length}/1000 characters. Spiritual and educational reflection only.
+                  </span>
+                </label>
+              )}
+              {step === 7 && (
+                <>
+                  <p className="rounded-2xl border border-[#EBDAB5] bg-[#FAF3E3] p-4 text-sm text-[#7A5B20]">
+                    {settings.requiredDisclaimer}
+                  </p>
+                  <p className="text-xs text-[#526071]">
+                    Consent version v2.4. You can withdraw consent in your client portal; withdrawn
+                    requests cannot be confirmed using older consent.
+                  </p>
+                  <label className="flex min-h-11 items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={nonMedical}
+                      onChange={(event) => setNonMedical(event.target.checked)}
+                      className="mt-1 h-5 w-5 shrink-0"
+                    />
+                    <span>
+                      I understand this reading is for spiritual and educational reflection only,
+                      not medical, diagnostic or therapeutic advice.
+                    </span>
+                  </label>
+                  <label className="flex min-h-11 items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(event) => setConsent(event.target.checked)}
+                      className="mt-1 h-5 w-5 shrink-0"
+                    />
+                    <span>
+                      I consent to storing and using my supplied birth details for my consultation.
+                      I retain the right to withdraw consent.
+                    </span>
+                  </label>
+                </>
+              )}
+              {step === 8 && (
+                <>
+                  <dl className="space-y-3 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 text-sm">
+                    {[
+                      ['Service', service?.name || 'Unavailable'],
+                      ['Service price', service ? formatVisionINR(service.price) : 'Unavailable'],
+                      ['Practitioner preference', practitioner?.name || 'No preference'],
+                      ['Requested time', `${date} ${time} UTC/GMT (unconfirmed)`],
+                      ['Account email', user?.email || 'Not signed in'],
+                      ['Name', name],
+                      ['Phone', phone || 'Not supplied'],
+                    ].map(([label, value]) => (
+                      <div key={label} className="grid min-w-0 gap-1 sm:grid-cols-2">
+                        <dt className="text-[#526071]">{label}</dt>
+                        <dd className="min-w-0 break-words font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <label className="flex min-h-11 items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={whatsappConsent}
+                      onChange={(event) => setWhatsappConsent(event.target.checked)}
+                      className="mt-1 h-5 w-5 shrink-0"
+                    />
+                    <span>
+                      I consent to manual WhatsApp follow-up at the supplied international phone
+                      number (optional).
+                    </span>
+                  </label>
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                    {service?.price === 0
+                      ? '₹0 request: the administrator must verify that the service is still legitimately free and reserve an available slot.'
+                      : 'No payment is collected here. A paid service requires independent payment verification before confirmation.'}{' '}
+                    Submitting does not confirm an appointment.
+                  </p>
+                </>
+              )}
+              <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-between">
+                {step > 1 && (
+                  <MagneticButton
+                    type="button"
+                    variant="ghost"
+                    reducedMotion={reducedMotion}
+                    onClick={() => {
+                      setStep((previous) => previous - 1);
+                      setError('');
+                    }}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back
+                  </MagneticButton>
+                )}
+                <MagneticButton
+                  type="submit"
+                  variant={step === 8 ? 'gold' : 'primary'}
+                  reducedMotion={reducedMotion}
+                  disabled={busy || uncertain}
+                >
+                  {step === 8 ? (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      Submit consultation request
+                    </>
+                  ) : (
+                    <>
+                      Continue
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </MagneticButton>
+              </div>
+            </fieldset>
+            {busy && (
+              <p role="status" className="mt-3 text-sm">
+                Submitting your request…
+              </p>
+            )}
+            {uncertain && (
+              <div className="mt-4 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+                <p>
+                  The server may have received the original request. Your original details are kept
+                  for a safe retry. Do not start a second request or change accounts until the
+                  outcome is known.
+                </p>
+                <MagneticButton
+                  type="button"
+                  disabled={busy}
+                  reducedMotion={reducedMotion}
+                  onClick={() => void submit()}
+                >
+                  Retry original request
+                </MagneticButton>
+              </div>
+            )}
+          </form>
+        )}
+        {receipt && (
+          <div className="space-y-5 text-sm">
+            <CheckCircle2 className="h-12 w-12 text-[#A87F32]" />
+            <p>
+              Your consultation request was received. Your appointment is not confirmed, and no
+              payment was collected. No email or calendar invitation was sent.
+            </p>
+            <dl className="space-y-3 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4">
+              {[
+                ['Reference', receipt.id],
+                ['Service', receipt.serviceName],
+                [
+                  'Requested time',
+                  `${receipt.date} ${receipt.timeSlot} ${receipt.appointmentTimezone}`,
+                ],
+                [
+                  'Payment',
+                  receipt.amount === 0
+                    ? '₹0 quote — free eligibility awaiting review'
+                    : 'Pending — no payment collected',
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="grid min-w-0 gap-1 sm:grid-cols-2">
+                  <dt className="text-[#526071]">{label}</dt>
+                  <dd className="min-w-0 break-all font-medium">{value}</dd>
                 </div>
               ))}
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Select Calendar Window</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
+            </dl>
+            <MagneticButton type="button" onClick={onCancel} reducedMotion={reducedMotion}>
+              Return home
+            </MagneticButton>
           </div>
         )}
-
-        {/* Step 3: Date & Time */}
-        {currentStep === 3 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              3. Select Date & Time Slot
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Consultations are conducted in our private video sanctuary. Choose your preferred arrival time.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Preferred Calendar Date (request only)
-                </label>
-                <input
-                  type="date"
-                  min={new Date().toISOString().slice(0, 10)}
-                  value={bookingDate}
-                  onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs font-mono focus:border-[#C59B4B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-2 text-[10px]">
-                  Preferred time (unverified)
-                </label>
-                <div className="space-y-2">
-                  {availableTimeSlots.map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setBookingTime(slot)}
-                      className={`w-full text-left p-3 rounded-xl border text-xs transition-all duration-200 transform cursor-pointer active:scale-95 flex items-center justify-between ${
-                        bookingTime === slot
-                          ? 'bg-[#FAF3E3] border-[#C59B4B] ring-1 ring-[#C59B4B] scale-[1.02] shadow-xs font-semibold text-[#0F172A]'
-                          : 'bg-[#FCFBF9] border-[#E8E2D8] hover:bg-white hover:scale-[1.01] text-[#526071]'
-                      }`}
-                    >
-                      <span>{slot}</span>
-                      {bookingTime === slot && <CheckCircle2 className="w-3.5 h-3.5 text-[#C59B4B]" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Account & Profile</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Account / Authentication */}
-        {currentStep === 4 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              4. Create Your Account or Sign In
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Your consultation records, birth chart calculations, and reading summaries will be securely preserved in your Client Portal.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Confidential Email
-                </label>
-                <input
-                  type="email"
-                  value={clientEmail}
-                  onChange={(e) => setClientEmail(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Phone (Optional for SMS reminders)
-                </label>
-                <input
-                  type="text"
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Portal Password
-                </label>
-                <input
-                  type="password"
-                  defaultValue="••••••••••••"
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Enter Birth Coordinates</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 5: Birth Details */}
-        {currentStep === 5 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              5. Enter Exact Birth Coordinates
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Required for Sidereal Lahiri astronomical ephemeris calculation. Please reference your birth certificate for exact minute.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  Exact Minute of Birth (24h)
-                </label>
-                <input
-                  type="time"
-                  value={birthTime}
-                  onChange={(e) => setBirthTime(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                  City & Country of Birth
-                </label>
-                <input
-                  type="text"
-                  value={birthCity}
-                  onChange={(e) => setBirthCity(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
-                />
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#FCFBF9] border border-[#E8E2D8] text-xs text-[#64748B]">
-              <strong className="text-[#0F172A]">Coordinate Resolution:</strong> {birthCity} ({birthLat.toFixed(2)}° N, {birthLon.toFixed(2)}° E). Timezone automatically aligned.
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Reading Intention</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 6: Question or Intention */}
-        {currentStep === 6 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              6. Your Question or Reflective Intention
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              What questions or life themes are asking for your attention? Please note: this is a spiritual inquiry, not a symptom diagnostic.
-            </p>
-
-            <textarea
-              rows={5}
-              value={clientIntention}
-              onChange={(e) => setClientIntention(e.target.value)}
-              placeholder="e.g. Exploring mental hypervigilance, creative pacing, or preparing for an upcoming vocational transition..."
-              className="w-full p-4 rounded-2xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:border-[#C59B4B] leading-relaxed"
-            />
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton variant="primary" onClick={handleNext} reducedMotion={reducedMotion}>
-                <span>Review Ethical Consent</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 7: Review Consent */}
-        {currentStep === 7 && (
-          <div className="space-y-6">
-            <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              7. Informed Consent & Ethical Acknowledgment
-            </h3>
-            <p className="text-xs sm:text-sm text-[#526071]">
-              Please review and check our ethical boundaries before proceeding to payment.
-            </p>
-
-            <div className="p-5 rounded-2xl bg-[#FAF3E3] border border-[#EBDAB5] text-xs text-[#7A5B20] leading-relaxed">
-              <div className="flex items-center gap-2 font-bold mb-1">
-                <HeartPulse className="w-4 h-4 text-[#C59B4B]" />
-                <span>Mandatory Legal Policy:</span>
-              </div>
-              <p>{settings.requiredDisclaimer}</p>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              <label className="flex items-start gap-3 cursor-pointer text-xs text-[#0F172A]">
-                <input
-                  type="checkbox"
-                  checked={nonMedicalConfirmed}
-                  onChange={(e) => setNonMedicalConfirmed(e.target.checked)}
-                  className="mt-0.5 rounded border-[#E8E2D8] text-[#C59B4B] focus:ring-[#C59B4B]"
-                />
-                <span>
-                  I understand that this reading is for spiritual and educational reflection only and does not provide medical, diagnostic, or therapeutic advice.
-                </span>
-              </label>
-
-              <label className="flex items-start gap-3 cursor-pointer text-xs text-[#0F172A]">
-                <input
-                  type="checkbox"
-                  checked={consentAcknowledged}
-                  onChange={(e) => setConsentAcknowledged(e.target.checked)}
-                  className="mt-0.5 rounded border-[#E8E2D8] text-[#C59B4B] focus:ring-[#C59B4B]"
-                />
-                <span>
-                  I give consent for my birth details to be calculated via the Sidereal Lahiri astronomical engine and stored in my client sanctuary. I retain the right to withdraw consent at any time.
-                </span>
-              </label>
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton
-                variant="primary"
-                onClick={handleNext}
-                disabled={!consentAcknowledged || !nonMedicalConfirmed}
-                className={!consentAcknowledged || !nonMedicalConfirmed ? 'opacity-50 cursor-not-allowed' : ''}
-                reducedMotion={reducedMotion}
-              >
-                <span>Proceed to Payment</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 8: Payment */}
-        {currentStep === 8 && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D8]">
-              <div>
-                <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-                  8. Complete Payment
-                </h3>
-                <p className="text-xs text-[#64748B]">Demonstration only — no real payment, verified appointment, or confirmed purchase.</p>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-[#78716C]">Total Due:</span>
-                <div className="text-2xl font-serif font-bold text-[#0F172A]">
-                  {formatVisionINR(selectedService.price)}
-                </div>
-              </div>
-            </div>
-
-            {/* Booking Summary Box */}
-            <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#E8E2D8] text-xs space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Service:</span>
-                <span className="font-semibold text-[#0F172A]">{selectedService.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Practitioner:</span>
-                <span className="font-semibold text-[#0F172A]">{selectedPractitioner.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Date & Slot:</span>
-                <span className="font-semibold text-[#0F172A]">{bookingDate} at {bookingTime}</span>
-              </div>
-            </div>
-
-            {/*
-              RELEASE SAFETY MASK — TODO(remove only after verified payment integration):
-              The temporary ₹9 UPI QR, recipient details and deep link are intentionally
-              NOT rendered. Keep payment collection disabled until Razorpay (or an
-              independently verified, persistent manual UPI backend) is connected,
-              admin reconciliation and consent/booking checks pass, and production
-              tests confirm no unverified booking can be marked paid or confirmed.
-              Do not remove this mask merely because VISION is merged or deployed.
-            */}
-            {selectedService.code === 'A' && selectedService.price === 9 && (
-              <section className="rounded-2xl border border-[#C59B4B]/50 bg-[#FAF8F5] p-5 space-y-3" aria-label="Astrology preview payment temporarily unavailable">
-                <h4 className="font-serif text-lg text-[#0F172A]">Astrology preview · ₹9</h4>
-                <p className="text-sm text-[#526071]">Payment is temporarily unavailable while secure verification is being prepared. Please do not send a UPI transfer for this booking.</p>
-                <p className="text-xs text-[#64748B]">This is a preview only. No appointment is confirmed and no payment is collected here.</p>
-              </section>
-            )}
-
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="status">
-              This is a booking-request demonstration only. Times are preferences, not confirmed availability. No payment is collected. Production booking remains disabled until a live scheduling provider and verified payment gateway are connected.
-            </div>
-
-            <div className="pt-6 flex items-center justify-between">
-              <MagneticButton variant="ghost" onClick={handleBack} reducedMotion={reducedMotion}>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </MagneticButton>
-              <MagneticButton
-                variant="gold"
-                onClick={handleProcessPayment}
-                disabled={isProcessingPayment || !import.meta.env.DEV || !bookingDate || !bookingTime || !selectedService.isActive}
-                reducedMotion={reducedMotion}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>{isProcessingPayment ? 'Recording Demo Booking...' : `Record Demo Request (${formatVisionINR(selectedService.price)})`}</span>
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-
-        {/* Step 9: Confirmation & Calendar Reminder */}
-        {currentStep === 9 && createdBooking && (
-          <div className="text-center py-6 space-y-6">
-            <div className="w-16 h-16 mx-auto rounded-full bg-[#FAF3E3] border border-[#C59B4B] flex items-center justify-center text-[#C59B4B]">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-
-            <div>
-              <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-                Demo Request Recorded
-              </span>
-              <h3 className="text-3xl font-serif font-bold text-[#0F172A] mt-1">
-                Your Demo Booking Request Was Recorded
-              </h3>
-              <p className="text-xs sm:text-sm text-[#526071] mt-2 max-w-md mx-auto leading-relaxed">
-                No email or calendar invitation was sent to <strong>{createdBooking.clientEmail}</strong>.
-              </p>
-            </div>
-
-            {/* Voucher Box */}
-            <div className="bg-[#FAF8F5] p-6 rounded-2xl border border-[#E8E2D8] text-left text-xs max-w-lg mx-auto space-y-2.5">
-              <div className="flex justify-between border-b border-[#E8E2D8]/60 pb-2">
-                <span className="text-[#64748B]">Booking Ref:</span>
-                <span className="font-mono font-semibold text-[#0F172A]">{createdBooking.id}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Service:</span>
-                <span className="font-semibold text-[#0F172A]">{createdBooking.serviceName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Practitioner:</span>
-                <span className="font-semibold text-[#0F172A]">{createdBooking.affiliateName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#64748B]">Requested date & time (unconfirmed):</span>
-                <span className="font-semibold text-[#0F172A]">{createdBooking.date} at {createdBooking.timeSlot}</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-[#E8E2D8]/60">
-                <span className="text-[#64748B]">Payment:</span>
-                <span className="text-[#C59B4B]">Not collected · Demo only</span>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <MagneticButton
-                variant="primary"
-                onClick={onCancel}
-                reducedMotion={reducedMotion}
-              >
-                <span>Return to Sanctuary</span>
-              </MagneticButton>
-            </div>
-          </div>
-        )}
-      </div>
+      </section>
     </div>
   );
-};
+}

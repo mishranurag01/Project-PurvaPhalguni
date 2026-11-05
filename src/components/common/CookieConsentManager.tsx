@@ -23,10 +23,7 @@ export const CookieConsentManager: React.FC = () => {
   // Listen for consent updates
   useEffect(() => {
     const cleanup = onConsentUpdate((record) => {
-      if (record) {
-        // Consent was given, hide banner
-        setShowBanner(false);
-      }
+      setShowBanner(!record);
     });
 
     return cleanup;
@@ -47,7 +44,7 @@ export const CookieConsentManager: React.FC = () => {
 
   return (
     <>
-      <CookieConsentBanner onOpenSettings={() => setShowSettings(true)} />
+      {showBanner && !showSettings && <CookieConsentBanner onOpenSettings={() => setShowSettings(true)} />}
       <CookieSettingsPanel
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}

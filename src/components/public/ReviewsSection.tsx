@@ -15,7 +15,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews }) => {
   return (
     <section id="reviews" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
       <div className="text-center max-w-3xl mx-auto mb-16">
-        <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
+        <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
           Client Reflections
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
@@ -35,16 +35,16 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews }) => {
             <div>
               {/* Star Rating & Date */}
               <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D8]/60 text-xs">
-                <div className="flex items-center gap-1 text-[#C59B4B]">
+                <div className="flex items-center gap-1 text-[#7A5B20]">
                   {[...Array(rev.rating)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-[#C59B4B] text-[#C59B4B]" />
+                    <Star key={i} className="w-3.5 h-3.5 fill-[#C59B4B] text-[#7A5B20]" />
                   ))}
                 </div>
                 <span className="text-[#94A3B8] font-mono">{rev.date}</span>
               </div>
 
               {/* Quote Icon */}
-              <Quote className="w-7 h-7 text-[#C59B4B]/20 my-3" />
+              <Quote className="w-7 h-7 text-[#7A5B20]/20 my-3" />
 
               {/* Review Text */}
               <p className="text-sm text-[#0F172A] font-serif leading-relaxed italic">

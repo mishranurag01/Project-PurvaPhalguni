@@ -73,19 +73,19 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
-        <div
+        <button
+          type="button"
           onClick={() => {
             onNavigate('home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="cursor-pointer select-none group flex shrink-0 items-center gap-3 transition-transform duration-300 active:scale-95"
-          role="button"
-          aria-label="PURVAPHALGUNI Home"
         >
+          <span className="sr-only">Home: </span>
           {/* Subtle Astronomical Lens Emblem */}
           <div className="w-9 h-9 rounded-xl bg-white border border-[#E8E2D8] group-hover:border-[#C59B4B] flex items-center justify-center transition-all duration-300 shadow-2xs group-hover:scale-105">
             <svg
-              className="w-4.5 h-4.5 text-[#C59B4B] transition-transform duration-500 group-hover:rotate-45"
+              className="w-4.5 h-4.5 text-[#7A5B20] transition-transform duration-500 group-hover:rotate-45"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -99,16 +99,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <div>
             <span
-              className="font-serif text-xl sm:text-2xl font-light tracking-[0.16em] sm:tracking-[0.2em] text-[#0F172A] block leading-none group-hover:text-[#A87F32] transition-colors duration-200"
+              className="font-serif text-xl max-[360px]:text-base sm:text-2xl font-light max-[360px]:tracking-[0.1em] tracking-[0.16em] sm:tracking-[0.2em] text-[#0F172A] block leading-none group-hover:text-[#7A5B20] transition-colors duration-200"
               style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
             >
               PURVAPHALGUNI
             </span>
-            <span className="text-[9px] uppercase tracking-[0.24em] text-[#78716C] mt-1 block font-mono">
+            <span className="text-[9px] max-[360px]:text-[7px] uppercase tracking-[0.24em] max-[360px]:tracking-[0.18em] text-[#78716C] mt-1 block font-mono">
               Medical Astrology & Cartomancy
             </span>
           </div>
-        </div>
+        </button>
 
         {/* 
           Center: Minimalist Premium Navigation
@@ -181,10 +181,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           {onReplayIntro && (
             <button
               onClick={onReplayIntro}
-              className="text-[11px] uppercase tracking-wider text-[#78716C] hover:text-[#C59B4B] px-2.5 py-1.5 rounded-lg hover:bg-white transition-all flex items-center gap-1.5 cursor-pointer"
+              className="text-[11px] uppercase tracking-wider text-[#78716C] hover:text-[#7A5B20] px-2.5 py-1.5 rounded-lg hover:bg-white transition-all flex items-center gap-1.5 cursor-pointer"
               title="Experience Celestial Ignition again"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#C59B4B]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#7A5B20]" />
               <span className="hidden xl:inline">Ignition</span>
             </button>
           )}
@@ -194,7 +194,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             onClick={onOpenSignIn}
             className="px-3 py-2 rounded-xl border border-[#E8E2D8] bg-white text-xs font-medium text-[#526071] hover:text-[#0F172A] hover:border-[#C59B4B] hover:scale-105 active:scale-95 flex items-center gap-1.5 transition-all duration-200 shadow-2xs cursor-pointer"
           >
-            <Lock className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <Lock className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>Sign In</span>
           </button>
 
@@ -208,7 +208,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             reducedMotion={reducedMotion}
             className="text-xs py-2.5 px-4.5 shadow-xs hover:scale-105 active:scale-95 transition-transform"
           >
-            <Compass className="w-3.5 h-3.5 text-[#C59B4B]" />
+            <Compass className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>Enter Observatory</span>
           </MagneticButton>
         </div>
@@ -276,7 +276,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               }}
               className="w-full py-2.5 text-center text-xs font-medium bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl text-[#0F172A] flex items-center justify-center gap-2 hover:border-[#C59B4B]"
             >
-              <Lock className="w-3.5 h-3.5 text-[#C59B4B]" />
+              <Lock className="w-3.5 h-3.5 text-[#7A5B20]" />
               <span>Portal Sign In</span>
             </button>
 
@@ -286,9 +286,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
                   onReplayIntro();
                   setMobileOpen(false);
                 }}
-                className="w-full py-2 text-center text-[11px] uppercase tracking-wider text-[#78716C] hover:text-[#C59B4B] flex items-center justify-center gap-1.5"
+                className="w-full py-2 text-center text-[11px] uppercase tracking-wider text-[#78716C] hover:text-[#7A5B20] flex items-center justify-center gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#C59B4B]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#7A5B20]" />
                 <span>Replay Celestial Ignition</span>
               </button>
             )}

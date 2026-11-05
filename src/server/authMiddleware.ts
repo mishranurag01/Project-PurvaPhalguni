@@ -1,3 +1,4 @@
+import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 /**
  * Server Authorization & Authentication Middleware
  *
@@ -91,7 +92,7 @@ export async function authenticateToken(req: Request, res: Response, next: NextF
   // Keep compatibility with server sessions created by the development-only
   // legacy routes, while allowing Firebase ID tokens for the real auth system.
   const legacySession = ServerSessionStore.getSession(token);
-  if (legacySession) {
+  if (legacySession && process.env.NODE_ENV !== 'production' && process.env.STUDIO_BACKEND_ENABLED !== 'true') {
     const legacyUser = PracticeStore.getUsers().find((u) => u.id === legacySession.userId);
     if (!legacyUser) {
       ServerSessionStore.revokeSession(token);
@@ -164,12 +165,8 @@ export async function authenticateToken(req: Request, res: Response, next: NextF
       return;
     }
 
-    const activeStatus = rawProfile.activeStatus === 'pending' ||
-      rawProfile.activeStatus === 'suspended' ||
-      rawProfile.activeStatus === 'deactivated'
-      ? rawProfile.activeStatus
-      : 'active';
-    if (activeStatus !== 'active') {
+    const activeStatus = rawProfile.activeStatus === undefined ? 'active' : rawProfile.activeStatus;
+    if (!isActiveStatus(rawProfile.activeStatus) || (role === 'admin' && !isActiveAdminMembership(adminSnapshot.data()))) {
       res.status(403).json({
         success: false,
         error: { code: 'ACCOUNT_RESTRICTED', message: `Account is currently ${activeStatus}. Access denied.` },
@@ -187,7 +184,7 @@ export async function authenticateToken(req: Request, res: Response, next: NextF
       role,
       consentGiven: rawProfile.consentGiven === true,
       consentWithdrawn: rawProfile.consentWithdrawn === true,
-      activeStatus,
+      activeStatus: 'active',
       ...(typeof rawProfile.phone === 'string' ? { phone: rawProfile.phone } : {}),
       ...(typeof rawProfile.assignedAffiliateId === 'string' ? { assignedAffiliateId: rawProfile.assignedAffiliateId } : {}),
     };

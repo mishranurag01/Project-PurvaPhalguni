@@ -1,0 +1,134 @@
+import { configureStudioEmulators } from "./studioEmulatorGuard";
+configureStudioEmulators();
+const { getFirebaseAdminServices } = await import(
+  "../src/server/firebaseAdmin"
+);
+const { auth, db } = getFirebaseAdminServices();
+// Fictional disposable emulator identity only. Never use this password elsewhere.
+const uid = "studio-demo-admin";
+try {
+  await auth.createUser({
+    uid,
+    email: "admin@studio.example.test",
+    password: "StudioDemo2026!",
+    displayName: "Demo administrator",
+  });
+} catch (error) {
+  if (
+    (error as { code?: string }).code !== "auth/uid-already-exists" &&
+    (error as { code?: string }).code !== "auth/email-already-exists"
+  )
+    throw error;
+}
+await db.doc("admins/" + uid).set({ name: "Demo administrator" });
+await db
+  .doc("users/" + uid)
+  .set({
+    id: uid,
+    email: "admin@studio.example.test",
+    name: "Demo administrator",
+    role: "admin",
+  });
+const booking = {
+  id: "studio-demo-request",
+  clientId: "studio-demo-client",
+  clientName: "Fictional test client",
+  clientEmail: "client@example.test",
+  clientPhone: "",
+  whatsappConsent: false,
+  affiliateId: "unassigned",
+  affiliateName: "Pending assignment",
+  serviceId: "service-c",
+  serviceCode: "C",
+  serviceName: "Cartomancy",
+  date: "2099-08-01",
+  timeSlot: "14:00",
+  requestedStartAt: "2099-08-01T14:00:00.000Z",
+  appointmentTimezone: "Etc/UTC",
+  status: "pending_verification",
+  paymentStatus: "pending",
+  amount: 0,
+  currency: "INR",
+  version: 1,
+  pricingSnapshot: {
+    amount: 0,
+    currency: "INR",
+    source: "publicCatalog/vision",
+    activeTier: "festive",
+    recordedAt: new Date().toISOString(),
+  },
+  clientIntention: "Fictional emulator request",
+  birthDetailsSnapshot: {
+    date: "2000-01-01",
+    time: "12:00",
+    city: "Example City",
+    latitude: 0,
+    longitude: 0,
+  },
+  consentSnapshot: {
+    version: "v2.4",
+    agreedAt: new Date().toISOString(),
+    disclaimerAcknowledged: true,
+  },
+  createdAt: new Date().toISOString(),
+};
+await db
+  .doc("users/studio-demo-client")
+  .set({
+    id: "studio-demo-client",
+    role: "client",
+    name: "Fictional test client",
+    email: "client@example.test",
+    consentGiven: true,
+    consentWithdrawn: false,
+  });
+await db
+  .doc("users/studio-demo-practitioner")
+  .set({
+    id: "studio-demo-practitioner",
+    role: "affiliate",
+    name: "Fictional practitioner",
+    email: "practitioner@example.test",
+  });
+await db
+  .doc("publicCatalog/vision")
+  .set({
+    services: [
+      {
+        id: "service-c",
+        currency: "INR",
+        price: 0,
+        isActive: true,
+        visionPricing: {
+          original: 499,
+          discounted: 399,
+          festive: 0,
+          activeTier: "festive",
+          serviceEnabled: true,
+        },
+      },
+    ],
+  });
+// Create-only fixtures: restarting tools never rewinds management decisions.
+for (const [path, data] of [
+  ["bookings/" + booking.id, booking],
+  [
+    "adminNotifications/studio-demo-created",
+    {
+      bookingId: booking.id,
+      kind: "booking_requested",
+      title: "Consultation request received",
+      body: "Fictional emulator fixture. Review in Studio.",
+      createdAt: booking.createdAt,
+      readBy: [],
+    },
+  ],
+] as const) {
+  if (!(await db.doc(path).get()).exists) await db.doc(path).create(data);
+}
+console.log(
+  "Fictional Studio emulator fixtures ready. See studio/README.md for demo sign-in.",
+);
+
+const { publishPublicReadModels } = await import("../src/server/publicReadModels");
+await publishPublicReadModels(db);

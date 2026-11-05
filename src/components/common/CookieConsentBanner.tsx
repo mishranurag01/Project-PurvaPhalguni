@@ -1,3 +1,4 @@
+import { useDialogFocus } from './useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import {
   loadConsentRecord,
@@ -16,6 +17,8 @@ export const CookieConsentBanner: React.FC<{
 }> = ({ onOpenSettings }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  const dialogRef = useDialogFocus(!isLoading && isVisible);
 
   // Load consent on component mount
   useEffect(() => {
@@ -55,6 +58,8 @@ export const CookieConsentBanner: React.FC<{
   return (
     <div
       className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-labelledby="cookie-banner-title"
       aria-modal="true"
@@ -76,7 +81,7 @@ export const CookieConsentBanner: React.FC<{
           Read our{' '}
           <a
             href="/privacy"
-            className="text-[#C59B4B] hover:underline"
+            className="text-[#7A5B20] hover:underline"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -85,7 +90,7 @@ export const CookieConsentBanner: React.FC<{
           and{' '}
           <a
             href="/cookie-policy"
-            className="text-[#C59B4B] hover:underline"
+            className="text-[#7A5B20] hover:underline"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -97,7 +102,7 @@ export const CookieConsentBanner: React.FC<{
         <div className="flex flex-col sm:flex-row gap-3 justify-end">
           <button
             onClick={handleOpenSettings}
-            className="px-6 py-2 border border-[#C59B4B] text-[#C59B4B] rounded hover:bg-[#FAF8F5] transition-colors"
+            className="px-6 py-2 border border-[#C59B4B] text-[#7A5B20] rounded hover:bg-[#FAF8F5] transition-colors"
           >
             Cookie Settings
           </button>
@@ -109,7 +114,7 @@ export const CookieConsentBanner: React.FC<{
           </button>
           <button
             onClick={handleAcceptAll}
-            className="px-6 py-2 bg-[#C59B4B] text-white rounded hover:bg-[#B38A3D] transition-colors"
+            className="px-6 py-2 bg-[#7A5B20] text-white rounded hover:bg-[#634919] transition-colors"
           >
             Accept All
           </button>
