@@ -15,7 +15,10 @@ import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
-const AboutPage = lazy(() => import('./components/public/AboutPage').then(module => ({ default: module.AboutPage })));
+const AboutPage = lazy(() => import('./features/about/AboutPage'));
+const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
+const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
+const CosmicErrorPage = lazy(() => import('./components/public/CosmicErrorPage'));
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
@@ -32,6 +35,13 @@ import { ShieldCheck } from 'lucide-react';
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [loadSixfold, setLoadSixfold] = useState(false);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  useEffect(() => {
+    const syncConnectivity = () => setIsOffline(!navigator.onLine);
+    window.addEventListener('online', syncConnectivity);
+    window.addEventListener('offline', syncConnectivity);
+    return () => { window.removeEventListener('online', syncConnectivity); window.removeEventListener('offline', syncConnectivity); };
+  }, []);
   const returnTab = useRef<'home' | 'services' | 'about' | 'booking'>('home');
 
   const {
@@ -83,6 +93,33 @@ function MainSanctuaryLayout() {
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
   };
+
+  // Visual previews only; never expose simulated failures on production routes.
+  const preview = import.meta.env.DEV ? window.location.pathname.match(/^\/__preview\/(500|503|offline)\/?$/)?.[1] : undefined;
+  if (preview === '500' || preview === '503' || preview === 'offline') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
+  }
+
+  if (isOffline) {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind="offline" onRetry={() => { if (navigator.onLine) { setIsOffline(false); } else { window.alert('Still offline. Please reconnect and try again.'); } }} /></Suspense>;
+  }
+
+  if (currentRoute === '/404') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" aria-busy="true" />}><NotFoundPage /></Suspense>;
+  }
+
+  if (currentRoute === '/feedback') {
+    return <Suspense fallback={<div className="min-h-screen bg-[#070a12]" aria-busy="true" />}><FeedbackPage /></Suspense>;
+  }
+
+  // Keep the cinematic route outside all shared site chrome and effects.
+  if (currentRoute === '/about') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050711]" aria-busy="true" />}>
+        <AboutPage />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
@@ -207,12 +244,7 @@ function MainSanctuaryLayout() {
               </Suspense>
             )}
 
-            {/* ABOUT PAGE */}
-            {publicTab === 'about' && (
-              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-              <AboutPage settings={settings} />
-              </Suspense>
-            )}
+
 
             {/* BOOKING PAGE / WIZARD */}
             {publicTab === 'booking' && (

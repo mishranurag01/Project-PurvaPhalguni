@@ -9,6 +9,7 @@ import { adminPublicRouter } from './adminPublic';
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { apiRouter } from './api';
+import { feedbackRouter } from './feedback';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
 
@@ -68,6 +69,9 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
     }
     next();
   });
+
+  // Public feedback, validated and rate-limited server-side.
+  app.use('/api/feedback', feedbackRouter);
 
   // Mount API Router under /api
   app.use(['/api/administration-public', '/api/settings', '/api/services'], apiBudget('public', req => req.ip || 'unknown'));

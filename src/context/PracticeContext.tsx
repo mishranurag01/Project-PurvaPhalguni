@@ -58,6 +58,13 @@ interface PracticeContextType {
 
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
+const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
+function resolveRoute(pathname: string): string {
+  const normalized = pathname.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
+  if (normalized === '/affiliated') return '/affiliate';
+  return PUBLIC_ROUTES.has(normalized) ? normalized : '/404';
+}
+
 export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentRole, setCurrentRole] = useState<UserRole>('public');
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
@@ -85,7 +92,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     let target = path;
     if (target === '/affiliated') target = '/affiliate';
 
-    if (target === '/services' || target === '/about' || target === '/booking') {
+    if (target === '/services' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
       setPublicTabState(tab);
       target = '/';
@@ -333,9 +340,13 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [navigateTo]);
 
   const setPublicTab = useCallback((tab: 'home' | 'services' | 'about' | 'booking') => {
+    if (tab === 'about') {
+      navigateTo('/about');
+      return;
+    }
     setPublicTabState(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [navigateTo]);
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
     setPreselectedService(service);
