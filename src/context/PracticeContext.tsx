@@ -58,7 +58,7 @@ const PracticeContext = createContext<PracticeContextType | undefined>(undefined
 
 const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
 function resolveRoute(pathname: string): string {
-  const normalized = pathname.replace(/\\/+/g, '/').replace(/\\/$/, '') || '/';
+  const normalized = pathname.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
   if (normalized === '/affiliated') return '/affiliate';
   return PUBLIC_ROUTES.has(normalized) ? normalized : '/404';
 }
