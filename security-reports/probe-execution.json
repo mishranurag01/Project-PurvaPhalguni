@@ -1,0 +1,16 @@
+{
+  "production_contacted": false,
+  "firestore": {
+    "project": "demo-purva-security-audit",
+    "observations_completed": 12,
+    "probe_exit_code": 0,
+    "cli_wrapper_exit_code": 2,
+    "limitation": "Post-probe shutdown timeout; not a clean complete CLI run"
+  },
+  "cookie": {
+    "result": "Actual middleware child terminated; defect reproduced"
+  },
+  "conversation": {
+    "result": "Actual helper permitted disabled messaging privilege"
+  }
+}
