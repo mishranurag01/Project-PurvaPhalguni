@@ -1,3 +1,4 @@
+import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { subscribeClientBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect } from 'react';
@@ -67,14 +68,28 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [birthCity, setBirthCity] = useState(client.birthCity || '');
   const [primaryIntention, setPrimaryIntention] = useState(client.primaryIntention || '');
   const [profileSavedMsg, setProfileSavedMsg] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(true);
+  const [profileError, setProfileError] = useState('');
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
   // Consent & Privacy state
   const [consentBusy,setConsentBusy] = useState(false);
   const [consentError,setConsentError] = useState('');
   const [consentCached,setConsentCached] = useState(true);
   const [consentActive, setConsentActive] = useState(client.consentGiven && !client.consentWithdrawn);
-  const [showDeletionModal, setShowDeletionModal] = useState(false);
-  const [deletionConfirmed, setDeletionConfirmed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setProfileBusy(true); setProfileLoaded(false); setProfileError('');
+    loadClientProfile().then(profile => {
+      if (!active) return;
+      setClient(previous => ({ ...previous, ...profile }));
+      setName(profile.name); setPhone(profile.phone); setBirthDate(profile.birthDate);
+      setBirthTime(profile.birthTime); setBirthCity(profile.birthCity); setPrimaryIntention(profile.primaryIntention);
+      setProfileLoaded(true);
+    }).catch(() => { if (active) setProfileError('Profile could not be loaded. Check sign-in and connection, then reload.'); })
+      .finally(() => { if (active) setProfileBusy(false); });
+    return () => { active = false; };
+  }, [client.id]);
 
   useEffect(()=>{
     try { return subscribeClientConsent(client.id,(active,cached)=>{setConsentActive(active);setClient(previous=>({...previous,consentGiven:active,consentWithdrawn:!active}));setConsentCached(cached);setConsentError('');},()=>setConsentError('Consent could not be loaded. Check sign-in and connection.')); }
@@ -125,35 +140,17 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     };
   }, [client.id]);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    soundSynth.playSoftTap();
-
-    const updatedClient: UserProfile = {
-      ...client,
-      name,
-      phone,
-      birthDate,
-      birthTime,
-      birthCity,
-      primaryIntention
-    };
-
-    const allUsers = PracticeStore.getUsers().map((u) => (u.id === client.id ? updatedClient : u));
-    PracticeStore.saveUsers(allUsers);
-    setClient(updatedClient);
-
-    PracticeStore.logAction(
-      client.id,
-      client.name,
-      'client',
-      'SETTINGS_CHANGED',
-      'Client updated profile and birth coordinates.',
-      true
-    );
-
-    setProfileSavedMsg(true);
-    setTimeout(() => setProfileSavedMsg(false), 2500);
+    if (profileBusy || !profileLoaded) return;
+    setProfileBusy(true); setProfileError(''); setProfileSavedMsg(false);
+    try {
+      const profile = await saveClientProfile({ name, phone, birthDate, birthTime, birthCity, primaryIntention });
+      setClient(previous => ({ ...previous, ...profile }));
+      setProfileSavedMsg(true);
+    } catch {
+      setProfileError('Profile was not confirmed saved. Check sign-in and connection, then retry.');
+    } finally { setProfileBusy(false); }
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -458,18 +455,20 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 Personal Coordinates & Contact Profile
               </h3>
               <p className="text-xs text-[#64748B] mt-1">
-                Your birth details are held in temporary browser memory and utilized strictly by your assigned practitioner for sidereal calculations.
+                Your profile and birth details are saved securely to your account.
               </p>
 
               {profileSavedMsg && (
                 <div className="mt-4 p-3 bg-emerald-50 text-emerald-800 rounded-xl text-xs flex items-center gap-2 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Profile and birth coordinates updated for this session.</span>
+                  <span>Profile and birth coordinates saved to your account.</span>
                 </div>
               )}
 
-              <form onSubmit={handleSaveProfile} className="mt-6 space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {profileBusy && <p role="status" className="mt-4 text-xs">Loading or saving profile…</p>}
+              {profileError && <p role="alert" className="mt-4 text-xs text-red-700">{profileError}</p>}
+              <form onChange={() => setProfileSavedMsg(false)} onSubmit={handleSaveProfile} className="mt-6 space-y-4 text-xs">
+                <fieldset disabled={profileBusy || !profileLoaded} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Legal Name
@@ -541,10 +540,10 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
                     />
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="pt-4 text-right">
-                  <MagneticButton type="submit" variant="primary" reducedMotion={reducedMotion}>
+                  <MagneticButton type="submit" disabled={profileBusy || !profileLoaded} variant="primary" reducedMotion={reducedMotion}>
                     <span>Save Changes</span>
                   </MagneticButton>
                 </div>
@@ -830,61 +829,13 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <span>Download My Complete Record (.json)</span>
                 </button>
 
-                <button
-                  onClick={() => setShowDeletionModal(true)}
-                  className="px-4 py-2 bg-white border border-red-200 hover:bg-red-50 text-red-700 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                  <span>Request Account Deletion</span>
+                <button type="button" disabled aria-describedby="deletion-unavailable"
+                  className="px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-center gap-1.5 opacity-60 cursor-not-allowed">
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Account Deletion Unavailable</span>
                 </button>
               </div>
-
-              {/* Deletion Modal */}
-              {showDeletionModal && (
-                <div className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4">
-                  <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border border-[#E8E2D8] shadow-2xl text-xs space-y-4">
-                    <div className="flex items-center gap-2 text-red-600 font-serif font-bold text-lg">
-                      <AlertTriangle className="w-5 h-5" />
-                      <span>Confirm Complete Data Deletion</span>
-                    </div>
-                    <p className="text-[#526071] leading-relaxed">
-                      This action will permanently purge your birth records, session notes, and archived summaries in accordance with privacy laws. This cannot be undone.
-                    </p>
-
-                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E8E2D8]">
-                      <button
-                        onClick={() => setShowDeletionModal(false)}
-                        className="px-3.5 py-2 rounded-lg border border-[#E8E2D8] text-[#78716C]"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowDeletionModal(false);
-                          setDeletionConfirmed(true);
-                          PracticeStore.logAction(
-                            client.id,
-                            client.name,
-                            'client',
-                            'SETTINGS_CHANGED',
-                            'Client submitted complete account deletion request.',
-                            true
-                          );
-                        }}
-                        className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700"
-                      >
-                        Confirm Deletion Request
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {deletionConfirmed && (
-                <div className="p-3 bg-amber-50 text-amber-900 border border-amber-200 rounded-xl text-xs">
-                  Your deletion request has been logged. An automated security purge will erase all birth records within 24 hours.
-                </div>
-              )}
+              <p id="deletion-unavailable" className="text-xs text-[#526071]">Account deletion requests are not supported here yet. No deletion request has been submitted and no automatic deletion is scheduled.</p>
             </div>
           )}
         </div>

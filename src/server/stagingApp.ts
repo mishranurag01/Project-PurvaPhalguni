@@ -1,6 +1,7 @@
 /** Dedicated surface: no prototype APIs, Vite, seeding, payment gateway or worker. */
 import express from "express";
 import { timingSafeEqual } from "node:crypto";
+import { clientProfileRouter } from "./clientProfile";
 import { studioRouter } from "./studio";
 import { adminPublicRouter } from "./adminPublic";
 import { bookingRequestsRouter } from "./bookingRequests";
@@ -54,6 +55,7 @@ export function createStagingApp(token: string, origins: string[]) {
   });
   app.use(express.json({ limit: "1mb" }));
   app.use("/api/studio", studioRouter);
+  app.use("/api/client-profile", clientProfileRouter);
   app.use(
     [
       "/api/administration-public",

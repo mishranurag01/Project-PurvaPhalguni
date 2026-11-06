@@ -9,13 +9,13 @@ export function resolveAppRoute(pathname: string, basePath = "/"): string {
     return path;
   if (path === "/") return "/";
   if (["/policy", "/policy/privacy", "/policy/terms"].includes(path)) return "/policy";
-  if (["/login", "/client", "/admin", "/affiliate"].includes(path)) return path;
+  if (["/about", "/feedback", "/login", "/client", "/admin", "/affiliate"].includes(path)) return path;
   if (path === "/affiliated") return "/affiliate";
   return "/404";
 }
 
 /** Exact static-host rewrites: never include API, asset or unknown paths. */
-export const PUBLIC_APP_PATHS = ["/login", "/policy", "/policy/privacy", "/policy/terms",
+export const PUBLIC_APP_PATHS = ["/about", "/feedback", "/login", "/policy", "/policy/privacy", "/policy/terms",
   "/client", "/affiliate", "/affiliated", "/admin", "/ram-shalaka",
   "/ayurveda/kapha", "/ayurveda/pitta", "/ayurveda/vata"] as const;
 export function cloudflareAppRedirects() {
