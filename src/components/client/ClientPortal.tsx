@@ -1,3 +1,4 @@
+import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { subscribeClientBookings } from '../../services/studio/bookingRepository';
@@ -55,8 +56,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [bookingFeedState, setBookingFeedState] = useState('Loading consultation requests…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [summaries, setSummaries] = useState<ReadingSummary[]>([]);
-  const [messages, setMessages] = useState<DirectMessage[]>([]);
-  const [newMessageText, setNewMessageText] = useState('');
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [rateUpdateBanner, setRateUpdateBanner] = useState<string | null>(null);
 
@@ -97,8 +96,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   },[client.id]);
 
   const assignedAffiliate =
-    PracticeStore.getUsers().find((u) => u.id === client.assignedAffiliateId) ||
-    PracticeStore.getUsers().find((u) => u.role === 'affiliate');
+    PracticeStore.getUsers().find((u) => u.id === client.assignedAffiliateId && u.role === 'affiliate');
 
   useEffect(() => {
     // Load fresh data
@@ -106,13 +104,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     const allSummaries = PracticeStore.getSummaries().filter(
       (s) => s.clientId === client.id && s.isSharedWithClient
     );
-    const allMessages = PracticeStore.getMessages().filter(
-      (m) => m.senderId === client.id || m.recipientId === client.id
-    );
-
     setBookings([]);
     setSummaries(allSummaries);
-    setMessages(allMessages);
     setServices(PracticeStore.getServices());
 
     // Register event listener for real-time SERVICES_UPDATED events
@@ -151,29 +144,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     } catch {
       setProfileError('Profile was not confirmed saved. Check sign-in and connection, then retry.');
     } finally { setProfileBusy(false); }
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessageText.trim()) return;
-
-    soundSynth.playSoftTap();
-    const newMsg: DirectMessage = {
-      id: `msg-${Date.now()}`,
-      senderId: client.id,
-      senderName: client.name,
-      senderRole: 'client',
-      recipientId: client.assignedAffiliateId || 'user-affiliate-1',
-      recipientName: assignedAffiliate?.name || 'Assigned Practitioner (Demo)',
-      text: newMessageText.trim(),
-      timestamp: new Date().toISOString(),
-      isRead: false
-    };
-
-    const updated = [...messages, newMsg];
-    PracticeStore.saveMessages([...PracticeStore.getMessages(), newMsg]);
-    setMessages(updated);
-    setNewMessageText('');
   };
 
   const handleToggleConsent = async () => {
@@ -284,7 +254,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
             }`}
           >
             <MessageSquare className="w-4 h-4 text-[#C59B4B]" />
-            <span>Messages ({messages.length})</span>
+            <span>Messages</span>
           </button>
 
           <button
@@ -389,10 +359,10 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Assigned Practitioner</span>
                   <div className="text-base font-serif font-bold text-[#0F172A] mt-1">
-                    {assignedAffiliate?.name || 'Demo Affiliate 1'}
+                    {assignedAffiliate?.name || (client.assignedAffiliateId ? 'Assigned practitioner' : 'Not yet assigned')}
                   </div>
                   <span className="text-[11px] text-[#A87F32]">
-                    {assignedAffiliate?.specialty || 'Sidereal Astrological Consultant'}
+                    {assignedAffiliate?.specialty || 'View authorized conversations in Messages'}
                   </span>
                 </div>
 
@@ -636,67 +606,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           )}
 
           {/* TAB 4: MESSAGES */}
-          {activeTab === 'messages' && (
-            <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm flex flex-col h-[520px]">
-              <div className="pb-3 border-b border-[#E8E2D8] flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                    Private Practitioner Exchange
-                  </h3>
-                  <p className="text-[11px] text-[#78716C]">
-                    Prototype message view — server messaging not connected.
-                  </p>
-                </div>
-                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                  Confidential
-                </span>
-              </div>
-
-              {/* Chat Thread */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {messages.map((m) => {
-                  const isMine = m.senderId === client.id;
-                  return (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                    >
-                      <div
-                        className={`max-w-md p-3.5 rounded-2xl text-xs leading-relaxed ${
-                          isMine
-                            ? 'bg-[#0F172A] text-white rounded-tr-xs'
-                            : 'bg-[#FAF8F5] border border-[#E8E2D8] text-[#0F172A] rounded-tl-xs'
-                        }`}
-                      >
-                        {m.text}
-                      </div>
-                      <span className="text-[10px] text-[#94A3B8] mt-1 font-mono">
-                        {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Send Form */}
-              <form onSubmit={handleSendMessage} className="pt-3 border-t border-[#E8E2D8] flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Share a reflection or post-session question..."
-                  value={newMessageText}
-                  onChange={(e) => setNewMessageText(e.target.value)}
-                  className="flex-1 p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#0F172A] text-white rounded-xl text-xs font-medium hover:bg-[#1E293B] flex items-center gap-1.5"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send</span>
-                </button>
-              </form>
-            </div>
-          )}
+          {activeTab === 'messages' && <PersistentMessages actorId={client.id} />}
 
           {/* TAB 5: READING SUMMARIES */}
           {activeTab === 'summaries' && (

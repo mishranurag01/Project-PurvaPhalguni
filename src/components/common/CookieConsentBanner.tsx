@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { useDialogFocus } from './useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import {
@@ -80,7 +81,7 @@ export const CookieConsentBanner: React.FC<{
         <p className="text-sm text-[#526071] mb-6">
           Read our{' '}
           <a
-            href="/privacy"
+            href={appHref('/policy/privacy')}
             className="text-[#7A5B20] hover:underline"
             target="_blank"
             rel="noopener noreferrer"
@@ -89,7 +90,7 @@ export const CookieConsentBanner: React.FC<{
           </a>{' '}
           and{' '}
           <a
-            href="/cookie-policy"
+            href={appHref('/policy?document=cookies')}
             className="text-[#7A5B20] hover:underline"
             target="_blank"
             rel="noopener noreferrer"

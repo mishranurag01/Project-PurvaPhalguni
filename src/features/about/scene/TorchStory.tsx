@@ -96,65 +96,102 @@ function position(p:number,t:number):[number,number] {
  return [points[i][0]+(points[i+1][0]-points[i][0])*k+.005*Math.sin(t*9.1),points[i][1]+(points[i+1][1]-points[i][1])*k+.004*Math.sin(t*7.7)];
 }
 export default function TorchStory(){
- const section=useRef<HTMLElement>(null),canvas=useRef<HTMLCanvasElement>(null);
+ const section=useRef<HTMLElement>(null),canvas=useRef<HTMLCanvasElement>(null),fallback=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
-  const el=section.current,cv=canvas.current;if(!el||!cv)return;
-  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const gl=cv.getContext("webgl",{alpha:false,antialias:false,powerPreference:"low-power"});
-  let ctx:CanvasRenderingContext2D|null=null,program:WebGLProgram|null=null,raf=0,disposed=false,visible=false,progress=0,last=performance.now(),start=last;
-  const uniforms:Record<string,WebGLUniformLocation|null>={};
-  if(gl){
-   const compile=(type:number,source:string)=>{const sh=gl.createShader(type);if(!sh)return null;gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.warn("Torch shader:",gl.getShaderInfoLog(sh));gl.deleteShader(sh);return null;}return sh;};
-   const v=compile(gl.VERTEX_SHADER,vertex),f=compile(gl.FRAGMENT_SHADER,fragment);
-   if(v&&f){program=gl.createProgram();gl.attachShader(program,v);gl.attachShader(program,f);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.warn("Torch program:",gl.getProgramInfoLog(program));gl.deleteProgram(program);program=null;}else{
-    gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-    const attr=gl.getAttribLocation(program,"a");gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
-    for(const key of ["uRes","uL","uO","uT","uI","uP","uM","uK"])uniforms[key]=gl.getUniformLocation(program,key);
-   }}
-   if(v)gl.deleteShader(v);if(f)gl.deleteShader(f);
-  }
-  if(!program)ctx=cv.getContext("2d");
+  const el=section.current,cv=canvas.current,fc=fallback.current;if(!el||!cv||!fc)return;
+  const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let reduced=preference.matches;
+  const onPreference=()=>{reduced=preference.matches;};
+  preference.addEventListener('change',onPreference);
+  let gl:WebGLRenderingContext|null=null,ctx:CanvasRenderingContext2D|null=null;
+  try{gl=cv.getContext("webgl",{alpha:false,antialias:false,powerPreference:"low-power"});}catch{/* Separate canvas remains available. */}
+  try{ctx=fc.getContext('2d');}catch{/* CSS background remains visible. */}
+  let program:WebGLProgram|null=null,buffer:WebGLBuffer|null=null,raf=0,disposed=false,lost=false,visible=false,progress=0,last=performance.now(),start=last;
+  let uniforms:Record<string,WebGLUniformLocation|null>={};
   let width=1,height=1,k=1,scale=1,frames=0,avg=.016;
-  const resize=()=>{width=Math.max(1,el.clientWidth);height=Math.max(1,window.innerHeight);k=Math.max(1,1.6*height/width);scale=Math.min(window.devicePixelRatio||1,1.25);cv.width=Math.round(width*scale);cv.height=Math.round(height*scale);gl?.viewport(0,0,cv.width,cv.height);};
-  const onContextLost=(event:Event)=>{event.preventDefault();disposed=true;cancelAnimationFrame(raf);};
-  cv.addEventListener("webglcontextlost",onContextLost);
-  resize();window.addEventListener("resize",resize,{passive:true});
-  const visibilityObserver=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??false;},{rootMargin:"150px 0px"});
+  const showFallback=()=>{cv.hidden=true;fc.hidden=false;cv.dataset.renderer='fallback';};
+  const release=()=>{
+   if(gl&&!lost){if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);}
+   buffer=null;program=null;uniforms={};
+  };
+  const initialize=()=>{
+   release();showFallback();
+   if(!gl||lost||disposed)return;
+   const shaders:WebGLShader[]=[];
+   try{
+    const compile=(type:number,source:string)=>{const shader=gl!.createShader(type);if(!shader)throw Error('Shader unavailable');shaders.push(shader);gl!.shaderSource(shader,source);gl!.compileShader(shader);if(!gl!.getShaderParameter(shader,gl!.COMPILE_STATUS))throw Error('Shader compilation failed');return shader;};
+    const v=compile(gl.VERTEX_SHADER,vertex),f=compile(gl.FRAGMENT_SHADER,fragment);
+    program=gl.createProgram();if(!program)throw Error('Program unavailable');
+    gl.attachShader(program,v);gl.attachShader(program,f);gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Program linking failed');
+    gl.useProgram(program);buffer=gl.createBuffer();if(!buffer)throw Error('Buffer unavailable');
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const attr=gl.getAttribLocation(program,'a');if(attr<0)throw Error('Attribute unavailable');
+    gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+    for(const key of ['uRes','uL','uO','uT','uI','uP','uM','uK'])uniforms[key]=gl.getUniformLocation(program,key);
+    cv.hidden=false;fc.hidden=true;cv.dataset.renderer='webgl';
+   }catch{release();showFallback();}
+   finally{for(const shader of shaders)gl.deleteShader(shader);}
+  };
+  const resize=()=>{
+   width=Math.max(1,el.clientWidth);height=Math.max(1,window.innerHeight);k=Math.max(1,1.6*height/width);
+   scale=Math.min(window.devicePixelRatio||1,1.25);
+   for(const surface of [cv,fc]){surface.width=Math.round(width*scale);surface.height=Math.round(height*scale);}
+   if(gl&&!lost)gl.viewport(0,0,cv.width,cv.height);
+  };
+  const onContextLost=(event:Event)=>{event.preventDefault();lost=true;program=null;buffer=null;uniforms={};showFallback();};
+  const onContextRestored=()=>{if(disposed)return;lost=false;initialize();resize();};
+  cv.addEventListener('webglcontextlost',onContextLost);cv.addEventListener('webglcontextrestored',onContextRestored);
+  initialize();resize();window.addEventListener('resize',resize,{passive:true});
+  const visibilityObserver=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??false;},{rootMargin:'150px 0px'});
   visibilityObserver.observe(el);
+  const drawFallback=(x:number,y:number,intensity:number)=>{
+   if(!ctx)return;
+   const w=fc.width,h=fc.height;
+   ctx.fillStyle='#010102';ctx.fillRect(0,0,w,h);
+   ctx.save();ctx.translate(w/2,h/2);ctx.scale(h/k,-h/k);
+   // A quiet furnished room retains the experiment's visual metaphor without WebGL.
+   ctx.fillStyle='#1b2221';ctx.fillRect(-w/h*k/2,-.2,w/h*k,.9);
+   ctx.fillStyle='#382518';ctx.fillRect(-w/h*k/2,-k,w/h*k,k-.2);
+   ctx.fillStyle='#14223a';ctx.fillRect(-.66,.02,.28,.38);
+   ctx.strokeStyle='#6b5032';ctx.lineWidth=.012;ctx.strokeRect(-.66,.02,.28,.38);
+   ctx.fillStyle='#3f1921';ctx.fillRect(-.61,-.19,.3,.25);
+   ctx.fillStyle='#382514';ctx.fillRect(.35,-.24,.4,.66);
+   ctx.fillStyle='#6b5032';ctx.fillRect(-.2,-.14,.4,.025);
+   ctx.fillRect(-.18,-.32,.02,.18);ctx.fillRect(.16,-.32,.02,.18);
+   ctx.fillStyle='#4b3030';ctx.beginPath();ctx.ellipse(0,-.36,.48,.09,0,0,Math.PI*2);ctx.fill();
+   ctx.restore();
+   const px=w/2+x*h/k,py=h/2-y*h/k;
+   const light=ctx.createRadialGradient(px,py,0,px,py,h*.48);
+   light.addColorStop(0,`rgba(0,0,0,${1-intensity*.94})`);light.addColorStop(.5,`rgba(0,0,0,${1-intensity*.45})`);light.addColorStop(1,'rgba(0,0,0,1)');
+   ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+  };
   const render=(now:number)=>{
    if(disposed)return;
-   if(!visible||document.hidden){last=now;raf=requestAnimationFrame(render);return;}
+   // One loop serves both renderers. Restoration never starts a second loop.
+   raf=requestAnimationFrame(render);
+   if(!visible||document.hidden){last=now;return;}
    const dt=Math.min(.05,(now-last)/1000);last=now;
    const bounds=el.getBoundingClientRect(),distance=Math.max(1,bounds.height-window.innerHeight);
    const target=Math.max(0,Math.min(1,-bounds.top/distance));
    progress+=(target-progress)*(1-Math.exp(-dt*5));
-   const p=progress,t=(now-start)/1000;
-   // First two story beats stay dark; third introduces the dim torch.
-   // Fourth starts the sweep, fifth keeps the beam active.
+   const p=progress,t=reduced?0:(now-start)/1000;
    const torchOn=smooth(.43,.55,p),sweep=smooth(.61,.92,p);
-   const [x,y]=position(sweep,reduced?0:t);
-   const intensity=torchOn*(.22+.78*smooth(.58,.72,p));
-   if(gl&&program){
+   const [x,y]=position(sweep,t),intensity=torchOn*(.22+.78*smooth(.58,.72,p));
+   if(gl&&program&&!lost){
     gl.useProgram(program);gl.uniform2f(uniforms.uRes,cv.width,cv.height);gl.uniform2f(uniforms.uL,x,y);
     gl.uniform2f(uniforms.uO,.3,-.5*k-.25);gl.uniform1f(uniforms.uT,t);gl.uniform1f(uniforms.uI,intensity);
-    gl.uniform1f(uniforms.uP,sweep);gl.uniform1f(uniforms.uM,reduced?.1:1);gl.uniform1f(uniforms.uK,k);
+    gl.uniform1f(uniforms.uP,sweep);gl.uniform1f(uniforms.uM,reduced?0:1);gl.uniform1f(uniforms.uK,k);
     gl.drawArrays(gl.TRIANGLES,0,3);
     avg=avg*.95+dt*.05;
     if(++frames%90===0){const max=Math.min(window.devicePixelRatio||1,1.25);const next=avg>.026?Math.max(.5,scale*.85):avg<.014?Math.min(max,scale*1.1):scale;if(Math.abs(next-scale)>.01){scale=next;cv.width=Math.round(width*scale);cv.height=Math.round(height*scale);gl.viewport(0,0,cv.width,cv.height);}}
-   }else if(ctx){
-    ctx.fillStyle="#010102";ctx.fillRect(0,0,cv.width,cv.height);
-    const px=cv.width/2+x*cv.height/k,py=cv.height/2-y*cv.height/k;
-    const gradient=ctx.createRadialGradient(px,py,0,px,py,cv.height*.48);
-    gradient.addColorStop(0,`rgba(255,205,150,${intensity*.65})`);gradient.addColorStop(.5,`rgba(95,62,38,${intensity*.12})`);gradient.addColorStop(1,"rgba(0,0,0,0)");
-    ctx.fillStyle=gradient;ctx.fillRect(0,0,cv.width,cv.height);
-   }
-   raf=requestAnimationFrame(render);
+   }else drawFallback(x,y,intensity);
   };
   raf=requestAnimationFrame(render);
-  return()=>{disposed=true;cancelAnimationFrame(raf);window.removeEventListener("resize",resize);visibilityObserver.disconnect();cv.removeEventListener("webglcontextlost",onContextLost);if(gl&&program)gl.deleteProgram(program);};
+  return()=>{disposed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);preference.removeEventListener('change',onPreference);visibilityObserver.disconnect();cv.removeEventListener('webglcontextlost',onContextLost);cv.removeEventListener('webglcontextrestored',onContextRestored);release();};
  },[]);
  return <section ref={section} className={styles.story} aria-label="The torch experiment: explore a dark room using a moving beam of light">
-  <div className={styles.sticky}><canvas ref={canvas} className={styles.canvas} role="img" aria-label="A dark furnished room revealed by a moving torch as you scroll"/></div>
+  <div className={styles.sticky} role="img" aria-label="A dark furnished room revealed by a moving torch as you scroll"><canvas ref={canvas} className={styles.canvas} aria-hidden="true"/><canvas ref={fallback} hidden className={styles.canvas} style={{background:'radial-gradient(ellipse at center, #302419, #010102 65%)'}} aria-hidden="true"/></div>
   <div className={styles.copy}><span className={styles.chapter}>03 / THE TORCH EXPERIMENT</span>{beats.map((beat,i)=><p key={i} className={styles.beat}>{beat}</p>)}</div>
  </section>;
 }

@@ -1,3 +1,4 @@
+import { messagesRouter } from './messages';
 import { ApiRequestBudget, DEFAULT_API_LIMITS, apiBudget, type ApiLimits } from './apiRateLimit';
 import { adminPublicRouter } from './adminPublic';
 /**
@@ -74,6 +75,7 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   // Public feedback, validated and rate-limited server-side.
   app.use('/api/feedback', feedbackRouter);
   app.use('/api/client-profile', clientProfileRouter);
+  app.use('/api/messages', messagesRouter);
 
   // Mount API Router under /api
   app.use(['/api/administration-public', '/api/settings', '/api/services'], apiBudget('public', req => req.ip || 'unknown'));

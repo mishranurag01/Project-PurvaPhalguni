@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Send, CheckCircle2 } from 'lucide-react';
 
@@ -47,7 +48,7 @@ export default function FeedbackPage() {
   return (
     <main className="min-h-screen bg-[#070a12] px-5 py-10 text-[#f1e9d8] sm:py-16">
       <div className="mx-auto max-w-2xl">
-        <a href="/about" className="inline-flex items-center gap-2 text-sm text-[#c6a66b] hover:text-white"><ArrowLeft size={17}/> Back to About</a>
+        <a href={appHref('/about')} className="inline-flex items-center gap-2 text-sm text-[#c6a66b] hover:text-white"><ArrowLeft size={17}/> Back to About</a>
         <div className="mt-12 text-center">
           <p className="text-xs uppercase tracking-[.3em] text-[#c6a66b]">PurvaPhalguni · Your voice matters</p>
           <h1 className="mt-5 font-serif text-5xl sm:text-6xl">Share your experience</h1>
@@ -58,7 +59,7 @@ export default function FeedbackPage() {
             <CheckCircle2 className="mx-auto mb-4 text-[#c6a66b]" size={40}/>
             <h2 className="font-serif text-3xl">Thank you for sharing.</h2>
             <p className="mt-3 text-[#adb5c4]">Your feedback has been received.</p>
-            <a href="/" className="mt-8 inline-block rounded-full border border-[#c6a66b] px-6 py-3 text-sm">Return home</a>
+            <a href={appHref('/')} className="mt-8 inline-block rounded-full border border-[#c6a66b] px-6 py-3 text-sm">Return home</a>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-12 space-y-8 rounded-3xl border border-[#c6a66b44] bg-[#101522] p-6 shadow-2xl sm:p-10">

@@ -1,6 +1,8 @@
 /** Shared by the edge proxy and dedicated Node entry; no provider credentials. */
 export const BODY_LIMIT = 1024 * 1024;
 const rules: [RegExp, string[]][] = [
+  [/^\/api\/messages$/, ["GET"]],
+  [/^\/api\/messages\/[\w-]{1,128}$/, ["GET", "POST"]],
   [/^\/api\/client-profile$/, ["GET", "PATCH"]],
   [/^\/api\/(administration-public|settings|services)$/, ["GET", "HEAD"]],
   [/^\/api\/bookings$/, ["POST"]],

@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
@@ -161,7 +162,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                   <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#faf8f3]">
                     <span aria-hidden="true" className="absolute font-serif text-6xl text-[#9b7a42]">{motif.glyph}</span>
                     <img
-                      src={service.code === 'A' ? '/astrology-stars.webp' : '/ayurveda-nirgundi.webp'}
+                      src={appHref(service.code === 'A' ? '/astrology-stars.webp' : '/ayurveda-nirgundi.webp')}
                       alt={service.code === 'A' ? 'Star-filled celestial sky' : 'Nirgundi Patra leaves'}
                       loading="lazy"
                       className={service.code === 'A' ? 'relative h-full w-full object-cover' : 'relative h-full w-full object-contain'}
