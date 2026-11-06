@@ -7,3 +7,5 @@
 @media(min-width:1100px){.copy{width:min(98%,1700px);padding-inline:18px}.beat{font-size:clamp(22px,2.1vw,34px)}}
 @media(max-width:700px){.copy{width:min(94%,600px);padding:12svh 12px 15svh}.chapter{margin-bottom:6svh}.beat{min-height:55svh;font-size:clamp(20px,5.4vw,30px);line-height:1.42}}
 @media(prefers-reduced-motion:reduce){.beat{min-height:48svh}}
+
+.canvas[hidden]{display:none}

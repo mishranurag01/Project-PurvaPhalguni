@@ -1,3 +1,4 @@
+import { stripAppBase } from './shared/appNavigation';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -95,7 +96,7 @@ function MainSanctuaryLayout() {
   };
 
   // Visual previews only; never expose simulated failures on production routes.
-  const preview = import.meta.env.DEV ? window.location.pathname.match(/^\/__preview\/(500|503|offline)\/?$/)?.[1] : undefined;
+  const preview = import.meta.env.DEV ? stripAppBase(window.location.pathname, import.meta.env.BASE_URL).match(/^\/__preview\/(500|503|offline)\/?$/)?.[1] : undefined;
   if (preview === '500' || preview === '503' || preview === 'offline') {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
   }
@@ -147,7 +148,7 @@ function MainSanctuaryLayout() {
       {/* Policy placeholder: no draft legal text is published yet. */}
       {currentRoute === '/policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
-          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
           <main className="flex-1 flex items-center justify-center px-4 py-16">
             <section className="max-w-xl w-full rounded-3xl border border-[#E8E2D8] bg-white/90 p-8 sm:p-10 text-center shadow-xl shadow-slate-900/5">
               <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C59B4B]/40 bg-[#FAF3E3]"><ShieldCheck className="h-6 w-6 text-[#C59B4B]" /></div>
@@ -156,25 +157,25 @@ function MainSanctuaryLayout() {
               <button type="button" onClick={() => navigateTo('/login')} className="mt-6 rounded-xl bg-[#0F172A] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#1E293B]">Return to Sign In</button>
             </section>
           </main>
-          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={setPublicTab} />
         </div>
       )}
 
       {/* Free devotional experience: independent of paid services. */}
       {currentRoute === '/ram-shalaka' && (
         <div className="relative z-10 min-h-screen flex flex-col">
-          <PublicHeader settings={settings} activeTab="home" onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab="home" onNavigate={setPublicTab} onOpenSignIn={openSignIn} reducedMotion={reducedMotion} />
           <div className="flex-1"><Suspense fallback={<div role="status" className="py-24 text-center text-sm text-[#64748B]">Loading Shri Ram Shalaka…</div>}><RamShalakaPage onBack={() => { navigateTo('/'); setPublicTab('home'); }} /></Suspense></div>
-          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={setPublicTab} />
         </div>
       )}
 
       {/* Public classical constitution study routes */}
       {(['kapha','pitta','vata'] as const).map(dosha => currentRoute === `/ayurveda/${dosha}` && (
         <div key={dosha} className="relative z-10 min-h-screen">
-          <PublicHeader settings={settings} activeTab="home" onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab="home" onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
           <main><Suspense fallback={<div role="status" className="py-24 text-center text-sm text-[#64748B]">Loading Ayurveda knowledge…</div>}><DoshaKnowledgePage dosha={dosha} onBack={() => { navigateTo('/'); setPublicTab('home'); }} onSelect={(next) => navigateTo(`/ayurveda/${next}`)} /></Suspense></main>
-          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={(tab) => { navigateTo('/'); setPublicTab(tab); }} />
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={setPublicTab} />
         </div>
       ))}
 

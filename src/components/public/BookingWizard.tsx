@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck, User } from 'lucide-react';
@@ -356,7 +357,7 @@ export function BookingWizard({
                       </p>
                       <button
                         type="button"
-                        onClick={onSignIn || (() => window.location.assign('/login'))}
+                        onClick={onSignIn || (() => window.location.assign(appHref('/login')))}
                         className="mt-2 min-h-11 underline"
                       >
                         Sign in or create a client account

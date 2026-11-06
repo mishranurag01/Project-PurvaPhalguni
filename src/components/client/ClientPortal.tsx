@@ -1,3 +1,5 @@
+import { PersistentMessages } from '../common/PersistentMessages';
+import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { subscribeClientBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect } from 'react';
@@ -54,8 +56,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [bookingFeedState, setBookingFeedState] = useState('Loading consultation requests…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
   const [summaries, setSummaries] = useState<ReadingSummary[]>([]);
-  const [messages, setMessages] = useState<DirectMessage[]>([]);
-  const [newMessageText, setNewMessageText] = useState('');
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [rateUpdateBanner, setRateUpdateBanner] = useState<string | null>(null);
 
@@ -67,14 +67,28 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [birthCity, setBirthCity] = useState(client.birthCity || '');
   const [primaryIntention, setPrimaryIntention] = useState(client.primaryIntention || '');
   const [profileSavedMsg, setProfileSavedMsg] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(true);
+  const [profileError, setProfileError] = useState('');
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
   // Consent & Privacy state
   const [consentBusy,setConsentBusy] = useState(false);
   const [consentError,setConsentError] = useState('');
   const [consentCached,setConsentCached] = useState(true);
   const [consentActive, setConsentActive] = useState(client.consentGiven && !client.consentWithdrawn);
-  const [showDeletionModal, setShowDeletionModal] = useState(false);
-  const [deletionConfirmed, setDeletionConfirmed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setProfileBusy(true); setProfileLoaded(false); setProfileError('');
+    loadClientProfile().then(profile => {
+      if (!active) return;
+      setClient(previous => ({ ...previous, ...profile }));
+      setName(profile.name); setPhone(profile.phone); setBirthDate(profile.birthDate);
+      setBirthTime(profile.birthTime); setBirthCity(profile.birthCity); setPrimaryIntention(profile.primaryIntention);
+      setProfileLoaded(true);
+    }).catch(() => { if (active) setProfileError('Profile could not be loaded. Check sign-in and connection, then reload.'); })
+      .finally(() => { if (active) setProfileBusy(false); });
+    return () => { active = false; };
+  }, [client.id]);
 
   useEffect(()=>{
     try { return subscribeClientConsent(client.id,(active,cached)=>{setConsentActive(active);setClient(previous=>({...previous,consentGiven:active,consentWithdrawn:!active}));setConsentCached(cached);setConsentError('');},()=>setConsentError('Consent could not be loaded. Check sign-in and connection.')); }
@@ -82,8 +96,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   },[client.id]);
 
   const assignedAffiliate =
-    PracticeStore.getUsers().find((u) => u.id === client.assignedAffiliateId) ||
-    PracticeStore.getUsers().find((u) => u.role === 'affiliate');
+    PracticeStore.getUsers().find((u) => u.id === client.assignedAffiliateId && u.role === 'affiliate');
 
   useEffect(() => {
     // Load fresh data
@@ -91,13 +104,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     const allSummaries = PracticeStore.getSummaries().filter(
       (s) => s.clientId === client.id && s.isSharedWithClient
     );
-    const allMessages = PracticeStore.getMessages().filter(
-      (m) => m.senderId === client.id || m.recipientId === client.id
-    );
-
     setBookings([]);
     setSummaries(allSummaries);
-    setMessages(allMessages);
     setServices(PracticeStore.getServices());
 
     // Register event listener for real-time SERVICES_UPDATED events
@@ -125,58 +133,17 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     };
   }, [client.id]);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    soundSynth.playSoftTap();
-
-    const updatedClient: UserProfile = {
-      ...client,
-      name,
-      phone,
-      birthDate,
-      birthTime,
-      birthCity,
-      primaryIntention
-    };
-
-    const allUsers = PracticeStore.getUsers().map((u) => (u.id === client.id ? updatedClient : u));
-    PracticeStore.saveUsers(allUsers);
-    setClient(updatedClient);
-
-    PracticeStore.logAction(
-      client.id,
-      client.name,
-      'client',
-      'SETTINGS_CHANGED',
-      'Client updated profile and birth coordinates.',
-      true
-    );
-
-    setProfileSavedMsg(true);
-    setTimeout(() => setProfileSavedMsg(false), 2500);
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessageText.trim()) return;
-
-    soundSynth.playSoftTap();
-    const newMsg: DirectMessage = {
-      id: `msg-${Date.now()}`,
-      senderId: client.id,
-      senderName: client.name,
-      senderRole: 'client',
-      recipientId: client.assignedAffiliateId || 'user-affiliate-1',
-      recipientName: assignedAffiliate?.name || 'Assigned Practitioner (Demo)',
-      text: newMessageText.trim(),
-      timestamp: new Date().toISOString(),
-      isRead: false
-    };
-
-    const updated = [...messages, newMsg];
-    PracticeStore.saveMessages([...PracticeStore.getMessages(), newMsg]);
-    setMessages(updated);
-    setNewMessageText('');
+    if (profileBusy || !profileLoaded) return;
+    setProfileBusy(true); setProfileError(''); setProfileSavedMsg(false);
+    try {
+      const profile = await saveClientProfile({ name, phone, birthDate, birthTime, birthCity, primaryIntention });
+      setClient(previous => ({ ...previous, ...profile }));
+      setProfileSavedMsg(true);
+    } catch {
+      setProfileError('Profile was not confirmed saved. Check sign-in and connection, then retry.');
+    } finally { setProfileBusy(false); }
   };
 
   const handleToggleConsent = async () => {
@@ -287,7 +254,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
             }`}
           >
             <MessageSquare className="w-4 h-4 text-[#C59B4B]" />
-            <span>Messages ({messages.length})</span>
+            <span>Messages</span>
           </button>
 
           <button
@@ -392,10 +359,10 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Assigned Practitioner</span>
                   <div className="text-base font-serif font-bold text-[#0F172A] mt-1">
-                    {assignedAffiliate?.name || 'Demo Affiliate 1'}
+                    {assignedAffiliate?.name || (client.assignedAffiliateId ? 'Assigned practitioner' : 'Not yet assigned')}
                   </div>
                   <span className="text-[11px] text-[#A87F32]">
-                    {assignedAffiliate?.specialty || 'Sidereal Astrological Consultant'}
+                    {assignedAffiliate?.specialty || 'View authorized conversations in Messages'}
                   </span>
                 </div>
 
@@ -458,18 +425,20 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 Personal Coordinates & Contact Profile
               </h3>
               <p className="text-xs text-[#64748B] mt-1">
-                Your birth details are held in temporary browser memory and utilized strictly by your assigned practitioner for sidereal calculations.
+                Your profile and birth details are saved securely to your account.
               </p>
 
               {profileSavedMsg && (
                 <div className="mt-4 p-3 bg-emerald-50 text-emerald-800 rounded-xl text-xs flex items-center gap-2 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Profile and birth coordinates updated for this session.</span>
+                  <span>Profile and birth coordinates saved to your account.</span>
                 </div>
               )}
 
-              <form onSubmit={handleSaveProfile} className="mt-6 space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {profileBusy && <p role="status" className="mt-4 text-xs">Loading or saving profile…</p>}
+              {profileError && <p role="alert" className="mt-4 text-xs text-red-700">{profileError}</p>}
+              <form onChange={() => setProfileSavedMsg(false)} onSubmit={handleSaveProfile} className="mt-6 space-y-4 text-xs">
+                <fieldset disabled={profileBusy || !profileLoaded} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Legal Name
@@ -541,10 +510,10 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
                     />
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="pt-4 text-right">
-                  <MagneticButton type="submit" variant="primary" reducedMotion={reducedMotion}>
+                  <MagneticButton type="submit" disabled={profileBusy || !profileLoaded} variant="primary" reducedMotion={reducedMotion}>
                     <span>Save Changes</span>
                   </MagneticButton>
                 </div>
@@ -637,67 +606,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           )}
 
           {/* TAB 4: MESSAGES */}
-          {activeTab === 'messages' && (
-            <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm flex flex-col h-[520px]">
-              <div className="pb-3 border-b border-[#E8E2D8] flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                    Private Practitioner Exchange
-                  </h3>
-                  <p className="text-[11px] text-[#78716C]">
-                    Prototype message view — server messaging not connected.
-                  </p>
-                </div>
-                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                  Confidential
-                </span>
-              </div>
-
-              {/* Chat Thread */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {messages.map((m) => {
-                  const isMine = m.senderId === client.id;
-                  return (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                    >
-                      <div
-                        className={`max-w-md p-3.5 rounded-2xl text-xs leading-relaxed ${
-                          isMine
-                            ? 'bg-[#0F172A] text-white rounded-tr-xs'
-                            : 'bg-[#FAF8F5] border border-[#E8E2D8] text-[#0F172A] rounded-tl-xs'
-                        }`}
-                      >
-                        {m.text}
-                      </div>
-                      <span className="text-[10px] text-[#94A3B8] mt-1 font-mono">
-                        {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Send Form */}
-              <form onSubmit={handleSendMessage} className="pt-3 border-t border-[#E8E2D8] flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Share a reflection or post-session question..."
-                  value={newMessageText}
-                  onChange={(e) => setNewMessageText(e.target.value)}
-                  className="flex-1 p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#0F172A] text-white rounded-xl text-xs font-medium hover:bg-[#1E293B] flex items-center gap-1.5"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send</span>
-                </button>
-              </form>
-            </div>
-          )}
+          {activeTab === 'messages' && <PersistentMessages actorId={client.id} />}
 
           {/* TAB 5: READING SUMMARIES */}
           {activeTab === 'summaries' && (
@@ -830,61 +739,13 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <span>Download My Complete Record (.json)</span>
                 </button>
 
-                <button
-                  onClick={() => setShowDeletionModal(true)}
-                  className="px-4 py-2 bg-white border border-red-200 hover:bg-red-50 text-red-700 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                  <span>Request Account Deletion</span>
+                <button type="button" disabled aria-describedby="deletion-unavailable"
+                  className="px-4 py-2 bg-white border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-center gap-1.5 opacity-60 cursor-not-allowed">
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Account Deletion Unavailable</span>
                 </button>
               </div>
-
-              {/* Deletion Modal */}
-              {showDeletionModal && (
-                <div className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4">
-                  <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border border-[#E8E2D8] shadow-2xl text-xs space-y-4">
-                    <div className="flex items-center gap-2 text-red-600 font-serif font-bold text-lg">
-                      <AlertTriangle className="w-5 h-5" />
-                      <span>Confirm Complete Data Deletion</span>
-                    </div>
-                    <p className="text-[#526071] leading-relaxed">
-                      This action will permanently purge your birth records, session notes, and archived summaries in accordance with privacy laws. This cannot be undone.
-                    </p>
-
-                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E8E2D8]">
-                      <button
-                        onClick={() => setShowDeletionModal(false)}
-                        className="px-3.5 py-2 rounded-lg border border-[#E8E2D8] text-[#78716C]"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowDeletionModal(false);
-                          setDeletionConfirmed(true);
-                          PracticeStore.logAction(
-                            client.id,
-                            client.name,
-                            'client',
-                            'SETTINGS_CHANGED',
-                            'Client submitted complete account deletion request.',
-                            true
-                          );
-                        }}
-                        className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700"
-                      >
-                        Confirm Deletion Request
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {deletionConfirmed && (
-                <div className="p-3 bg-amber-50 text-amber-900 border border-amber-200 rounded-xl text-xs">
-                  Your deletion request has been logged. An automated security purge will erase all birth records within 24 hours.
-                </div>
-              )}
+              <p id="deletion-unavailable" className="text-xs text-[#526071]">Account deletion requests are not supported here yet. No deletion request has been submitted and no automatic deletion is scheduled.</p>
             </div>
           )}
         </div>

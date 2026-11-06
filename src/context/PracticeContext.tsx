@@ -1,3 +1,4 @@
+import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
@@ -89,32 +90,39 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Browser navigation and URL synchronization
   const navigateTo = useCallback((path: string) => {
     if (PracticeStore.hasPendingAdministration) { window.dispatchEvent(new Event('admin-navigation-blocked')); return; }
-    let target = path;
+    let target = stripAppBase(path, import.meta.env.BASE_URL);
+    let nextTab: 'home' | 'services' | 'booking' | undefined;
     if (target === '/affiliated') target = '/affiliate';
 
     if (target === '/services' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
-      setPublicTabState(tab);
+      nextTab = tab as 'services' | 'booking';
+      setPublicTabState(nextTab);
       target = '/';
     } else if (target === '/' || target === '') {
+      nextTab = 'home';
       setPublicTabState('home');
       target = '/';
     }
 
-    setCurrentRoute(resolveAppRoute(target));
+    setCurrentRoute(resolveAppRoute(target.split(/[?#]/)[0]));
     if (typeof window !== 'undefined' && window.history?.pushState) {
-      const browserUrl = target === '/' ? '/' : target;
-      if (window.location.pathname !== browserUrl) {
-        window.history.pushState(null, '', browserUrl);
+      const browserUrl = appHref(target === '' ? '/' : target);
+      if (window.location.pathname + window.location.search + window.location.hash !== browserUrl) {
+        window.history.pushState(nextTab ? { publicTab: nextTab } : null, '', browserUrl);
+      } else if (nextTab) {
+        window.history.replaceState({ ...window.history.state, publicTab: nextTab }, '', browserUrl);
       }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
-    const handlePopState = () => {
+    const handlePopState = (event: PopStateEvent) => {
       if (typeof window !== 'undefined' && window.location?.pathname) {
-        setCurrentRoute(resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL));
+        const route = resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL);
+        setCurrentRoute(route);
+        if (route === '/') setPublicTabState(['home','services','booking'].includes(event.state?.publicTab) ? event.state.publicTab : 'home');
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -344,8 +352,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       navigateTo('/about');
       return;
     }
-    setPublicTabState(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo(tab === 'home' ? '/' : '/' + tab);
   }, [navigateTo]);
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {

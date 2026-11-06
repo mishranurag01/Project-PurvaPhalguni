@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import React from 'react';
 import { WebsiteSettings, UserRole } from '../../types/practice';
 import { Sparkles, Shield, HeartPulse, Lock, Mail, Phone, MapPin, X } from 'lucide-react';
@@ -13,7 +14,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
   onOpenSignIn,
   onNavigate
 }) => {
-  const openPolicy = (type: string) => { window.history.pushState({}, '', `/policy?document=${type}`); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
+  const openPolicy = (type: string) => { window.history.pushState({}, '', appHref(`/policy?document=${encodeURIComponent(type)}`)); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
 
   return (
     <footer className="bg-[#0F172A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#1E293B]">
@@ -76,7 +77,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                 </button>
               </li>
               <li>
-                <a href="/ram-shalaka" className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">राम शलाका प्रश्नावली · Free</a>
+                <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">राम शलाका प्रश्नावली · Free</a>
               </li>
               <li>
                 <button

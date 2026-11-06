@@ -1,6 +1,8 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { githubPagesFallback } from './scripts/githubPagesFallback';
 import { previewFirebaseConfig } from './studio/config.ts';
 import websiteFirebaseConfig from './firebase-applet-config.json';
-import { cloudflareAppRedirects } from './src/shared/appRoutes.ts';
+import { cloudflareAppRedirects, PUBLIC_APP_PATHS } from './src/shared/appRoutes.ts';
 import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -17,7 +19,18 @@ export default defineConfig(() => {
     base: process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true'
       ? '/'
       : '/Project-PurvaPhalguni/',
-    plugins: [react(), tailwindcss(), { name: "cloudflare-valid-spa-routes", generateBundle() {
+    plugins: [react(), tailwindcss(), { name: 'github-pages-spa-fallback', writeBundle(options) {
+      if (['1', 'true'].includes(process.env.CF_PAGES || '')) return;
+      const output = path.resolve(options.dir || 'dist');
+      const indexHtml = readFileSync(path.join(output, 'index.html'), 'utf8');
+      for (const route of PUBLIC_APP_PATHS) {
+        const directory = path.join(output, route.slice(1));
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(path.join(directory, 'index.html'), indexHtml);
+      }
+      writeFileSync(path.join(output, '404.html'), githubPagesFallback(
+        indexHtml, readFileSync('public/404.html', 'utf8'), '/Project-PurvaPhalguni/'));
+    } }, { name: "cloudflare-valid-spa-routes", generateBundle() {
       if (["1", "true"].includes(process.env.CF_PAGES || "")) this.emitFile({ type: "asset", fileName: "_redirects", source: cloudflareAppRedirects() });
     } }, releaseMetadata('website', releaseEnvironment, previewConfig?.projectId || websiteFirebaseConfig.projectId)],
     resolve: {

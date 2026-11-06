@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { ArrowLeft, RotateCcw, Orbit, WifiOff, AlertTriangle, CloudOff } from 'lucide-react';
 import Starfield from '../../features/about/scene/Starfield';
 
@@ -22,7 +23,7 @@ export default function CosmicErrorPage({ kind, onRetry }: Props) {
       <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-[#aab3c5]">{item.description}</p>
       <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
         <button type="button" onClick={onRetry ?? (() => window.location.reload())} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#c6a66b] bg-[#c6a66b] px-7 py-3 text-sm font-medium text-[#03050c] transition hover:bg-[#e5cc97]"><RotateCcw size={17} aria-hidden="true"/> Try Again</button>
-        <a href="/" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#c6a66b] px-7 py-3 text-sm font-medium text-[#e9d8b3] transition hover:bg-[#c6a66b] hover:text-[#03050c]"><ArrowLeft size={17} aria-hidden="true"/> Return Home</a>
+        <a href={appHref('/')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#c6a66b] px-7 py-3 text-sm font-medium text-[#e9d8b3] transition hover:bg-[#c6a66b] hover:text-[#03050c]"><ArrowLeft size={17} aria-hidden="true"/> Return Home</a>
       </div>
       <Symbol size={18} className="mx-auto mt-10 text-[#c6a66b]/70" aria-hidden="true"/>
     </div>
