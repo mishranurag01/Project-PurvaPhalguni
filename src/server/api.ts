@@ -1,3 +1,8 @@
+import { denyLegacyAuthorityFallback } from './legacyRoutePolicy';
+import { authoritativeLegacy } from './authoritativeLegacy';
+import { assertTransactionAdmin } from './adminAuthorization';
+import { isActiveStatus } from '../shared/accountStatus';
+import { effectivePractitionerPermissions } from '../shared/practitionerPermissions';
 import { publicAdminProjection } from './adminPublicProjection';
 import { readAdminResource } from './adminResources';
 import { getFirebaseAdminServices } from './firebaseAdmin';
@@ -39,6 +44,8 @@ apiRouter.use('/admin', (_req, res, next) => {
 // Reusable Role-Based Path Access Control Middleware:
 // Strictly enforces role authorization on /admin/* (admin only), /affiliate/* (affiliate/admin), and /client/* endpoints
 apiRouter.use(roleBasedPathAccessControl);
+apiRouter.use(authoritativeLegacy);
+apiRouter.use(denyLegacyAuthorityFallback);
 
 // ============================================================================
 // 1. AUTHENTICATION & SESSION ENDPOINTS
@@ -929,6 +936,98 @@ apiRouter.post('/clients/:id/notes', authenticateToken, (req: Request, res: Resp
  * - Affiliate: only for assigned clients.
  * - Admin: all.
  */
+// Memory-backed summaries are development-only; live identity must never
+// authorize a second publication authority outside persisted Firestore policy.
+apiRouter.use(['/clients/:id/summaries', '/client/summaries'], (req, res, next) => {
+  if (process.env.NODE_ENV !== 'production' && process.env.STUDIO_BACKEND_ENABLED !== 'true') { next(); return; }
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.status(410).json({ success: false, error: { code: 'LEGACY_SUMMARIES_DISABLED', message: 'Use the protected Firestore summary workflow.' }, timestamp: Date.now() });
+    return;
+  }
+  authenticateToken(req, res, error => {
+    if (error) { next(error); return; }
+    (req.method === 'POST' ? liveSummaryWrite(req, res) : liveSummaryList(req, res)).catch(next);
+  });
+});
+async function liveSummaryWrite(req: Request, res: Response) {
+  const session = req.session!;
+  const clientId = req.params.id;
+  const body = req.body || {};
+  const id = body.id || `sum-${Date.now()}`;
+  const validId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
+  if (!validId(clientId) || !validId(id) || !validId(body.bookingId) ||
+      typeof body.isSharedWithClient !== 'boolean' ||
+      !Array.isArray(body.suggestedContemplations || []) ||
+      (body.suggestedContemplations || []).length > 20 ||
+      (body.suggestedContemplations || []).some((v: unknown) => typeof v !== 'string' || v.length > 300) ||
+      ['title','coreAstrologicalFocus','cartomancySpreads','reflectiveInsights'].some(key =>
+        body[key] !== undefined && (typeof body[key] !== 'string' || body[key].length > ({title:200,coreAstrologicalFocus:5000,cartomancySpreads:10000,reflectiveInsights:10000} as Record<string,number>)[key]))) {
+    res.status(400).json({success:false,error:{code:'INVALID_SUMMARY',message:'Invalid summary fields.'},timestamp:Date.now()}); return;
+  }
+  const { db } = getFirebaseAdminServices();
+  const result = await db.runTransaction(async tx => {
+    const ref = db.doc('readingSummaries/' + id);
+    const [caller, client, booking, old] = await tx.getAll(db.doc('users/' + session.userId), db.doc('users/' + clientId), db.doc('bookings/' + body.bookingId), ref);
+    const admin = session.role === 'admin';
+    if (admin) await assertTransactionAdmin(db, tx, session.userId);
+    if (!client.exists || client.get('role') !== 'client' || !booking.exists || booking.get('clientId') !== clientId ||
+        (old.exists && (old.get('clientId') !== clientId || old.get('bookingId') !== body.bookingId)) ||
+        (!admin && (session.role !== 'affiliate' || !caller.exists || !isActiveStatus(caller.get('activeStatus')) || caller.get('role') !== 'affiliate' ||
+          !isActiveStatus(client.get('activeStatus')) || client.get('assignedAffiliateId') !== session.userId || booking.get('affiliateId') !== session.userId ||
+          client.get('consentGiven') !== true || client.get('consentWithdrawn') === true ||
+          (old.exists && old.get('authorId') !== session.userId) || body.approvedBy !== undefined ||
+          (body.isSharedWithClient && effectivePractitionerPermissions(caller.get('permissions')).requireAdminSummaryReview)))) return null;
+    const now = new Date().toISOString();
+    const data = {
+      id, clientId, bookingId: body.bookingId,
+      authorId: old.exists ? old.get('authorId') : session.userId,
+      authorName: old.exists ? old.get('authorName') || '' : session.name,
+      createdAt: old.exists ? old.get('createdAt') : now, updatedAt: now,
+      title: body.title || 'Consultation Summary', coreAstrologicalFocus: body.coreAstrologicalFocus || '',
+      cartomancySpreads: body.cartomancySpreads || '', reflectiveInsights: body.reflectiveInsights || '',
+      suggestedContemplations: body.suggestedContemplations || [], isSharedWithClient: body.isSharedWithClient,
+      ...(body.isSharedWithClient ? {sharedAt:now} : {}),
+      ...(admin && body.isSharedWithClient ? {approvedBy:session.userId} : {}),
+    };
+    tx.set(ref, data); // Replaces approval on every edit; only admin publication restores it.
+    return data;
+  });
+  if (!result) { res.status(403).json({success:false,error:{code:'PERMISSION_DENIED',message:'Summary publication not authorized.'},timestamp:Date.now()}); return; }
+  res.status(201).json({success:true,data:result,timestamp:Date.now()});
+}
+async function liveSummaryList(req: Request, res: Response) {
+  const session = req.session!;
+  const clientId = req.params.id || session.userId;
+  const { db } = getFirebaseAdminServices();
+  const summaries = await db.runTransaction(async tx => {
+    const target = await tx.get(db.doc('users/' + clientId));
+    if (!target.exists || target.get('role') !== 'client' ||
+        (session.role !== 'admin' && !(session.role === 'client' && session.userId === clientId) &&
+          !(session.role === 'affiliate' && target.get('assignedAffiliateId') === session.userId &&
+            target.get('consentGiven') === true && target.get('consentWithdrawn') !== true))) return null;
+    const records = await tx.get(db.collection('readingSummaries').where('clientId', '==', clientId));
+    const visible = [];
+    for (const record of records.docs) {
+      const data = record.data();
+      if (session.role === 'admin' || (session.role === 'affiliate' && data.authorId === session.userId)) { visible.push(data); continue; }
+      if (session.role !== 'client' || data.isSharedWithClient !== true) continue;
+      if (typeof data.approvedBy === 'string' && data.approvedBy) { visible.push(data); continue; }
+      if (typeof data.authorId !== 'string' || !/^[\w-]{1,128}$/.test(data.authorId)) continue;
+      const author = await tx.get(db.doc('users/' + data.authorId));
+      if (author.exists && author.get('role') === 'affiliate' &&
+          !effectivePractitionerPermissions(author.get('permissions')).requireAdminSummaryReview) visible.push(data);
+    }
+    return visible;
+  });
+  if (!summaries) { res.status(403).json({ success: false, error: { code: 'PERMISSION_DENIED', message: 'Summary access denied.' }, timestamp: Date.now() }); return; }
+  res.json({ success: true, data: summaries, timestamp: Date.now() });
+}
+function legacySummaryVisible(summary: ReadingSummary) {
+  const author = PracticeStore.getUsers().find(user => user.id === summary.authorId);
+  return summary.isSharedWithClient && (!!summary.approvedBy ||
+    (author?.role === 'affiliate' && !effectivePractitionerPermissions(author.permissions).requireAdminSummaryReview));
+}
+
 apiRouter.get('/clients/:id/summaries', authenticateToken, (req: Request, res: Response) => {
   const session = req.session!;
   const clientId = req.params.id;
@@ -947,7 +1046,7 @@ apiRouter.get('/clients/:id/summaries', authenticateToken, (req: Request, res: R
 
   // If client, filter only summaries marked as shared with client
   const visibleSummaries =
-    session.role === 'client' ? allSummaries.filter((s) => s.isSharedWithClient) : allSummaries;
+    session.role === 'client' ? allSummaries.filter(legacySummaryVisible) : allSummaries;
 
   res.status(200).json({
     success: true,
@@ -987,6 +1086,14 @@ apiRouter.post('/clients/:id/summaries', authenticateToken, (req: Request, res: 
   }
 
   const body = req.body || {};
+  const previous = PracticeStore.getSummaries().find(summary => summary.id === body.id);
+  const practitioner = PracticeStore.getUsers().find(user => user.id === session.userId);
+  if ((previous && (previous.clientId !== clientId || (session.role !== 'admin' && previous.authorId !== session.userId))) ||
+      (session.role !== 'admin' && (body.approvedBy !== undefined ||
+        (body.isSharedWithClient && effectivePractitionerPermissions(practitioner?.permissions).requireAdminSummaryReview)))) {
+    res.status(403).json({ success: false, error: { code: 'PERMISSION_DENIED', message: 'Administrator review required or summary ownership mismatch.' }, timestamp: Date.now() });
+    return;
+  }
   const newSummary: ReadingSummary = {
     id: body.id || `sum-${Date.now()}`,
     bookingId: body.bookingId || `book-${Date.now()}`,
@@ -1004,6 +1111,7 @@ apiRouter.post('/clients/:id/summaries', authenticateToken, (req: Request, res: 
       : Array.isArray(body.keyObservations)
       ? body.keyObservations
       : [],
+    ...(session.role === 'admin' && body.isSharedWithClient ? { approvedBy: session.userId } : {}),
     isSharedWithClient: !!body.isSharedWithClient,
     sharedAt: body.isSharedWithClient ? new Date().toISOString() : undefined
   };
@@ -1235,7 +1343,7 @@ apiRouter.get('/client/bookings', requireClient, (req: Request, res: Response) =
 apiRouter.get('/client/summaries', requireClient, (req: Request, res: Response) => {
   const session = req.session!;
   const summaries = PracticeStore.getSummaries().filter(
-    (s: ReadingSummary) => s.clientId === session.userId && s.isSharedWithClient
+    (s: ReadingSummary) => s.clientId === session.userId && legacySummaryVisible(s)
   );
   res.status(200).json({
     success: true,

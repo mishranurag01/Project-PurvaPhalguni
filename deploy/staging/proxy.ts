@@ -1,3 +1,4 @@
+import { API_SECURITY_HEADERS } from '../../src/shared/browserSecurity';
 import {
   BODY_LIMIT,
   httpsOrigin,
@@ -20,6 +21,8 @@ function response(
   status: number,
   headers = new Headers(),
 ) {
+  for (const [key,value] of Object.entries(API_SECURITY_HEADERS)) headers.set(key,value);
+  headers.set('Strict-Transport-Security','max-age=86400');
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");

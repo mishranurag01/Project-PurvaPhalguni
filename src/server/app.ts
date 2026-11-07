@@ -1,3 +1,4 @@
+import { API_SECURITY_HEADERS } from '../shared/browserSecurity';
 import { messagesRouter } from './messages';
 import { ApiRequestBudget, DEFAULT_API_LIMITS, apiBudget, type ApiLimits } from './apiRateLimit';
 import { adminPublicRouter } from './adminPublic';
@@ -19,6 +20,13 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   const app = express();
   app.locals.apiRequestBudget = new ApiRequestBudget({ ...DEFAULT_API_LIMITS, ...options.rateLimits });
 
+  // Mount exactly as the API router does, including Express's case-insensitive paths.
+  app.use('/api', (_req, res, next) => {
+    for (const [key,value] of Object.entries(API_SECURITY_HEADERS)) res.setHeader(key,value);
+    res.setHeader('Cache-Control','no-store');
+    next();
+  });
+
   // Bound request sizes to reduce accidental or malicious memory exhaustion.
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
@@ -29,7 +37,7 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Referrer-Policy', res.getHeader('Referrer-Policy') || 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });

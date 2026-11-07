@@ -1,3 +1,4 @@
+import { effectivePractitionerPermissions } from '../shared/practitionerPermissions';
 import { Router } from 'express';
 import { getFirebaseAdminServices, type FirebaseAdminServices } from './firebaseAdmin';
 import { apiBudget } from './apiRateLimit';
@@ -27,6 +28,7 @@ export function createMessagesRouter(services: () => FirebaseAdminServices = get
             return [{ id: peer, name: pair.to.get('name') || 'Assigned practitioner' }];
           }
           if (caller.get('role') !== 'affiliate') throw new ConversationError(403, 'Client or practitioner account required');
+          if (!effectivePractitionerPermissions(caller.get('permissions')).canDirectMessageClients) throw new ConversationError(403, 'Messaging permission required');
           const clients = await tx.get(db.collection('users').where('assignedAffiliateId', '==', uid).limit(100));
           return clients.docs.filter(doc => doc.get('role') === 'client' && isActiveStatus(doc.get('activeStatus')) && doc.get('consentGiven') === true && doc.get('consentWithdrawn') !== true)
             .map(doc => ({ id: doc.id, name: doc.get('name') || 'Assigned client' }));

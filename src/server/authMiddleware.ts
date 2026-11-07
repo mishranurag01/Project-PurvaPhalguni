@@ -39,7 +39,13 @@ export function parseCookies(cookieHeader?: string): Record<string, string> {
   for (const pair of pairs) {
     const [name, ...rest] = pair.trim().split('=');
     if (name && rest.length > 0) {
-      cookies[name.trim()] = decodeURIComponent(rest.join('=').trim());
+      try {
+        cookies[name.trim()] = decodeURIComponent(rest.join('=').trim());
+      } catch {
+        throw Object.assign(new Error('Malformed cookie encoding.'), {
+          status: 400, code: 'INVALID_COOKIE'
+        });
+      }
     }
   }
   return cookies;
@@ -74,7 +80,11 @@ export function extractToken(req: Request): string | null {
  * Middleware: Enforces that the request has a valid, active server session.
  * Fails with HTTP 401 if token is missing, expired, or invalid.
  */
-export async function authenticateToken(req: Request, res: Response, next: NextFunction): Promise<void> {
+export function authenticateToken(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return authenticateTokenInternal(req, res, next).catch(next);
+}
+
+async function authenticateTokenInternal(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = extractToken(req);
 
   if (!token) {
@@ -233,7 +243,8 @@ export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     // If authenticateToken has not run yet, run it first
     if (!req.session) {
-      authenticateToken(req, res, () => {
+      authenticateToken(req, res, (error?: unknown) => {
+        if (error) { next(error); return; }
         if (!req.session) return;
         if (!allowedRoles.includes(req.session.role)) {
           res.status(403).json({

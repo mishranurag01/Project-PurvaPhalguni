@@ -230,7 +230,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
             }`}
           >
             <User className="w-4 h-4 text-[#C59B4B]" />
-            <span>My Profile & Birth Data</span>
+            <span>My Profile &amp; Birth Data</span>
           </button>
 
           <button
@@ -278,7 +278,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
             }`}
           >
             <Shield className="w-4 h-4 text-[#C59B4B]" />
-            <span>Consent & Privacy</span>
+            <span>Consent &amp; Privacy</span>
           </button>
         </div>
 
@@ -389,7 +389,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#C59B4B]" />
                     <h4 className="text-lg font-serif font-bold text-[#0F172A]">
-                      Sanctuary Consultation Schedule & Live Rates
+                      Sanctuary Consultation Schedule &amp; Live Rates
                     </h4>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[10px] font-mono text-emerald-800 border border-emerald-200 self-start sm:self-auto">
@@ -422,7 +422,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {activeTab === 'profile' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Personal Coordinates & Contact Profile
+                Personal Coordinates &amp; Contact Profile
               </h3>
               <p className="text-xs text-[#64748B] mt-1">
                 Your profile and birth details are saved securely to your account.
@@ -489,7 +489,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
                   <div className="sm:col-span-2">
                     <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-                      Birth City & Country
+                      Birth City &amp; Country
                     </label>
                     <input
                       type="text"
@@ -525,7 +525,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {activeTab === 'bookings' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Your Consultation Requests & Sessions
+                Your Consultation Requests &amp; Sessions
               </h3>
 
               {bookingFeedState && <p role="status" className="text-sm">{bookingFeedState}</p>}
@@ -583,7 +583,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
               <div className="pt-6 border-t border-[#E8E2D8] space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-sm text-[#0F172A]">
-                    Practice Rate Schedule & Consultation Durations
+                    Practice Rate Schedule &amp; Consultation Durations
                   </h4>
                   <span className="text-[10px] font-mono text-emerald-700 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -612,7 +612,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {activeTab === 'summaries' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Reading Summaries & Homework Folios
+                Reading Summaries &amp; Homework Folios
               </h3>
               <p className="text-xs text-[#64748B]">
                 Only folios explicitly finalized and shared by your practitioner appear in this private sanctuary archive.
@@ -661,7 +661,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
                         <div>
                           <strong className="text-[#0F172A] block uppercase text-[10px] mb-1">
-                            Somatic Pacing & Reflective Insights:
+                            Somatic Pacing &amp; Reflective Insights:
                           </strong>
                           <p className="bg-white p-3 rounded-xl border border-[#E8E2D8]">
                             {s.reflectiveInsights}
@@ -690,7 +690,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {activeTab === 'consent' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Consent Controls & Data Sovereignty
+                Consent Controls &amp; Data Sovereignty
               </h3>
 
               {/* Consent Status Switch */}

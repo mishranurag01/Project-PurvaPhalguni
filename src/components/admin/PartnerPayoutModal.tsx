@@ -146,7 +146,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           </div>
           <div>
             <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              Disburse Partner Honoraria & Payout
+              Disburse Partner Honoraria &amp; Payout
             </h3>
             <p className="text-xs text-[#64748B]">
               Execute direct payment to affiliated practitioners via verified financial rails.
@@ -280,7 +280,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           {/* Notes */}
           <div>
             <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-              Disbursement Notes & Covered Sessions
+              Disbursement Notes &amp; Covered Sessions
             </label>
             <textarea
               rows={2}
@@ -311,7 +311,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
               className="px-5 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors flex items-center gap-2"
             >
               <Send className="w-4 h-4" />
-              <span>Confirm & Send ₹${amount} Payout</span>
+              <span>Confirm &amp; Send ₹${amount} Payout</span>
             </button>
           </div>
         </form>

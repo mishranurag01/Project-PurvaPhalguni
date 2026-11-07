@@ -72,6 +72,18 @@ function profileFromData(uid: string, data: Record<string, unknown>, fallbackEma
   };
 }
 
+/** Restricted accounts cannot read protected profile data, even during sign-in. */
+async function readOwnProfile(uid: string) {
+  try {
+    return await getDoc(doc(db, 'users', uid));
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'permission-denied') {
+      throw new Error('Your account cannot access its protected profile. It may be currently suspended, deactivated, or otherwise restricted. Please contact the administrator.');
+    }
+    throw error;
+  }
+}
+
 /**
  * Resolve a Firebase identity to a trusted Firestore profile.
  * Admins must have an /admins/{uid} record created through a trusted admin setup.
@@ -79,7 +91,7 @@ function profileFromData(uid: string, data: Record<string, unknown>, fallbackEma
  */
 async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> {
   const userRef = doc(db, 'users', firebaseUser.uid);
-  const userSnapshot = await getDoc(userRef);
+  const userSnapshot = await readOwnProfile(firebaseUser.uid);
 
   if (userSnapshot.exists()) {
     const profile = profileFromData(
@@ -105,7 +117,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
   // that trusted, consent-gated write rather than racing the auth-state observer.
   if (firebaseUser.providerData.some((provider) => provider.providerId === 'google.com') && googleProvisioningPromise) {
     await googleProvisioningPromise;
-    const provisionedSnapshot = await getDoc(userRef);
+    const provisionedSnapshot = await readOwnProfile(firebaseUser.uid);
     if (provisionedSnapshot.exists()) {
       const profile = profileFromData(firebaseUser.uid, provisionedSnapshot.data() as Record<string, unknown>, firebaseUser.email || '');
       if (profile.role !== 'client') throw new Error('This Google account is not authorized for client access.');
@@ -151,7 +163,7 @@ export const authService = {
       const result = await signInWithPopup(auth, new GoogleAuthProvider());
       const firebaseUser = result.user;
       const userRef = doc(db, 'users', firebaseUser.uid);
-      const existing = await getDoc(userRef);
+      const existing = await readOwnProfile(firebaseUser.uid);
       if (!existing.exists()) {
         const email = (firebaseUser.email || '').trim().toLowerCase();
         if (!email) throw new Error('Google did not provide an email address. Please use email sign-up instead.');

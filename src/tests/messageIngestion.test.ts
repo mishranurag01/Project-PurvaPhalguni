@@ -22,7 +22,7 @@ test('trusted messaging enforces identity, assignment, consent, shape and shared
   for (const uid of users) {
     try { await auth.deleteUser(uid); } catch { /* disposable fixture */ }
     await auth.createUser({ uid, email: `${uid}@example.test`, password });
-    await db.doc('users/' + uid).set({ role: uid.includes('practitioner') ? 'affiliate' : 'client', activeStatus: 'active', assignedAffiliateId: 'message-practitioner', consentGiven: true, consentWithdrawn: false });
+    await db.doc('users/' + uid).set({ role: uid.includes('practitioner') ? 'affiliate' : 'client', activeStatus: 'active', permissions: { canDirectMessageClients: true }, assignedAffiliateId: 'message-practitioner', consentGiven: true, consentWithdrawn: false });
   }
   const token = await tokenFor(users[0]);
   let sequence = 0;

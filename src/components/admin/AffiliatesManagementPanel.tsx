@@ -1,3 +1,4 @@
+import { effectivePractitionerPermissions } from '../../shared/practitionerPermissions';
 import React, { useState } from 'react';
 import {
   UserProfile,
@@ -135,9 +136,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
     const target = affiliates.find((a) => a.id === affiliateId);
     if (!target) return;
 
-    const currentPerms = target.permissions || {
-      ...ROLE_PERMISSION_DEFAULTS[target.practitionerRole || 'associate_astrologer']
-    };
+    const currentPerms = effectivePractitionerPermissions(target.permissions);
 
     const updatedPerms: PractitionerPermissions = {
       ...currentPerms,
@@ -183,11 +182,11 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C59B4B] animate-pulse" />
             <span className="text-[10px] uppercase tracking-widest text-[#C59B4B] font-bold">
-              Practitioner Governance & Role-Based Permissions
+              Practitioner Governance &amp; Role-Based Permissions
             </span>
           </div>
           <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
-            Affiliates & Clinical Practitioners Management
+            Affiliates &amp; Clinical Practitioners Management
           </h3>
           <p className="text-xs text-[#64748B] mt-0.5">
             Manage practitioner accounts, grant or restrict role-based clinical permissions, handle deactivations with client reassignment, and monitor caseload progress.
@@ -331,7 +330,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           }`}
         >
           <Radio className="w-4 h-4" />
-          <span>Practice Bulletins & Live Sync ({bulletins.length})</span>
+          <span>Practice Bulletins &amp; Live Sync ({bulletins.length})</span>
         </button>
       </div>
 
@@ -416,7 +415,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                   }}
                   className="text-xs text-[#C59B4B] font-semibold hover:underline"
                 >
-                  Clear search & filters
+                  Clear search &amp; filters
                 </button>
               </div>
             ) : (
@@ -427,8 +426,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                 const isDeactivated =
                   aff.activeStatus === 'deactivated' || aff.activeStatus === 'suspended';
                 const perms =
-                  aff.permissions ||
-                  ROLE_PERMISSION_DEFAULTS[aff.practitionerRole || 'associate_astrologer'];
+                  effectivePractitionerPermissions(aff.permissions);
 
                 return (
                   <div
@@ -713,7 +711,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                           className="px-3 py-1.5 rounded-lg border border-[#E8E2D8] bg-white text-[#0F172A] font-semibold hover:bg-[#FAF8F5] transition-colors flex items-center gap-1 text-xs"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-[#C59B4B]" />
-                          <span>Edit & Permissions</span>
+                          <span>Edit &amp; Permissions</span>
                         </button>
 
                         {isDeactivated ? (
@@ -754,7 +752,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D8] text-xs">
             <div>
               <h4 className="font-serif font-bold text-base text-[#0F172A]">
-                Role-Based Permission & Clinical Access Matrix
+                Role-Based Permission &amp; Clinical Access Matrix
               </h4>
               <p className="text-[11px] text-[#64748B]">
                 Granular capability matrix governing what each practitioner is authorized to access and perform within the practice.
@@ -762,7 +760,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             </div>
             <span className="text-[11px] font-mono text-emerald-700 flex items-center gap-1">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Security & Ethics Enforced</span>
+              <span>Security &amp; Ethics Enforced</span>
             </span>
           </div>
 
@@ -771,7 +769,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF8F5] border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-3 min-w-[180px]">Practitioner & Role Tier</th>
+                  <th className="py-3 px-3 min-w-[180px]">Practitioner &amp; Role Tier</th>
                   <th className="py-3 px-2 text-center" title="Access to JHora engine">
                     JHora Sidereal
                   </th>
@@ -802,8 +800,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
               <tbody className="divide-y divide-[#E8E2D8]">
                 {affiliates.map((aff) => {
                   const perms =
-                    aff.permissions ||
-                    ROLE_PERMISSION_DEFAULTS[aff.practitionerRole || 'associate_astrologer'];
+                    effectivePractitionerPermissions(aff.permissions);
                   const isDeactivated =
                     aff.activeStatus === 'deactivated' || aff.activeStatus === 'suspended';
 
@@ -1041,7 +1038,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E8E2D8] text-xs">
             <div>
               <h4 className="font-serif font-bold text-base text-[#0F172A]">
-                Caseload & Task Progression Board (Pending vs Done)
+                Caseload &amp; Task Progression Board (Pending vs Done)
               </h4>
               <p className="text-[11px] text-[#64748B]">
                 Track preparation stages, verified charts, and reading summary delivery across all practitioner cases.
@@ -1080,7 +1077,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                     : 'bg-[#FCFBF9] border border-[#E8E2D8] text-[#64748B] hover:text-emerald-800'
                 }`}
               >
-                Completed & Delivered ({workloadSummary.totalCompletedWorks})
+                Completed &amp; Delivered ({workloadSummary.totalCompletedWorks})
               </button>
             </div>
           </div>
@@ -1090,9 +1087,9 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF8F5] border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-3">Client & Service</th>
+                  <th className="py-3 px-3">Client &amp; Service</th>
                   <th className="py-3 px-3">Assigned Practitioner</th>
-                  <th className="py-3 px-3">Date & Time</th>
+                  <th className="py-3 px-3">Date &amp; Time</th>
                   <th className="py-3 px-3">Milestone Progress</th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3 text-right">Summary Delivery</th>
@@ -1201,7 +1198,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                             </button>
                           ) : (
                             <span className="text-[10px] text-[#78716C] font-mono">
-                              Archived & Shared
+                              Archived &amp; Shared
                             </span>
                           )}
                         </td>
@@ -1220,7 +1217,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E8E2D8] text-xs">
             <div>
               <h4 className="font-serif font-bold text-base text-[#0F172A]">
-                Practice Bulletins & Live Synchronized Broadcasts
+                Practice Bulletins &amp; Live Synchronized Broadcasts
               </h4>
               <p className="text-[11px] text-[#64748B]">
                 Broadcast protocol shifts and announcements live to all practitioner workspaces.

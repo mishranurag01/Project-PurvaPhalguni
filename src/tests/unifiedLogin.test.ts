@@ -36,6 +36,7 @@ const suspendedAccount: TestAccount = {
   email: `suspended-${suffix}@example.test`,
   password: 'SuspendedPass-Emulator-2026!',
 };
+const deactivatedAccount: TestAccount = { email: `deactivated-${suffix}@example.test`, password: 'SyntheticDeactivated-Emulator-2026!' };
 const whitespacePasswordAccount: TestAccount = {
   email: `whitespace-${suffix}@example.test`,
   password: '  ExactPass123!  ',
@@ -89,12 +90,14 @@ describe('Firebase unified login and role authorization', () => {
 
     for (const account of Object.values(accounts)) await createEmulatorAccount(account);
     await createEmulatorAccount(suspendedAccount);
+    await createEmulatorAccount(deactivatedAccount);
     await createEmulatorAccount(whitespacePasswordAccount);
 
     await seedProfile(accounts.client, 'client', 'Emulator Test Client');
     await seedProfile(accounts.affiliate, 'affiliate', 'Emulator Test Affiliate');
     await seedProfile(accounts.admin, 'admin', 'Emulator Test Administrator');
     await seedProfile(suspendedAccount, 'client', 'Suspended Test Client', 'suspended');
+    await seedProfile(deactivatedAccount, 'client', 'Deactivated Test Client', 'deactivated');
     await seedProfile(whitespacePasswordAccount, 'client', 'Whitespace Password Client');
   });
 
@@ -188,6 +191,15 @@ describe('Firebase unified login and role authorization', () => {
       ),
       /currently suspended/i,
     );
+    assert.equal(auth.currentUser, null);
+  });
+
+  test('deactivated profile denial stays controlled and clears Firebase identity', async () => {
+    await assert.rejects(authService.signInWithCredentials(deactivatedAccount.email, deactivatedAccount.password), error => {
+      assert.match((error as Error).message, /suspended, deactivated, or otherwise restricted/i);
+      assert.doesNotMatch((error as Error).message, /evaluation error|@ L\d|permission-denied/);
+      return true;
+    });
     assert.equal(auth.currentUser, null);
   });
 

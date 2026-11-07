@@ -231,7 +231,7 @@ export const CookieSettingsPanel: React.FC<{
           {/* Policy Information */}
           <div className="bg-[#FAF8F5] rounded-lg p-6 border border-[#E8E2D8] mt-6">
             <h4 className="text-lg font-semibold text-[#0F172A] mb-3">
-              Privacy & Data
+              Privacy &amp; Data
             </h4>
             <p className="text-sm text-[#526071] mb-3">
               Your choices are saved locally and will persist across visits. You can

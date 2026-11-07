@@ -1,0 +1,170 @@
+{
+  "createdAt": "2026-11-07T13:06:37.934178+00:00",
+  "branch": "security/remediation",
+  "automated": {
+    "application": {
+      "passed": 304,
+      "failed": 0
+    },
+    "apiSecurity": {
+      "passed": 16,
+      "failed": 0
+    },
+    "firestoreRules": {
+      "passed": 91,
+      "failed": 0
+    },
+    "scannerPolicy": {
+      "passed": 12,
+      "failed": 0
+    },
+    "supplyChainPolicy": {
+      "passed": 4,
+      "failed": 0
+    },
+    "totalPassed": 427,
+    "totalFailed": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "browsers": {
+    "public": {
+      "passed": 11,
+      "checks": [
+        "cookie settings supports Escape and returns to the unanswered consent choice",
+        "consent modal contains keyboard focus and restores focus after dismissal",
+        "320: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+        "375: celestial hero and six original service cards present",
+        "375: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+        "1440: celestial hero and six original service cards present",
+        "1440: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+        "/admin: unauthenticated visitor cannot see private administration",
+        "/client: unauthenticated visitor cannot see private administration",
+        "/affiliate: unauthenticated visitor cannot see private administration",
+        "no uncaught browser exceptions during public route audit"
+      ],
+      "failed": 0
+    },
+    "studioPwa": {
+      "passed": 7,
+      "checks": [
+        "actual IndexedDB prevents concurrent duplicate displays without calling a real notification provider",
+        "built manifest, standalone scope/start URL and actual PNG/maskable dimensions",
+        "CacheStorage contains only build public assets; no navigation HTML, API response, bank-evidence or token canaries",
+        "offline navigation shows public reconnect page and online return requires authorization",
+        "service-worker update waits while an app window is open; no forced activation during edits",
+        "new worker activates after old window closes and removes obsolete shell caches",
+        "push receipts survive worker updates and local sign-out suppression prevents display"
+      ],
+      "failed": 0
+    },
+    "adminCrossInterface": {
+      "passed": 19,
+      "checks": [
+        "actual public browsing has zero steady API requests, at most one startup fallback and direct JHora loading (external provider blocked)",
+        "both actual frontends sign in with the same synthetic Firebase administrator UID",
+        "Studio update notification is visible in the active workspace without a reload",
+        "Phase 5: all 14 shared sections accessible with no page overflow at six widths in both interfaces; five equal touch-sized tabs and desktop Settings",
+        "Phase 5: profile disclosure supports keyboard, Escape/focus return, outside dismissal, Settings routing without a false bottom active tab, and a short viewport",
+        "Phase 5: long client name and large INR booking details remain reachable in a short modal viewport",
+        "Phase 5: profile Settings cannot bypass a pending central save",
+        "a stale Studio price draft receives 409 without overwriting the website edit",
+        "website pricing and strike-through settings synchronize to Studio without duplicate data",
+        "website price updates appear automatically in an already-open clean Studio editor",
+        "Studio pricing, service locks and button text synchronize back to the website automatically",
+        "saved templates synchronize in both directions through the actual shared panel",
+        "stale template drafts are rejected and explicit reload restores the newer shared template",
+        "booking updates stream across origins without altering payment verification",
+        "notification receipts synchronize for the shared administrator identity",
+        "offline Studio locks private UI and verifies authorization again when reconnected",
+        "a simulated expired-token response locks the website without granting or copying a Studio session",
+        "Phase 5: profile sign-out removes private UI and direct navigation cannot restore it",
+        "administrator deactivation removes private workspaces in both running frontends"
+      ],
+      "failed": 0
+    },
+    "headersCsp": {
+      "passed": 12,
+      "failed": 0,
+      "unexpectedPageErrors": 0,
+      "externalRequestsSent": 0
+    }
+  },
+  "browserTotalPassed": 49,
+  "originalProbes": {
+    "cookie": {
+      "responseStatus": 400,
+      "processSurvived": true
+    },
+    "messaging": {
+      "status": 403,
+      "authorized": false
+    },
+    "firestore": [
+      {
+        "name": "Suspended client reads own profile",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Suspended client reads own booking",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Suspended client updates name",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Suspended client mutates consent",
+        "observed": "ALLOWED"
+      },
+      {
+        "name": "Client reads another client profile",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Client changes own role to admin",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Client self-grants admin membership",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Practitioner requiring admin summary review publishes shared summary",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Client reads unreviewed published summary",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Browser directly writes message record",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Active admin delegates membership via browser SDK",
+        "observed": "DENIED"
+      },
+      {
+        "name": "Unauthenticated profile read",
+        "observed": "DENIED"
+      }
+    ],
+    "totalChecks": 14
+  },
+  "builds": {
+    "public": "PASS",
+    "studio": "PASS"
+  },
+  "lint": "PASS",
+  "androidPhysicalUsbAndLan": "UNVERIFIED: no attached device",
+  "production": "NOT ACCESSED",
+  "verdict": "PASS within repository/local scope",
+  "finalIotaSourceHashes": {
+    "src/services/api/authService.ts": "f40b9341d9d8ff38fc9e653692ea318965f5d51bc25ca67d58cb54938a88d4f0",
+    "src/tests/unifiedLogin.test.ts": "89183ecc429d99c49093ff60f59c331ab6222ea48f595d5d4559f2b8065ed3b8",
+    "scripts/securityScan.py": "5a931131811378eff20c770bfe0546687bdd6a8cb68a71ff0e95b601cc68f70b",
+    "scripts/securityScan.test.py": "dd94a5dab2c84e4606fc9a677f83eff989fa46531e69dcb78d48bbba186adf10",
+    "package.json": "f2ab6535b5331bd6004ae87174abcbb557dc836c835ad59709787202a6ce12f2"
+  }
+}

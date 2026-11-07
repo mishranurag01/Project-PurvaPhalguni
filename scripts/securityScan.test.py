@@ -1,0 +1,54 @@
+import datetime as dt
+import importlib.util
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+sys.dont_write_bytecode=True
+spec=importlib.util.spec_from_file_location('scan',pathlib.Path(__file__).with_name('securityScan.py'));scan=importlib.util.module_from_spec(spec);spec.loader.exec_module(scan)
+class ScannerPolicy(unittest.TestCase):
+    def test_exit_failure_overrides_empty_findings(self):
+        self.assertEqual(scan.classify({'exitCode':2},True,[]),'ERROR')
+    def test_invalid_report_overrides_success(self):
+        self.assertEqual(scan.classify({'exitCode':0},False,[]),'ERROR')
+    def test_findings_separate_from_failure(self):
+        self.assertEqual(scan.classify({'exitCode':10},True,[{}],(0,10)),'FINDINGS')
+    def test_clean(self):
+        self.assertEqual(scan.classify({'exitCode':0},True,[]),'CLEAN')
+    def test_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result,_=scan.execute([sys.executable,'-c','import time;time.sleep(10)'],directory,.05)
+            self.assertEqual(result['reason'],'timeout')
+    def test_missing_scanner(self):
+        result,_=scan.execute(['/nonexistent/security-scanner'],'.',1)
+        self.assertEqual(result['status'],'ERROR')
+    def test_freshness(self):
+        now=dt.datetime.now(dt.timezone.utc)
+        for hours,expected in [(1,True),(49,False),(-2,False)]:
+            self.assertEqual(scan.fresh({'UpdatedAt':(now-dt.timedelta(hours=hours)).isoformat()},now),expected)
+    def test_malformed_report_schemas(self):
+        for kind in ['gitleaks','semgrep','trivy','npm']:
+            for invalid in [{},[],None,{'metadata':{}}]:
+                if kind=='gitleaks' and invalid==[]: continue
+                with self.subTest(kind=kind,invalid=invalid):
+                    with self.assertRaises(ValueError): scan.validate_report(invalid,kind)
+        self.assertEqual(scan.validate_report([],'gitleaks'),[])
+    def test_trivy_filesystem_schema_does_not_require_image_metadata(self):
+        fixture={'SchemaVersion':2,'ArtifactType':'filesystem','Results':[]}
+        self.assertEqual(scan.validate_report(fixture,'trivy'),fixture)
+        with self.assertRaises(ValueError): scan.validate_report({'Results':[]},'trivy')
+    def test_version_timeout_retries_with_a_bound(self):
+        with patch.object(scan,'execute',side_effect=[({'status':'ERROR','reason':'timeout'},b''),({'exitCode':0},b'0.71.2\n')]) as execute:
+            version,attempts=scan.tool_version('trivy',['--version'],{})
+            self.assertEqual(version,'0.71.2');self.assertEqual(len(attempts),2)
+            self.assertEqual(execute.call_count,2)
+    def test_exhausted_version_check_stays_unavailable(self):
+        with patch.object(scan,'execute',return_value=({'status':'ERROR','reason':'timeout'},b'')) as execute:
+            self.assertEqual(scan.tool_version('trivy',['--version'],{})[0],'UNAVAILABLE')
+            self.assertEqual(execute.call_count,2)
+    def test_rule_hashes(self):
+        rules=scan.ROOT/'tools/security/rules'
+        for item in scan.load(rules/'manifest.json'):
+            self.assertEqual(scan.digest((rules/(item['pack'].split('/')[-1]+'.json')).read_bytes()),item['sha256'])
+if __name__=='__main__':unittest.main()

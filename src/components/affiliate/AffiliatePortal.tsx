@@ -471,7 +471,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
             }`}
           >
             <DollarSign className="w-4 h-4 text-[#C59B4B]" />
-            <span>Referrals & Honoraria</span>
+            <span>Referrals &amp; Honoraria</span>
           </button>
         </div>
 
@@ -576,7 +576,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Radio className="w-4 h-4 text-[#C59B4B]" />
                     <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                      Practice Bulletins & Live Updates from Sanctuary Director
+                      Practice Bulletins &amp; Live Updates from Sanctuary Director
                     </h3>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-700 flex items-center gap-1">
@@ -712,7 +712,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#C59B4B]" />
                     <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                      Practice Consultation Protocols & Honorarium Schedule
+                      Practice Consultation Protocols &amp; Honorarium Schedule
                     </h3>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[10px] font-mono text-emerald-800 border border-emerald-200 self-start sm:self-auto">
@@ -820,7 +820,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                           }}
                           className="text-xs text-[#0F172A] font-semibold hover:text-[#C59B4B] flex items-center gap-1"
                         >
-                          <span>Open Chart & Notes</span>
+                          <span>Open Chart &amp; Notes</span>
                           <Sparkles className="w-3.5 h-3.5 text-[#C59B4B]" />
                         </button>
                       </div>
@@ -1064,7 +1064,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                   <div>
                     <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                      Cartomancy Spread & Archetypal Medicines
+                      Cartomancy Spread &amp; Archetypal Medicines
                     </label>
                     <textarea
                       rows={3}
@@ -1076,7 +1076,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                   <div>
                     <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                      Somatic Pacing & Reflective Insights
+                      Somatic Pacing &amp; Reflective Insights
                     </label>
                     <textarea
                       rows={3}
@@ -1101,7 +1101,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                     reducedMotion={reducedMotion}
                   >
                     <Share2 className="w-3.5 h-3.5 text-[#C59B4B]" />
-                    <span>Publish & Share With Client</span>
+                    <span>Publish &amp; Share With Client</span>
                   </MagneticButton>
                 </div>
               </div>
@@ -1167,7 +1167,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
           {activeTab === 'referrals' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Referral Link & Honorarium Ledger
+                Referral Link &amp; Honorarium Ledger
               </h3>
 
               <div className="p-5 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] space-y-3">
@@ -1227,7 +1227,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
               <div className="space-y-3 pt-4 border-t border-[#E8E2D8]">
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-base text-[#0F172A]">
-                    My Payout & Disbursement Records
+                    My Payout &amp; Disbursement Records
                   </h4>
                   <span className="text-xs text-[#64748B] font-mono">
                     Preferred: {affiliate.payoutMethodPreference?.toUpperCase() || 'WISE'}
@@ -1245,7 +1245,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                         <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
                           <th className="py-2.5 px-3">Date</th>
                           <th className="py-2.5 px-3">Amount</th>
-                          <th className="py-2.5 px-3">Method & Details</th>
+                          <th className="py-2.5 px-3">Method &amp; Details</th>
                           <th className="py-2.5 px-3">Reference / Batch ID</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3">Notes</th>

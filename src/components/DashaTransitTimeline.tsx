@@ -197,7 +197,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
       <div className="bg-white rounded-2xl border border-[#E8E2D8] p-5 sm:p-7 shadow-sm">
         <div className="flex items-center gap-2 mb-4">
           <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">
-            Vedic Chronos & Planetary Weather
+            Vedic Chronos &amp; Planetary Weather
           </span>
         </div>
         <h3 className="text-xl sm:text-2xl font-serif font-medium text-[#0F172A] mb-4">
@@ -285,7 +285,7 @@ export const DashaTransitTimeline: React.FC<DashaTransitTimelineProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]/60">
         <div>
           <span className="text-xs uppercase tracking-wider text-[#C59B4B] font-semibold">
-            Vedic Chronos & Planetary Weather
+            Vedic Chronos &amp; Planetary Weather
           </span>
           <h3 className="text-xl sm:text-2xl font-serif font-medium text-[#0F172A] mt-0.5">
             {activeTab === 'dasha' ? 'Vimshottari Dasha Progression (120-Yr Cycle)' : 'Gochara Transits & Cosmic Aspects'}
