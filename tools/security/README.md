@@ -39,3 +39,14 @@ being suppressed by broad allowlists. Trivy includes development dependencies,
 checks each npm lockfile target, and fails freshness validation after 48h.
 Repository evidence cannot prove provider credential rotation or production
 configuration.
+
+Gitleaks suppression policy (PR #51): both modes use an isolated `useDefault`
+configuration and ignore inline `gitleaks:allow` markers. Repository config/env
+allowlists cannot override it. Gitleaks 8.30.1 also unconditionally reads the
+source-root ignore file, even with an explicit ignore flag: history therefore
+uses a private empty worktree with the actual Git directory (all refs/reflogs,
+no clone or history mutation); current scanning uses a private text snapshot.
+A root `.gitleaksignore` is scanned under a temporary harmless filename and
+findings map back to its original path. Its contents are not omitted. Run
+`npm run test:scanner-native` with installed Gitleaks for the nine native
+history/current suppression regressions; fast policy tests stay in existing CI.

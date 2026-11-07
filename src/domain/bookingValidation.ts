@@ -1,10 +1,11 @@
+import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import type { BookingSession } from '../types/practice';
 import { visionPriceDisplay, type VisionPriceConfig } from '../utils/visionPricing';
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
   workflow: 'unpaid_request'; idempotencyKey: string; serviceId: string; clientName: string;
   clientPhone: string; practitionerPreference: string; whatsappConsent: boolean; date: string; time: string; timezone: 'Etc/UTC';
-  consentVersion: 'v2.4'; consentAccepted: true; nonMedicalConfirmed: true; clientIntention: string;
+  consentVersion: typeof PUBLISHED_CONSENT_VERSION; consentAccepted: true; nonMedicalConfirmed: true; clientIntention: string;
   birthDetails: BookingSession['birthDetailsSnapshot']; requestedStartAt: string;
 }
 function fail(message: string): never { throw new RequestError(400, message); }
@@ -20,7 +21,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   const data = raw as Record<string, unknown>;
   const allowed = ['workflow','idempotencyKey','serviceId','clientName','clientPhone','whatsappConsent','date','time','timezone','consentVersion','consentAccepted','nonMedicalConfirmed','clientIntention','birthDetails','practitionerPreference'];
   if (Object.keys(data).some(key => !allowed.includes(key))) fail('Unexpected request field. Payment, price, identity and status cannot be supplied.');
-  if (data.workflow !== 'unpaid_request' || data.consentAccepted !== true || data.nonMedicalConfirmed !== true || data.consentVersion !== 'v2.4') fail('Current informed consent and non-medical acknowledgment are required.');
+  if (data.workflow !== 'unpaid_request' || data.consentAccepted !== true || data.nonMedicalConfirmed !== true || data.consentVersion !== PUBLISHED_CONSENT_VERSION) fail('Current informed consent and non-medical acknowledgment are required.');
   const idempotencyKey = text(data.idempotencyKey, 80, 'submission key');
   if (!/^[a-zA-Z0-9_-]{16,80}$/.test(idempotencyKey)) fail('Invalid submission key.');
   const date = text(data.date, 10, 'requested date');
@@ -39,7 +40,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   if (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90 || typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180) fail('Invalid birth coordinates.');
   return { workflow: 'unpaid_request', idempotencyKey, serviceId: text(data.serviceId, 64, 'service'),
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
-    date, time, timezone: 'Etc/UTC', requestedStartAt, consentVersion: 'v2.4', consentAccepted: true,
+    date, time, timezone: 'Etc/UTC', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
     birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), latitude: b.latitude, longitude: b.longitude },
   };

@@ -1,3 +1,4 @@
+import { PUBLISHED_CONSENT_VERSION } from '../../shared/consentPolicy';
 /**
  * Prototype Consent Management Service Placeholder
  *
@@ -26,12 +27,12 @@ export const consentService = {
       clientId,
       consentGiven: !!user.consentGiven,
       consentDate: user.consentDate || '',
-      consentVersion: user.consentVersion || 'v2.4',
+      consentVersion: user.consentVersion || PUBLISHED_CONSENT_VERSION,
       withdrawn: !!user.consentWithdrawn
     };
   },
 
-  async recordConsent(clientId: string, version = 'v2.4'): Promise<void> {
+  async recordConsent(clientId: string, version: string = PUBLISHED_CONSENT_VERSION): Promise<void> {
     const users = PracticeStore.getUsers();
     const updated = users.map((u) =>
       u.id === clientId

@@ -1,3 +1,4 @@
+import { PUBLISHED_CONSENT_VERSION } from '../../shared/consentPolicy';
 import { appHref } from '../../shared/appNavigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -140,7 +141,7 @@ export function BookingWizard({
       date,
       time,
       timezone: 'Etc/UTC',
-      consentVersion: 'v2.4',
+      consentVersion: PUBLISHED_CONSENT_VERSION,
       consentAccepted: consent,
       nonMedicalConfirmed: nonMedical,
       clientIntention: intention,
@@ -481,7 +482,7 @@ export function BookingWizard({
                     {settings.requiredDisclaimer}
                   </p>
                   <p className="text-xs text-[#526071]">
-                    Consent version v2.4. You can withdraw consent in your client portal; withdrawn
+                    Consent version {PUBLISHED_CONSENT_VERSION}. You can withdraw consent in your client portal; withdrawn
                     requests cannot be confirmed using older consent.
                   </p>
                   <label className="flex min-h-11 items-start gap-3 text-sm">

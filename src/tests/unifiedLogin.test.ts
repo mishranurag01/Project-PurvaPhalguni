@@ -189,13 +189,14 @@ describe('Firebase unified login and role authorization', () => {
         suspendedAccount.email,
         suspendedAccount.password,
       ),
-      /currently suspended/i,
+      (error: unknown) => {assert.equal((error as {code?:string}).code,'profile/restricted');return true;},
     );
     assert.equal(auth.currentUser, null);
   });
 
   test('deactivated profile denial stays controlled and clears Firebase identity', async () => {
     await assert.rejects(authService.signInWithCredentials(deactivatedAccount.email, deactivatedAccount.password), error => {
+      assert.equal((error as {code?:string}).code,'profile/restricted');
       assert.match((error as Error).message, /suspended, deactivated, or otherwise restricted/i);
       assert.doesNotMatch((error as Error).message, /evaluation error|@ L\d|permission-denied/);
       return true;

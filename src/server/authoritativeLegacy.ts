@@ -1,3 +1,5 @@
+import { effectivePractitionerPermissions } from '../shared/practitionerPermissions';
+import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import { authoritativeLegacyEnabled, matchLegacyRoute } from './legacyRoutePolicy';
 import { AstrologyCalculationProvider } from '../services/astrologyCalculationProvider';
 import { Router } from 'express';
@@ -50,6 +52,8 @@ authoritativeLegacy.use((req,res,next)=>{
         if(chartRoute){
           if(method!=='POST'||typeof req.body?.clientId!=='string'||!/^[\w-]{1,128}$/.test(req.body.clientId))throw new RequestError(400,'Client ID is required.');
           const profile=await authorizeClient(req.body.clientId);
+          if(session.role==='affiliate' && !effectivePractitionerPermissions(caller.get('permissions')).canAccessJHoraEngine)
+            throw new RequestError(403,'Chart engine permission required.');
           const result=AstrologyCalculationProvider.calculateClientChart(profile.data() as any,{id:session.userId,name:session.name,role:session.role});
           if(!result.success)throw new RequestError(400,result.error||'Chart calculation failed.');
           return {data:result};
@@ -72,11 +76,14 @@ authoritativeLegacy.use((req,res,next)=>{
             }
           }
           if(operation==='consent'){
-            if(method==='GET')return {data:{clientId:id,consentGiven:profile.get('consentGiven')===true,consentDate:profile.get('consentDate')||'',consentVersion:profile.get('consentVersion')||'v2.4',withdrawn:profile.get('consentWithdrawn')===true}};
+            if(method==='GET')return {data:{clientId:id,consentGiven:profile.get('consentGiven')===true,consentDate:profile.get('consentDate')||'',consentVersion:profile.get('consentVersion')||PUBLISHED_CONSENT_VERSION,withdrawn:profile.get('consentWithdrawn')===true}};
             if(method==='POST'){
               if(session.role!=='admin' && (session.role!=='client'||session.userId!==id))throw new RequestError(403,'Cannot change another account consent.');
-              const withdraw=!!clientRoute?.[3];const version=req.body?.version||'v2.4';if(typeof version!=='string'||version.length>80)throw new RequestError(400,'Invalid consent version.');
-              tx.update(ref,{consentGiven:!withdraw,consentWithdrawn:withdraw,consentUpdatedAt:FieldValue.serverTimestamp(),...(withdraw?{lastConsentWithdrawalAt:FieldValue.serverTimestamp()}:{consentDate:new Date().toISOString().slice(0,10),consentVersion:version})});
+              const withdraw=!!clientRoute?.[3];
+              const supplied=req.body?.version;
+              const version=withdraw?(supplied||PUBLISHED_CONSENT_VERSION):(supplied===undefined?PUBLISHED_CONSENT_VERSION:supplied);
+              if(typeof version!=='string'||!version||version.length>80||(!withdraw&&version!==PUBLISHED_CONSENT_VERSION))throw new RequestError(400,'Invalid consent version.');
+              tx.update(ref,{consentGiven:!withdraw,consentWithdrawn:withdraw,consentUpdatedAt:FieldValue.serverTimestamp(),...(withdraw?{lastConsentWithdrawalAt:FieldValue.serverTimestamp()}:{consentDate:new Date().toISOString().slice(0,10),consentVersion:PUBLISHED_CONSENT_VERSION})});
               return {message:withdraw?'Informed consent withdrawn.':'Informed consent recorded successfully.'};
             }
           }

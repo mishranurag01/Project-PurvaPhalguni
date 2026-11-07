@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { globalBrowserHeaders, browserSecurityHeaders } from './src/shared/browserSecurity';
+import { productionBrowserHeaders } from './src/server/productionHeaders';
 import { developmentAccess } from './scripts/developmentAccess';
 /**
  * PurvaPhalguni Full-Stack Server
@@ -22,8 +21,7 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
-    const configured = globalBrowserHeaders(readFileSync(path.join(distPath, '_headers'), 'utf8'));
-    const headers = configured['Content-Security-Policy'] ? configured : browserSecurityHeaders();
+    const headers = productionBrowserHeaders(distPath);
     app.use((req,res,next) => {
       res.set(headers);
       if (!req.path.startsWith('/assets/')) res.setHeader('Cache-Control','no-store');

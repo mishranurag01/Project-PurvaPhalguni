@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local-only scanners. Raw output is private and temporary; reports contain no snippets."""
-import argparse, re, datetime as dt, hashlib, json, os, pathlib, signal, subprocess, tempfile, time
+import argparse, re, shutil, datetime as dt, hashlib, json, os, pathlib, signal, subprocess, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXCLUDED = ('tools/security/rules/', 'security-reports/', 'docs/security/')
 SUPPORTED = {'.ts','.tsx','.js','.jsx','.mjs','.cjs','.html','.yaml','.yml','.json','.py','.java','.sh','.toml','.rules'}
@@ -27,6 +27,37 @@ def tool_version(tool, arguments, env):
         if run.get('exitCode')==0 and lines: return lines[0],attempts
     return 'UNAVAILABLE',attempts
 
+def gitleaks_command(mode, source, private):
+    """Use built-in rules and private empty ignores; repository suppressions are untrusted."""
+    config=private/'gitleaks-trusted.toml'
+    ignore=private/'gitleaks-empty.ignore'
+    config.write_text('[extend]\nuseDefault = true\n')
+    ignore.write_text('')
+    command=['gitleaks','git' if mode=='history' else 'dir',str(source)]
+    if mode=='history': command+=['--log-opts=--all --full-history --reflog']
+    return [*command,'--config',str(config),'--gitleaks-ignore-path',str(ignore),'--ignore-gitleaks-allow']
+
+def gitleaks_source(mode, source, private, env):
+    """Gitleaks also loads source/.gitleaksignore; isolate source without dropping its content."""
+    scan_env=dict(env)
+    scan_env.pop('GITLEAKS_CONFIG',None);scan_env.pop('GITLEAKS_CONFIG_TOML',None)
+    aliases={}
+    target=pathlib.Path(tempfile.mkdtemp(prefix='gitleaks-'+mode+'-',dir=private))
+    if mode=='history':
+        run,raw=execute(['git','rev-parse','--absolute-git-dir'],source,30,env)
+        if run.get('exitCode')!=0: raise ValueError('Cannot locate Git history')
+        scan_env['GIT_DIR']=raw.decode().strip()
+        scan_env['GIT_WORK_TREE']=str(target)
+    else:
+        shutil.copytree(source,target,dirs_exist_ok=True,ignore=shutil.ignore_patterns('.git'))
+        ignore=target/'.gitleaksignore'
+        if ignore.exists():
+            descriptor,name=tempfile.mkstemp(prefix='control-content-',suffix='.txt',dir=target)
+            os.close(descriptor);replacement=pathlib.Path(name)
+            ignore.replace(replacement)
+            aliases[replacement.name]='.gitleaksignore'
+    return target,scan_env,aliases
+
 def load(path): return json.loads(path.read_text())
 def validate_report(data, kind):
     if kind=='gitleaks':
@@ -52,7 +83,7 @@ def fresh(metadata, now):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--output',required=True); args=parser.parse_args()
     report={'schemaVersion':1,'createdAt':dt.datetime.now(dt.timezone.utc).isoformat(),'scanners':{},'zap':{'status':'EXCLUDED','reason':'User policy'},'coverage':{}}
-    env=dict(os.environ,SEMGREP_SEND_METRICS='off',SEMGREP_ENABLE_VERSION_CHECK='0');env.pop('SEMGREP_APP_TOKEN',None)
+    env=dict(os.environ,SEMGREP_SEND_METRICS='off',SEMGREP_ENABLE_VERSION_CHECK='0');env.pop('SEMGREP_APP_TOKEN',None);env.pop('GITLEAKS_CONFIG',None);env.pop('GITLEAKS_CONFIG_TOML',None)
     output=pathlib.Path(args.output).resolve()
     if output.is_relative_to(ROOT): raise SystemExit('Use an output directory outside the source tree')
     output.mkdir(parents=True,exist_ok=True)
@@ -99,10 +130,15 @@ def main():
         except (OSError,ValueError,KeyError,TypeError,AttributeError) as error: report['scanners']['semgrep']={'status':'ERROR','reason':type(error).__name__}
         for mode in ['history','current']:
             target=private/('gitleaks-'+mode+'.json')
-            command=['gitleaks','git',str(ROOT),'--log-opts=--all --full-history --reflog'] if mode=='history' else ['gitleaks','dir',str(snapshot)]
-            run,raw_log=execute([*command,'--redact=100','--exit-code','10','--report-format','json','--report-path',str(target)],ROOT,300,env)
+            run={}
             try:
-                data=validate_report(load(target),'gitleaks');findings=[{'rule':x['RuleID'],'path':x['File'].removeprefix(str(snapshot)+'/'),'line':x['StartLine'],'commit':x.get('Commit',''),'fingerprint':x.get('Fingerprint','')} for x in data]
+                source,scan_env,aliases=gitleaks_source(mode,ROOT if mode=='history' else snapshot,private,env)
+                command=gitleaks_command(mode,source,private)
+                run,raw_log=execute([*command,'--redact=100','--exit-code','10','--report-format','json','--report-path',str(target)],private,300,scan_env)
+                data=validate_report(load(target),'gitleaks');findings=[]
+                for item in data:
+                    path=item['File'].removeprefix(str(source)+'/')
+                    findings.append({'rule':item['RuleID'],'path':aliases.get(path,path),'line':item['StartLine'],'commit':item.get('Commit',''),'fingerprint':item.get('Fingerprint','')})
                 shallow=execute(['git','rev-parse','--is-shallow-repository'],ROOT,30)[1].strip()!=b'false'
                 report['scanners']['gitleaks-'+mode]={**run,'status':classify(run,not shallow,findings,(0,10)),'findings':findings,'shallow':shallow,'commitsScanned':re.findall(r'(\d+) commits scanned',raw_log.decode(errors='replace'))}
             except (OSError,ValueError,KeyError,TypeError,AttributeError): report['scanners']['gitleaks-'+mode]={**run,'status':'ERROR','reason':'Invalid report'}

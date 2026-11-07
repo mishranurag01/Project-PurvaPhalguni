@@ -92,3 +92,16 @@ Compatibility note: legacy completion/rescheduling status-only calls receive
 409 rather than an unsafe direct state mutation. Where Studio has no equivalent
 completed/rescheduled operation yet, a separately designed trusted workflow is
 needed; this change does not invent one or change payment/refund behavior.
+
+## Alias-aware rollout and rollback gate (PR #51 review)
+
+After a cross-key equivalent replay acknowledges a `bookingRequestKeys` alias,
+every instance serving intake must understand aliases. Do not mix the original
+alias-unaware intake implementation with this version or roll intake back to it:
+that older version could create a second booking for the acknowledged replay key.
+Drain/disable intake before a rollback, keep aliases/budgets/bookings/events and
+notification state intact, and restore only an alias-aware compatible artifact or
+roll forward. Otherwise keep intake disabled pending explicit reconciliation.
+Never delete aliases or reset payment/consent state to make old code appear
+compatible. This is an operational release gate, not a claim that deployment
+version isolation or recovery was verified against production.

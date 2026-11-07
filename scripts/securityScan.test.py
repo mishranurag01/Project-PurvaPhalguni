@@ -47,6 +47,25 @@ class ScannerPolicy(unittest.TestCase):
         with patch.object(scan,'execute',return_value=({'status':'ERROR','reason':'timeout'},b'')) as execute:
             self.assertEqual(scan.tool_version('trivy',['--version'],{})[0],'UNAVAILABLE')
             self.assertEqual(execute.call_count,2)
+    def test_gitleaks_uses_private_config_and_disables_all_suppressions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            private=pathlib.Path(directory)
+            for mode in ['history','current']:
+                command=scan.gitleaks_command(mode,pathlib.Path('/repo'),private)
+                self.assertIn('--ignore-gitleaks-allow',command)
+                self.assertEqual(pathlib.Path(command[command.index('--config')+1]).read_text(),'[extend]\nuseDefault = true\n')
+                self.assertEqual(pathlib.Path(command[command.index('--gitleaks-ignore-path')+1]).read_text(),'')
+                self.assertEqual('--log-opts=--all --full-history --reflog' in command,mode=='history')
+    def test_current_scan_preserves_ignore_contents_without_applying_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=pathlib.Path(directory);source=root/'source';source.mkdir();private=root/'private';private.mkdir()
+            (source/'.gitleaksignore').write_text('synthetic content must still be scanned')
+            target,env,aliases=scan.gitleaks_source('current',source,private,{'GITLEAKS_CONFIG':'untrusted','GITLEAKS_CONFIG_TOML':'untrusted'})
+            self.assertFalse((target/'.gitleaksignore').exists())
+            self.assertEqual(len(aliases),1)
+            name=next(iter(aliases));self.assertEqual(aliases[name],'.gitleaksignore')
+            self.assertEqual((target/name).read_text(),(source/'.gitleaksignore').read_text())
+            self.assertNotIn('GITLEAKS_CONFIG',env);self.assertNotIn('GITLEAKS_CONFIG_TOML',env)
     def test_rule_hashes(self):
         rules=scan.ROOT/'tools/security/rules'
         for item in scan.load(rules/'manifest.json'):

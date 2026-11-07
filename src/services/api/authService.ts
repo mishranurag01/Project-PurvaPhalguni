@@ -44,8 +44,13 @@ const publicSession = (): AuthSession => ({
   isPrototypeSession: false,
 });
 
+/** Stable restriction code: message wording never controls sign-in error mapping. */
+function restrictedProfileError(message: string) {
+  return Object.assign(new Error(message), { code: 'profile/restricted' as const });
+}
+
 function profileFromData(uid: string, data: Record<string, unknown>, fallbackEmail: string): UserProfile {
-  if (!isActiveStatus(data.activeStatus)) throw new Error(`This account is currently ${String(data.activeStatus)}. Please contact the administrator.`);
+  if (!isActiveStatus(data.activeStatus)) throw restrictedProfileError(`This account is currently ${String(data.activeStatus)}. Please contact the administrator.`);
   const role = data.role;
   if (role !== 'client' && role !== 'affiliate' && role !== 'admin') {
     throw new Error('This account does not have an authorized portal role. Please contact the administrator.');
@@ -78,7 +83,7 @@ async function readOwnProfile(uid: string) {
     return await getDoc(doc(db, 'users', uid));
   } catch (error) {
     if ((error as { code?: string })?.code === 'permission-denied') {
-      throw new Error('Your account cannot access its protected profile. It may be currently suspended, deactivated, or otherwise restricted. Please contact the administrator.');
+      throw restrictedProfileError('Your account cannot access its protected profile. It may be currently suspended, deactivated, or otherwise restricted. Please contact the administrator.');
     }
     throw error;
   }
@@ -106,7 +111,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
       }
     }
     if (profile.activeStatus !== 'active') {
-      throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+      throw restrictedProfileError(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
     }
     // Affiliate profiles must be provisioned by an administrator in /users/{uid};
     // the role cannot be self-assigned by client registration or profile updates.
@@ -121,7 +126,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     if (provisionedSnapshot.exists()) {
       const profile = profileFromData(firebaseUser.uid, provisionedSnapshot.data() as Record<string, unknown>, firebaseUser.email || '');
       if (profile.role !== 'client') throw new Error('This Google account is not authorized for client access.');
-      if (profile.activeStatus !== 'active') throw new Error(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
+      if (profile.activeStatus !== 'active') throw restrictedProfileError(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
       return profile;
     }
   }
@@ -136,7 +141,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
       ? data.activeStatus
       : 'active';
     if (adminStatus !== 'active') {
-      throw new Error(`This account is currently ${adminStatus}. Please contact the administrator.`);
+      throw restrictedProfileError(`This account is currently ${adminStatus}. Please contact the administrator.`);
     }
     return {
       id: firebaseUser.uid,
@@ -255,13 +260,8 @@ export const authService = {
       if (signedInUid && auth.currentUser?.uid === signedInUid) {
         try { await firebaseSignOut(auth); } catch { /* preserve the original error */ }
       }
-      if (error instanceof Error && (
-        error.message.includes('authorized') ||
-        error.message.includes('currently pending') ||
-        error.message.includes('currently suspended') ||
-        error.message.includes('currently deactivated')
-      )) throw error;
       const code = (error as { code?: string })?.code;
+      if (code === 'profile/restricted' || (error instanceof Error && error.message.includes('authorized'))) throw error;
       if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
         throw new Error('Invalid email or password.');
       }

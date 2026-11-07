@@ -1,3 +1,5 @@
+import { FieldValue } from 'firebase-admin/firestore';
+import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -89,6 +91,41 @@ test('Kappa: route variants retain authoritative identity, assignment, consent a
         const result=await call(path,uid);assert.equal(result.status,200,path);assert.equal(result.data.success,true);assert.equal(result.data.data.success,true);
         assert.equal(result.data.data.clientRef.id,'user-client-1');assert.equal(result.data.data.clientRef.birthCity,'Synthetic City');
       }
+    });
+    await t.test('affiliate engine access requires an explicit current boolean permission',async()=>{
+      const practitioner=db.doc('users/user-affiliate-1');
+      try {
+        for(const permissions of [FieldValue.delete(),null,{},[],{canAccessJHoraEngine:false},{canAccessJHoraEngine:'true'},{canAccessJHoraEngine:1}]) {
+          await practitioner.update({permissions,practitionerRole:'associate_astrologer'});
+          for(const path of chartPaths) assert.equal((await call(path,'user-affiliate-1')).status,403,path);
+        }
+        assert.equal((await call(chartPaths[0],'user-client-1')).status,200);
+        assert.equal((await call(chartPaths[0],'kappa-admin')).status,200);
+        await practitioner.update({permissions:{canAccessJHoraEngine:true}});
+        assert.equal((await call(chartPaths[0],'user-affiliate-1')).status,200);
+        await practitioner.update({permissions:{canAccessJHoraEngine:false}});
+        assert.equal((await call(chartPaths[0],'user-affiliate-1')).status,403);
+      } finally {await practitioner.update({permissions:{canAccessJHoraEngine:true}});}
+    });
+    await t.test('consent audit version is published authority; withdrawal preserves history',async()=>{
+      const path='/clients/user-client-1/consent';
+      const before=(await profile.get()).data();
+      for(const version of ['forged','v0.1','',null,false,1,{},'x'.repeat(81)]) {
+        const response=await call(path,'user-client-1','POST',{version});assert.equal(response.status,400);assert.equal(response.data.error.message,'Invalid consent version.');
+        assert.deepEqual((await profile.get()).data(),before);
+      }
+      for(const variant of variants(path))assert.equal((await call(variant,'user-client-1','POST',{version:PUBLISHED_CONSENT_VERSION,consentVersion:'forged',consentUpdatedAt:'forged'})).status,200);
+      assert.equal((await profile.get()).get('consentVersion'),PUBLISHED_CONSENT_VERSION);
+      assert.ok((await profile.get()).get('consentUpdatedAt').toMillis());
+      assert.equal((await call(path,'kappa-other-client','POST',{})).status,403);
+      assert.equal((await call(path,'kappa-admin','POST',{version:'forged'})).status,400);
+      assert.equal((await call(path,'kappa-admin','POST',{})).status,200);
+      for(const version of [undefined,null,false,0,'','older-version'])assert.equal((await call(path+'/withdraw','user-client-1','POST',{version,consentVersion:'forged'})).status,200);
+      const withdrawn=await profile.get();assert.equal(withdrawn.get('consentVersion'),PUBLISHED_CONSENT_VERSION);assert.equal(withdrawn.get('consentGiven'),false);assert.equal(withdrawn.get('consentWithdrawn'),true);
+      assert.ok(withdrawn.get('lastConsentWithdrawalAt').isEqual(withdrawn.get('consentUpdatedAt')));
+      assert.equal((await call(path+'/withdraw','user-client-1','POST',{version:'x'.repeat(81)})).status,400);
+      assert.equal((await call(path,'user-client-1','POST',{})).status,200);
+      assert.equal((await profile.get()).get('consentVersion'),PUBLISHED_CONSENT_VERSION);
     });
     await t.test('other protected routes preserve denial across case, slash and encoded IDs',async()=>{
       await profile.update({assignedAffiliateId:'someone-else',consentGiven:false,consentWithdrawn:true});
