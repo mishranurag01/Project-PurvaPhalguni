@@ -206,7 +206,7 @@
 #intro {
   position: fixed;
   inset: 0;
-  background: #000;
+  background: radial-gradient(ellipse at center, #14193a 0%, #0a0d1e 50%, #000 100%);
   z-index: 99999;
   display: grid;
   place-items: center;
@@ -244,16 +244,23 @@
 #name span {
   display: inline-block;
   opacity: 0;
-  filter: blur(8px);
   transform: translateY(8px);
-  transition: opacity 1.2s ease, filter 1.2s ease, transform 1.2s ease;
+  animation: intro-letter 1.2s ease forwards;
 }
 
-#name span.on {
-  opacity: 1;
-  filter: none;
-  transform: none;
+@keyframes intro-letter {
+  to { opacity: 1; transform: translateY(0); }
 }
+
+@keyframes intro-subtitle {
+  to { opacity: 0.7; }
+}
+
+#intro.reduced-motion #name span, #intro.reduced-motion #sub {
+  animation-duration: 0.01s;
+  animation-delay: 0s !important;
+}
+#intro.reduced-motion { transition-duration: 0.1s; }
 
 #sub {
   margin-top: 1.5rem;
@@ -263,7 +270,7 @@
   margin-right: -0.42em;
   text-transform: lowercase;
   opacity: 0;
-  transition: opacity 2s ease;
+  animation: intro-subtitle 2s 2395ms ease forwards;
   color: var(--mist, #aab2d6);
 }
 
@@ -307,6 +314,8 @@
 @media (prefers-reduced-motion: reduce) {
   #name span, #sub, #intro {
     transition-duration: 0.01s !important;
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
   }
 }
 

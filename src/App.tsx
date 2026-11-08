@@ -1,5 +1,5 @@
 import { stripAppBase } from './shared/appNavigation';
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DevRolePreview } from './components/common/DevRolePreview';
@@ -34,7 +34,10 @@ import { ServicePlan } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
 
 function MainSanctuaryLayout() {
-  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return sessionStorage.getItem('purvaphalguni:intro-seen') !== '1'; }
+    catch { return true; }
+  });
   const [loadSixfold, setLoadSixfold] = useState(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   useEffect(() => {
@@ -63,6 +66,16 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  const completeIntro = useCallback(() => setShowIntro(false), []);
+  useEffect(() => {
+    if (showIntro && currentRoute === '/') {
+      // Mark on display so refresh or navigation during the sequence cannot replay it.
+      try { sessionStorage.setItem('purvaphalguni:intro-seen', '1'); } catch { /* Storage may be disabled. */ }
+    } else if (currentRoute !== '/') {
+      setShowIntro(false);
+    }
+  }, [showIntro, currentRoute]);
 
   // Allow the initial homepage render and Observatory work to start first.
   // Begin fetching Sixfold Journey after a short delay, regardless of scroll position.
@@ -369,7 +382,7 @@ function MainSanctuaryLayout() {
       {/* Cinematic Celestial Ignition Opening Sequence */}
       {showIntro && currentRoute === '/' && (
         <IntroSequence
-          onComplete={() => setShowIntro(false)}
+          onComplete={completeIntro}
           reducedMotion={reducedMotion}
         />
       )}
