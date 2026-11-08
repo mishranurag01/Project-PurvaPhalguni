@@ -56,6 +56,18 @@ try {
   await page.locator('#intro').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#intro').waitFor({ state: 'detached' });
+  // Replay from secondary public routes must navigate home and survive the route effect.
+  for (const route of ['/policy', '/ayurveda/vata', '/ayurveda/pitta', '/ayurveda/kapha']) {
+    await page.goto(origin + route);
+    await noIntro();
+    await page.getByTitle('Experience Celestial Ignition again').click();
+    await page.waitForURL(origin + '/');
+    await page.locator('#intro').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#intro').waitFor({ state: 'detached' });
+    await page.reload();
+    await noIntro();
+  }
   await page.goto(origin + '/unknown-intro-test');
   await page.getByText('Lost among the stars', { exact: false }).waitFor();
   const fresh = await context.newPage();
