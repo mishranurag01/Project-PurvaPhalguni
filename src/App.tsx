@@ -1,5 +1,5 @@
 import { stripAppBase } from './shared/appNavigation';
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DevRolePreview } from './components/common/DevRolePreview';
@@ -34,7 +34,10 @@ import { ServicePlan } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
 
 function MainSanctuaryLayout() {
-  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return sessionStorage.getItem('purvaphalguni:intro-seen') !== '1'; }
+    catch { return true; }
+  });
   const [loadSixfold, setLoadSixfold] = useState(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   useEffect(() => {
@@ -63,6 +66,16 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  const completeIntro = useCallback(() => setShowIntro(false), []);
+  useEffect(() => {
+    if (showIntro && currentRoute === '/') {
+      // Mark on display so refresh or navigation during the sequence cannot replay it.
+      try { sessionStorage.setItem('purvaphalguni:intro-seen', '1'); } catch { /* Storage may be disabled. */ }
+    } else if (currentRoute !== '/') {
+      setShowIntro(false);
+    }
+  }, [showIntro, currentRoute]);
 
   // Allow the initial homepage render and Observatory work to start first.
   // Begin fetching Sixfold Journey after a short delay, regardless of scroll position.
@@ -148,7 +161,7 @@ function MainSanctuaryLayout() {
       {/* Policy placeholder: no draft legal text is published yet. */}
       {currentRoute === '/policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
-          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
           <main className="flex-1 flex items-center justify-center px-4 py-16">
             <section className="max-w-xl w-full rounded-3xl border border-[#E8E2D8] bg-white/90 p-8 sm:p-10 text-center shadow-xl shadow-slate-900/5">
               <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C59B4B]/40 bg-[#FAF3E3]"><ShieldCheck className="h-6 w-6 text-[#C59B4B]" /></div>
@@ -173,7 +186,7 @@ function MainSanctuaryLayout() {
       {/* Public classical constitution study routes */}
       {(['kapha','pitta','vata'] as const).map(dosha => currentRoute === `/ayurveda/${dosha}` && (
         <div key={dosha} className="relative z-10 min-h-screen">
-          <PublicHeader settings={settings} activeTab="home" onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => setShowIntro(true)} reducedMotion={reducedMotion} />
+          <PublicHeader settings={settings} activeTab="home" onNavigate={setPublicTab} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
           <main><Suspense fallback={<div role="status" className="py-24 text-center text-sm text-[#64748B]">Loading Ayurveda knowledge…</div>}><DoshaKnowledgePage dosha={dosha} onBack={() => { navigateTo('/'); setPublicTab('home'); }} onSelect={(next) => navigateTo(`/ayurveda/${next}`)} /></Suspense></main>
           <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={setPublicTab} />
         </div>
@@ -369,7 +382,7 @@ function MainSanctuaryLayout() {
       {/* Cinematic Celestial Ignition Opening Sequence */}
       {showIntro && currentRoute === '/' && (
         <IntroSequence
-          onComplete={() => setShowIntro(false)}
+          onComplete={completeIntro}
           reducedMotion={reducedMotion}
         />
       )}
