@@ -151,7 +151,7 @@ describe('Firebase unified login and role authorization', () => {
         accounts.client.password,
         'admin',
       ),
-      /not authorized for the requested portal/i,
+      (error: unknown) => { assert.equal((error as {code?:string}).code, 'profile/unauthorized'); return true; },
     );
     assert.equal(auth.currentUser, null);
   });

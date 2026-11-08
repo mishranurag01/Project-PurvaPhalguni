@@ -949,12 +949,12 @@ apiRouter.use(['/clients/:id/summaries', '/client/summaries'], (req, res, next) 
     (req.method === 'POST' ? liveSummaryWrite(req, res) : liveSummaryList(req, res)).catch(next);
   });
 });
+const validId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
 async function liveSummaryWrite(req: Request, res: Response) {
   const session = req.session!;
   const clientId = req.params.id;
   const body = req.body || {};
   const id = body.id || `sum-${Date.now()}`;
-  const validId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
   if (!validId(clientId) || !validId(id) || !validId(body.bookingId) ||
       typeof body.isSharedWithClient !== 'boolean' ||
       !Array.isArray(body.suggestedContemplations || []) ||
@@ -998,12 +998,15 @@ async function liveSummaryWrite(req: Request, res: Response) {
 async function liveSummaryList(req: Request, res: Response) {
   const session = req.session!;
   const clientId = req.params.id || session.userId;
+  if (!validId(clientId)) {
+    res.status(400).json({success:false,error:{code:'INVALID_SUMMARY',message:'Invalid summary fields.'},timestamp:Date.now()}); return;
+  }
   const { db } = getFirebaseAdminServices();
   const summaries = await db.runTransaction(async tx => {
     const target = await tx.get(db.doc('users/' + clientId));
     if (!target.exists || target.get('role') !== 'client' ||
         (session.role !== 'admin' && !(session.role === 'client' && session.userId === clientId) &&
-          !(session.role === 'affiliate' && target.get('assignedAffiliateId') === session.userId &&
+          !(session.role === 'affiliate' && isActiveStatus(target.get('activeStatus')) && target.get('assignedAffiliateId') === session.userId &&
             target.get('consentGiven') === true && target.get('consentWithdrawn') !== true))) return null;
     const records = await tx.get(db.collection('readingSummaries').where('clientId', '==', clientId));
     const visible = [];

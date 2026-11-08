@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { authenticateToken, requireAdmin, parseCookies } from '../server/authMiddleware';
 import { ServerSessionStore } from '../server/sessionStore';
 
-for (const cookie of ['unrelated=%', 'session_token=%', 'auth_token=%E0%A4%A']) {
+for (const cookie of ['session_token=%', 'auth_token=%E0%A4%A']) {
   test(`malformed cookie forwards controlled error: ${cookie}`, { timeout: 2000 }, async () => {
     for (const middleware of [authenticateToken, requireAdmin]) {
       const error = await new Promise<any>(resolve => middleware({ headers: { cookie } } as any, {} as any, resolve));
@@ -13,7 +13,8 @@ for (const cookie of ['unrelated=%', 'session_token=%', 'auth_token=%E0%A4%A']) 
   });
 }
 test('valid cookie decoding preserved', () => {
-  assert.equal(parseCookies('session_token=a%2Fb').session_token, 'a/b');
+  assert.equal(parseCookies('unrelated=%; session_token=a%2Fb; auth_token=valid').session_token, 'a/b');
+  assert.deepEqual(parseCookies('unrelated=%; another=%E0%A4%A'), {});
 });
 test('missing token retains 401 contract', async () => {
   let status;
@@ -70,7 +71,7 @@ test('Firebase JWT verification preserves revocation, expiry, and RBAC', { timeo
     for (const token of ['valid.jwt.fixture', 'expired.jwt.fixture', 'revoked.jwt.fixture']) {
       let status: number | undefined;
       let advanced = false;
-      const req = { headers: { authorization: `Bearer ${token}` } } as any;
+      const req = { headers: { cookie: `unrelated=%; session_token=${token}` } } as any;
       const res = { status(value: number) { status = value; return this; }, json() {} };
       const previousReads = reads;
       await authenticateToken(req, res as any, error => { assert.ifError(error); advanced = true; });

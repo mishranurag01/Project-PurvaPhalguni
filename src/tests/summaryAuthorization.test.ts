@@ -29,7 +29,18 @@ test('live summary API enforces review, approval, live permission changes and ow
   try {
     assert.equal((await call('affiliate',{...draft,isSharedWithClient:true})).status,403);
     assert.equal((await call('affiliate',{...draft,approvedBy:'gamma-api-admin'})).status,403);
+    for (const id of ['a%2Fb','a%2Fb%2Fc','bad%20id']) {
+      const response=await fetch(`http://127.0.0.1:${port}/api/clients/${id}/summaries`,{headers:{Authorization:`Bearer ${tokens.affiliate}`}});
+      assert.equal(response.status,400);
+    }
+    for (const activeStatus of ['suspended','deactivated']) {
+      await db.doc('users/gamma-api-client').update({activeStatus});
+      assert.equal((await call('affiliate')).status,403);
+      assert.equal((await call('admin')).status,200);
+    }
+    await db.doc('users/gamma-api-client').update({activeStatus:'active'});
     assert.equal((await call('affiliate',draft)).status,201);
+    assert.equal((await call('affiliate')).status,200);
     assert.equal((await call('client')).data.data.length,0);
     assert.equal((await call('other')).status,403);
     assert.equal((await call('admin',{...draft,isSharedWithClient:true})).status,201);

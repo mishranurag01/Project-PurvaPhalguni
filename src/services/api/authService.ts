@@ -53,7 +53,7 @@ function profileFromData(uid: string, data: Record<string, unknown>, fallbackEma
   if (!isActiveStatus(data.activeStatus)) throw restrictedProfileError(`This account is currently ${String(data.activeStatus)}. Please contact the administrator.`);
   const role = data.role;
   if (role !== 'client' && role !== 'affiliate' && role !== 'admin') {
-    throw new Error('This account does not have an authorized portal role. Please contact the administrator.');
+    throw Object.assign(new Error('This account does not have an authorized portal role. Please contact the administrator.'), { code: 'profile/unauthorized' });
   }
 
   return {
@@ -107,7 +107,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     if (profile.role === 'admin') {
       const adminSnapshot = await getDoc(doc(db, 'admins', firebaseUser.uid));
       if (!adminSnapshot.exists() || !isActiveAdminMembership(adminSnapshot.data())) {
-        throw new Error('Administrator access has not been authorized for this account.');
+        throw Object.assign(new Error('Administrator access has not been authorized for this account.'), { code: 'profile/unauthorized' });
       }
     }
     if (profile.activeStatus !== 'active') {
@@ -125,7 +125,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     const provisionedSnapshot = await readOwnProfile(firebaseUser.uid);
     if (provisionedSnapshot.exists()) {
       const profile = profileFromData(firebaseUser.uid, provisionedSnapshot.data() as Record<string, unknown>, firebaseUser.email || '');
-      if (profile.role !== 'client') throw new Error('This Google account is not authorized for client access.');
+      if (profile.role !== 'client') throw Object.assign(new Error('This Google account is not authorized for client access.'), { code: 'profile/unauthorized' });
       if (profile.activeStatus !== 'active') throw restrictedProfileError(`This account is currently ${profile.activeStatus}. Please contact the administrator.`);
       return profile;
     }
@@ -153,7 +153,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
     };
   }
 
-  throw new Error('Your Firebase account exists, but no authorized PurvaPhalguni profile was found. Contact the administrator.');
+  throw Object.assign(new Error('Your Firebase account exists, but no authorized PurvaPhalguni profile was found. Contact the administrator.'), { code: 'profile/unauthorized' });
 }
 
 export const authService = {
@@ -251,7 +251,7 @@ export const authService = {
       signedInUid = credential.user.uid;
       const user = await resolveProfile(credential.user);
       if (expectedRole && expectedRole !== 'public' && user.role !== expectedRole) {
-        throw new Error('This account is not authorized for the requested portal.');
+        throw Object.assign(new Error('This account is not authorized for the requested portal.'), { code: 'profile/unauthorized' });
       }
       return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
     } catch (error) {
@@ -261,7 +261,7 @@ export const authService = {
         try { await firebaseSignOut(auth); } catch { /* preserve the original error */ }
       }
       const code = (error as { code?: string })?.code;
-      if (code === 'profile/restricted' || (error instanceof Error && error.message.includes('authorized'))) throw error;
+      if (code === 'profile/restricted' || code === 'profile/unauthorized') throw error;
       if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
         throw new Error('Invalid email or password.');
       }

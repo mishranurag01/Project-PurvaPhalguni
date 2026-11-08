@@ -18,7 +18,7 @@ class NativeSuppression(unittest.TestCase):
             root=Path(directory);source=root/'source';source.mkdir();private=root/'private';private.mkdir()
             value='ghp_'+hashlib.sha256(b'synthetic-ignore-file-content-not-a-credential').hexdigest()[:36]
             (source/'.gitleaksignore').write_text('token = "'+value+'"\n')
-            target,env,aliases=scanner.gitleaks_source('current',source,private,dict(os.environ))
+            target,env,aliases=scanner.gitleaks_source('current',source,private,scanner.clean_git_env(os.environ))
             report=private/'report.json'
             result=subprocess.run([*scanner.gitleaks_command('current',target,private),'--redact=100','--exit-code','10','--report-format','json','--report-path',str(report)],cwd=private,env=env,capture_output=True,timeout=30)
             self.assertEqual(result.returncode,10)
@@ -32,9 +32,10 @@ class NativeSuppression(unittest.TestCase):
             value='ghp_'+hashlib.sha256(b'pr51-synthetic-not-an-authentication-credential').hexdigest()[:36]
             suffix=' # gitleaks:allow' if suppression=='inline' else ''
             (repo/'fixture.txt').write_text('token = "'+value+'"'+suffix+'\n')
+            env=scanner.clean_git_env(os.environ)
             for command in [['git','init','-q',str(repo)],['git','-C',str(repo),'add','fixture.txt'],['git','-C',str(repo),'-c','user.name=Scanner Test','-c','user.email=scanner@example.test','-c','commit.gpgsign=false','commit','-qm','synthetic fixture']]:
-                subprocess.run(command,check=True,capture_output=True,timeout=20)
-            env=dict(os.environ);env.pop('GITLEAKS_CONFIG',None);env.pop('GITLEAKS_CONFIG_TOML',None)
+                subprocess.run(command,env=env,check=True,capture_output=True,timeout=20)
+            env=scanner.clean_git_env(os.environ);env.pop('GITLEAKS_CONFIG',None);env.pop('GITLEAKS_CONFIG_TOML',None)
             def run(command, label):
                 report=private/(label+'.json')
                 result=subprocess.run([*command,'--redact=100','--exit-code','10','--report-format','json','--report-path',str(report)],cwd=repo,env=env,capture_output=True,timeout=30)

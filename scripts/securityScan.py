@@ -5,6 +5,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXCLUDED = ('tools/security/rules/', 'security-reports/', 'docs/security/')
 SUPPORTED = {'.ts','.tsx','.js','.jsx','.mjs','.cjs','.html','.yaml','.yml','.json','.py','.java','.sh','.toml','.rules'}
 
+def clean_git_env(env):
+    """Keep scans and disposable fixtures independent of hook/caller Git state."""
+    return {key:value for key,value in env.items() if not key.startswith('GIT_')}
+
+def trivy_command(source, private):
+    config=private/'trivy-trusted.yaml';config.write_text('{}\n')
+    ignore=private/'trivy-empty.ignore';ignore.write_text('')
+    return ['trivy','fs','--config',str(config),'--ignorefile',str(ignore),
+            '--scanners','vuln,secret,misconfig','--include-dev-deps','--list-all-pkgs',
+            '--timeout','8m','--format','json','--output',str(private/'trivy.json'),str(source)]
+
 def digest(data): return hashlib.sha256(data).hexdigest()
 def execute(args, cwd, seconds, env=None):
     with tempfile.TemporaryFile() as output:
@@ -39,12 +50,12 @@ def gitleaks_command(mode, source, private):
 
 def gitleaks_source(mode, source, private, env):
     """Gitleaks also loads source/.gitleaksignore; isolate source without dropping its content."""
-    scan_env=dict(env)
+    scan_env=clean_git_env(env)
     scan_env.pop('GITLEAKS_CONFIG',None);scan_env.pop('GITLEAKS_CONFIG_TOML',None)
     aliases={}
     target=pathlib.Path(tempfile.mkdtemp(prefix='gitleaks-'+mode+'-',dir=private))
     if mode=='history':
-        run,raw=execute(['git','rev-parse','--absolute-git-dir'],source,30,env)
+        run,raw=execute(['git','rev-parse','--absolute-git-dir'],source,30,scan_env)
         if run.get('exitCode')!=0: raise ValueError('Cannot locate Git history')
         scan_env['GIT_DIR']=raw.decode().strip()
         scan_env['GIT_WORK_TREE']=str(target)
@@ -83,13 +94,13 @@ def fresh(metadata, now):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--output',required=True); args=parser.parse_args()
     report={'schemaVersion':1,'createdAt':dt.datetime.now(dt.timezone.utc).isoformat(),'scanners':{},'zap':{'status':'EXCLUDED','reason':'User policy'},'coverage':{}}
-    env=dict(os.environ,SEMGREP_SEND_METRICS='off',SEMGREP_ENABLE_VERSION_CHECK='0');env.pop('SEMGREP_APP_TOKEN',None);env.pop('GITLEAKS_CONFIG',None);env.pop('GITLEAKS_CONFIG_TOML',None)
+    env=dict(clean_git_env(os.environ),SEMGREP_SEND_METRICS='off',SEMGREP_ENABLE_VERSION_CHECK='0');env.pop('SEMGREP_APP_TOKEN',None);env.pop('GITLEAKS_CONFIG',None);env.pop('GITLEAKS_CONFIG_TOML',None)
     output=pathlib.Path(args.output).resolve()
     if output.is_relative_to(ROOT): raise SystemExit('Use an output directory outside the source tree')
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='security-scan-') as temporary:
         private=pathlib.Path(temporary); snapshot=private/'source'; snapshot.mkdir();env['SEMGREP_SETTINGS_FILE']=str(private/'semgrep-settings.yml');env['SEMGREP_LOG_FILE']=str(private/'semgrep.log')
-        run,raw=execute(['git','ls-files','-z','--cached','--others','--exclude-standard'],ROOT,30)
+        run,raw=execute(['git','ls-files','-z','--cached','--others','--exclude-standard'],ROOT,30,env)
         if run.get('exitCode')!=0: raise SystemExit('Cannot enumerate source files')
         included=[];excluded=[]
         for name in sorted(set(raw.decode().split('\0'))-{''}):
@@ -139,11 +150,12 @@ def main():
                 for item in data:
                     path=item['File'].removeprefix(str(source)+'/')
                     findings.append({'rule':item['RuleID'],'path':aliases.get(path,path),'line':item['StartLine'],'commit':item.get('Commit',''),'fingerprint':item.get('Fingerprint','')})
-                shallow=execute(['git','rev-parse','--is-shallow-repository'],ROOT,30)[1].strip()!=b'false'
+                shallow=execute(['git','rev-parse','--is-shallow-repository'],ROOT,30,env)[1].strip()!=b'false'
                 report['scanners']['gitleaks-'+mode]={**run,'status':classify(run,not shallow,findings,(0,10)),'findings':findings,'shallow':shallow,'commitsScanned':re.findall(r'(\d+) commits scanned',raw_log.decode(errors='replace'))}
             except (OSError,ValueError,KeyError,TypeError,AttributeError): report['scanners']['gitleaks-'+mode]={**run,'status':'ERROR','reason':'Invalid report'}
         target=private/'trivy.json'
-        run,_=execute(['trivy','fs','--scanners','vuln,secret,misconfig','--include-dev-deps','--list-all-pkgs','--timeout','8m','--format','json','--output',str(target),str(snapshot)],ROOT,540,env)
+        trivy_env={key:value for key,value in env.items() if not key.startswith('TRIVY_') or key=='TRIVY_CACHE_DIR'}
+        run,_=execute(trivy_command(snapshot,private),private,540,trivy_env)
         try:
             data=validate_report(load(target),'trivy');results=[];findings=[]
             for result in data.get('Results',[]):

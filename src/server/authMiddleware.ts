@@ -42,6 +42,7 @@ export function parseCookies(cookieHeader?: string): Record<string, string> {
       try {
         cookies[name.trim()] = decodeURIComponent(rest.join('=').trim());
       } catch {
+        if (name.trim() !== 'session_token' && name.trim() !== 'auth_token') continue;
         throw Object.assign(new Error('Malformed cookie encoding.'), {
           status: 400, code: 'INVALID_COOKIE'
         });

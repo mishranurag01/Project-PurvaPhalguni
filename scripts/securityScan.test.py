@@ -1,5 +1,7 @@
 import datetime as dt
 import importlib.util
+import os
+import subprocess
 import pathlib
 import sys
 import tempfile
@@ -66,6 +68,35 @@ class ScannerPolicy(unittest.TestCase):
             name=next(iter(aliases));self.assertEqual(aliases[name],'.gitleaksignore')
             self.assertEqual((target/name).read_text(),(source/'.gitleaksignore').read_text())
             self.assertNotIn('GITLEAKS_CONFIG',env);self.assertNotIn('GITLEAKS_CONFIG_TOML',env)
+    def test_git_environment_cannot_redirect_history_or_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=pathlib.Path(directory);repo=root/'repo';repo.mkdir();private=root/'private';private.mkdir()
+            hostile=dict(os.environ,GIT_DIR='/nonexistent',GIT_WORK_TREE='/nonexistent',GIT_INDEX_FILE='/nonexistent',GIT_CONFIG_COUNT='1',GIT_CONFIG_KEY_0='core.bare',GIT_CONFIG_VALUE_0='true')
+            env=scan.clean_git_env(hostile)
+            subprocess.run(['git','init','-q',str(repo)],env=env,check=True)
+            target,actual,_=scan.gitleaks_source('history',repo,private,hostile)
+            self.assertEqual(actual['GIT_DIR'],str(repo/'.git'))
+            self.assertEqual(actual['GIT_WORK_TREE'],str(target))
+            self.assertNotIn('GIT_INDEX_FILE',actual)
+            self.assertNotIn('GIT_CONFIG_COUNT',actual)
+
+    def test_native_trivy_repository_controls_cannot_hide_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=pathlib.Path(directory);source=root/'source';source.mkdir();private=root/'private';private.mkdir()
+            value='ghp_'+scan.digest(b'synthetic-trivy-regression-not-a-credential')[:36]
+            (source/'fixture.txt').write_text('token = "'+value+'"\n')
+            (source/'trivy.yaml').write_text('scan:\n  skip-files:\n    - fixture.txt\n')
+            (source/'.trivyignore').write_text('github-pat\n')
+            command=scan.trivy_command(source,private)
+            # Secret scanning needs no vulnerability DB or network access.
+            command[command.index('--scanners')+1]='secret'
+            env={k:v for k,v in os.environ.items() if not k.startswith('TRIVY_')}
+            result,_=scan.execute(command,private,60,env)
+            self.assertEqual(result.get('exitCode'),0)
+            data=scan.load(private/'trivy.json')
+            self.assertTrue(any(r.get('Secrets') for r in data['Results']))
+            self.assertEqual(command[command.index('--ignorefile')+1],str(private/'trivy-empty.ignore'))
+
     def test_rule_hashes(self):
         rules=scan.ROOT/'tools/security/rules'
         for item in scan.load(rules/'manifest.json'):
