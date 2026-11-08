@@ -72,6 +72,17 @@ test('Kappa: route variants retain authoritative identity, assignment, consent a
     const text=await response.text();return {status:response.status,data:text?JSON.parse(text):undefined};
   };
   try {
+    await t.test('reserved document IDs remain authoritative controlled errors',async()=>{
+      const http=await import('node:http');
+      for(const id of ['%2e','%2e%2e','__name__','__reserved__'])for(const route of [`/clients/${id}/notes`,`/bookings/${id}`]) {
+        const result=await new Promise<{status:number,data:any}>((resolve,reject)=>{
+          const request=http.get(new URL(base).origin,{path:'/api'+route,headers:{Authorization:`Bearer ${tokens['user-affiliate-1']}`}},response=>{
+            let body='';response.on('data',chunk=>body+=chunk);response.on('end',()=>resolve({status:response.statusCode!,data:JSON.parse(body)}));
+          });request.on('error',reject);
+        });
+        assert.equal(result.status,400,route);assert.equal(result.data.error.code,'VALIDATION_ERROR');
+      }
+    });
     await t.test('all original and encoded chart variants deny persisted reassignment',async()=>{
       await profile.update({assignedAffiliateId:'someone-else'});
       const results=[];for(const path of chartPaths){const status=(await call(path,'user-affiliate-1')).status;results.push({path,status});assert.equal(status,403,path);}

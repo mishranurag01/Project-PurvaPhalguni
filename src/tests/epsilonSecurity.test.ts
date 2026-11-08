@@ -1,3 +1,4 @@
+import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import { Timestamp } from 'firebase-admin/firestore';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
   const request=async(path:string,uid:string,method='GET',body?:unknown)=>{
     const response=await fetch(base+path,{method,headers:{Authorization:`Bearer ${tokens[uid]}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,data:await response.json()};
   };
-  const input={workflow:'unpaid_request',idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
+  const input={workflow:'unpaid_request',idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
   let firstId='';
   try{
     await t.test('different-key concurrent equivalents reuse one pending receipt and notification',async()=>{
@@ -91,7 +92,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
       const profile=await request('/client/profile','user-client-1');assert.equal(profile.data.data.name,'Updated');assert.equal(typeof profile.data.data.createdAt,'string');
       assert.equal((await request('/clients/user-client-1/consent/withdraw','user-client-1','POST',{})).status,200);
       const withdrawn=await db.doc('users/user-client-1').get();assert.equal(withdrawn.get('consentGiven'),false);assert.ok(withdrawn.get('lastConsentWithdrawalAt').toMillis());
-      assert.equal((await request('/clients/user-client-1/consent','user-client-1','POST',{version:'v2.4'})).status,200);
+      assert.equal((await request('/clients/user-client-1/consent','user-client-1','POST',{version:PUBLISHED_CONSENT_VERSION})).status,200);
       assert.equal((await request('/clients/user-client-1/consent','user-client-1')).data.data.consentGiven,true);
       assert.equal((await request('/bookings/'+firstId,'epsilon-other')).status,403);
       assert.equal((await request('/bookings/'+firstId,'epsilon-client')).status,200);

@@ -1,4 +1,4 @@
-"""Native Gitleaks suppression regressions; fixtures are synthetic, private and disposable."""
+"""Native scanner suppression regressions; fixtures are synthetic, private and disposable."""
 import hashlib
 import importlib.util
 import json
@@ -59,6 +59,39 @@ class NativeSuppression(unittest.TestCase):
             code,hidden=run(ordinary,'suppressed');self.assertEqual(code,0);self.assertEqual(hidden,[])
             code,visible=hardened_run('hardened')
             self.assertEqual(code,10);self.assertTrue(visible,'Repository controls must not hide candidates')
+
+class NativeScannerControls(unittest.TestCase):
+    def test_native_trivy_repository_controls_cannot_hide_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);source=root/'source';source.mkdir();private=root/'private';private.mkdir()
+            value='ghp_'+scanner.digest(b'synthetic-trivy-regression-not-a-credential')[:36]
+            (source/'fixture.txt').write_text('token = "'+value+'"\n')
+            (source/'trivy.yaml').write_text('scan:\n  skip-files:\n    - fixture.txt\n')
+            (source/'.trivyignore').write_text('github-pat\n')
+            command=scanner.trivy_command(source,private)
+            # Secret scanning needs no vulnerability DB or network access.
+            command[command.index('--scanners')+1]='secret'
+            env={k:v for k,v in os.environ.items() if not k.startswith('TRIVY_')}
+            result,_=scanner.execute(command,private,60,env)
+            self.assertEqual(result.get('exitCode'),0)
+            data=scanner.load(private/'trivy.json')
+            self.assertTrue(any(r.get('Secrets') for r in data['Results']))
+            self.assertEqual(command[command.index('--ignorefile')+1],str(private/'trivy-empty.ignore'))
+
+    def test_semgrep_inline_suppressions_cannot_hide_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            rules=root/'rules.json'
+            rules.write_text(json.dumps({'rules':[{'id':'synthetic-call','languages':['python'],'message':'Synthetic regression','severity':'ERROR','pattern':'unsafe_call(...)'}]}))
+            (root/'fixture.py').write_text('unsafe_call("fixture")  # nosemgrep: synthetic-call\n')
+            report=root/'report.json'
+            env=dict(os.environ,SEMGREP_SEND_METRICS='off',SEMGREP_ENABLE_VERSION_CHECK='0',SEMGREP_SETTINGS_FILE=str(root/'settings.yml'),SEMGREP_LOG_FILE=str(root/'semgrep.log'))
+            for hardened in [False,True]:
+                command=scanner.semgrep_command(['--config',str(rules)],report)
+                if not hardened:command.remove('--disable-nosem')
+                result,_=scanner.execute(command,root,60,env)
+                self.assertEqual(result.get('exitCode'),1 if hardened else 0)
+                self.assertEqual(len(scanner.load(report)['results']),1 if hardened else 0)
 
 for mode in ['history','current']:
     for suppression in ['config','ignore','inline','environment']:

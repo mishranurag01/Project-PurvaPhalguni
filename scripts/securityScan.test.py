@@ -80,22 +80,8 @@ class ScannerPolicy(unittest.TestCase):
             self.assertNotIn('GIT_INDEX_FILE',actual)
             self.assertNotIn('GIT_CONFIG_COUNT',actual)
 
-    def test_native_trivy_repository_controls_cannot_hide_secret(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=pathlib.Path(directory);source=root/'source';source.mkdir();private=root/'private';private.mkdir()
-            value='ghp_'+scan.digest(b'synthetic-trivy-regression-not-a-credential')[:36]
-            (source/'fixture.txt').write_text('token = "'+value+'"\n')
-            (source/'trivy.yaml').write_text('scan:\n  skip-files:\n    - fixture.txt\n')
-            (source/'.trivyignore').write_text('github-pat\n')
-            command=scan.trivy_command(source,private)
-            # Secret scanning needs no vulnerability DB or network access.
-            command[command.index('--scanners')+1]='secret'
-            env={k:v for k,v in os.environ.items() if not k.startswith('TRIVY_')}
-            result,_=scan.execute(command,private,60,env)
-            self.assertEqual(result.get('exitCode'),0)
-            data=scan.load(private/'trivy.json')
-            self.assertTrue(any(r.get('Secrets') for r in data['Results']))
-            self.assertEqual(command[command.index('--ignorefile')+1],str(private/'trivy-empty.ignore'))
+    def test_semgrep_inline_suppressions_are_disabled(self):
+        self.assertIn('--disable-nosem',scan.semgrep_command([],pathlib.Path('/private/report.json')))
 
     def test_rule_hashes(self):
         rules=scan.ROOT/'tools/security/rules'

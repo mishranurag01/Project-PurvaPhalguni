@@ -38,3 +38,14 @@ test('default feedback capacity admits at most 10000 active identities',()=>{
   assert.equal(admitted,10000);assert.equal(denied,2);
   assert.equal(budget.consume('synthetic-0'),0);
 });
+
+test('full budgets sweep at most once per retry interval without evicting active entries',()=>{
+  let now=0;const budget=new FeedbackBudget(1,()=>now);budget.consume('active');
+  const hits=(budget as any).hits as Map<string,unknown>;
+  const iterator=hits[Symbol.iterator].bind(hits);let sweeps=0;
+  hits[Symbol.iterator]=()=>{sweeps++;return iterator();};
+  for(let i=0;i<100;i++)assert.equal(budget.consume('new-'+i),60);
+  assert.equal(sweeps,1);
+  now=60000;assert.equal(budget.consume('new'),60);assert.equal(sweeps,2);
+  now=3600000;assert.equal(budget.consume('new'),0);assert.equal(sweeps,3);
+});

@@ -30,7 +30,7 @@ try{
   const url=new URL(route.request().url());if(origins.includes(url.origin)){await route.continue();return;}
   contacts.add(url.hostname);
   if(url.hostname==='fonts.googleapis.com'){await route.fulfill({contentType:'text/css',body:"@font-face{font-family:Inter;src:url('https://fonts.gstatic.com/eta-font.ttf')}"});return;}
-  if(url.hostname==='fonts.gstatic.com'){await route.fulfill({contentType:'font/ttf',headers:{'Access-Control-Allow-Origin':origins[0]},body:readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')});return;}
+  if(url.hostname==='fonts.gstatic.com'){await route.fulfill({contentType:'font/ttf',headers:{'Access-Control-Allow-Origin':origins[0]},body:readFileSync(new URL('../src/tests/fixtures/security-font.ttf',import.meta.url))});return;}
   if(url.hostname==='www.google.com'&&url.pathname==='/images/cleardot.gif'){await route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});return;}
   if(url.hostname==='apis.google.com'){await route.fulfill({contentType:'application/javascript',body:'window.__etaExternalScript=true;'});return;}
   if(url.hostname.endsWith('.firebaseapp.com')){await route.fulfill({contentType:'text/html',body:'<p>Auth helper fixture</p>'});return;}

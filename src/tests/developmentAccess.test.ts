@@ -13,6 +13,15 @@ test('development policy requires explicit bounded remote access', () => {
   for(const env of [{DEV_BIND_HOST:'0.0.0.0'},{DEV_BIND_HOST:'192.0.2.10'},{DEV_ALLOWED_HOSTS:'example.test'},{DEV_REMOTE:'true',DEV_ALLOWED_HOSTS:'*'},{DEV_REMOTE:'true',DEV_ALLOWED_HOSTS:'.example.test'},{DEV_REMOTE:'true',DEV_ALLOWED_ORIGINS:'*'},{DEV_REMOTE:'true',DEV_ALLOWED_ORIGINS:'https://example.test/path'},{DEV_REMOTE:'true',DEV_BIND_HOST:'192.0.2.10'}]) assert.throws(()=>developmentAccess(env));
   assert.equal(developmentAccess({DEV_REMOTE:'true',DEV_BIND_HOST:'192.0.2.10',DEV_ALLOWED_HOSTS:'192.0.2.10,dev.example.test',DEV_ALLOWED_ORIGINS:'http://192.0.2.10:3000'}).host,'192.0.2.10');
 });
+test('IP classification rejects unspecified aliases and accepts equivalent loopbacks', () => {
+  for (const host of ['0.0.0.0','::','::0','0::','0:0:0:0:0:0:0:0','::ffff:0.0.0.0']) {
+    for (const remote of ['false','true']) assert.throws(()=>developmentAccess({DEV_BIND_HOST:host,DEV_REMOTE:remote,DEV_ALLOWED_HOSTS:host.includes(':')?`[${host}]`:host}));
+  }
+  for (const host of ['127.0.0.2','::1','0:0:0:0:0:0:0:1','::ffff:127.0.0.1']) assert.doesNotThrow(()=>developmentAccess({DEV_BIND_HOST:host}));
+  const access=developmentAccess({DEV_REMOTE:'true',DEV_BIND_HOST:'2001:0db8::1',DEV_ALLOWED_HOSTS:'[2001:db8::1]'});
+  assert.equal(access.host,'2001:db8::1');assert.ok(access.allowedHosts.includes('[2001:db8::1]'));
+  assert.throws(()=>developmentAccess({DEV_BIND_HOST:'2001:db8::1'}));
+});
 async function request(url: string, headers: Record<string,string | undefined>) {
   return new Promise<number>((resolve,reject)=>{
     const req=http.get(url,{headers},res=>{res.resume();resolve(res.statusCode!);});

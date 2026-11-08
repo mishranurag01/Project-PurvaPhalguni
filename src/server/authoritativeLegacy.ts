@@ -11,6 +11,11 @@ import { assertTransactionAdmin } from './adminAuthorization';
 import { isActiveStatus } from '../shared/accountStatus';
 import { RequestError } from './bookingValidation';
 
+function validateDocumentId(id: unknown): asserts id is string {
+  if (typeof id !== 'string' || !id || id.includes('/') || id === '.' || id === '..' || /^__.*__$/.test(id) || Buffer.byteLength(id,'utf8') > 1500)
+    throw new RequestError(400,'Invalid document ID.');
+}
+
 function apiValue(value: any): any {
   if (value instanceof Date) return value.toISOString();
   if (value && typeof value.toDate === 'function') return value.toDate().toISOString();
@@ -40,6 +45,7 @@ authoritativeLegacy.use((req,res,next)=>{
         if(session.role==='admin') await assertTransactionAdmin(db,tx,session.userId);
         else if(!caller.exists || caller.get('id')!==session.userId || caller.get('role')!==session.role || !isActiveStatus(caller.get('activeStatus'))) throw new RequestError(403,'Account restricted.');
         const authorizeClient=async(id:string,notes=false)=>{
+          validateDocumentId(id);
           const snapshot=await tx.get(db.doc('users/'+id));
           if(!snapshot.exists || snapshot.get('id')!==id || snapshot.get('role')!=='client')throw new RequestError(404,'Client not found.');
           if(session.role==='admin')return snapshot;
@@ -119,6 +125,7 @@ authoritativeLegacy.use((req,res,next)=>{
           return {data:records.docs.filter(d=>d.get('role')==='client'&&isActiveStatus(d.get('activeStatus'))&&d.get('consentGiven')===true&&d.get('consentWithdrawn')!==true).map(d=>sanitizeUserProfile(d.data() as any))};
         }
         if(bookingRoute || alias?.[1]==='bookings' || affiliateRoute?.[1]==='bookings'){
+          if (bookingRoute?.[1]) validateDocumentId(bookingRoute[1]);
           const records=bookingRoute?.[1]?[await tx.get(db.doc('bookings/'+bookingRoute[1]))]:(await tx.get(session.role==='admin'?db.collection('bookings'):db.collection('bookings').where(session.role==='affiliate'?'affiliateId':'clientId','==',session.userId))).docs;
           const data=[];
           for(const booking of records){

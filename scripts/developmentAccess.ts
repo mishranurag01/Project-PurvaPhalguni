@@ -1,12 +1,18 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
 /** One explicit policy for Vite dev, preview, Studio and Express middleware mode. */
 export function developmentAccess(env: NodeJS.ProcessEnv = process.env) {
   const remote = env.DEV_REMOTE === 'true';
-  const host = env.DEV_BIND_HOST || '127.0.0.1';
-  if (!isIP(host) || ['0.0.0.0', '::'].includes(host) || (!remote && !['127.0.0.1', '::1'].includes(host)))
+  const rawHost = env.DEV_BIND_HOST || '127.0.0.1';
+  const family = isIP(rawHost);
+  const host = family === 6 ? new URL(`http://[${rawHost}]`).hostname.slice(1,-1) : rawHost;
+  const type = family === 6 ? 'ipv6' : 'ipv4';
+  const unspecified = new BlockList();unspecified.addAddress('0.0.0.0');unspecified.addAddress('::','ipv6');
+  const loopbacks = new BlockList();loopbacks.addSubnet('127.0.0.0',8);loopbacks.addAddress('::1','ipv6');
+  const loopback = !!family && loopbacks.check(host,type);
+  if (!family || unspecified.check(host,type) || (!remote && !loopback))
     throw new Error('DEV_BIND_HOST must be a specific IP; non-loopback binding requires DEV_REMOTE=true.');
   const extras = (name: string) => (env[name] || '').split(',').map(v => v.trim()).filter(Boolean);
   const remoteHosts = extras('DEV_ALLOWED_HOSTS').map(value => value.toLowerCase());
@@ -21,8 +27,9 @@ export function developmentAccess(env: NodeJS.ProcessEnv = process.env) {
     if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value || url.hostname.includes('*'))
       throw new Error('DEV_ALLOWED_ORIGINS requires exact HTTP(S) origins, without paths or wildcards.');
   }
-  const allowedHosts = ['localhost', '127.0.0.1', '[::1]', ...remoteHosts];
-  if (remote && !['127.0.0.1', '::1'].includes(host) && !allowedHosts.includes(host))
+  const authorityHost = family === 6 ? `[${host}]` : host;
+  const allowedHosts = ['localhost', '127.0.0.1', '[::1]', ...(loopback ? [authorityHost] : []), ...remoteHosts.map(value => new URL('http://' + value).hostname)];
+  if (remote && !loopback && !allowedHosts.includes(authorityHost))
     throw new Error('Include DEV_BIND_HOST in DEV_ALLOWED_HOSTS explicitly.');
   const origins = [3000, 3100, 3101, 4173, 5173].flatMap(port => ['localhost', '127.0.0.1', '[::1]'].map(h => `http://${h}:${port}`));
   origins.push(...remoteOrigins);

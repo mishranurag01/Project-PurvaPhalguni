@@ -9,6 +9,9 @@ def clean_git_env(env):
     """Keep scans and disposable fixtures independent of hook/caller Git state."""
     return {key:value for key,value in env.items() if not key.startswith('GIT_')}
 
+def semgrep_command(configs, target):
+    return ['semgrep','scan','--oss-only','--metrics','off','--disable-version-check','--disable-nosem','--strict','--error','--timeout','10','--timeout-threshold','1','--max-target-bytes','0',*configs,'--json','--output',str(target),'.']
+
 def trivy_command(source, private):
     config=private/'trivy-trusted.yaml';config.write_text('{}\n')
     ignore=private/'trivy-empty.ignore';ignore.write_text('')
@@ -131,7 +134,7 @@ def main():
                 configs+=['--config',str(path)]
             configs+=['--config',str(ROOT/'tools/security/firestore-generic.json')]
             target=private/'semgrep.json'
-            run,_=execute(['semgrep','scan','--oss-only','--metrics','off','--disable-version-check','--strict','--error','--timeout','10','--timeout-threshold','1','--max-target-bytes','0',*configs,'--json','--output',str(target),'.'],snapshot,600,env)
+            run,_=execute(semgrep_command(configs,target),snapshot,600,env)
             data=validate_report(load(target),'semgrep');errors=[{'type':e.get('type'),'path':e.get('path')} for e in data.get('errors',[])]
             findings=[{'rule':x['check_id'],'path':x['path'],'line':x['start']['line']} for x in data.get('results',[])]
             scanned=data.get('paths',{}).get('scanned',[])

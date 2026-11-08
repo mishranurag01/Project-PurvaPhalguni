@@ -48,5 +48,5 @@ uses a private empty worktree with the actual Git directory (all refs/reflogs,
 no clone or history mutation); current scanning uses a private text snapshot.
 A root `.gitleaksignore` is scanned under a temporary harmless filename and
 findings map back to its original path. Its contents are not omitted. Run
-`npm run test:scanner-native` with installed Gitleaks for the nine native
-history/current suppression regressions; fast policy tests stay in existing CI.
+`npm run test:scanner-native` with installed Gitleaks, Trivy and Semgrep for the eleven native
+history/current, repository-control and inline-suppression regressions; fast policy tests stay in existing CI.
