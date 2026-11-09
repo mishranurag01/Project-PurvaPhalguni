@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { FREE_HOROSCOPE_ATTRIBUTION, getHoroscope, getPanchang, ZODIAC_SIGNS, type ZodiacSign } from '../../services/freeHoroscopeApi';
 
 const zodiacPaths: Record<ZodiacSign, string> = {
@@ -17,7 +16,7 @@ const zodiacPaths: Record<ZodiacSign, string> = {
   pisces: 'M10 12 C22 17 22 31 10 36 M38 12 C26 17 26 31 38 36 M7 24 L41 24',
 };
 function ZodiacIcon({ sign }: { sign: ZodiacSign }) {
-  return <svg aria-hidden="true" viewBox="0 0 48 48" width="38" height="38" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={zodiacPaths[sign]} /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5 sm:h-7 sm:w-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={zodiacPaths[sign]} /></svg>;
 }
 
 const mumbai = { lat: 19.076, lng: 72.878 };
@@ -30,7 +29,6 @@ function Attribution() {
 
 export default function DailyAstrologySections() {
   const [sign, setSign] = useState<ZodiacSign>('aries');
-  const [firstVisible, setFirstVisible] = useState(0);
   const [reading, setReading] = useState<string | null>(null);
   const [horoscopeError, setHoroscopeError] = useState('');
   const [horoscopeLoading, setHoroscopeLoading] = useState(true);
@@ -71,19 +69,15 @@ export default function DailyAstrologySections() {
     return typeof value === 'string' || typeof value === 'number';
   });
 
-  return <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-8 space-y-8" aria-label="Daily astrology">
+  return <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-12 space-y-8" aria-label="Daily astrology">
     <section aria-labelledby="daily-horoscope-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Daily celestial reflection</p>
       <h2 id="daily-horoscope-title" className="mt-2 font-serif text-3xl text-slate-900">Your Daily Horoscope</h2>
-      <div className="mt-5 flex items-center gap-2" aria-label="Zodiac signs">
-        <button type="button" aria-label="Previous zodiac signs" disabled={firstVisible === 0} onClick={() => setFirstVisible(n => Math.max(0, n - 5))} className="rounded-full border border-amber-300 p-2 text-amber-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><ChevronLeft size={20} /></button>
-        <div className="grid min-w-0 flex-1 grid-cols-5 gap-1 sm:gap-3" role="group" aria-label="Select your zodiac sign">
-          {ZODIAC_SIGNS.slice(firstVisible, firstVisible + 5).map(value => <button key={value} type="button" aria-pressed={sign === value} onClick={() => setSign(value)} className={`flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border px-1 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 ${sign === value ? 'border-amber-600 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700 hover:border-amber-400'}`}>
-            <ZodiacIcon sign={value} />
-            <span className="text-[10px] font-semibold capitalize sm:text-sm">{value}</span>
-          </button>)}
-        </div>
-        <button type="button" aria-label="Next zodiac signs" disabled={firstVisible >= ZODIAC_SIGNS.length - 5} onClick={() => setFirstVisible(n => Math.min(ZODIAC_SIGNS.length - 5, n + 5))} className="rounded-full border border-amber-300 p-2 text-amber-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><ChevronRight size={20} /></button>
+      <div className="mt-5 grid grid-cols-12 gap-0.5 sm:gap-1.5" role="group" aria-label="Select your zodiac sign">
+        {ZODIAC_SIGNS.map(value => <button key={value} type="button" aria-label={value[0].toUpperCase() + value.slice(1)} aria-pressed={sign === value} onClick={() => setSign(value)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 sm:rounded-xl sm:py-3 ${sign === value ? 'border-amber-600 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700 hover:border-amber-400'}`}>
+          <ZodiacIcon sign={value} />
+          <span className="max-w-full text-[7px] font-medium capitalize leading-tight tracking-tighter sm:text-[10px] md:text-xs">{value}</span>
+        </button>)}
       </div>
       <div className="mt-5 min-h-20 text-slate-700" role="status" aria-live="polite">
         {horoscopeLoading ? 'Loading today’s horoscope…' : horoscopeError ? 'Today’s horoscope is temporarily unavailable.' : reading}
