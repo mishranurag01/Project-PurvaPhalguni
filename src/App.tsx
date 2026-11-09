@@ -6,6 +6,7 @@ const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage')
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
+const DailyAstrologySections = lazy(() => import('./components/public/DailyAstrologySections'));
 const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
 import { AboutSection } from './components/public/AboutSection';
 import { HowItWorksSection } from './components/public/HowItWorksSection';
@@ -208,6 +209,11 @@ function MainSanctuaryLayout() {
                   onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
                   reducedMotion={reducedMotion}
                 />
+
+                {/* Independent daily horoscope and Panchang; existing chart engine unchanged. */}
+                <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
+                  <DailyAstrologySections />
+                </Suspense>
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
                 <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
