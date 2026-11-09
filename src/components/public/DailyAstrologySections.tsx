@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FREE_HOROSCOPE_ATTRIBUTION, getHoroscope, getPanchang, ZODIAC_SIGNS, type ZodiacSign } from '../../services/freeHoroscopeApi';
+import { FREE_HOROSCOPE_ATTRIBUTION, getHoroscope, getPanchang, getSunMoonTimes, ZODIAC_SIGNS, type ZodiacSign } from '../../services/freeHoroscopeApi';
 
 const zodiacPaths: Record<ZodiacSign, string> = {
   aries: 'M7 25 C8 8 19 8 24 23 C29 8 40 8 41 25 M24 23 L24 41',
@@ -23,6 +23,43 @@ const mumbai = { lat: 19.076, lng: 72.878 };
 const asObject = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
+
+type PanchangRow = { label: string; value: string; detail?: string };
+const readable = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value : null;
+function localTime(value: unknown, timezone: string): string | null {
+  if (typeof value !== 'string') return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('en-IN', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: true }).format(date);
+}
+function limbRows(data: Record<string, unknown>, key: string, label: string, timezone: string): PanchangRow[] {
+  const limb = asObject(data[key]);
+  const first = asObject(limb?.at_start);
+  if (!first || !readable(first.name)) return [];
+  const transitions = Array.isArray(limb?.transitions) ? limb.transitions : [];
+  const values = [first, ...transitions.map(item => asObject(asObject(item)?.to)).filter((item): item is Record<string, unknown> => item !== null)];
+  const names = values.map(item => readable(item.name)).filter((item): item is string => item !== null);
+  const timings = transitions.map(item => {
+    const event = asObject(item);
+    const to = asObject(event?.to);
+    const time = localTime(event?.datetime, timezone);
+    return time && readable(to?.name) ? `${readable(to?.name)} begins ${time}` : null;
+  }).filter((item): item is string => item !== null);
+  return [{ label, value: names.join(' → '), detail: timings.join(' · ') || undefined }];
+}
+function DetailTable({ heading, rows }: { heading: string; rows: PanchangRow[] }) {
+  if (!rows.length) return null;
+  return <div className="overflow-hidden rounded-2xl border border-[#E8E2D8] bg-white">
+    <h3 className="border-b border-[#E8E2D8] bg-[#FCFBF9] px-4 py-3 font-serif text-xl text-[#0F172A] sm:px-6">{heading}</h3>
+    <dl className="divide-y divide-[#E8E2D8]">
+      {rows.map(row => <div key={row.label} className="grid grid-cols-[minmax(90px,1fr)_minmax(0,2fr)] gap-3 px-4 py-3 text-sm sm:grid-cols-[minmax(130px,1fr)_minmax(0,2fr)] sm:px-6">
+        <dt className="font-medium text-[#526071]">{row.label}</dt>
+        <dd className="min-w-0 text-[#0F172A]"><span>{row.value}</span>{row.detail && <p className="mt-1 text-xs text-[#7A5B20]">{row.detail}</p>}</dd>
+      </div>)}
+    </dl>
+  </div>;
+}
+
 function Attribution() {
   return <a className="text-xs underline underline-offset-4 text-amber-700" href={FREE_HOROSCOPE_ATTRIBUTION.url} target="_blank" rel="noopener noreferrer">{FREE_HOROSCOPE_ATTRIBUTION.label}</a>;
 }
@@ -33,6 +70,7 @@ export default function DailyAstrologySections() {
   const [horoscopeError, setHoroscopeError] = useState('');
   const [horoscopeLoading, setHoroscopeLoading] = useState(true);
   const [panchang, setPanchang] = useState<unknown>(null);
+  const [times, setTimes] = useState<unknown>(null);
   const [panchangError, setPanchangError] = useState('');
   const [panchangLoading, setPanchangLoading] = useState(true);
   const [retry, setRetry] = useState(0);
@@ -54,8 +92,14 @@ export default function DailyAstrologySections() {
     setPanchangLoading(true);
     setPanchangError('');
     setPanchang(null);
-    getPanchang(mumbai.lat, mumbai.lng, undefined, controller.signal)
-      .then(setPanchang)
+    setTimes(null);
+    Promise.allSettled([getPanchang(mumbai.lat, mumbai.lng, undefined, controller.signal), getSunMoonTimes(mumbai.lat, mumbai.lng, undefined, controller.signal)])
+      .then(results => {
+        if (controller.signal.aborted) return;
+        if (results[0].status === 'fulfilled') setPanchang(results[0].value);
+        if (results[1].status === 'fulfilled') setTimes(results[1].value);
+        if (results.every(result => result.status === 'rejected')) throw new Error('Panchang and solar data unavailable');
+      })
       .catch(error => { if (!controller.signal.aborted) setPanchangError(error instanceof Error ? error.message : 'Panchang unavailable'); })
       .finally(() => { if (!controller.signal.aborted) setPanchangLoading(false); });
     return () => controller.abort();
@@ -63,11 +107,27 @@ export default function DailyAstrologySections() {
 
   const panchangRoot = asObject(panchang);
   const panchangData = asObject(panchangRoot?.data) ?? panchangRoot;
-  const fields = ['date', 'tithi', 'nakshatra', 'yoga', 'karana', 'sunrise', 'sunset'];
-  const visibleFields = fields.filter(field => {
-    const value = panchangData?.[field];
-    return typeof value === 'string' || typeof value === 'number';
-  });
+  const timezone = readable(panchangData?.timezone) ?? 'Asia/Kolkata';
+  const timesData = asObject(times);
+  const sunEvents = asObject(asObject(timesData?.sun)?.events);
+  const moonEvents = asObject(asObject(timesData?.moon)?.events);
+  const rahu = asObject(timesData?.rahukaalam);
+  const date = readable(panchangData?.date) ?? readable(timesData?.date);
+  const mainRows: PanchangRow[] = [
+    ...limbRows(panchangData ?? {}, 'tithi', 'Tithi', timezone),
+    ...limbRows(panchangData ?? {}, 'nakshatra', 'Nakshatra', timezone),
+    ...limbRows(panchangData ?? {}, 'karana', 'Karana', timezone),
+    ...(readable(asObject(asObject(panchangData?.tithi)?.at_start)?.paksha) ? [{ label: 'Paksha', value: String(asObject(asObject(panchangData?.tithi)?.at_start)?.paksha) }] : []),
+    ...limbRows(panchangData ?? {}, 'yoga', 'Yoga', timezone),
+    ...(readable(panchangData?.weekday) ? [{ label: 'Day', value: String(panchangData?.weekday) }] : []),
+  ];
+  const solarRows: PanchangRow[] = [
+    { label: 'Sunrise', value: localTime(sunEvents?.sunrise, timezone) ?? 'Unavailable' },
+    { label: 'Sunset', value: localTime(sunEvents?.sunset, timezone) ?? 'Unavailable' },
+    { label: 'Moonrise', value: localTime(moonEvents?.moonrise, timezone) ?? 'Unavailable' },
+    { label: 'Moonset', value: localTime(moonEvents?.moonset, timezone) ?? 'Unavailable' },
+    ...(localTime(rahu?.start, timezone) && localTime(rahu?.end, timezone) ? [{ label: 'Rahu Kaal', value: `${localTime(rahu?.start, timezone)} – ${localTime(rahu?.end, timezone)}` }] : []),
+  ];
 
   return <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-12 space-y-8" aria-label="Daily astrology">
     <section aria-labelledby="daily-horoscope-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
@@ -89,12 +149,14 @@ export default function DailyAstrologySections() {
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Vedic calendar</p>
       <h2 id="daily-panchang-title" className="mt-2 font-serif text-3xl text-slate-900">Today's Panchang</h2>
       <p className="mt-2 text-sm text-slate-600">Location: Mumbai, India (sample location). Not linked to your birth-chart calculations.</p>
-      <div className="mt-5" role="status" aria-live="polite">
-        {panchangLoading ? <p>Loading Panchang…</p> : panchangError ? <p>Panchang is temporarily unavailable.</p> : visibleFields.length ? (
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleFields.map(field => <div key={field} className="rounded-xl bg-amber-50 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-amber-800">{field}</dt><dd className="mt-2 text-sm text-slate-900">{String(panchangData?.[field])}</dd></div>)}
-          </dl>
-        ) : <p>Panchang data could not be displayed in the expected format.</p>}
+      {date && <p className="mt-3 text-sm font-semibold text-[#7A5B20]">{date} · {timezone}</p>}
+      <div className="mt-5 space-y-5" role="status" aria-live="polite">
+        {panchangLoading ? <p>Loading Panchang and Sun/Moon timings…</p> : panchangError ? <p>Panchang is temporarily unavailable.</p> : <>
+          <DetailTable heading="Panchang" rows={mainRows} />
+          {timesData && <DetailTable heading="Sun and Moon Calculations" rows={solarRows} />}
+          {!mainRows.length && <p>Panchang details are currently unavailable. Please try again.</p>}
+          <p className="text-xs text-[#64748B]">Astronomical Panchang (approximate Lahiri). Regional month/year conventions are not supplied by this provider.</p>
+        </>}
       </div>
       {panchangError && <button type="button" onClick={() => setRetry(n => n + 1)} className="my-4 rounded-lg border border-amber-500 px-4 py-2 text-sm text-slate-800">Try again</button>}
       <div className="mt-5"><Attribution /></div>
