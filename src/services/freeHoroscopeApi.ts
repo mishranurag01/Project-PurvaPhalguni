@@ -37,7 +37,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 async function getJson(path: string, params: URLSearchParams, signal?: AbortSignal): Promise<unknown> {
   const url = `${FREE_HOROSCOPE_API_URL}/${path}?${params.toString()}`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), path.startsWith('get-horoscope/') ? 12000 : 35000);
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort, { once: true });
   try {
