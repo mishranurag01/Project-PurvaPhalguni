@@ -92,6 +92,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
   const [panchang, setPanchang] = useState<unknown>(null);
   const [times, setTimes] = useState<unknown>(null);
   const [panchangError, setPanchangError] = useState('');
+  const [partialDataError, setPartialDataError] = useState(false);
   const [panchangLoading, setPanchangLoading] = useState(true);
   const [retry, setRetry] = useState(0);
 
@@ -111,6 +112,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
     const controller = new AbortController();
     setPanchangLoading(true);
     setPanchangError('');
+    setPartialDataError(false);
     setPanchang(null);
     setTimes(null);
     Promise.allSettled([getPanchang(activeLocation.latitude, activeLocation.longitude, undefined, controller.signal), getSunMoonTimes(activeLocation.latitude, activeLocation.longitude, undefined, controller.signal)])
@@ -119,6 +121,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
         if (results[0].status === 'fulfilled') setPanchang(results[0].value);
         if (results[1].status === 'fulfilled') setTimes(results[1].value);
         if (results.every(result => result.status === 'rejected')) throw new Error('Panchang and solar data unavailable');
+        if (results.some(result => result.status === 'rejected')) setPartialDataError(true);
       })
       .catch(error => { if (!controller.signal.aborted) setPanchangError(error instanceof Error ? error.message : 'Panchang unavailable'); })
       .finally(() => { if (!controller.signal.aborted) setPanchangLoading(false); });
@@ -127,8 +130,9 @@ export default function DailyAstrologySections({ location }: { location?: Locati
 
   const panchangRoot = asObject(panchang);
   const panchangData = asObject(panchangRoot?.data) ?? panchangRoot;
-  const timezone = readable(panchangData?.timezone) ?? 'Asia/Kolkata';
   const timesData = asObject(times);
+  const timezoneCandidate = readable(panchangData?.timezone) ?? readable(asObject(timesData?.data)?.timezone) ?? readable(timesData?.timezone);
+  const timezone = (() => { try { new Intl.DateTimeFormat('en-IN', { timeZone: timezoneCandidate ?? 'UTC' }); return timezoneCandidate ?? 'UTC'; } catch { return 'UTC'; } })();
   const sunEvents = asObject(asObject(timesData?.sun)?.events);
   const moonEvents = asObject(timesData?.moon);
   const rahu = asObject(timesData?.rahukaalam);
@@ -181,10 +185,11 @@ export default function DailyAstrologySections({ location }: { location?: Locati
             {timesData && <DetailTable heading="Sun and Moon Calculations" rows={solarRows} />}
           </div>
           {!mainRows.length && <p>Panchang details are currently unavailable. Please try again.</p>}
+          {partialDataError && <p role="alert">Some daily calculations are temporarily unavailable. You can retry loading the missing data.</p>}
           <p className="text-xs text-[#64748B]">Astronomical Panchang (approximate Lahiri). Regional month/year conventions are not supplied by this provider.</p>
         </>}
       </div>
-      {panchangError && <button type="button" onClick={() => setRetry(n => n + 1)} className="my-4 rounded-lg border border-amber-500 px-4 py-2 text-sm text-slate-800">Try again</button>}
+      {(panchangError || partialDataError) && <button type="button" onClick={() => setRetry(n => n + 1)} className="my-4 rounded-lg border border-amber-500 px-4 py-2 text-sm text-slate-800">Try again</button>}
       <div className="mt-5"><Attribution /></div>
     </section>
   </div>;
