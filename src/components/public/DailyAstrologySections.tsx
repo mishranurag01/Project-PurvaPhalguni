@@ -16,7 +16,7 @@ const zodiacPaths: Record<ZodiacSign, string> = {
   pisces: 'M10 12 C22 17 22 31 10 36 M38 12 C26 17 26 31 38 36 M7 24 L41 24',
 };
 function ZodiacIcon({ sign }: { sign: ZodiacSign }) {
-  return <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5 sm:h-7 sm:w-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={zodiacPaths[sign]} /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 48 48" className="h-4 w-4 sm:h-5 sm:w-5 text-[#C59B4B]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={zodiacPaths[sign]} /></svg>;
 }
 
 const mumbai = { lat: 19.076, lng: 72.878 };
@@ -73,8 +73,8 @@ export default function DailyAstrologySections() {
     <section aria-labelledby="daily-horoscope-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Daily celestial reflection</p>
       <h2 id="daily-horoscope-title" className="mt-2 font-serif text-3xl text-slate-900">Your Daily Horoscope</h2>
-      <div className="mt-5 grid grid-cols-12 gap-0.5 sm:gap-1.5" role="group" aria-label="Select your zodiac sign">
-        {ZODIAC_SIGNS.map(value => <button key={value} type="button" aria-label={value[0].toUpperCase() + value.slice(1)} aria-pressed={sign === value} onClick={() => setSign(value)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 sm:rounded-xl sm:py-3 ${sign === value ? 'border-amber-600 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700 hover:border-amber-400'}`}>
+      <div className="mt-5 grid grid-cols-12 gap-1 sm:gap-2 md:gap-3" role="group" aria-label="Select your zodiac sign">
+        {ZODIAC_SIGNS.map(value => <button key={value} type="button" aria-label={value[0].toUpperCase() + value.slice(1)} aria-pressed={sign === value} onClick={() => setSign(value)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-[#101010] px-0 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B] sm:rounded-lg sm:py-2 ${sign === value ? 'bg-[#FAF3E3] text-slate-700 ring-1 ring-[#C59B4B]' : 'bg-white text-slate-700 hover:bg-[#FCFBF9]'}`}>
           <ZodiacIcon sign={value} />
           <span className="max-w-full text-[7px] font-medium capitalize leading-tight tracking-tighter sm:text-[10px] md:text-xs">{value}</span>
         </button>)}
