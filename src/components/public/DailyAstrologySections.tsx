@@ -67,9 +67,24 @@ function Attribution() {
 
 export default function DailyAstrologySections({ location }: { location?: LocationResult }) {
   const activeLocation = location ?? fallbackLocation;
-  const locationLabel = location?.source === 'ip' && location.region && location.country === 'IN' && location.accuracy === 'approximate'
-    ? `${location.region}, India`
-    : activeLocation.place;
+  const [resolvedPlace, setResolvedPlace] = useState<string | null>(null);
+  const coordinateLabel = /^[-+]?\\d/.test(activeLocation.place.trim()) || /°\\s*[NS]/i.test(activeLocation.place);
+  const locationLabel = resolvedPlace ?? (coordinateLabel ? 'Locating…' : activeLocation.place);
+  useEffect(() => {
+    setResolvedPlace(null);
+    if (!coordinateLabel) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ latitude: String(activeLocation.latitude), longitude: String(activeLocation.longitude), localityLanguage: 'en' });
+    fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, { signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error('Reverse geocoding unavailable'); return response.json(); })
+      .then((result: { city?: string; locality?: string; principalSubdivision?: string; countryName?: string }) => {
+        if (controller.signal.aborted) return;
+        const place = result.city || result.locality || result.principalSubdivision;
+        setResolvedPlace(place ? `${place}, ${result.countryName || 'India'}` : 'Location unavailable');
+      })
+      .catch(() => { if (!controller.signal.aborted) setResolvedPlace('Location unavailable'); });
+    return () => controller.abort();
+  }, [activeLocation.latitude, activeLocation.longitude, coordinateLabel]);
   const [sign, setSign] = useState<ZodiacSign>('aries');
   const [reading, setReading] = useState<string | null>(null);
   const [horoscopeError, setHoroscopeError] = useState('');
@@ -161,8 +176,10 @@ export default function DailyAstrologySections({ location }: { location?: Locati
       </div>
       <div className="mt-5 space-y-5" role="status" aria-live="polite">
         {panchangLoading ? <p>Loading Panchang and Sun/Moon timings…</p> : panchangError ? <p>Panchang is temporarily unavailable.</p> : <>
-          <DetailTable heading="Panchang" rows={mainRows} />
-          {timesData && <DetailTable heading="Sun and Moon Calculations" rows={solarRows} />}
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
+            <DetailTable heading="Panchang" rows={mainRows} />
+            {timesData && <DetailTable heading="Sun and Moon Calculations" rows={solarRows} />}
+          </div>}
           {!mainRows.length && <p>Panchang details are currently unavailable. Please try again.</p>}
           <p className="text-xs text-[#64748B]">Astronomical Panchang (approximate Lahiri). Regional month/year conventions are not supplied by this provider.</p>
         </>}
