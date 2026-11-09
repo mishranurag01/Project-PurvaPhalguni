@@ -2,10 +2,15 @@
 export function browserTraffic(context: any) {
   const stats = { apiRequests: 0, concurrentDuplicateGets: 0, apiResponseBytes: 0, apiDurationMs: 0, externalJHoraAttempts: 0, firestoreTransportRequests: 0 };
   const active = new Map<string, number>();
+  // Count only calls to the local application API, not third-party /api/ paths.
+  const isLocalApi = (rawUrl: string) => {
+    const url = new URL(rawUrl);
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && url.pathname.startsWith('/api/');
+  };
   const apiKey = (request: any) => request.method() + ' ' + request.url();
   context.on('request', (request: any) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith('/api/')) {
+    if (isLocalApi(request.url())) {
       stats.apiRequests++;
       const key = apiKey(request);
       if (request.method() === 'GET' && active.get(key)) stats.concurrentDuplicateGets++;
@@ -15,11 +20,11 @@ export function browserTraffic(context: any) {
     if (url.pathname.includes('google.firestore.v1.Firestore')) stats.firestoreTransportRequests++;
   });
   context.on('response', (response: any) => {
-    if (new URL(response.url()).pathname.startsWith('/api/'))
+    if (isLocalApi(response.url()))
       stats.apiResponseBytes += Number(response.headers()['content-length'] || 0);
   });
   const finished = (request: any) => {
-    if (!new URL(request.url()).pathname.startsWith('/api/')) return;
+    if (!isLocalApi(request.url())) return;
     const key = apiKey(request), count = active.get(key) || 0;
     if (count <= 1) active.delete(key); else active.set(key, count - 1);
     stats.apiDurationMs += Math.max(0, request.timing().responseEnd);
