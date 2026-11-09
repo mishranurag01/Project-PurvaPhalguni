@@ -22,6 +22,31 @@ test('IP classification rejects unspecified aliases and accepts equivalent loopb
   assert.equal(access.host,'2001:db8::1');assert.ok(access.allowedHosts.includes('[2001:db8::1]'));
   assert.throws(()=>developmentAccess({DEV_BIND_HOST:'2001:db8::1'}));
 });
+test('development origins include only default and valid configured ports on existing loopback hosts',()=>{
+  const defaults=developmentAccess({}).cors.origin;
+  const allowed=(env:NodeJS.ProcessEnv,origin:string)=>{
+    let advanced=false;
+    developmentAccess(env).guard({headers:{host:'localhost',origin}} as any,{end(){}} as any,()=>{advanced=true;});
+    return advanced;
+  };
+  for(const port of [3000,3100,3101,4173,5173])for(const host of ['localhost','127.0.0.1','[::1]']) {
+    assert.ok(defaults.includes(`http://${host}:${port}`));
+    assert.equal(allowed({},`http://${host}:${port}`),true);
+  }
+  for(const port of [1,80,4000,65535])for(const host of ['localhost','127.0.0.1','[::1]']) {
+    const origin=new URL(`http://${host}:${port}`).origin;
+    assert.equal(allowed({PORT:String(port)},origin),true,origin);
+  }
+  for(const port of [undefined,'',' ','0','-1','65536','4000.5','NaN','Infinity','4000/path','localhost:4000']) {
+    assert.deepEqual(developmentAccess({PORT:port}).cors.origin,defaults,String(port));
+  }
+  assert.equal(developmentAccess({PORT:'3000'}).cors.origin.length,defaults.length);
+  for(const origin of ['http://localhost:4001','https://localhost:4000','http://attacker.invalid:4000','http://localhost.attacker.invalid:4000','null']) {
+    assert.equal(allowed({PORT:'4000'},origin),false,origin);
+  }
+  assert.equal(allowed({},'http://localhost:4000'),false);
+});
+
 async function request(url: string, headers: Record<string,string | undefined>) {
   return new Promise<number>((resolve,reject)=>{
     const req=http.get(url,{headers},res=>{res.resume();resolve(res.statusCode!);});
@@ -82,6 +107,11 @@ test('Express development launcher binds loopback and guards API before Vite', {
     assert.ok(output.includes(`http://127.0.0.1:${port}`),output);
     const url=`http://127.0.0.1:${port}/api/auth/me`;
     assert.equal(await request(url,{Host:'localhost'}),401);
+    assert.equal(await request(url,{Host:'localhost',Origin:`http://localhost:${port}`}),401);
+    assert.equal(await request(url,{Host:'localhost',Origin:`http://127.0.0.1:${port}`}),401);
+    const mutation=await fetch(url,{method:'PATCH',headers:{Host:'localhost',Origin:`http://localhost:${port}`}});
+    assert.notEqual(mutation.status,403);
+    assert.equal(await request(url,{Host:'localhost',Origin:`http://attacker.invalid:${port}`}),403);
     assert.equal(await request(url,{Host:'attacker.invalid'}),403);
     assert.equal(await request(url,{Host:'localhost',Origin:'https://attacker.invalid'}),403);
   } finally {

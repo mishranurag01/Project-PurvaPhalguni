@@ -9,6 +9,7 @@ import {
   submitConsultationRequest,
   RequestSubmissionError,
   type RequestReceipt,
+  requestReceiptText,
 } from '../../services/studio/bookingRequests';
 import {
   BOOKING_STEPS,
@@ -178,6 +179,7 @@ export function BookingWizard({
       setBusy(false);
     }
   };
+  const receiptText = receipt ? requestReceiptText(receipt) : null;
   const title = receipt ? 'Request received' : `${step}. ${BOOKING_STEPS[step - 1]}`;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -199,7 +201,7 @@ export function BookingWizard({
         </h1>
         <p className="mt-2 text-sm text-[#526071]" role="status">
           {receipt
-            ? 'Request received — awaiting administrator review'
+            ? receiptText!.heading
             : `Step ${step} of ${BOOKING_STEPS.length}: ${BOOKING_STEPS[step - 1]}`}
         </p>
         {!receipt && (
@@ -612,12 +614,12 @@ export function BookingWizard({
           <div className="space-y-5 text-sm">
             <CheckCircle2 className="h-12 w-12 text-[#A87F32]" />
             <p>
-              Your consultation request was received. Your appointment is not confirmed, and no
-              payment was collected. No email or calendar invitation was sent.
+              {receiptText!.description}
             </p>
             <dl className="space-y-3 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4">
               {[
                 ['Reference', receipt.id],
+                ['Status', receipt.status.replaceAll('_',' ')],
                 ['Service', receipt.serviceName],
                 [
                   'Requested time',
@@ -625,9 +627,7 @@ export function BookingWizard({
                 ],
                 [
                   'Payment',
-                  receipt.amount === 0
-                    ? '₹0 quote — free eligibility awaiting review'
-                    : 'Pending — no payment collected',
+                  receiptText!.payment,
                 ],
               ].map(([label, value]) => (
                 <div key={label} className="grid min-w-0 gap-1 sm:grid-cols-2">

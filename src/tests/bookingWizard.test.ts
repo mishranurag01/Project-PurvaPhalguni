@@ -1,3 +1,4 @@
+import { parseRequestReceipt, requestReceiptText } from '../services/studio/bookingRequests';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BookingWizard } from '../components/public/BookingWizard';
@@ -140,4 +141,20 @@ test('empty service catalog renders a safe empty state instead of crashing', () 
     })
   );
   assert.match(html, /No services available/);
+});
+
+test('replayed booking receipts accept persisted statuses and display actual status without pending claims',()=>{
+  for(const status of ['pending_verification','confirmed','rescheduled','completed','cancelled'])for(const paymentStatus of ['pending','paid','refunded','not_required']) {
+    const receipt=parseRequestReceipt({id:'replay-booking',status,paymentStatus,amount:499});
+    const text=requestReceiptText(receipt);
+    if(status==='pending_verification'&&paymentStatus==='pending') {
+      assert.match(text.heading,/awaiting administrator review/);assert.match(text.description,/no payment was collected/);
+    } else {
+      assert.ok(text.description.includes(status.replaceAll('_',' ')));
+      assert.ok(text.description.includes(paymentStatus.replaceAll('_',' ')));
+      assert.doesNotMatch(text.description,/not confirmed|no payment|awaiting/);
+      assert.equal(text.payment,paymentStatus.replaceAll('_',' '));
+    }
+  }
+  for(const data of [null,{}, {id:'x',status:'unknown',paymentStatus:'pending'}, {id:'x',status:'confirmed',paymentStatus:'unknown'}, {id:'',status:'confirmed',paymentStatus:'paid'}]) assert.throws(()=>parseRequestReceipt(data),/Unexpected request response/);
 });

@@ -31,7 +31,10 @@ export function developmentAccess(env: NodeJS.ProcessEnv = process.env) {
   const allowedHosts = ['localhost', '127.0.0.1', '[::1]', ...(loopback ? [authorityHost] : []), ...remoteHosts.map(value => new URL('http://' + value).hostname)];
   if (remote && !loopback && !allowedHosts.includes(authorityHost))
     throw new Error('Include DEV_BIND_HOST in DEV_ALLOWED_HOSTS explicitly.');
-  const origins = [3000, 3100, 3101, 4173, 5173].flatMap(port => ['localhost', '127.0.0.1', '[::1]'].map(h => `http://${h}:${port}`));
+  const configuredPort = Number(env.PORT);
+  const ports = new Set([3000, 3100, 3101, 4173, 5173]);
+  if (Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535) ports.add(configuredPort);
+  const origins = [...ports].flatMap(port => ['localhost', '127.0.0.1', '[::1]'].map(h => new URL(`http://${h}:${port}`).origin));
   origins.push(...remoteOrigins);
   const guard = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     let hostname = '';
