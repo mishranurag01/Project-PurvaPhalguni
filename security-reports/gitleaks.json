@@ -1,0 +1,100 @@
+{
+  "tool": "gitleaks",
+  "status": "FINDINGS",
+  "exit_code": 10,
+  "finding_count": 10,
+  "execution_or_coverage_errors": 0,
+  "notes": [],
+  "findings": [
+    {
+      "rule_id": "gcp-api-key",
+      "file": "firebase-applet-config.json",
+      "line": 2,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "ade72b5af466c58e66537143b6206d511ebfa005"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 65,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 81,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 105,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "gcp-api-key",
+      "file": "firebase-applet-config.json",
+      "line": 4,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "2c718a86dc5057a11a79201a53a024aed1150ead"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 129,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 155,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 178,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 201,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "src/services/demoData.ts",
+      "line": 224,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required",
+      "commit": "8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d"
+    }
+  ]
+}
