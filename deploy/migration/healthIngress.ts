@@ -1,3 +1,4 @@
+import { API_SECURITY_HEADERS } from '../../src/shared/browserSecurity';
 /** Standalone, route-only staging ingress. Does not serve/replace website assets. */
 import { stagingProxy } from '../staging/proxy';
 import { RENDER_STAGING_ORIGIN, WEBSITE_STAGING_ORIGIN } from './healthConfig';
@@ -11,7 +12,7 @@ export interface HealthIngressEnvironment {
 }
 function denied(status: number) {
   return new Response('{"error":"Staging ingress unavailable."}', { status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+    headers: { ...API_SECURITY_HEADERS, 'Strict-Transport-Security':'max-age=86400', 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' } });
 }
 export async function healthIngress(request: Request, env: HealthIngressEnvironment, fetcher: typeof fetch = fetch) {

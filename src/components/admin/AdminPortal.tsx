@@ -556,7 +556,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <div>
                 <h3 className="text-base font-semibold text-black">
-                  Public Website Content & Brand Configuration
+                  Public Website Content &amp; Brand Configuration
                 </h3>
                 <p className="text-xs text-[#64748B] mt-0.5">
                   Update your practice brand name, tagline, homepage hero copy, and non-medical disclaimer in real time.
@@ -773,7 +773,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D8]">
                 <div>
                   <h3 className="text-base font-semibold text-black">
-                    Services & Pricing
+                    Services &amp; Pricing
                   </h3>
                   
                 </div>
@@ -876,7 +876,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'bookings' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
-                <div><h2 className="text-xl font-bold text-[#183039]">Bookings & Consultations</h2>{bookingFeedState && <p role="status" className="text-xs text-amber-800">{bookingFeedState}</p>}<p className="text-xs text-[#607982] mt-1">Authoritative Firestore requests and appointments. Open Message Studio to review or cancel a pending request. Checkout is disabled. Manual UPI reconciliation requires an independently imported bank credit.</p></div>
+                <div><h2 className="text-xl font-bold text-[#183039]">Bookings &amp; Consultations</h2>{bookingFeedState && <p role="status" className="text-xs text-amber-800">{bookingFeedState}</p>}<p className="text-xs text-[#607982] mt-1">Authoritative Firestore requests and appointments. Open Message Studio to review or cancel a pending request. Checkout is disabled. Manual UPI reconciliation requires an independently imported bank credit.</p></div>
                 <div className="grid grid-cols-3 gap-2">{[
                   { label: 'Upcoming', count: bookings.filter(b => b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)).length },
                   { label: 'Unassigned', count: bookings.filter(b => b.status === 'confirmed' && isUnassigned(b)).length },
@@ -906,7 +906,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'clients' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Client Roster & Practitioner Assignment
+                Client Roster &amp; Practitioner Assignment
               </h3>
 
               <div className="space-y-4">
@@ -993,11 +993,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                     <span className="text-[10px] uppercase tracking-widest text-emerald-800 font-bold">
-                      Treasury & Disbursements
+                      Treasury &amp; Disbursements
                     </span>
                   </div>
                   <h3 className="text-xl font-serif font-bold text-[#0F172A] mt-0.5">
-                    Partner Honoraria & Payout Ledger
+                    Partner Honoraria &amp; Payout Ledger
                   </h3>
                   <p className="text-xs text-[#64748B]">
                     Calculate commissions, disburse payouts via verified channels (Wise, Direct Wire, Stripe, PayPal), and maintain audit-certified records.
@@ -1142,7 +1142,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <th className="py-2.5 px-3">Date</th>
                         <th className="py-2.5 px-3">Partner</th>
                         <th className="py-2.5 px-3">Amount</th>
-                        <th className="py-2.5 px-3">Method & Details</th>
+                        <th className="py-2.5 px-3">Method &amp; Details</th>
                         <th className="py-2.5 px-3">Reference / Batch ID</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3">Notes</th>
@@ -1246,7 +1246,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E8E2D8]">
                 <div>
                   <h3 className="text-base font-semibold text-black">
-                    Internal Shastric Library & Study Notes
+                    Internal Shastric Library &amp; Study Notes
                   </h3>
                   <p className="text-xs text-[#64748B]">
                     Study notes, reading templates, and clinical boundary manuals for internal practice use.
@@ -1409,7 +1409,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E8E2D8]">
                 <div>
                   <h3 className="text-base font-semibold text-black">
-                    Security Audit & Consent Event Stream
+                    Security Audit &amp; Consent Event Stream
                   </h3>
                   <p className="text-xs text-[#64748B]">
                     Immutable practice activity record of verified logins, chart generations, and consent events.
@@ -1467,11 +1467,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Key className="w-4 h-4 text-[#C59B4B]" />
                     <span className="text-[10px] uppercase tracking-widest text-[#C59B4B] font-bold">
-                      Director Credentials & Access Control
+                      Director Credentials &amp; Access Control
                     </span>
                   </div>
                   <h3 className="text-xl font-serif font-bold text-[#0F172A] mt-1">
-                    Admin Security & Password Management
+                    Admin Security &amp; Password Management
                   </h3>
                   <p className="text-xs text-[#64748B]">
                     Manage the executive credentials used to access the Purva Phalguni Director Suite.

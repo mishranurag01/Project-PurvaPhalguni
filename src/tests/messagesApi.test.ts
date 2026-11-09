@@ -24,7 +24,7 @@ test('isolated Firebase messaging persists, deduplicates, and rejects unauthoriz
   for(const uid of users){
     try{await auth.deleteUser(uid);}catch{}
     await auth.createUser({uid,email:`${uid}@example.test`,password});
-    await db.doc('users/'+uid).set({id:uid,name:uid,email:`${uid}@example.test`,role:uid.includes('practitioner')?'affiliate':'client',activeStatus:'active',consentGiven:true,consentWithdrawn:false,...(uid===unassigned?{}:{assignedAffiliateId:peer})});
+    await db.doc('users/'+uid).set({id:uid,name:uid,email:`${uid}@example.test`,role:uid.includes('practitioner')?'affiliate':'client',activeStatus:'active',permissions:{canDirectMessageClients:true},consentGiven:true,consentWithdrawn:false,...(uid===unassigned?{}:{assignedAffiliateId:peer})});
     const r: Response=await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:`${uid}@example.test`,password,returnSecureToken:true})});assert.equal(r.status,200);tokens.set(uid,(await r.json()).idToken);
   }
   const app=express();app.locals.apiRequestBudget=new ApiRequestBudget();app.use(express.json());app.use('/api/messages',createMessagesRouter(()=>services));
@@ -67,6 +67,18 @@ test('isolated Firebase messaging persists, deduplicates, and rejects unauthoriz
       }
       await auth.updateUser(peer,{disabled:true});assert.equal((await request(client,'/'+peer)).status,403);assert.deepEqual((await (await request(client)).json()).contacts,[]);await auth.updateUser(peer,{disabled:false});
       await auth.updateUser(client,{disabled:true});assert.equal((await request(client,'/'+peer)).status,401);await auth.updateUser(client,{disabled:false});
+    });
+    await t.test('explicit permission changes revoke contacts, reads and ingestion in both directions',async()=>{
+      for (const permissions of [{}, {canDirectMessageClients:'true'}, {canDirectMessageClients:false}]) {
+        await db.doc('users/'+peer).update({permissions});
+        for (const [from,to] of [[client,peer],[peer,client]]) {
+          assert.equal((await request(from)).status,403);
+          assert.equal((await request(from,'/'+to)).status,403);
+          assert.equal((await request(from,'/'+to,{id:crypto.randomUUID(),text:'Denied'})).status,403);
+        }
+      }
+      await db.doc('users/'+peer).update({permissions:{canDirectMessageClients:true}});
+      assert.equal((await request(client,'/'+peer)).status,200);
     });
     await t.test('disabled backend fails closed',async()=>{process.env.STUDIO_BACKEND_ENABLED='false';assert.equal((await request(client)).status,503);});
   }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));for(const uid of users){await auth.deleteUser(uid);await db.doc('users/'+uid).delete();}if(previous===undefined)delete process.env.STUDIO_BACKEND_ENABLED;else process.env.STUDIO_BACKEND_ENABLED=previous;}

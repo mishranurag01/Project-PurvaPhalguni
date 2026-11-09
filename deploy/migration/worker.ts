@@ -1,3 +1,4 @@
+import { API_SECURITY_HEADERS } from '../../src/shared/browserSecurity';
 /** Edge ingress only. All privileged Firebase operations stay on the guarded Node API. */
 import { stagingProxy, type ProxyEnvironment } from '../staging/proxy';
 export interface MigrationEnvironment extends ProxyEnvironment {
@@ -15,7 +16,7 @@ export async function migrationFetch(request: Request, env: MigrationEnvironment
   const path = new URL(request.url).pathname;
   if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS.fetch(request);
   if (!validMigrationEnvironment(env)) return new Response('{"error":"Migration ingress disabled."}', {
-    status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+    status: 503, headers: { ...API_SECURITY_HEADERS, 'Strict-Transport-Security':'max-age=86400', 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' },
   });
   return stagingProxy(request, env, fetcher);

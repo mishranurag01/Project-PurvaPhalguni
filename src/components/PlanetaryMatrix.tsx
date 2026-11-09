@@ -42,7 +42,7 @@ export const PlanetaryMatrix: React.FC<PlanetaryMatrixProps> = ({
             Sidereal Planetary Ephemeris
           </span>
           <h3 className="text-xl sm:text-2xl font-serif font-medium text-[#0F172A] mt-0.5">
-            Graha Positions, Nakshatras & Dignities
+            Graha Positions, Nakshatras &amp; Dignities
           </h3>
         </div>
 
@@ -127,7 +127,7 @@ export const PlanetaryMatrix: React.FC<PlanetaryMatrixProps> = ({
                 <th className="py-3 px-3">Sign (Rasi)</th>
                 <th className="py-3 px-3">Degrees</th>
                 <th className="py-3 px-3">Bhava (House)</th>
-                <th className="py-3 px-3">Nakshatra & Pada</th>
+                <th className="py-3 px-3">Nakshatra &amp; Pada</th>
                 <th className="py-3 px-3">Nakshatra Lord</th>
                 <th className="py-3 px-3">Dignity</th>
                 <th className="py-3 px-3">Karaka (Signification)</th>

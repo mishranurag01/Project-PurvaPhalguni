@@ -1,0 +1,44 @@
+[
+  {
+    "pack": "p/default",
+    "url": "https://semgrep.dev/c/p/default",
+    "sha256": "f735f5a20a7fdc7f445f2965d7c933488945d343d619e52b73b2f01511f2248c",
+    "rules": 1074
+  },
+  {
+    "pack": "p/owasp-top-ten",
+    "url": "https://semgrep.dev/c/p/owasp-top-ten",
+    "sha256": "b7cedd6d7e72b4944df7666f6261df4c67374de8b5acfc7e1eb1f28797587f26",
+    "rules": 560
+  },
+  {
+    "pack": "p/typescript",
+    "url": "https://semgrep.dev/c/p/typescript",
+    "sha256": "593ee32586df9804c0e898a8816511f7004e7b799a00853489968c5c40b7cce2",
+    "rules": 74
+  },
+  {
+    "pack": "p/react",
+    "url": "https://semgrep.dev/c/p/react",
+    "sha256": "b5433cd04487b82159433c03ed6ef0e72ebb6a8652dba9b9b009dde794bc8cd5",
+    "rules": 4
+  },
+  {
+    "pack": "p/nodejs",
+    "url": "https://semgrep.dev/c/p/nodejs",
+    "sha256": "5f9c3a5df8b8125b226c93129fb6b4e471905ce7086dc2827a25ae0dc3041460",
+    "rules": 36
+  },
+  {
+    "pack": "p/java",
+    "url": "https://semgrep.dev/c/p/java",
+    "sha256": "ef4c05db515ddde479350f20fa4e04aac7b3e15ef13149b480900e5d2dac2ddf",
+    "rules": 60
+  },
+  {
+    "pack": "p/python",
+    "url": "https://semgrep.dev/c/p/python",
+    "sha256": "0cbecfd996919d860fee4a1b0569526b4a17ad9e467f0f9a93dfd337cd835075",
+    "rules": 151
+  }
+]

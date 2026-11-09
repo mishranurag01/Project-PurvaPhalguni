@@ -28,7 +28,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
           Curated Offerings
         </span>
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] mt-2 leading-tight">
-          Consultation Modalities & <em className="text-[#A66C4E]">Pricing Plans</em>
+          Consultation Modalities &amp; <em className="text-[#A66C4E]">Pricing Plans</em>
         </h1>
         <p className="text-sm sm:text-base md:text-lg text-[#526071] mt-4 leading-relaxed">
           Ground your creative, intellectual, and somatic rhythm through classical Parashari Jyotish and Hermetic Cartomancy. Every session is confidential, strictly non-diagnostic, and delivered with unhurried care.
@@ -130,7 +130,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   <div className="mt-4 space-y-2 text-[11px] text-[#64748B]">
                     <div className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      <span>Private Video Sanctuary & Consultation</span>
+                      <span>Private Video Sanctuary &amp; Consultation</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

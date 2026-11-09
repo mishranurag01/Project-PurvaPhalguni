@@ -175,7 +175,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
                   <span>Deactivate / Sabbatical</span>
                 </div>
                 <div className="text-[11px] text-[#78716C] mt-1">
-                  Pauses active bookings & public listings. Preserves all natal charts and clinical notes. Account can be reactivated with 1 click.
+                  Pauses active bookings &amp; public listings. Preserves all natal charts and clinical notes. Account can be reactivated with 1 click.
                 </div>
               </button>
 
@@ -214,7 +214,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
                   Sabbatical / Temporary Leave of Absence
                 </option>
                 <option value="Scholarly Research & Fieldwork">
-                  Scholarly Research & Fieldwork
+                  Scholarly Research &amp; Fieldwork
                 </option>
                 <option value="Caseload Reached Maximum Capacity">
                   Caseload Reached Maximum Capacity

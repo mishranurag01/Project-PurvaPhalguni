@@ -1,3 +1,4 @@
+import { effectivePractitionerPermissions } from '../shared/practitionerPermissions';
 import { createHash } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { FirebaseAdminServices } from './firebaseAdmin';
@@ -16,7 +17,7 @@ export async function authorizedPair(db: Firestore, tx: Transaction, uid: string
     throw new ConversationError(403, 'Account unavailable');
   const client = from.get('role') === 'client' ? from : to;
   const practitioner = from.get('role') === 'affiliate' ? from : to;
-  if (uid === peerId || client.get('role') !== 'client' || practitioner.get('role') !== 'affiliate' ||
+  if (!effectivePractitionerPermissions(practitioner.get('permissions')).canDirectMessageClients || uid === peerId || client.get('role') !== 'client' || practitioner.get('role') !== 'affiliate' ||
       client.get('assignedAffiliateId') !== practitioner.id || client.get('consentGiven') !== true || client.get('consentWithdrawn') === true)
     throw new ConversationError(403, 'Conversation not authorized');
   return { from, to, conversationId: conversationId(client.id, practitioner.id) };

@@ -1,3 +1,5 @@
+import { productionBrowserHeaders } from './src/server/productionHeaders';
+import { developmentAccess } from './scripts/developmentAccess';
 /**
  * PurvaPhalguni Full-Stack Server
  *
@@ -10,12 +12,21 @@ import { createApp } from './src/server/app';
 import { createServer as createViteServer } from 'vite';
 
 async function startServer() {
-  const app = createApp();
+  const access = process.env.NODE_ENV === 'production' ? undefined : developmentAccess();
+  const app = express();
+  if (access) app.use(access.guard);
+  app.use(createApp());
   const PORT = Number(process.env.PORT) || 3000;
-  const HOST = '0.0.0.0';
+  const HOST = access?.host || '0.0.0.0';
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
+    const headers = productionBrowserHeaders(distPath);
+    app.use((req,res,next) => {
+      res.set(headers);
+      if (!req.path.startsWith('/assets/')) res.setHeader('Cache-Control','no-store');
+      next();
+    });
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));

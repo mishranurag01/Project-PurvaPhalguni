@@ -270,6 +270,20 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       assert.strictEqual(res.status, 403);
     });
 
+    it('administrator approval preserves practitioner authorship and subsequent editing', async () => {
+      const endpoint=`/api/clients/${clientUser.id}/summaries`;
+      const input={id:'final-review-author',title:'Draft',isSharedWithClient:false};
+      const created=await apiRequest(endpoint,{method:'POST',token:affiliateToken,body:input});
+      assert.equal(created.status,201);
+      const approved=await apiRequest(endpoint,{method:'POST',token:adminToken,body:{...input,isSharedWithClient:true}});
+      assert.equal(approved.status,201);
+      const summary=PracticeStore.getSummaries().find(value=>value.id===input.id)!;
+      assert.equal(summary.authorId,affiliateUser.id);assert.equal(summary.authorName,affiliateUser.name);
+      assert.equal(summary.approvedBy,adminUser.id);
+      const edited=await apiRequest(endpoint,{method:'POST',token:affiliateToken,body:{...input,title:'Edited'}});
+      assert.equal(edited.status,201);
+    });
+
     it('client reading summaries only include records where isSharedWithClient is true', async () => {
       const res = await apiRequest(`/api/clients/${clientUser.id}/summaries`, { token: clientToken });
       assert.strictEqual(res.status, 200);

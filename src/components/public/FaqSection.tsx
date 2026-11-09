@@ -52,13 +52,13 @@ a: 'Before the consultation, you may be asked to provide your age, occupation, p
     <section id="faq" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
       <div className="text-center max-w-3xl mx-auto mb-14">
         <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
-          Transparency & Clarity
+          Transparency &amp; Clarity
         </span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
           Frequently Asked <em className="text-[#A66C4E]">Questions</em>
         </h2>
         <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
-          Consultation Methods & Ethics of Medical Astrology and Cartomancy
+          Consultation Methods &amp; Ethics of Medical Astrology and Cartomancy
         </p>
       </div>
 

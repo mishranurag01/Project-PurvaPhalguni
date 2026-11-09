@@ -93,9 +93,7 @@ for (const directory of [website, studio]) {
   );
   writeFileSync(
     path.join(directory, "_headers"),
-    (directory === studio
-      ? readFileSync("studio/public/_headers", "utf8")
-      : "/\n  Cache-Control: no-store\n/index.html\n  Cache-Control: no-store\n/api/*\n  Cache-Control: no-store\n") +
+    readFileSync(path.join(directory, "_headers"), "utf8") +
       "\n/*\n  X-Robots-Tag: noindex, nofollow\n/release.json\n  Cache-Control: no-store\n",
   );
 }

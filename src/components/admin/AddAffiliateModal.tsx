@@ -219,7 +219,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
-                  Practitioner Role Tier & Clinical Authority *
+                  Practitioner Role Tier &amp; Clinical Authority *
                 </label>
                 <p className="text-[11px] text-[#64748B]">
                   Sets default operational and clinical permissions across the practice.
@@ -282,7 +282,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
                       className="rounded text-[#C59B4B] focus:ring-[#C59B4B]"
                     />
                     <span className="text-[11px] text-[#0F172A] font-medium">
-                      JHora Sidereal & Varga Engine
+                      JHora Sidereal &amp; Varga Engine
                     </span>
                   </label>
 
@@ -318,7 +318,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
                       className="rounded text-[#C59B4B] focus:ring-[#C59B4B]"
                     />
                     <span className="text-[11px] text-[#0F172A] font-medium">
-                      Export Natal & Transit PDF Folios
+                      Export Natal &amp; Transit PDF Folios
                     </span>
                   </label>
 
@@ -377,7 +377,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           {/* Bio */}
           <div>
             <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-              Clinical / Contemplative Bio & Credentials
+              Clinical / Contemplative Bio &amp; Credentials
             </label>
             <textarea
               rows={2}
@@ -439,7 +439,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           <div className="pt-2 border-t border-[#E8E2D8]">
             <h4 className="font-semibold text-[#0F172A] text-xs mb-2 flex items-center gap-1.5">
               <CreditCard className="w-4 h-4 text-[#C59B4B]" />
-              <span>Preferred Payout Method & Banking Details</span>
+              <span>Preferred Payout Method &amp; Banking Details</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -495,7 +495,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
               className="px-5 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirm & Onboard Partner</span>
+              <span>Confirm &amp; Onboard Partner</span>
             </button>
           </div>
         </form>

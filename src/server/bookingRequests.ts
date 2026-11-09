@@ -1,3 +1,4 @@
+import { checkBookingRequestPolicy } from './bookingRequestPolicy';
 import { isActiveStatus } from '../shared/accountStatus';
 import { nodeFirebaseIdentity } from './firebaseIdentity';
 /** Unpaid request intake only. Never establishes payment or availability. */
@@ -30,17 +31,29 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
     const digest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
     const id = 'request-' + createHash('sha256').update(uid + ':' + input.idempotencyKey).digest('hex');
     const bookingRef = db.collection('bookings').doc(id);
+    const keyRef = db.doc('bookingRequestKeys/' + id);
     const result = await db.runTransaction(async tx => {
-      const [profile, previous, catalog] = await Promise.all([
-        tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')),
+      const [profile, previous, catalog, key] = await Promise.all([
+        tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')), tx.get(keyRef),
       ]);
       if (!profile.exists || profile.get('id') !== uid || profile.get('role') !== 'client' ||
           profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || !isActiveStatus(profile.get('activeStatus'))) {
         throw new RequestError(403, 'An active client account is required.');
       }
+      if (key.exists) {
+        if (key.get('digest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
+        const original = await tx.get(db.doc('bookings/' + key.get('bookingId')));
+        if (!original.exists || original.get('clientId') !== uid) throw new RequestError(409, 'Original booking unavailable.');
+        return { booking: { ...original.data(), id: original.id } as BookingSession, replay: true };
+      }
       if (previous.exists) {
-        if (previous.get('requestDigest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
+        if (previous.get('clientId') !== uid || previous.get('requestDigest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
         return { booking: { ...previous.data(), id } as BookingSession, replay: true };
+      }
+      const policy = await checkBookingRequestPolicy(db, tx, uid, input, Date.now());
+      if (policy.replay) {
+        tx.create(keyRef, { digest, bookingId: policy.replay.id });
+        return { booking: policy.replay as BookingSession, replay: true };
       }
       if (Date.parse(input.requestedStartAt) <= Date.now()) throw new RequestError(400, 'Choose a future date/time preference.');
       const service = requestPrice(input.serviceId, catalog.data()?.services);
@@ -60,7 +73,9 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
         consentSnapshot: { agreedAt: now, version: input.consentVersion, disclaimerAcknowledged: true },
         createdAt: now,
       };
-      tx.create(bookingRef, { ...booking, requestDigest: digest });
+      tx.create(keyRef, { digest, bookingId: id });
+      tx.set(policy.budget, { lastCreatedAt: now });
+      tx.create(bookingRef, { ...booking, requestDigest: digest, requestEquivalentDigest: policy.digest, requestSlotDigest: policy.slotDigest });
       tx.create(db.collection('bookingEvents').doc(id + '-created'), {
         bookingId: id, actorUid: uid, source: 'unpaid_request', createdAt: now,
         previousStatus: null, newStatus: 'pending_verification',

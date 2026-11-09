@@ -30,7 +30,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
             </div>
 
             <p className="text-xs text-[#C59B4B] uppercase tracking-[0.2em] font-mono">
-              Medical Astrology & Cartomancy
+              Medical Astrology &amp; Cartomancy
             </p>
 
             <p className="text-xs text-[#94A3B8] max-w-xl leading-relaxed">
@@ -73,7 +73,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
-                  Services & Plans
+                  Services &amp; Plans
                 </button>
               </li>
               <li>
@@ -87,7 +87,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
-                  About & Ethical Code
+                  About &amp; Ethical Code
                 </button>
               </li>
               <li>

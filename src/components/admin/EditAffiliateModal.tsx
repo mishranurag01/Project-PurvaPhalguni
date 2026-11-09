@@ -1,3 +1,4 @@
+import { effectivePractitionerPermissions } from '../../shared/practitionerPermissions';
 import React, { useState } from 'react';
 import {
   UserProfile,
@@ -70,9 +71,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
     affiliate.practitionerRole || 'associate_astrologer'
   );
   const [permissions, setPermissions] = useState<PractitionerPermissions>(
-    affiliate.permissions || {
-      ...ROLE_PERMISSION_DEFAULTS[affiliate.practitionerRole || 'associate_astrologer']
-    }
+    effectivePractitionerPermissions(affiliate.permissions)
   );
   const [showPermissionsSection, setShowPermissionsSection] = useState(true);
 
@@ -251,7 +250,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
-                  Role-Based Clinical Authority & Permissions
+                  Role-Based Clinical Authority &amp; Permissions
                 </label>
                 <p className="text-[11px] text-[#64748B]">
                   Select the practitioner tier and customize capability flags.
@@ -318,7 +317,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
                       onChange={() => togglePermission('canAccessJHoraEngine')}
                       className="rounded text-[#C59B4B] focus:ring-[#C59B4B]"
                     />
-                    <span className="text-[11px] text-[#0F172A]">JHora Sidereal & Varga Engine</span>
+                    <span className="text-[11px] text-[#0F172A]">JHora Sidereal &amp; Varga Engine</span>
                   </label>
 
                   <label className="flex items-center gap-2 p-2 rounded-xl bg-white border border-[#E8E2D8] cursor-pointer hover:border-[#C59B4B]/60">
@@ -431,7 +430,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
           <div className="pt-2 border-t border-[#E8E2D8]">
             <h4 className="font-semibold text-[#0F172A] text-xs mb-2 flex items-center gap-1.5">
               <CreditCard className="w-4 h-4 text-[#C59B4B]" />
-              <span>Payout Method & Account Information</span>
+              <span>Payout Method &amp; Account Information</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -481,7 +480,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
               className="px-5 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Save Changes & Role Permissions</span>
+              <span>Save Changes &amp; Role Permissions</span>
             </button>
           </div>
         </form>

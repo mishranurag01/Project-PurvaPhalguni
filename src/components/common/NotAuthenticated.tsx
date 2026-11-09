@@ -33,7 +33,7 @@ export const NotAuthenticated: React.FC<NotAuthenticatedProps> = ({
         </div>
 
         <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] text-[11px] text-[#78716C]">
-          Encrypted & Protected: Sign in using your registered credentials to securely view and manage your records.
+          Encrypted &amp; Protected: Sign in using your registered credentials to securely view and manage your records.
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
