@@ -68,7 +68,7 @@ function Attribution() {
 export default function DailyAstrologySections({ location }: { location?: LocationResult }) {
   const activeLocation = location ?? fallbackLocation;
   const [resolvedPlace, setResolvedPlace] = useState<string | null>(null);
-  const coordinateLabel = /^[-+]?\\d/.test(activeLocation.place.trim()) || /°\\s*[NS]/i.test(activeLocation.place);
+  const coordinateLabel = /^[-+]?\d/.test(activeLocation.place.trim()) || /°\s*[NS]/i.test(activeLocation.place);
   const locationLabel = resolvedPlace ?? (coordinateLabel ? 'Locating…' : activeLocation.place);
   useEffect(() => {
     setResolvedPlace(null);
@@ -171,7 +171,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
         <h2 id="daily-panchang-title" className="font-serif text-3xl text-slate-900">Today's Panchang</h2>
         <div className="shrink-0 text-right">
           <p className="text-sm font-semibold text-[#7A5B20]">{date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}</p>
-          <p className="mt-1 text-xs text-[#94A3B8]">{locationLabel}</p>
+          <p className="mt-1 text-xs text-[#526071]">{locationLabel}</p>
         </div>
       </div>
       <div className="mt-5 space-y-5" role="status" aria-live="polite">
