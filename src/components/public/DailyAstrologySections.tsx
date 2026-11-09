@@ -179,7 +179,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
             <DetailTable heading="Panchang" rows={mainRows} />
             {timesData && <DetailTable heading="Sun and Moon Calculations" rows={solarRows} />}
-          </div>}
+          </div>
           {!mainRows.length && <p>Panchang details are currently unavailable. Please try again.</p>}
           <p className="text-xs text-[#64748B]">Astronomical Panchang (approximate Lahiri). Regional month/year conventions are not supplied by this provider.</p>
         </>}
