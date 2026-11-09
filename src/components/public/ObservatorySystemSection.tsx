@@ -5,6 +5,7 @@ const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: 
 const loadDasha = () => import('../DashaTransitTimeline').then(m => ({ default: m.DashaTransitTimeline }));
 const InteractiveKundali = lazy(loadKundali);
 const DashaTransitTimeline = lazy(loadDasha);
+const DailyAstrologySections = lazy(() => import('./DailyAstrologySections'));
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
@@ -449,6 +450,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </Suspense>
         )}
       </section>
+
+      {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
+      <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
+        <DailyAstrologySections />
+      </Suspense>
 
       {/* Location Selector Modal */}
       {showLocationSelector && (
