@@ -453,7 +453,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
       {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
       <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
-        <DailyAstrologySections />
+        <DailyAstrologySections location={chartState.result?.location} />
       </Suspense>
 
       {/* Location Selector Modal */}
