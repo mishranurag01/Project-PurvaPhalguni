@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { LocationResult } from '../../services/locationService';
 import { FREE_HOROSCOPE_ATTRIBUTION, getHoroscope, getPanchang, getSunMoonTimes, ZODIAC_SIGNS, type ZodiacSign } from '../../services/freeHoroscopeApi';
 
 const zodiacPaths: Record<ZodiacSign, string> = {
@@ -19,7 +20,7 @@ function ZodiacIcon({ sign }: { sign: ZodiacSign }) {
   return <svg aria-hidden="true" viewBox="0 0 48 48" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" style={{ color: "#B8860B", stroke: "#B8860B", opacity: 1, filter: "none" }} fill="none" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d={zodiacPaths[sign]} /></svg>;
 }
 
-const mumbai = { lat: 19.076, lng: 72.878 };
+const fallbackLocation: LocationResult = { latitude: 19.076, longitude: 72.878, place: 'Mumbai, India', timezone: 5.5, source: 'ip', accuracy: 'approximate' };
 const asObject = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
@@ -64,7 +65,11 @@ function Attribution() {
   return <a className="text-xs underline underline-offset-4 text-amber-700" href={FREE_HOROSCOPE_ATTRIBUTION.url} target="_blank" rel="noopener noreferrer">{FREE_HOROSCOPE_ATTRIBUTION.label}</a>;
 }
 
-export default function DailyAstrologySections() {
+export default function DailyAstrologySections({ location }: { location?: LocationResult }) {
+  const activeLocation = location ?? fallbackLocation;
+  const locationLabel = location?.source === 'ip' && location.region && location.country === 'IN' && location.accuracy === 'approximate'
+    ? `${location.region}, India`
+    : activeLocation.place;
   const [sign, setSign] = useState<ZodiacSign>('aries');
   const [reading, setReading] = useState<string | null>(null);
   const [horoscopeError, setHoroscopeError] = useState('');
@@ -93,7 +98,7 @@ export default function DailyAstrologySections() {
     setPanchangError('');
     setPanchang(null);
     setTimes(null);
-    Promise.allSettled([getPanchang(mumbai.lat, mumbai.lng, undefined, controller.signal), getSunMoonTimes(mumbai.lat, mumbai.lng, undefined, controller.signal)])
+    Promise.allSettled([getPanchang(activeLocation.latitude, activeLocation.longitude, undefined, controller.signal), getSunMoonTimes(activeLocation.latitude, activeLocation.longitude, undefined, controller.signal)])
       .then(results => {
         if (controller.signal.aborted) return;
         if (results[0].status === 'fulfilled') setPanchang(results[0].value);
@@ -103,7 +108,7 @@ export default function DailyAstrologySections() {
       .catch(error => { if (!controller.signal.aborted) setPanchangError(error instanceof Error ? error.message : 'Panchang unavailable'); })
       .finally(() => { if (!controller.signal.aborted) setPanchangLoading(false); });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, activeLocation.latitude, activeLocation.longitude]);
 
   const panchangRoot = asObject(panchang);
   const panchangData = asObject(panchangRoot?.data) ?? panchangRoot;
@@ -147,9 +152,13 @@ export default function DailyAstrologySections() {
     </section>
     <section aria-labelledby="daily-panchang-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Vedic calendar</p>
-      <h2 id="daily-panchang-title" className="mt-2 font-serif text-3xl text-slate-900">Today's Panchang</h2>
-      <p className="mt-2 text-sm text-slate-600">Location: Mumbai, India (sample location). Not linked to your birth-chart calculations.</p>
-      {date && <p className="mt-3 text-sm font-semibold text-[#7A5B20]">{date} · {timezone}</p>}
+      <div className="mt-2 flex items-start justify-between gap-4">
+        <h2 id="daily-panchang-title" className="font-serif text-3xl text-slate-900">Today's Panchang</h2>
+        <div className="shrink-0 text-right">
+          <p className="text-sm font-semibold text-[#7A5B20]">{date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}</p>
+          <p className="mt-1 text-xs text-[#94A3B8]">{locationLabel}</p>
+        </div>
+      </div>
       <div className="mt-5 space-y-5" role="status" aria-live="polite">
         {panchangLoading ? <p>Loading Panchang and Sun/Moon timings…</p> : panchangError ? <p>Panchang is temporarily unavailable.</p> : <>
           <DetailTable heading="Panchang" rows={mainRows} />
