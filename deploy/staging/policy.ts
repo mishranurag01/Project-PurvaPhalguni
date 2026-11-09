@@ -50,17 +50,19 @@ export function httpsOrigin(value: string) {
 }
 export function stagingOrigins(raw: string, allowSingle = false) {
   const origins = raw.split(",").map(httpsOrigin);
+  const approvedThree = origins.length === 3 &&
+    ["https://test.purvaphalguni.com", "https://studio-purvaphalguni.pages.dev", "https://studio.purvaphalguni.com"].every(origin => origins.includes(origin));
   if (
-    (origins.length !== 2 && !(allowSingle && origins.length === 1)) ||
+    (!approvedThree && origins.length !== 2 && !(allowSingle && origins.length === 1)) ||
     new Set(origins).size !== origins.length ||
     origins.some(productionOrigin)
   )
-    throw new Error("Two distinct staging frontend origins are required.");
+    throw new Error("Two approved staging origins or the exact three-owner-approved origins are required.");
   return origins;
 }
 export function productionOrigin(origin: string) {
   // Owner-verified staging host only; all other protected subdomains stay denied.
-  if (origin === 'https://test.purvaphalguni.com') return false;
+  if (origin === 'https://test.purvaphalguni.com' || origin === 'https://studio.purvaphalguni.com') return false;
   const hostname = new URL(origin).hostname;
   return (
     /(?:^|\.)purvaphalguni\.com$/.test(hostname) ||
