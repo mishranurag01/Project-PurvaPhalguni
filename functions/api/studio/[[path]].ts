@@ -34,7 +34,9 @@ export async function onRequest({ request, env }: Context): Promise<Response> {
     if (upstream.protocol !== "https:" || upstream.origin !== api ||
         upstream.username || upstream.password || upstream.hostname === incoming.hostname ||
         !/^[a-z0-9_-]{32,256}$/i.test(secret) ||
-        studio !== incoming.origin) return jsonError(503, "Studio proxy configuration is invalid.");
+        studio !== "https://studio-purvaphalguni.pages.dev" ||
+        !["https://studio-purvaphalguni.pages.dev", "https://studio.purvaphalguni.com"].includes(incoming.origin))
+      return jsonError(503, "Studio proxy configuration is invalid.");
   } catch {
     return jsonError(503, "Studio proxy configuration is invalid.");
   }
@@ -49,7 +51,7 @@ export async function onRequest({ request, env }: Context): Promise<Response> {
   if (request.headers.get("Content-Type") === "application/json")
     headers.set("Content-Type", "application/json");
   headers.set("X-Staging-Proxy-Token", secret);
-  headers.set("Origin", studio);
+  headers.set("Origin", incoming.origin);
   const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
   if (body && body.byteLength > 1024 * 1024) return jsonError(413, "Request too large.");
   try {
