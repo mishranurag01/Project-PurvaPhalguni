@@ -110,7 +110,7 @@ export default function DailyAstrologySections() {
   const timezone = readable(panchangData?.timezone) ?? 'Asia/Kolkata';
   const timesData = asObject(times);
   const sunEvents = asObject(asObject(timesData?.sun)?.events);
-  const moonEvents = asObject(asObject(timesData?.moon)?.events);
+  const moonEvents = asObject(timesData?.moon);
   const rahu = asObject(timesData?.rahukaalam);
   const date = readable(panchangData?.date) ?? readable(timesData?.date);
   const mainRows: PanchangRow[] = [
