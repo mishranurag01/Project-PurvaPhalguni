@@ -1,5 +1,8 @@
 import { RenderWakeControl } from './RenderWakeControl';
-import { StudioNavigation } from "./Navigation";
+import { AdministrationDrawer } from "./AdministrationDrawer";
+import { ADMIN_FEATURES } from "../../src/shared/adminFeatures";
+import { WORKSPACE_FEATURES } from "./navigationConfig";
+import { AdministrationNavigation, StudioNavigation } from "./Navigation";
 import { AccountMenu } from "./AccountMenu";
 import { PracticeStore } from "../../src/services/store";
 import {
@@ -7,20 +10,13 @@ import {
   useDashboard,
 } from "../../src/components/admin/AdminOverview";
 export { Dashboard } from "../../src/components/admin/AdminOverview";
-import React, { Suspense, lazy, useEffect, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell,
-  CalendarDays,
-  Home,
-  MessageCircle,
-  Settings,
+  Menu,
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { subscribeAdminBookings } from "../../src/services/studio/bookingRepository";
-import { subscribeStudioNotifications } from "../../src/services/studio/notificationRepository";
 import { AuthGate } from "./AuthGate";
-import { dashboardSummary, type DashboardFeed } from "./dashboard";
 import { bookingLink, studioRoute, type Screen } from "./routes";
 import type { Identity } from "./session";
 import { STUDIO_VERSION } from "./version";
@@ -43,16 +39,28 @@ export function StudioWorkspace({
   onSignOut: () => Promise<void>;
 }) {
   const [route, setRoute] = useState(() => studioRoute(window.location.hash));
+  const navigationScreen: Screen = route.screen === 'admin' && WORKSPACE_FEATURES.some(feature => feature === (route.adminFeature || 'dashboard'))
+    ? 'workspace' : route.screen;
+  const acceptedHash = useRef(window.location.hash);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const navigate: React.MouseEventHandler<HTMLAnchorElement> = event => {
+    if (PracticeStore.hasPendingAdministration) {
+      event.preventDefault();
+      window.dispatchEvent(new Event("admin-navigation-blocked"));
+    }
+  };
   const [online, setOnline] = useState(navigator.onLine);
   const feed = useDashboard(user);
   const install = useInstall();
   useEffect(() => {
     const update = () => {
       if (PracticeStore.hasPendingAdministration) {
-        history.replaceState(null, "", "#/admin");
+        history.replaceState(null, "", acceptedHash.current || "#/admin");
         window.dispatchEvent(new Event("admin-navigation-blocked"));
         return;
       }
+      acceptedHash.current = window.location.hash;
       setRoute(studioRoute(window.location.hash));
     };
     window.addEventListener("hashchange", update);
@@ -69,25 +77,27 @@ export function StudioWorkspace({
     document
       .querySelector<HTMLElement>("#studio-content")
       ?.focus({ preventScroll: true });
-  }, [route.screen, route.bookingId]);
+  }, [route.screen, route.bookingId, route.adminFeature]);
   return (
     <div className="studio-app">
       <aside className="studio-sidebar">
-        <a className="brand" href="#/home">
+        <a className="brand" href="#/home" onClick={navigate}>
           <img src="/icons/studio-192.png" alt="" width="42" height="42" />
           <span>
             PurvaPhalguni<strong>Studio</strong>
           </span>
         </a>
         <p className="sidebar-note">Private administrator workspace</p>
-        <StudioNavigation active={route.screen} desktop />
+        <nav aria-label="Operational navigation"><StudioNavigation active={navigationScreen} desktop onNavigate={navigate} /></nav>
+        <AdministrationNavigation active={route.adminFeature} onNavigate={navigate} />
         <button className="quiet signout" onClick={() => void onSignOut()}>
           Sign out
         </button>
       </aside>
       <div className="studio-main">
         <header className="studio-topbar">
-          <a href="#/home" className="mobile-brand">
+          <button type="button" className="drawer-trigger" aria-label="Open administration" aria-haspopup="dialog" aria-controls="studio-admin-drawer" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><Menu size={21} aria-hidden="true" /></button>
+          <a href="#/home" className="mobile-brand" onClick={navigate}>
             PurvaPhalguni <strong>Studio</strong>
           </a>
           <span className="connection">
@@ -99,14 +109,28 @@ export function StudioWorkspace({
         <div className="panel"><RenderWakeControl /></div>
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
+          <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
           {route.screen === "admin" ? (
             <Suspense fallback={<p role="status">Loading administration…</p>}>
               <Administration
+                shellNavigation={{ feature: route.adminFeature || 'dashboard', onNavigate: feature => {
+                  if (PracticeStore.hasPendingAdministration) {
+                    window.dispatchEvent(new Event('admin-navigation-blocked'));
+                    return;
+                  }
+                  window.location.hash = `#/admin/${feature}`;
+                } }}
                 onExit={() => {
                   window.location.hash = "#/home";
                 }}
               />
             </Suspense>
+          ) : route.screen === "workspace" ? (
+            <section className="panel"><h1>Workspace</h1><p className="muted">Professional tools and operational workspaces</p>
+              <nav aria-label="Workspace tools" className="workspace-tools">{WORKSPACE_FEATURES.map(id => <a key={id} href={`#/admin/${id}`} onClick={navigate}>{ADMIN_FEATURES.find(feature => feature.id === id)?.label}</a>)}
+                <a href="#/notifications" onClick={navigate}>Notification inbox</a><a href="#/settings" onClick={navigate}>Studio settings & installation</a>
+              </nav>
+            </section>
           ) : route.screen === "home" ? (
             <Dashboard user={user} feed={feed} />
           ) : route.screen === "settings" ? (
@@ -197,8 +221,9 @@ export function StudioWorkspace({
         </main>
       </div>
       <nav className="studio-bottom" aria-label="Mobile navigation">
-        <StudioNavigation active={route.screen} />
+        <StudioNavigation active={navigationScreen} onNavigate={navigate} drawerOpen={drawerOpen} onAdminOpen={() => setDrawerOpen(true)} />
       </nav>
+      <AdministrationDrawer open={drawerOpen} active={route.adminFeature} onClose={closeDrawer} onNavigate={navigate} />
     </div>
   );
 }

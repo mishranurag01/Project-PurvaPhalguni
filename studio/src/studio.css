@@ -538,3 +538,76 @@ h3 {
 @media (min-width: 1024px) { #studio-content { padding-bottom: 40px; } }
 .studio-app :is(button, input, textarea, select, a) { scroll-margin-block: 100px; }
 .studio-app button { min-width: 44px; }
+
+/* Phase 1 shell tokens; business component styling is intentionally retained. */
+:root {
+  --studio-background: #0F121C;
+  --studio-surface: #161A26;
+  --studio-gold: #D4AF37;
+  --studio-teal: #008080;
+  --studio-success: #00E676;
+  --studio-warning: #FF9100;
+  --studio-error: #FF5252;
+  --studio-light: #E0E5EC;
+  --studio-font-heading: 'Playfair Display', Georgia, serif;
+  --studio-font-interface: Inter, system-ui, sans-serif;
+  --studio-space-sm: .5rem;
+  --studio-space: 1rem;
+  --studio-space-lg: 1.5rem;
+  --studio-shadow: 3px 3px 8px #0003, -2px -2px 6px #ffffff03;
+  --panel: var(--studio-surface);
+  --gold: var(--studio-gold);
+  background: var(--studio-background);
+  font-family: var(--studio-font-interface);
+}
+h1, .brand strong, .mobile-brand strong { font-family: var(--studio-font-heading); }
+.panel, .stat-card { box-shadow: var(--studio-shadow); }
+.studio-topbar, .studio-sidebar, .studio-bottom { background: var(--studio-background); }
+.studio-topbar { padding-top: max(12px, env(safe-area-inset-top)); }
+.studio-topbar .connection { margin-left: auto; }
+.studio-topbar .mobile-brand { min-width: 0; }
+.drawer-trigger { flex-shrink: 0; padding: .5rem; }
+.studio-bottom { backdrop-filter: none; }
+.nav-items :is(a, button) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; min-height: 54px; border: 0; border-radius: 12px; padding: 5px 2px;
+  background: transparent; color: var(--muted); font-size: .65rem;
+}
+.nav-items :is(a, button)[aria-current="page"], .administration-navigation a[aria-current="page"] {
+  background: var(--studio-surface); color: var(--gold); box-shadow: inset 3px 0 var(--gold);
+}
+.administration-navigation { display: grid; gap: 1rem; }
+.administration-navigation h2 { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: .5rem 0; }
+.administration-navigation a { display: flex; gap: .65rem; align-items: center; padding: .65rem .5rem; min-height: 44px; border-radius: .5rem; font-size: .8rem; line-height: 1.45; }
+.administration-navigation svg { flex-shrink: 0; }
+.administration-navigation a:hover, .workspace-tools a:hover { background: var(--studio-surface); color: var(--gold); }
+.studio-breadcrumb { color: var(--muted); font-size: .8rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.workspace-tools { display: flex; flex-wrap: wrap; gap: .75rem; }
+.workspace-tools a { padding: .75rem; min-height: 44px; border: 1px solid var(--line); border-radius: .5rem; }
+.administration-drawer {
+  position: fixed; inset: 0 auto auto 0; margin: 0; width: min(360px, calc(100vw - 24px));
+  height: calc(100dvh - 80px - env(safe-area-inset-bottom)); max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) 16px 16px max(16px, env(safe-area-inset-left));
+  border: 1px solid var(--line); border-radius: 0 12px 12px 0;
+  background: var(--studio-background); color: var(--text); overflow-y: auto; overscroll-behavior: contain;
+}
+.administration-drawer::backdrop { background: #0009; }
+.administration-drawer header { display: flex; align-items: center; gap: .5rem; justify-content: space-between; margin-bottom: 1rem; }
+.administration-drawer header h2 { margin: 0; }
+.administration-drawer header button { display: grid; place-items: center; padding: .5rem; }
+.studio-app .studio-admin-embedded { display: block; min-width: 0; }
+@media (max-width: 479px) {
+  .connection { font-size: 0; gap: 0; }
+  .studio-topbar { gap: 8px; }
+}
+@media (min-width: 1024px) {
+  .studio-app { height: 100dvh; min-height: 0; grid-template-columns: 280px minmax(0, 1fr); overflow: hidden; }
+  .studio-sidebar { position: static; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px; gap: 1rem; }
+  .studio-sidebar .sidebar-note { margin: 0; }
+  .studio-sidebar .nav-items { gap: 2px; }
+  .studio-sidebar .nav-items a { padding: 8px; min-height: 44px; font-size: .8rem; }
+  .studio-main { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .studio-topbar { position: sticky; top: 0; z-index: 30; min-height: 68px; }
+  .drawer-trigger { display: none; }
+}
+.studio-topbar .mobile-brand { gap: .3rem; }

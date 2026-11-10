@@ -10,7 +10,10 @@ import { auth } from "../../services/firebase";
 import { watchAdministrationChanges } from '../../services/studio/changeSubscriptions';
 import type { AdminResource } from '../../shared/adminResources';
 
-export function UnifiedAdminWorkspace({ onExit }: { onExit: () => void }) {
+export function UnifiedAdminWorkspace({ onExit, shellNavigation }: {
+  onExit: () => void;
+  shellNavigation?: React.ComponentProps<typeof AdminPortal>["shellNavigation"];
+}) {
   const [recovery, setRecovery] = useState<unknown[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState(
@@ -258,6 +261,7 @@ export function UnifiedAdminWorkspace({ onExit }: { onExit: () => void }) {
       {ready && admin && (
         <fieldset disabled={failed} className="border-0 min-w-0 p-0 m-0">
           <AdminPortal
+            shellNavigation={shellNavigation}
             admin={admin}
             settings={settings}
             onUpdateSettings={async (next, version) => {

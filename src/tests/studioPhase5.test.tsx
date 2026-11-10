@@ -10,8 +10,9 @@ test("mobile navigation has precisely the five approved destinations in order", 
   const html = renderToStaticMarkup(<StudioNavigation active="home" />);
   assert.deepEqual(
     [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
-    ["#/home", "#/bookings", "#/messages", "#/notifications", "#/admin"],
+    ["#/home", "#/bookings", "#/messages", "#/workspace"],
   );
+  assert.match(html, /<span>Admin<\/span>/);
   assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
 });
 test("Settings never highlights an unrelated mobile destination and remains in desktop navigation", () => {

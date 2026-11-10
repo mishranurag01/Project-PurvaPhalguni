@@ -85,6 +85,7 @@ interface AdminPortalProps {
   onUpdateSettings: (newSettings: WebsiteSettings, version?: string) => Promise<void>;
   onExitPortal: () => void;
   reducedMotion?: boolean;
+  shellNavigation?: { feature: AdminFeature; onNavigate: (feature: AdminFeature) => void };
 }
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({
@@ -92,7 +93,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   settings: initialSettings,
   onUpdateSettings,
   onExitPortal,
-  reducedMotion = false
+  reducedMotion = false,
+  shellNavigation
 }) => {
   if (!admin || admin.role !== 'admin') {
     return (
@@ -105,7 +107,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     );
   }
 
-  const [activeTab, setActiveTab] = useState<AdminFeature>('dashboard');
+  const [activeTab, setLocalTab] = useState<AdminFeature>(shellNavigation?.feature || 'dashboard');
+  const setActiveTab = (feature: AdminFeature) => {
+    if (shellNavigation) shellNavigation.onNavigate(feature);
+    else setLocalTab(feature);
+  };
+  useEffect(() => {
+    if (shellNavigation) setLocalTab(shellNavigation.feature);
+  }, [shellNavigation?.feature]);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: activeTab }));
     return () => { window.dispatchEvent(new CustomEvent('admin-resource-view', { detail: null })); };
@@ -470,7 +479,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   return (
     <div className="pp-portal pp-admin-console pp-admin-fullscreen">
       {/* Top Banner */}
-      <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
+      {!shellNavigation && <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C59B4B] animate-pulse" />
@@ -493,18 +502,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <LogOut className="w-3.5 h-3.5" />
           <span>Exit Admin</span>
         </button>
-      </div>
+      </div>}
 
       
       {/* Main Grid: Navigation Tabs + Workspace Area */}
-      <div className="pp-admin-shell">
+      <div className={shellNavigation ? "pp-admin-shell studio-admin-embedded" : "pp-admin-shell"}>
         {/* Navigation Sidebar */}
-        <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2">
+        {!shellNavigation && <nav id="admin-navigation" aria-label="Admin sections" className="pp-admin-sidebar bg-white border-r border-[#dce9e9] p-3 space-y-2">
           {[...new Set(ADMIN_FEATURES.map(feature => feature.group))].map(group => <section key={group} className="space-y-1.5">
             <h2 className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-[0.15em] font-bold text-[#63838a]">{group}</h2>
             {ADMIN_FEATURES.filter(feature => feature.group === group).map(feature => <button key={feature.id} type="button" onClick={() => setActiveTab(feature.id)} aria-current={activeTab === feature.id ? 'page' : undefined} className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${activeTab === feature.id ? 'bg-[#087e80] text-white shadow-sm' : 'text-[#526873] hover:bg-[#e9f5f4]'}`}>{feature.label}</button>)}
           </section>)}
-        </nav>
+        </nav>}
 
         {/* Dynamic Admin Panes with Smooth Entrance */}
         <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
