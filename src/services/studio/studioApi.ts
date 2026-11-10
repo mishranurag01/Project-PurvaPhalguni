@@ -14,7 +14,7 @@ export async function studioRequest<T>(path: string, method = 'GET', body?: unkn
   const read = async (): Promise<T> => {
   const response = await fetch(`/api/studio/${path}`, { method, headers: {
     Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
-  }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch(() => { throw new StudioApiError('Connecting to server failed. Render may still be waking. Recheck Render, then retry. No automatic retry was sent.', 503); });
   const data = await response.json().catch(() => null);
   if (path !== 'session' && (response.status === 401 || response.status === 403)) authorizationFailures.forEach(listener => listener());
   if (!response.ok) throw new StudioApiError(data?.error || 'Studio backend unavailable.', response.status);

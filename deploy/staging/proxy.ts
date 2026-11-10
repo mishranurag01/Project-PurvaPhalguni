@@ -1,3 +1,4 @@
+import { wakeRequest, type WakeEnvironment } from './wake';
 import {
   BODY_LIMIT,
   httpsOrigin,
@@ -32,8 +33,9 @@ export async function stagingProxy(
   env: ProxyEnvironment,
   upstreamFetch: typeof fetch = fetch,
   options: { healthOnly?: boolean; testingOrigin?: string } = {},
-) {
+): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === "/api/wake") return wakeRequest(request, env as WakeEnvironment, upstreamFetch);
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/"))
     return env.ASSETS.fetch(request);
   let backend: string;
