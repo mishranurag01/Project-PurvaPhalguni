@@ -586,12 +586,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               }} onSubmit={handleSaveWebsiteContent} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="admin-content-brandName" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Brand Name
                     </label>
                     <input
                       type="text"
                       placeholder="Purva Phalguni"
+                      id="admin-content-brandName"
                       value={settings.brandName || 'Purva Phalguni'}
                       onChange={(e) => setSettings({ ...settings, brandName: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-serif text-sm font-bold focus:outline-none focus:border-[#C59B4B]"
@@ -599,11 +600,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="admin-content-tagline" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Primary Tagline
                     </label>
                     <input
                       type="text"
+                      id="admin-content-tagline"
                       value={settings.tagline}
                       onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -612,12 +614,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                  <label htmlFor="admin-content-requiredDisclaimer" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                     Mandatory Non-Medical Disclaimer (Enforced across all booking screens)
                   </label>
                   <textarea
                     rows={2}
-                    value={settings.requiredDisclaimer}
+                    id="admin-content-requiredDisclaimer"
+                      value={settings.requiredDisclaimer}
                     onChange={(e) => setSettings({ ...settings, requiredDisclaimer: e.target.value })}
                     className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FAF3E3] text-[#7A5B20] text-xs focus:outline-none focus:border-[#C59B4B]"
                   />
@@ -625,11 +628,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="admin-content-contactEmail" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Sanctuary Contact Email
                     </label>
                     <input
                       type="email"
+                      id="admin-content-contactEmail"
                       value={settings.contactEmail}
                       onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -637,11 +641,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="admin-content-contactPhone" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Sanctuary Contact Phone
                     </label>
                     <input
                       type="text"
+                      id="admin-content-contactPhone"
                       value={settings.contactPhone}
                       onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -649,11 +654,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="admin-content-officeLocation" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                       Sanctuary Location
                     </label>
                     <input
                       type="text"
+                      id="admin-content-officeLocation"
                       value={settings.officeLocation}
                       onChange={(e) => setSettings({ ...settings, officeLocation: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -662,24 +668,26 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                  <label htmlFor="admin-content-aboutStory" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                     About Story Text
                   </label>
                   <textarea
                     rows={3}
-                    value={settings.aboutStory}
+                    id="admin-content-aboutStory"
+                      value={settings.aboutStory}
                     onChange={(e) => setSettings({ ...settings, aboutStory: e.target.value })}
                     className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                  <label htmlFor="admin-content-aboutPhilosophy" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                     Philosophy Text
                   </label>
                   <textarea
                     rows={3}
-                    value={settings.aboutPhilosophy}
+                    id="admin-content-aboutPhilosophy"
+                      value={settings.aboutPhilosophy}
                     onChange={(e) => setSettings({ ...settings, aboutPhilosophy: e.target.value })}
                     className="w-full p-3 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
                   />
@@ -764,6 +772,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </button>
 
                         <button
+                          aria-label={"Delete review by " + rev.clientName}
                           onClick={() => handleDeleteReview(rev.id)}
                           className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
                         >
@@ -895,7 +904,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 ].map(metric => <div key={metric.label} className="rounded-xl bg-[#f1f8f7] p-3"><div className="text-xl font-bold text-[#183039]">{metric.count}</div><div className="text-[11px] text-[#607982]">{metric.label}</div></div>)}</div>
                 <label className="block"><span className="sr-only">Search bookings</span><input value={bookingSearch} onChange={e => setBookingSearch(e.target.value)} placeholder="Search booking ID, client or service" className="w-full rounded-xl border border-[#c9dfdf] px-3 py-2.5 text-sm focus:outline-[#087e80]"/></label>
                 <div className="flex flex-wrap gap-2">{['all','upcoming','unassigned','pending','needs-action','completed','cancelled'].map(filter => <button type="button" key={filter} onClick={() => setBookingFilter(filter)} aria-pressed={bookingFilter === filter} className={`capitalize rounded-full px-3 py-1.5 text-xs font-semibold ${bookingFilter === filter ? 'bg-[#087e80] text-white' : 'bg-[#eaf5f4] text-[#49646c]'}`} >{filter === 'pending' ? 'Payment pending' : filter === 'needs-action' ? 'Needs action' : filter}</button>)}</div>
-                <div className="overflow-x-auto" role="region" aria-label="Scrollable administration table" tabIndex={0}><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th scope="col" className="p-3">Booking / Client</th><th scope="col" className="p-3">Service</th><th scope="col" className="p-3">Date / Time</th><th scope="col" className="p-3">Practitioner</th><th scope="col" className="p-3">Payment</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
+                <div className="overflow-x-auto" role="region" aria-label="Bookings and consultations table" tabIndex={0}><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th scope="col" className="p-3">Booking / Client</th><th scope="col" className="p-3">Service</th><th scope="col" className="p-3">Date / Time</th><th scope="col" className="p-3">Practitioner</th><th scope="col" className="p-3">Payment</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
                   const q = bookingSearch.trim().toLowerCase();
                   const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
                   const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending' && b.amount > 0) || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
@@ -941,6 +950,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <div className="flex items-center gap-3">
                           <span className="text-[#64748B]">Assigned Practitioner:</span>
                           <select
+                            aria-label={'Assigned practitioner for ' + c.name}
                             value={c.assignedAffiliateId || ''}
                             onChange={(e) => handleAssignClient(c.id, e.target.value)}
                             className="p-2 rounded-lg border border-[#E8E2D8] bg-white text-xs"
@@ -1023,7 +1033,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   className="px-4 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors flex items-center gap-2 shadow-xs"
                 >
                   <DollarSign className="w-4 h-4" />
-                  <span>Send Partner Payout</span>
+                  <span>Record Partner Payout</span>
                 </button>
               </div>
 
@@ -1060,7 +1070,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   Partner Commission Balances
                 </h4>
 
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Partner commission balances" tabIndex={0}>
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
@@ -1146,7 +1156,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" role="region" aria-label="Disbursement history" tabIndex={0}>
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
@@ -1223,6 +1233,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
 
                 <select
+                  aria-label="Client for astrology workspace"
                   value={astrologyClientId}
                   onChange={(e) => setAstrologyClientId(e.target.value)}
                   className="p-2 rounded-lg border border-[#E8E2D8] bg-[#FAF8F5] text-xs font-semibold"
@@ -1279,6 +1290,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     className="p-2 rounded-lg border border-[#E8E2D8] bg-white"
                   />
                   <select
+                    aria-label="Study note category"
                     value={newNoteCategory}
                     onChange={(e) => setNewNoteCategory(e.target.value as KnowledgeNote['category'])}
                     className="p-2 rounded-lg border border-[#E8E2D8] bg-white"

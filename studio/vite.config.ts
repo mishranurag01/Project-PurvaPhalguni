@@ -1,7 +1,7 @@
 import { releaseMetadata } from '../scripts/releaseMetadata.ts';
 import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
-import websiteFirebaseConfig from "../firebase-applet-config.json";
+import websiteFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 import { previewFirebaseConfig, publicFirebaseConfig, requireSharedProject } from "./config.ts";
 import { defineConfig, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react";

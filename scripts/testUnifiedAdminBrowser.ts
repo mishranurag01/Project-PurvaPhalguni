@@ -1,3 +1,4 @@
+import { openAdminFeature, waitForAdminWorkspace } from "./adminBrowserNavigation";
 import { phase5BrowserChecks } from "./phase5BrowserChecks";
 import { browserTraffic } from './browserTraffic';
 /** Optional functional browser integration: two loopback origins, one synthetic emulator account. */
@@ -53,7 +54,7 @@ const { createApp } = await import("../src/server/app");
 const { getFirebaseAdminServices } = await import(
   "../src/server/firebaseAdmin"
 );
-const { DEMO_SERVICES, DEMO_SETTINGS } = await import(
+const { DEMO_SERVICES, DEMO_SETTINGS, DEMO_USERS } = await import(
   "../src/services/demoData"
 );
 const { auth, db, app: adminApp } = getFirebaseAdminServices();
@@ -90,7 +91,7 @@ try {
   // configureStudioEmulators has already enforced a credential-free demo project
   // and loopback hosts. Reset disposable fixtures before starting either client.
   console.log('Resetting isolated synthetic browser fixtures.');
-  const reset = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-purvaphalguni/databases/(default)/documents`, { method: 'DELETE', signal: AbortSignal.timeout(60000) });
+  const reset = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-purvaphalguni/databases/(default)/documents`, { method: 'DELETE', signal: AbortSignal.timeout(180000) });
   assert.ok(reset.ok, 'disposable Firestore fixture reset');
   try {
     await auth.createUser({
@@ -112,6 +113,19 @@ try {
     activeStatus: "active",
     consentGiven: false,
   });
+  for (const role of ['client', 'affiliate'] as const) {
+    const id = role === 'client' ? 'browser-audit-client' : 'browser-audit-practitioner';
+    const profile = { ...DEMO_USERS.find(user => user.role === role)!, id,
+      name: role === 'client' ? 'Synthetic integration client' : 'Synthetic integration practitioner',
+      email: `${id}@example.test`, consentGiven: true, activeStatus: 'active' as const };
+    delete profile.assignedAffiliateId;
+    // These are newly-created demo fixtures, never a migration of existing profiles.
+    delete profile.passwordHash;
+    delete profile.passwordSalt;
+    delete profile.passwordAlgorithm;
+    delete profile.passwordLastChanged;
+    await db.doc('users/' + id).set(profile);
+  }
   await db.doc("administration/settings").set({
     value: {
       ...DEMO_SETTINGS,
@@ -235,6 +249,7 @@ try {
   }
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
   for (const page of [website, studio]) {
+    await page.addInitScript('window.__name = value => value;');
     page.on("pageerror", (error: Error) => errors.push(error.message));
     page.on("console", (message: any) => {
       if (['warning', 'error'].includes(message.type())) console.error('Browser console:', message.text());
@@ -269,9 +284,7 @@ try {
       await page
         .getByRole("button", { name: "Sign in to administration", exact: true })
         .click();
-      await page
-        .locator("#admin-navigation")
-        .waitFor({ state: "visible", timeout: 60000 });
+      await waitForAdminWorkspace(page);
       await eventually(
         async () => verifiedUid === uid,
         "verified administrator UID",
@@ -297,12 +310,15 @@ try {
   // independent synchronization scenarios from freshly verified snapshots.
   for (const page of [website, studio]) {
     await page.reload();
-    await page.locator("#admin-navigation").waitFor();
+    await waitForAdminWorkspace(page);
   }
-  for (const page of [website, studio])
-    await page
-      .getByRole("button", { name: "Services & Pricing", exact: true })
-      .click();
+  await openAdminFeature(studio, 'clients');
+  await studio.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).selectOption('browser-audit-practitioner');
+  await eventually(async () => (await db.doc('users/browser-audit-client').get()).get('assignedAffiliateId') === 'browser-audit-practitioner', 'client assignment saved by authorized administrator');
+  await openAdminFeature(website, 'clients');
+  await eventually(async () => await website.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).inputValue() === 'browser-audit-practitioner', 'client assignment synchronized across origins');
+  passed('administrator client assignment persists and synchronizes to the website without changing practitioner roles');
+  for (const page of [website, studio]) await openAdminFeature(page, 'services');
   const card = (page: any) =>
     page
       .locator("div.space-y-3")
@@ -345,10 +361,8 @@ try {
     "a stale Studio price draft receives 409 without overwriting the website edit",
   );
   await studio.reload();
-  await studio.locator("#admin-navigation").waitFor();
-  await studio
-    .getByRole("button", { name: "Services & Pricing", exact: true })
-    .click();
+  await waitForAdminWorkspace(studio);
+  await openAdminFeature(studio, 'services');
   assert.equal(
     await studio
       .getByLabel("discounted price for Astrology", { exact: true })
@@ -590,7 +604,7 @@ try {
   await studio
     .getByRole("button", { name: "Sign in to administration", exact: true })
     .waitFor();
-  assert.equal(await studio.locator("#admin-navigation").count(), 0);
+  assert.equal(await studio.locator(".studio-app").count(), 0);
   passed(
     "Phase 5: profile sign-out removes private UI and direct navigation cannot restore it",
   );

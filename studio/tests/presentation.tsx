@@ -1,3 +1,9 @@
+import { AddAffiliateModal } from '../../src/components/admin/AddAffiliateModal';
+import { EditAffiliateModal } from '../../src/components/admin/EditAffiliateModal';
+import { RemoveAffiliateModal } from '../../src/components/admin/RemoveAffiliateModal';
+import { PartnerPayoutModal } from '../../src/components/admin/PartnerPayoutModal';
+import { PracticeBroadcastModal } from '../../src/components/admin/PracticeBroadcastModal';
+import { DEMO_USERS } from '../../src/services/demoData';
 // Development-only visual fixtures: synthetic data, no session or authorization bypass in the app.
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -31,6 +37,11 @@ function Preview() {
  return <div className="studio-app preview-app"><div className="studio-main"><main id="studio-content" tabIndex={-1}>
  {view === 'home' ? <Dashboard user={user} feed={{ bookings: params.has('empty') ? [] : [booking], notifications: [], bookingsLoading: params.has('loading'), notificationsLoading: params.has('loading'), bookingsError: params.has('error') ? 'Permission denied' : '', notificationsError: '', cached: false }} />
  : view === 'admin' ? <section className="admin-foundation" aria-label="Unified administration"><h1>Administration</h1><AdminPortal admin={{ id: user.uid, email: user.email, name: user.name, role: 'admin', consentGiven: true }} settings={PracticeStore.getSettings()} onUpdateSettings={async () => {}} onExitPortal={() => {}} shellNavigation={{ feature, onNavigate: setFeature }} /></section>
+ : view.startsWith('modal-') ? <section className="admin-foundation"><div className="pp-admin-console"><button onClick={() => setDialog(true)}>Open administration form</button>{dialog && (view === 'modal-add' ? <AddAffiliateModal isOpen onClose={() => setDialog(false)} onAdded={() => {}} />
+ : view === 'modal-edit' ? <EditAffiliateModal isOpen affiliate={DEMO_USERS.find(user => user.role === 'affiliate')!} onClose={() => setDialog(false)} onUpdated={() => {}} />
+ : view === 'modal-remove' ? <RemoveAffiliateModal isOpen affiliate={DEMO_USERS.find(user => user.role === 'affiliate')!} activeAffiliates={DEMO_USERS.filter(user => user.role === 'affiliate')} onClose={() => setDialog(false)} onRemoved={() => {}} />
+ : view === 'modal-payout' ? <PartnerPayoutModal isOpen affiliates={DEMO_USERS.filter(user => user.role === 'affiliate')} onClose={() => setDialog(false)} onPayoutProcessed={() => {}} />
+ : <PracticeBroadcastModal isOpen affiliates={DEMO_USERS.filter(user => user.role === 'affiliate')} onClose={() => setDialog(false)} onPublished={() => {}} />)}</div></section>
  : view === 'dialog' ? <section className="admin-foundation"><button onClick={() => setDialog(true)}>Open booking details</button>{dialog && <BookingDetailsDialog onClose={() => setDialog(false)}><div className="panel"><h2>Booking details</h2><button onClick={() => setDialog(false)}>Close</button><p>{booking.clientName}</p></div></BookingDetailsDialog>}</section>
  : <section className="studio-surface"><h1>{view === 'bookings' ? 'Bookings' : 'Messages'}</h1><StudioManagementPanel mode={view === 'bookings' ? 'bookings' : view === 'messages' ? 'messages' : 'all'} contextual /></section>}
  </main></div></div>;

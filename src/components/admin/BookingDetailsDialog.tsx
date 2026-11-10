@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 /** Read-only booking detail sheet; native modal focus containment and Escape dismissal. */
-export function BookingDetailsDialog({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+export function BookingDetailsDialog({ children, onClose, label = "Booking details", centered = false }: { children: React.ReactNode; onClose: () => void; label?: string; centered?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -19,7 +19,7 @@ export function BookingDetailsDialog({ children, onClose }: { children: React.Re
       if (trigger?.isConnected) trigger.focus();
     };
   }, []);
-  return <dialog ref={ref} className="booking-details-dialog" aria-label="Booking details" onKeyDown={event => {
+  return <dialog ref={ref} className={`booking-details-dialog${centered ? " admin-centered-dialog" : ""}`} aria-label={label} onKeyDown={event => {
     if (event.key !== 'Tab') return;
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')).filter(element => element.getClientRects().length);
     const first = controls[0], last = controls.at(-1);
@@ -33,3 +33,6 @@ export function BookingDetailsDialog({ children, onClose }: { children: React.Re
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
   }}>{children}</dialog>;
 }
+
+/** The same native focus/scroll boundary also hosts the legacy centered administration forms. */
+export const AdminModalDialog = BookingDetailsDialog;

@@ -1,3 +1,4 @@
+import { openAdminFeature, waitForAdminWorkspace, assertStudioLocation } from "./adminBrowserNavigation";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ADMIN_FEATURES } from "../src/shared/adminFeatures";
@@ -17,13 +18,12 @@ export async function phase5BrowserChecks(
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(300);
       for (const feature of ADMIN_FEATURES) {
-        const item = page
-          .locator("#admin-navigation")
-          .getByRole("button", { name: feature.label, exact: true });
-        await item.click();
+        const item = await openAdminFeature(page, feature.id);
         assert.equal(await item.getAttribute("aria-current"), "page");
+        await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(200);
         if (feature.id === "studio") {
+          if (index === 1) await page.getByRole('tab', { name: 'Compose & templates', exact: true }).click();
           const note = page.getByLabel("Edit message", { exact: false });
           if (await note.count()) {
             const original = await note.inputValue();
@@ -85,10 +85,7 @@ export async function phase5BrowserChecks(
           `${index ? "Studio" : "Website"} ${feature.id} overflow at ${width}`,
         );
       }
-      await page
-        .locator("#admin-navigation")
-        .getByRole("button", { name: "Services & Pricing", exact: true })
-        .click();
+      await openAdminFeature(page, 'services');
       await page.screenshot({
         path: `${artifactDir}/${index ? "studio" : "website"}-${width}.png`,
         fullPage: true,
@@ -117,11 +114,11 @@ export async function phase5BrowserChecks(
     }
     if (width < 1024) {
       const nav = studio.getByRole("navigation", { name: "Mobile navigation" });
-      assert.deepEqual(await nav.locator("a").allTextContents(), [
+      assert.deepEqual(await nav.locator(".nav-items > * span").allTextContents(), [
         "Home",
         "Bookings",
         "Messages",
-        "Inbox",
+        "Workspace",
         "Admin",
       ]);
       assert.deepEqual(
@@ -130,9 +127,9 @@ export async function phase5BrowserChecks(
           .evaluateAll((links: HTMLAnchorElement[]) =>
             links.map((a) => a.getAttribute("href")),
           ),
-        ["#/home", "#/bookings", "#/messages", "#/notifications", "#/admin"],
+        ["#/home", "#/bookings", "#/messages", "#/workspace"],
       );
-      const boxes = await nav.locator("a").evaluateAll((links: HTMLElement[]) =>
+      const boxes = await nav.locator(".nav-items > *").evaluateAll((links: HTMLElement[]) =>
         links.map((a) => ({
           w: a.getBoundingClientRect().width,
           h: a.getBoundingClientRect().height,
@@ -208,11 +205,8 @@ export async function phase5BrowserChecks(
     "Phase 5: profile disclosure supports keyboard, Escape/focus return, outside dismissal, Settings routing without a false bottom active tab, and a short viewport",
   );
   await studio.goto(origins[1] + "/#/admin");
-  await studio.locator("#admin-navigation").waitFor();
-  await studio
-    .locator("#admin-navigation")
-    .getByRole("button", { name: "Bookings & Consultations", exact: true })
-    .click();
+  await waitForAdminWorkspace(studio);
+  await openAdminFeature(studio, 'bookings');
   await studio
     .getByRole("button", { name: "View", exact: true })
     .first()
@@ -231,10 +225,7 @@ export async function phase5BrowserChecks(
   passed(
     "Phase 5: long client name and large INR booking details remain reachable in a short modal viewport",
   );
-  await studio
-    .locator("#admin-navigation")
-    .getByRole("button", { name: "Services & Pricing", exact: true })
-    .click();
+  await openAdminFeature(studio, 'services');
   const price = studio.getByLabel("discounted price for Astrology", {
     exact: true,
   });
@@ -275,7 +266,7 @@ export async function phase5BrowserChecks(
     await pending;
     await trigger.click();
     await menu.getByRole("link", { name: "Settings", exact: true }).click();
-    assert.ok(studio.url().endsWith("#/admin"));
+    await assertStudioLocation(studio, 'services');
     await studio
       .getByText(
         "Wait for the central save to finish before leaving this workspace.",
@@ -292,7 +283,7 @@ export async function phase5BrowserChecks(
     .waitFor();
   passed("Phase 5: profile Settings cannot bypass a pending central save");
   await studio.goto(origins[1] + "/#/admin");
-  await studio.locator("#admin-navigation").waitFor();
+  await waitForAdminWorkspace(studio);
   await website.setViewportSize({ width: 1280, height: 900 });
   await studio.setViewportSize({ width: 1280, height: 900 });
 }

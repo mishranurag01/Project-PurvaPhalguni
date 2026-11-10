@@ -54,3 +54,8 @@
   background: white; color: #183039; overflow-y: auto;
 }
 .admin-foundation .booking-details-dialog::backdrop { background: #102f3580; }
+.admin-foundation .booking-details-dialog.admin-centered-dialog {
+  inset: 0; margin: auto; width: min(672px, calc(100vw - 32px)); height: max-content;
+  max-height: calc(100dvh - 32px); border-radius: 24px;
+}
+.admin-foundation .admin-centered-dialog > div { width: 100%; max-width: none; max-height: none; }

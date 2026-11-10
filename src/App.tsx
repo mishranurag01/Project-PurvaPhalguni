@@ -19,7 +19,7 @@ const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').t
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
-const CosmicErrorPage = lazy(() => import('./components/public/CosmicErrorPage'));
+import CosmicErrorPage from './components/public/CosmicErrorPage';
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));

@@ -1,3 +1,4 @@
+import { AdminModalDialog } from "./BookingDetailsDialog";
 import React, { useState } from 'react';
 import {
   UserProfile,
@@ -123,12 +124,11 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <AdminModalDialog label="Add practitioner" centered onClose={onClose}>
       <div className="bg-white rounded-3xl border border-[#E8E2D8] max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto">
-        <button
+        <button type="button" aria-label="Close add practitioner"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
-          aria-label="Close modal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -157,10 +157,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           {/* Identity Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Full Legal / Professional Name *
               </label>
-              <input
+              <input id="addaffiliatemodal-field-1"
                 type="text"
                 required
                 value={name}
@@ -171,10 +171,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Professional Email Address *
               </label>
-              <input
+              <input id="addaffiliatemodal-field-2"
                 type="email"
                 required
                 value={email}
@@ -187,10 +187,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-3" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Direct Contact Phone
               </label>
-              <input
+              <input id="addaffiliatemodal-field-3"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -200,10 +200,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-4" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Primary Practice Specialty *
               </label>
-              <input
+              <input id="addaffiliatemodal-field-4"
                 type="text"
                 required
                 value={specialty}
@@ -376,10 +376,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
 
           {/* Bio */}
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="addaffiliatemodal-field-5" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Clinical / Contemplative Bio & Credentials
             </label>
-            <textarea
+            <textarea id="addaffiliatemodal-field-5"
               rows={2}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
@@ -391,10 +391,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           {/* Tracking, Commission & Capacity */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E8E2D8]">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-6" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Affiliate Code *
               </label>
-              <input
+              <input id="addaffiliatemodal-field-6"
                 type="text"
                 required
                 value={affiliateCode}
@@ -422,10 +422,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-field-7" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Weekly Capacity
               </label>
-              <input
+              <input id="addaffiliatemodal-field-7"
                 type="text"
                 value={workCapacity}
                 onChange={(e) => setWorkCapacity(e.target.value)}
@@ -443,10 +443,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                <label htmlFor="addaffiliatemodal-field-8" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                   Disbursement Method
                 </label>
-                <select
+                <select id="addaffiliatemodal-field-8"
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value as PayoutMethod)}
                   className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -461,10 +461,10 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                <label htmlFor="addaffiliatemodal-field-9" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                   Demonstration Payout Reference (Fictional)
                 </label>
-                <input
+                <input id="addaffiliatemodal-field-9"
                   type="text"
                   value={payoutDetails}
                   onChange={(e) => setPayoutDetails(e.target.value)}
@@ -500,6 +500,6 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </AdminModalDialog>
   );
 };

@@ -1,3 +1,4 @@
+import { AdminModalDialog } from "./BookingDetailsDialog";
 import React, { useState } from 'react';
 import { UserProfile, BulletinPriority, AdminBulletin } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -62,12 +63,11 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <AdminModalDialog label="Practice bulletin" centered onClose={onClose}>
       <div className="bg-white rounded-3xl border border-[#E8E2D8] max-w-xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        <button
+        <button type="button" aria-label="Close practice bulletin"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
-          aria-label="Close modal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -95,10 +95,10 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="practicebroadcastmodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Target Audience
               </label>
-              <select
+              <select id="practicebroadcastmodal-field-1"
                 value={targetAffiliateId}
                 onChange={(e) => setTargetAffiliateId(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-medium text-xs focus:outline-none focus:border-[#C59B4B]"
@@ -113,10 +113,10 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="practicebroadcastmodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Priority & Category
               </label>
-              <select
+              <select id="practicebroadcastmodal-field-2"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as BulletinPriority)}
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-medium text-xs focus:outline-none focus:border-[#C59B4B]"
@@ -131,10 +131,10 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="practicebroadcastmodal-field-3" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Announcement Headline *
             </label>
-            <input
+            <input id="practicebroadcastmodal-field-3"
               type="text"
               required
               value={title}
@@ -145,10 +145,10 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="practicebroadcastmodal-field-4" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Detailed Bulletin Body *
             </label>
-            <textarea
+            <textarea id="practicebroadcastmodal-field-4"
               rows={4}
               required
               value={content}
@@ -183,6 +183,6 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </AdminModalDialog>
   );
 };

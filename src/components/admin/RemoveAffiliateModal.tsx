@@ -1,3 +1,4 @@
+import { AdminModalDialog } from "./BookingDetailsDialog";
 import { studioRequest } from '../../services/studio/studioApi';
 import React, { useState } from 'react';
 import { UserProfile } from '../../types/practice';
@@ -97,12 +98,11 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <AdminModalDialog label="Deactivate practitioner" centered onClose={onClose}>
       <div className="bg-white rounded-3xl border border-[#E8E2D8] max-w-xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        <button
+        <button type="button" aria-label="Close deactivate practitioner"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
-          aria-label="Close modal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -202,10 +202,10 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
           {/* Reason for Deactivation */}
           {actionType === 'deactivate' && (
             <div className="space-y-2">
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
+              <label htmlFor="removeaffiliatemodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
                 Reason for Deactivation
               </label>
-              <select
+              <select id="removeaffiliatemodal-field-1"
                 value={deactivationReason}
                 onChange={(e) => setDeactivationReason(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
@@ -242,10 +242,10 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
           {/* Reassignment Dropdown if clients exist */}
           {assignedClients.length > 0 && (
             <div className="pt-2">
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="removeaffiliatemodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Reassign {assignedClients.length} Active Client(s) To:
               </label>
-              <select
+              <select id="removeaffiliatemodal-field-2"
                 value={reassignToId}
                 onChange={(e) => setReassignToId(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-medium text-xs focus:outline-none focus:border-[#C59B4B]"
@@ -308,6 +308,6 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </AdminModalDialog>
   );
 };

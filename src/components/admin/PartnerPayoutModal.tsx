@@ -1,3 +1,4 @@
+import { AdminModalDialog } from "./BookingDetailsDialog";
 import { auth } from '../../services/firebase';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, PayoutMethod, PartnerPayout } from '../../types/practice';
@@ -130,12 +131,11 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <AdminModalDialog label="Record practitioner payout" centered onClose={onClose}>
       <div className="bg-white rounded-3xl border border-[#E8E2D8] max-w-xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        <button
+        <button type="button" aria-label="Close record practitioner payout"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
-          aria-label="Close modal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -146,10 +146,10 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           </div>
           <div>
             <h3 className="text-xl font-serif font-bold text-[#0F172A]">
-              Disburse Partner Honoraria & Payout
+              Record Practitioner Payout
             </h3>
             <p className="text-xs text-[#64748B]">
-              Execute direct payment to affiliated practitioners via verified financial rails.
+              Record external payment details for the practitioner ledger. This form does not transfer funds.
             </p>
           </div>
         </div>
@@ -163,10 +163,10 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-6 space-y-4 text-xs">
           {/* Partner Selector */}
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="partnerpayoutmodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Select Partner Practitioner *
             </label>
-            <select
+            <select id="partnerpayoutmodal-field-1"
               value={selectedAffiliateId}
               onChange={(e) => setSelectedAffiliateId(e.target.value)}
               className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-medium text-xs focus:outline-none focus:border-[#C59B4B]"
@@ -177,7 +177,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
                 );
                 return (
                   <option key={aff.id} value={aff.id}>
-                    {aff.name} ({aff.specialty}) — Pending Due: ₹${metric?.pendingPayout || 0}
+                    {aff.name} ({aff.specialty}) — Pending Due: ₹{metric?.pendingPayout || 0}
                   </option>
                 );
               })}
@@ -190,11 +190,11 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
               <div>
                 <span className="text-[#64748B]">Current Unpaid Liability:</span>
                 <span className="ml-1.5 font-mono font-bold text-[#0F172A] text-sm">
-                  ₹${currentMetric.pendingPayout.toLocaleString("en-IN")}
+                  ₹{currentMetric.pendingPayout.toLocaleString("en-IN")}
                 </span>
               </div>
               <div className="text-[11px] text-[#78716C]">
-                Total Earned: ${currentMetric.earnedCommission} · Disbursed: ${currentMetric.paidOut}
+                Total Earned: ₹{currentMetric.earnedCommission} · Disbursed: ₹{currentMetric.paidOut}
               </div>
             </div>
           )}
@@ -202,12 +202,12 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           {/* Amount & Method */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="partnerpayoutmodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Disbursement Amount (INR) *
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 font-bold text-[#64748B]">$</span>
-                <input
+                <span className="absolute left-3 top-2.5 font-bold text-[#64748B]" aria-hidden="true">₹</span>
+                <input id="partnerpayoutmodal-field-2"
                   type="number"
                   step="0.01"
                   min="1"
@@ -220,10 +220,10 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="partnerpayoutmodal-field-3" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Payout Method / Rail *
               </label>
-              <select
+              <select id="partnerpayoutmodal-field-3"
                 value={method}
                 onChange={(e) => setMethod(e.target.value as PayoutMethod)}
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -240,10 +240,10 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
 
           {/* Account / Routing / IBAN Details */}
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="partnerpayoutmodal-field-4" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Recipient Account / IBAN / Email Details *
             </label>
-            <input
+            <input id="partnerpayoutmodal-field-4"
               type="text"
               required
               value={methodDetails}
@@ -279,10 +279,10 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+            <label htmlFor="partnerpayoutmodal-field-5" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
               Disbursement Notes & Covered Sessions
             </label>
-            <textarea
+            <textarea id="partnerpayoutmodal-field-5"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -294,7 +294,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           <div className="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200 text-[11px] text-emerald-800 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <span>
-              Processing records a demonstration payout receipt to {currentPartner?.name}'s portal, updates the session ledger, and logs an activity record.
+              Recording a receipt updates {currentPartner?.name}'s internal ledger and activity record. It does not transfer funds or independently verify a payment.
             </span>
           </div>
 
@@ -311,11 +311,11 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
               className="px-5 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors flex items-center gap-2"
             >
               <Send className="w-4 h-4" />
-              <span>Confirm & Send ₹${amount} Payout</span>
+              <span>Record ₹{amount} payout</span>
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </AdminModalDialog>
   );
 };

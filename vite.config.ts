@@ -1,5 +1,5 @@
 import { previewFirebaseConfig } from './studio/config.ts';
-import websiteFirebaseConfig from './firebase-applet-config.json';
+import websiteFirebaseConfig from './firebase-applet-config.json' with { type: 'json' };
 import { cloudflareAppRedirects } from './src/shared/appRoutes.ts';
 import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';

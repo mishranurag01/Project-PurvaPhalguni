@@ -1,3 +1,4 @@
+import { AdminModalDialog } from "./BookingDetailsDialog";
 import React, { useState } from 'react';
 import {
   UserProfile,
@@ -129,12 +130,11 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <AdminModalDialog label="Edit practitioner" centered onClose={onClose}>
       <div className="bg-white rounded-3xl border border-[#E8E2D8] max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto">
-        <button
+        <button type="button" aria-label="Close edit practitioner"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
-          aria-label="Close modal"
         >
           <X className="w-5 h-5" />
         </button>
@@ -158,10 +158,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
           {/* Identity & Contact */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Partner Legal / Professional Name
               </label>
-              <input
+              <input id="editaffiliatemodal-field-1"
                 type="text"
                 required
                 value={name}
@@ -171,10 +171,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Email Address
               </label>
-              <input
+              <input id="editaffiliatemodal-field-2"
                 type="email"
                 required
                 value={email}
@@ -186,10 +186,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-field-3" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Primary Practice Specialty
               </label>
-              <input
+              <input id="editaffiliatemodal-field-3"
                 type="text"
                 required
                 value={specialty}
@@ -199,10 +199,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-field-4" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Account Status
               </label>
-              <select
+              <select id="editaffiliatemodal-field-4"
                 value={activeStatus}
                 onChange={(e) => setActiveStatus(e.target.value as UserProfile['activeStatus'])}
                 className={`w-full p-2.5 rounded-xl border font-bold text-xs focus:outline-none ${
@@ -232,10 +232,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
                 Deactivating pauses incoming client bookings and marks the practitioner as inactive in the public directory. Existing notes and past records remain preserved in memory.
               </p>
               <div>
-                <label className="block font-semibold uppercase tracking-wider text-red-900 mb-1 text-[10px]">
+                <label htmlFor="editaffiliatemodal-field-5" className="block font-semibold uppercase tracking-wider text-red-900 mb-1 text-[10px]">
                   Reason for Deactivation / Leave
                 </label>
-                <input
+                <input id="editaffiliatemodal-field-5"
                   type="text"
                   value={deactivationReason}
                   onChange={(e) => setDeactivationReason(e.target.value)}
@@ -415,10 +415,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-field-6" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Workload Capacity
               </label>
-              <input
+              <input id="editaffiliatemodal-field-6"
                 type="text"
                 value={workCapacity}
                 onChange={(e) => setWorkCapacity(e.target.value)}
@@ -435,10 +435,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                <label htmlFor="editaffiliatemodal-field-7" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                   Disbursement Method
                 </label>
-                <select
+                <select id="editaffiliatemodal-field-7"
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value as PayoutMethod)}
                   className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
@@ -453,10 +453,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+                <label htmlFor="editaffiliatemodal-field-8" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                   Demonstration Payout Reference (Fictional)
                 </label>
-                <input
+                <input id="editaffiliatemodal-field-8"
                   type="text"
                   value={payoutDetails}
                   onChange={(e) => setPayoutDetails(e.target.value)}
@@ -486,7 +486,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </AdminModalDialog>
   );
 };
 

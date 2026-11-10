@@ -268,7 +268,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             <CreditCard className="w-4 h-4 text-[#A87F32]" />
           </div>
           <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-            ₹${workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
+            ₹{workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
           </div>
           <span className="text-[11px] text-emerald-700 mt-0.5 block">
             ${workloadSummary.totalPaidOut.toLocaleString()} Settled
@@ -389,6 +389,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
               {/* Role Filter Dropdown */}
               <select
+                aria-label="Filter practitioners by role tier"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
                 className="p-2 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs text-[#0F172A] focus:outline-none focus:border-[#C59B4B]"
@@ -677,7 +678,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                             Unpaid Due
                           </span>
                           <div className="font-bold text-[#0F172A] text-sm mt-0.5 font-mono">
-                            ₹${metric.pendingPayout.toLocaleString("en-IN")}
+                            ₹{metric.pendingPayout.toLocaleString("en-IN")}
                           </div>
                           <span className="text-[10px] text-[#78716C]">
                             Total paid: ${metric.paidOut}
@@ -833,6 +834,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canAccessJHoraEngine}
                           onClick={() => handleTogglePermission(aff.id, 'canAccessJHoraEngine')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canAccessJHoraEngine
@@ -853,6 +855,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canSuggestRemedies}
                           onClick={() => handleTogglePermission(aff.id, 'canSuggestRemedies')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canSuggestRemedies
@@ -873,6 +876,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canDirectMessageClients}
                           onClick={() => handleTogglePermission(aff.id, 'canDirectMessageClients')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canDirectMessageClients
@@ -893,6 +897,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canExportClientCharts}
                           onClick={() => handleTogglePermission(aff.id, 'canExportClientCharts')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canExportClientCharts
@@ -913,6 +918,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canPublishToSanctuaryNotes}
                           onClick={() => handleTogglePermission(aff.id, 'canPublishToSanctuaryNotes')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canPublishToSanctuaryNotes
@@ -933,6 +939,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canViewUnassignedQueue}
                           onClick={() => handleTogglePermission(aff.id, 'canViewUnassignedQueue')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canViewUnassignedQueue
@@ -953,6 +960,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.canModifyConsultationFees}
                           onClick={() => handleTogglePermission(aff.id, 'canModifyConsultationFees')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.canModifyConsultationFees
@@ -973,6 +981,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       <td className="py-3 px-2 text-center">
                         <button
                           type="button"
+                          aria-pressed={!!perms.requireAdminSummaryReview}
                           onClick={() => handleTogglePermission(aff.id, 'requireAdminSummaryReview')}
                           className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all ${
                             perms.requireAdminSummaryReview
@@ -992,6 +1001,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                       {/* Role Preset Selector */}
                       <td className="py-3 px-3 text-right">
                         <select
+                          aria-label={'Role preset for ' + aff.name}
                           value={aff.practitionerRole || 'associate_astrologer'}
                           onChange={(e) =>
                             handleApplyRolePreset(aff.id, e.target.value as PractitionerRoleTier)
