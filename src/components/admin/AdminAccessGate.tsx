@@ -1,3 +1,4 @@
+import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
 import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 import React, { useEffect, useRef, useState } from "react";
@@ -44,6 +45,7 @@ export function AccessScreen({
         <p className="eyebrow">PurvaPhalguni</p>
         <h1>Administration</h1>
         <p className="muted">Your private practice workspace.</p>
+        <RenderWakeControl />
         {state.phase === "checking" || state.phase === "signing_out" ? (
           <p role="status">{state.phase === "signing_out" ? "Signing out securely…" : "Verifying your administrator session…"}</p>
         ) : (

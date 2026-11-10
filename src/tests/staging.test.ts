@@ -240,7 +240,9 @@ test("dedicated Node app blocks direct ingress and legacy routes; shared gate an
     });
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const headers = { "X-Staging-Proxy-Token": token, Origin: origin };
-    assert.equal((await fetch(base + "/healthz")).status, 200);
+    const health = await fetch(base + "/healthz");
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { status: "process-ready" });
     assert.equal((await fetch(base + "/api/studio/session")).status, 403);
     assert.equal(
       (

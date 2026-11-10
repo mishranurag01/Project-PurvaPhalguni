@@ -1,3 +1,4 @@
+import { RenderWakeControl } from './RenderWakeControl';
 import { StudioNavigation } from "./Navigation";
 import { AccountMenu } from "./AccountMenu";
 import { PracticeStore } from "../../src/services/store";
@@ -95,6 +96,7 @@ export function StudioWorkspace({
           </span>
           <AccountMenu user={user} onSignOut={onSignOut} />
         </header>
+        <div className="panel"><RenderWakeControl /></div>
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
           {route.screen === "admin" ? (

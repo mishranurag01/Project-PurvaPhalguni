@@ -9,7 +9,7 @@ export function validMigrationEnvironment(env: MigrationEnvironment) {
   // Edge needs only the ingress secret. No Admin SDK credentials, emulator
   // routing, payment activation, notification provider or background bindings.
   return Object.keys(env).every(key => ['ASSETS', 'MIGRATION_MODE', 'MIGRATION_ENABLED',
-    'STAGING_API_ORIGIN', 'STAGING_FRONTEND_ORIGINS', 'STAGING_PROXY_TOKEN'].includes(key));
+    'STAGING_API_ORIGIN', 'STAGING_FRONTEND_ORIGINS', 'STAGING_PROXY_TOKEN', 'WAKE_RATE_LIMIT'].includes(key));
 }
 export async function migrationFetch(request: Request, env: MigrationEnvironment, fetcher: typeof fetch = fetch) {
   const path = new URL(request.url).pathname;

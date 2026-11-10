@@ -1,3 +1,4 @@
+import { wakeRender } from './services/renderWake';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -81,6 +82,7 @@ function MainSanctuaryLayout() {
   }, [currentRoute, currentUser, currentRole, navigateTo]);
 
   const openSignIn = () => {
+    void wakeRender();
     if (currentRoute === '/') returnTab.current = publicTab;
     navigateTo('/login');
   };
