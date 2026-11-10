@@ -83,7 +83,7 @@ export class StudioSession {
         phase: denied ? "denied" : "error",
         message: denied
           ? "Administrator access was denied or revoked. Sign out and contact the owner."
-          : "The trusted backend could not verify access. Check the connection and retry.",
+          : "Connecting to server failed; Render may still be waking. Recheck Render, then retry verification. Your Firebase sign-in is retained.",
       });
       // Never expose a new sign-in form while old SDK/token cleanup can still
       // clear a newly signed-in identity. Private UI stays locked immediately.

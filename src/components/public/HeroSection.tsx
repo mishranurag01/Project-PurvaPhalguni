@@ -1,3 +1,4 @@
+import { DailyAffirmation } from './DailyAffirmation';
 import React from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
@@ -95,6 +96,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <Orbit className="w-4 h-4" /><span>Services</span>
             </MagneticButton>
           </div>
+          <DailyAffirmation />
         </div>
         <div className="relative lg:-mr-6 xl:-mr-10">
           <CelestialInstrument reducedMotion={reducedMotion} />

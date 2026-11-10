@@ -1,3 +1,4 @@
+import { wakeRender } from '../../services/renderWake';
 import React, { useState } from 'react';
 import { usePractice } from '../../context/PracticeContext';
 import { isDemoModeEnabled, getDemoCredentials, isProductionEnvironment } from '../../utils/cryptoAuth';
@@ -270,6 +271,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             <button
               type="button"
               onClick={() => {
+                void wakeRender();
                 setAuthMode('login');
                 setErrorMessage(null);
               }}
@@ -284,6 +286,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             <button
               type="button"
               onClick={() => {
+                void wakeRender();
                 setAuthMode('register');
                 setErrorMessage(null);
               }}

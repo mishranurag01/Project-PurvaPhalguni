@@ -9,7 +9,6 @@ import { readAdminResource } from "./adminResources";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { ApiRequestBudget, apiBudget } from "./apiRateLimit";
 import { stagingRoute } from "../../deploy/staging/policy";
-import { ADMIN_CONTRACT } from "../shared/adminContract";
 
 export function createStagingApp(token: string, origins: string[]) {
   const app = express();
@@ -29,9 +28,6 @@ export function createStagingApp(token: string, origins: string[]) {
   app.get("/healthz", (_req, res) =>
     res.json({
       status: "process-ready",
-      environment: "preview",
-      adminContract: ADMIN_CONTRACT,
-      releaseId: process.env.STAGING_RELEASE_ID || "unpackaged",
     }),
   );
   app.use((req, res, next) => {

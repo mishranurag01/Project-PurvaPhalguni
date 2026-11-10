@@ -17,10 +17,11 @@ test('owner-confirmed development project requires explicit Render acknowledgeme
     assert.throws(() => requireStagingRuntime({ ...env, ...change }));
   assert.throws(() => stagingOrigins(env.STAGING_FRONTEND_ORIGINS));
 });
-test('only owner-verified test hostname is excepted; production and planned Studio remain protected', () => {
+test('owner-approved test and Studio hostnames are excepted; production remains protected', () => {
   assert.equal(productionOrigin('https://test.purvaphalguni.com'), false);
+  assert.equal(productionOrigin('https://studio.purvaphalguni.com'), false);
   for (const origin of ['https://purvaphalguni.com', 'https://www.purvaphalguni.com',
-    'https://studio.purvaphalguni.com', 'https://purvaphalguni-test.pages.dev'])
+    'https://purvaphalguni-test.pages.dev'])
     assert.equal(productionOrigin(origin), true);
 });
 const fileEnv = { ...env, STAGING_CREDENTIAL_MODE: 'render-secret-file',

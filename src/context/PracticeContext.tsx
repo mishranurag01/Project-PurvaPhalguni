@@ -1,3 +1,4 @@
+import { wakeRender } from '../services/renderWake';
 import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
@@ -92,6 +93,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     let target = path;
     if (target === '/affiliated') target = '/affiliate';
 
+    if (target === '/login' || target === '/booking') void wakeRender();
     if (target === '/services' || target === '/booking') {
       const tab = target.substring(1) as 'services' | 'about' | 'booking';
       setPublicTabState(tab);
@@ -340,6 +342,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [navigateTo]);
 
   const setPublicTab = useCallback((tab: 'home' | 'services' | 'about' | 'booking') => {
+    if (tab === 'booking') void wakeRender();
     if (tab === 'about') {
       navigateTo('/about');
       return;
@@ -349,6 +352,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [navigateTo]);
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
+    if (!service.isActive) return;
+    void wakeRender();
     setPreselectedService(service);
     setPublicTabState('booking');
     window.scrollTo({ top: 0, behavior: 'smooth' });
