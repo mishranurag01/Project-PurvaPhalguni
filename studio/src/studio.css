@@ -507,16 +507,6 @@ h3 {
   align-items: center;
 }
 
-/* Shared administration uses the website's light surface inside the PWA shell. */
-[aria-label="Unified administration"] { color: #183039; color-scheme: light; }
-[aria-label="Unified administration"] .pp-admin-console { background: #f4f8f8; }
-[aria-label="Unified administration"] .pp-admin-console button { background: #e9f5f4; color: #183039; }
-[aria-label="Unified administration"] .pp-admin-console input,
-[aria-label="Unified administration"] .pp-admin-console textarea,
-[aria-label="Unified administration"] .pp-admin-console select { background: white; color: #183039; }
-
-[aria-label="Unified administration"] .pp-admin-sidebar button[aria-current="page"] { background: #087e80; color: white; }
-
 /* Five equal mobile destinations; Settings stays in account navigation/sidebar. */
 .studio-bottom .nav-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .studio-topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); gap: 10px; }

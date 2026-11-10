@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { StudioApp } from "./App";
 import "../../src/index.css";
 import "./studio.css";
+import "./editorial.css";
 class StudioBoundary extends React.Component<
   { children: React.ReactNode },
   { failed: boolean }

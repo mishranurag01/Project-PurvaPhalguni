@@ -1,3 +1,6 @@
+import { ContextTabs } from "./ContextTabs";
+import { WorkspaceState } from "./WorkspaceState";
+import { useId } from "react";
 import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
 import { NotificationControls } from './NotificationControls';
 import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
@@ -11,10 +14,14 @@ import type { BookingSession } from '../../types/practice';
 
 interface StudioManagementPanelProps {
   mode?: 'all'|'bookings'|'messages'|'notifications';
+  contextual?: boolean;
   initialBookingId?: string;
   onBookingOpen?: (id:string)=>void;
 }
-export function StudioManagementPanel({mode='all',initialBookingId='',onBookingOpen}:StudioManagementPanelProps={}) {
+export function StudioManagementPanel({mode='all',initialBookingId='',onBookingOpen,contextual=false}:StudioManagementPanelProps={}) {
+  const hasContextTabs = mode === 'all' && contextual;
+  const tabsId = useId();
+  const [activePanel, setActivePanel] = useState('bookings');
   const [linkedBooking,setLinkedBooking] = useState<BookingSession|null>(null);
   const [notificationsCached, setNotificationsCached] = useState(false);
   const [cached, setCached] = useState(false);
@@ -105,26 +112,30 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
   const contactConsent = booking && 'whatsappConsent' in booking && booking.whatsappConsent === true;
   const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && booking.paymentVerification?.method === 'manual_upi_reconciled') || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
   const url = phone && contactConsent && messageEligible && !/{{[^}]+}}/.test(message) ? whatsappClickToChat(phone, message) : null;
-  return <section className="space-y-5" aria-label="Message Studio and notifications">
-    {mode==='all' && <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>}
-    <div className={mode==='all'?"grid gap-4 lg:grid-cols-2":"space-y-4"}>
-      {mode!=='notifications' && <section className="bg-white border rounded-2xl p-5 space-y-3">
-        <h3 className="font-bold">Persistent booking inbox</h3>
+  return <section className="studio-management space-y-5" aria-label="Message Studio and notifications">
+    {mode==='all' && !contextual && <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>}
+    {hasContextTabs && <ContextTabs id={tabsId} label="Communication studio sections" tabs={[{ id: 'bookings', label: 'Booking desk' }, { id: 'messages', label: 'Compose & templates' }, { id: 'notifications', label: 'Notifications' }]} active={activePanel} onSelect={setActivePanel} />}
+    <div className={mode === 'all' && !contextual ? "grid gap-4 lg:grid-cols-2" : "management-grid"}>
+      {mode!=='notifications' && <section className="booking-desk bg-white border rounded-2xl p-5 space-y-3" hidden={hasContextTabs && activePanel === 'notifications'}>
+        <header className="panel-heading"><div><p className="eyebrow">{mode === 'messages' || (hasContextTabs && activePanel === 'messages') ? 'Message context' : 'Booking desk'}</p><h3 className="font-bold">Persistent booking inbox</h3></div></header>
         {bookingError && <p role="alert" className="text-sm text-red-700">Booking feed unavailable: {bookingError}</p>}
         {cached && <p role="status">Offline or synchronizing: showing cached records. Changes require the backend.</p>}
-        {loading && <p role="status">Loading bookings…</p>}
-        {!loading && !bookingError && bookings.length === 0 && <p>No persistent bookings recorded.</p>}
-        <label className="block text-sm">Search bookings<input className="block border rounded p-2 w-full" value={search} onChange={event => setSearch(event.target.value)} /></label>
+        {loading && <WorkspaceState kind="loading" title="Loading bookings…">Retrieving the latest authorized records.</WorkspaceState>}
+        {!loading && !bookingError && bookings.length === 0 && <WorkspaceState title="No persistent bookings recorded.">New requests will appear here when they arrive.</WorkspaceState>}
+        {!loading && !bookingError && bookings.length > 0 && visible.length === 0 && <WorkspaceState title="No matching bookings">Try another search or choose a different status.</WorkspaceState>}
+        <div className="booking-filters"><label className="block text-sm">Search bookings<input className="block border rounded p-2 w-full" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <label className="block text-sm">Status filter<select className="block border rounded p-2" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{['pending_verification', 'confirmed', 'rescheduled', 'completed', 'cancelled'].map(value => <option key={value}>{value}</option>)}</select></label>
-        <label className="block text-sm">Select booking
+        </div><label className="block text-sm">Select booking
           <select className="block mt-1 w-full border rounded-lg p-2" value={selectedId} onChange={event => setSelectedId(event.target.value)}>
             <option value="">Choose a booking</option>
             {(booking && !visible.some(item => item.id === booking.id) ? [booking, ...visible] : visible).map(item => <option key={item.id} value={item.id}>{item.clientName} — {item.serviceName} — {item.status}</option>)}
           </select>
         </label>
         <p className="text-xs text-[#607982]">Latest {bookings.length} Firestore records (up to 100). Pending requests are not confirmed appointments.</p>
+        <div id={hasContextTabs ? `${tabsId}-panel-bookings` : undefined} role={hasContextTabs ? 'tabpanel' : undefined} aria-labelledby={hasContextTabs ? `${tabsId}-tab-bookings` : undefined} tabIndex={hasContextTabs ? 0 : undefined} hidden={hasContextTabs && activePanel !== 'bookings'}>
+        {!booking && mode !== 'messages' && <WorkspaceState title="Choose a booking">Select a request above to review its record, payment evidence and appointment options.</WorkspaceState>}
         {booking && mode!=='messages' && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus}</p><p>Status: {booking.status}</p></div>}
-        {booking && mode!=='messages' && <ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} />}
+        {booking && mode!=='messages' && <div hidden={hasContextTabs && activePanel !== 'bookings'}><ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} /></div>}
         {booking && mode!=='messages' && <div className="space-y-2 text-sm">
           <p>Use the reconciliation workflow below for payment evidence and scheduling. A review or cancellation action never verifies payment.</p>
           <label className="block">Review / cancellation reason<textarea maxLength={500} value={reason} disabled={busy || !!pendingAction} onChange={event => setReason(event.target.value)} className="block w-full border rounded p-2" /></label>
@@ -133,17 +144,19 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
           {actionError && <p role="alert">{actionError}</p>}
           {!booking.version && <p>Legacy record: management requires a reviewed migration.</p>}
         </div>}
+        </div>
       </section>}
-      {(mode==='all'||mode==='notifications') && <section className="bg-white border rounded-2xl p-5 space-y-3">
+      {(mode==='all'||mode==='notifications') && <section hidden={hasContextTabs && activePanel !== 'notifications'} id={hasContextTabs ? `${tabsId}-panel-notifications` : undefined} role={hasContextTabs ? 'tabpanel' : undefined} aria-labelledby={hasContextTabs ? `${tabsId}-tab-notifications` : undefined} tabIndex={hasContextTabs ? 0 : undefined} className="bg-white border rounded-2xl p-5 space-y-3">
         <h3 className="font-bold">Notification center</h3>
         <NotificationControls />
         {notificationError && <p role="alert" className="text-sm text-red-700">Notification feed unavailable: {notificationError}</p>}
         {notificationsCached && <p role="status">Offline or synchronizing: notification receipts require a backend connection.</p>}
-        {notificationsLoading && <p role="status">Loading notifications…</p>}
-        {!notificationsLoading && !notificationError && notifications.length === 0 && <p className="text-sm text-[#607982]">No notifications recorded yet.</p>}
+        {notificationsLoading && <WorkspaceState kind="loading" title="Loading notifications…">Checking the latest practice alerts.</WorkspaceState>}
+        {!notificationsLoading && !notificationError && notifications.length === 0 && <WorkspaceState title="No notifications recorded yet.">You are up to date with the loaded inbox.</WorkspaceState>}
         <ul className="space-y-2">{notifications.map(item => <li key={item.id} className="border-b pb-2 text-sm"><button type="button" className="underline font-bold" onClick={async () => {
           if (!item.bookingId) return;
           if(onBookingOpen){onBookingOpen(item.bookingId);return;}
+          if (hasContextTabs) setActivePanel('bookings');
           setSelectedId(item.bookingId);
           if (!bookings.some(booking => booking.id === item.bookingId)) {
             try { const booking = await loadAdminBooking(item.bookingId); setBookings(items => [...items.filter(item => item.id !== booking.id), booking]); }
@@ -157,7 +170,7 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
         }}>Toggle read status</button><p>{item.body}</p><time className="text-xs text-[#607982]">{item.createdAt}</time></li>)}</ul>
       </section>}
     </div>
-    {(mode==='all'||mode==='messages') && <section className="bg-white border rounded-2xl p-5 space-y-3">
+    {(mode==='all'||mode==='messages') && <section hidden={hasContextTabs && activePanel !== 'messages'} id={hasContextTabs ? `${tabsId}-panel-messages` : undefined} role={hasContextTabs ? 'tabpanel' : undefined} aria-labelledby={hasContextTabs ? `${tabsId}-tab-messages` : undefined} tabIndex={hasContextTabs ? 0 : undefined} className="bg-white border rounded-2xl p-5 space-y-3">
       <h3 className="font-bold">Manual WhatsApp template</h3>
       <label className="block text-sm">Template
         <select disabled={busy} className="block mt-1 w-full border rounded-lg p-2" value={templateId} onChange={event => {
@@ -189,7 +202,7 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
         catch (error) { setTemplateError(error instanceof Error ? error.message : 'Reload failed.'); }
         finally { setBusy(false); }
       }}>Reload saved templates</button>
-      <p role="status">{notice}</p>
+      {notice && <p role="status">{notice}</p>}
       <p className="text-xs text-[#607982]">{templates.find(item => item.id === templateId)?.version === 0 ? 'Built-in default; no saved template yet.' : templates.length ? 'Saved template loaded.' : 'Built-in defaults only; saved templates unavailable.'}</p>
       <p className="text-xs text-[#607982]">Template edits persist only after Save. Saved templates refresh automatically; in-progress drafts retain their original revision. Unknown placeholders stay visible.</p>
       <p className="text-xs text-[#607982]">Preview for {selected.title}: {message || 'Select a booking to preview.'}</p>

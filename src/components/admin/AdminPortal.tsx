@@ -1,3 +1,4 @@
+import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { validAdminResource } from '../../shared/adminResources';
 import { AdminOverview } from './AdminOverview';
 import { ADMIN_FEATURES, type AdminFeature } from '../../shared/adminFeatures';
@@ -477,7 +478,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   );
 
   return (
-    <div className="pp-portal pp-admin-console pp-admin-fullscreen">
+    <div className={`pp-portal pp-admin-console pp-admin-fullscreen${shellNavigation ? " studio-admin" : ""}`}>
       {/* Top Banner */}
       {!shellNavigation && <div className="pp-admin-header text-white rounded-2xl p-5 sm:p-6 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -519,7 +520,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div key={activeTab} className="pp-admin-workspace space-y-5 animate-fade-in-up">
           {bookingFeedState && activeTab !== 'bookings' && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{bookingFeedState}</p>}
           {/* TAB 1: DASHBOARD */}
-          {activeTab === 'dashboard' && (<><AdminOverview user={{ uid: admin.id, email: admin.email, name: admin.name }} onNavigate={href => { setActiveTab(href.includes('notifications') ? 'studio' : 'bookings'); const id = /^#\/bookings\/([a-zA-Z0-9_-]+)$/.exec(href)?.[1]; if (id) setSelectedBookingId(id); }} />
+          {activeTab === 'dashboard' && (<>{!shellNavigation && <AdminOverview user={{ uid: admin.id, email: admin.email, name: admin.name }} onNavigate={href => { setActiveTab(href.includes('notifications') ? 'studio' : 'bookings'); const id = /^#\/bookings\/([a-zA-Z0-9_-]+)$/.exec(href)?.[1]; if (id) setSelectedBookingId(id); }} />}
             <div className="space-y-5">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div><h2 className="text-xl font-bold text-[#183039]">Overview</h2><p className="text-xs text-[#607982]">Welcome, {admin.name}. Your practice at a glance.</p></div>
@@ -810,9 +811,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                       <div className="flex flex-wrap items-center gap-3">
                         {/* Duration Control */}
-                        <div className="flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
+                        <div className="service-duration flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
                           <span className="text-[#64748B] font-medium">Duration:</span>
                           <select
+                            aria-label={"Duration for " + s.name}
                             value={s.durationMinutes || 60}
                             onChange={(e) => handleUpdateServiceDuration(s.id, parseInt(e.target.value, 10))}
                             className="bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
@@ -881,7 +883,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           )}
 
           {/* TAB 5: BOOKINGS & REFUNDS */}
-          {activeTab === 'studio' && <StudioManagementPanel />}
+          {activeTab === 'studio' && <StudioManagementPanel contextual={!!shellNavigation} />}
           {activeTab === 'bookings' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#dce9e9] p-5 space-y-4">
@@ -893,7 +895,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 ].map(metric => <div key={metric.label} className="rounded-xl bg-[#f1f8f7] p-3"><div className="text-xl font-bold text-[#183039]">{metric.count}</div><div className="text-[11px] text-[#607982]">{metric.label}</div></div>)}</div>
                 <label className="block"><span className="sr-only">Search bookings</span><input value={bookingSearch} onChange={e => setBookingSearch(e.target.value)} placeholder="Search booking ID, client or service" className="w-full rounded-xl border border-[#c9dfdf] px-3 py-2.5 text-sm focus:outline-[#087e80]"/></label>
                 <div className="flex flex-wrap gap-2">{['all','upcoming','unassigned','pending','needs-action','completed','cancelled'].map(filter => <button type="button" key={filter} onClick={() => setBookingFilter(filter)} aria-pressed={bookingFilter === filter} className={`capitalize rounded-full px-3 py-1.5 text-xs font-semibold ${bookingFilter === filter ? 'bg-[#087e80] text-white' : 'bg-[#eaf5f4] text-[#49646c]'}`} >{filter === 'pending' ? 'Payment pending' : filter === 'needs-action' ? 'Needs action' : filter}</button>)}</div>
-                <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th className="p-3">Booking / Client</th><th className="p-3">Service</th><th className="p-3">Date / Time</th><th className="p-3">Practitioner</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
+                <div className="overflow-x-auto" role="region" aria-label="Scrollable administration table" tabIndex={0}><table className="w-full text-left text-xs"><thead><tr className="text-[#607982] border-b border-[#dce9e9]"><th scope="col" className="p-3">Booking / Client</th><th scope="col" className="p-3">Service</th><th scope="col" className="p-3">Date / Time</th><th scope="col" className="p-3">Practitioner</th><th scope="col" className="p-3">Payment</th><th scope="col" className="p-3">Status</th><th scope="col" className="p-3">Details</th></tr></thead><tbody className="divide-y divide-[#e7eeee]">{[...bookings].filter(b => {
                   const q = bookingSearch.trim().toLowerCase();
                   const matchesSearch = !q || [b.id,b.clientName,b.serviceName,b.serviceCode].some(v => v.toLowerCase().includes(q));
                   const matchesFilter = bookingFilter === 'all' || (bookingFilter === 'upcoming' && b.status === 'confirmed' && b.date >= new Date().toISOString().slice(0,10)) || (bookingFilter === 'unassigned' && b.status === 'confirmed' && isUnassigned(b)) || (bookingFilter === 'pending' && b.paymentStatus === 'pending' && b.amount > 0) || (bookingFilter === 'needs-action' && needsReview(b)) || b.status === bookingFilter;
@@ -902,11 +904,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               {selectedBookingId && (() => {
                 const b = bookings.find(item => item.id === selectedBookingId);
-                return b ? <div role="dialog" aria-modal="true" aria-label="Booking details" className="fixed inset-0 z-50 flex justify-end bg-[#102f35]/50"><div className="bg-white h-full w-full sm:max-w-lg overflow-y-auto shadow-2xl p-6 space-y-5">
+                return b ? <BookingDetailsDialog onClose={() => setSelectedBookingId(null)}><div className="bg-white h-full w-full overflow-y-auto p-6 space-y-5">
                   <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-[#183039]">Booking Details</h3><button type="button" onClick={() => setSelectedBookingId(null)} className="rounded-lg border px-3 py-1.5 text-xs">Close</button></div>
                   <dl className="space-y-3 text-sm">{[['Booking ID',b.id],['Client',b.clientName],['Service',b.serviceName],['Appointment',b.date + ' · ' + b.timeSlot + ' ' + (b.appointmentTimezone || '(timezone not recorded)')],['Practitioner',isUnassigned(b) ? 'Not assigned' : b.affiliateName],['Booking status',b.status],['Payment status',b.paymentStatus],['Recorded amount',String(b.amount) + (b.currency === 'INR' ? ' INR' : ' (currency unverified)')],['Consent version',b.consentSnapshot?.version || 'Not recorded'],['Consent accepted',b.consentSnapshot?.agreedAt || 'Not recorded'],['Consent disclaimer',b.consentSnapshot?.disclaimerAcknowledged ? 'Acknowledged in record' : 'Not acknowledged in record']].map(([label,value]) => <div key={label} className="border-b border-[#e7eeee] pb-2"><dt className="text-xs text-[#607982]">{label}</dt><dd className="font-medium text-[#183039] break-words">{value}</dd></div>)}</dl>
                   <p className="rounded-lg bg-[#eaf5f4] p-3 text-xs text-[#48666c]">Open Message Studio for bank-backed manual UPI reconciliation and checked slot reservation. Screenshots and transaction IDs alone do not establish payment.</p>
-                </div></div> : null;
+                </div></BookingDetailsDialog> : null;
               })()}
             </div>
           )}
@@ -1030,7 +1032,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Gross Consultations Settled</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ₹${totalRevenue.toLocaleString("en-IN")}
+                    ₹{totalRevenue.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-emerald-700">Payment verification requires reconciliation</span>
                 </div>
@@ -1038,7 +1040,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Total Honoraria Disbursed</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    ₹${workloadSummary.totalPaidOut.toLocaleString("en-IN")}
+                    ₹{workloadSummary.totalPaidOut.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-[#78716C]">Across all payout rails</span>
                 </div>
@@ -1046,7 +1048,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
                   <span className="text-xs text-amber-900 font-medium">Pending Payout Liabilities</span>
                   <div className="text-2xl font-serif font-bold text-amber-900 mt-1">
-                    ₹${workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
+                    ₹{workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
                   </div>
                   <span className="text-[11px] text-amber-700">Due for completed readings</span>
                 </div>
@@ -1062,13 +1064,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
-                        <th className="py-2.5 px-3">Practitioner</th>
-                        <th className="py-2.5 px-3">Commission Rate</th>
-                        <th className="py-2.5 px-3">Total Earned</th>
-                        <th className="py-2.5 px-3">Total Paid Out</th>
-                        <th className="py-2.5 px-3">Unpaid Balance Due</th>
-                        <th className="py-2.5 px-3">Preferred Payout Rail</th>
-                        <th className="py-2.5 px-3 text-right">Disburse Action</th>
+                        <th scope="col" className="py-2.5 px-3">Practitioner</th>
+                        <th scope="col" className="py-2.5 px-3">Commission Rate</th>
+                        <th scope="col" className="py-2.5 px-3">Total Earned</th>
+                        <th scope="col" className="py-2.5 px-3">Total Paid Out</th>
+                        <th scope="col" className="py-2.5 px-3">Unpaid Balance Due</th>
+                        <th scope="col" className="py-2.5 px-3">Preferred Payout Rail</th>
+                        <th scope="col" className="py-2.5 px-3 text-right">Disburse Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E8E2D8]/60">
@@ -1086,11 +1088,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             </td>
 
                             <td className="py-3 px-3 font-mono font-semibold text-[#0F172A]">
-                              ₹${m.earnedCommission}
+                              ₹{m.earnedCommission}
                             </td>
 
                             <td className="py-3 px-3 font-mono text-[#64748B]">
-                              ₹${m.paidOut}
+                              ₹{m.paidOut}
                             </td>
 
                             <td className="py-3 px-3">
@@ -1101,7 +1103,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                     : 'bg-gray-100 text-gray-700'
                                 }`}
                               >
-                                ₹${m.pendingPayout}
+                                ₹{m.pendingPayout}
                               </span>
                             </td>
 
@@ -1148,13 +1150,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
-                        <th className="py-2.5 px-3">Date</th>
-                        <th className="py-2.5 px-3">Partner</th>
-                        <th className="py-2.5 px-3">Amount</th>
-                        <th className="py-2.5 px-3">Method & Details</th>
-                        <th className="py-2.5 px-3">Reference / Batch ID</th>
-                        <th className="py-2.5 px-3">Status</th>
-                        <th className="py-2.5 px-3">Notes</th>
+                        <th scope="col" className="py-2.5 px-3">Date</th>
+                        <th scope="col" className="py-2.5 px-3">Partner</th>
+                        <th scope="col" className="py-2.5 px-3">Amount</th>
+                        <th scope="col" className="py-2.5 px-3">Method & Details</th>
+                        <th scope="col" className="py-2.5 px-3">Reference / Batch ID</th>
+                        <th scope="col" className="py-2.5 px-3">Status</th>
+                        <th scope="col" className="py-2.5 px-3">Notes</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E8E2D8]/60">
@@ -1169,7 +1171,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </td>
 
                           <td className="py-3 px-3 font-mono font-bold text-emerald-800">
-                            ₹${p.amount.toLocaleString()}
+                            ₹{p.amount.toLocaleString()}
                           </td>
 
                           <td className="py-3 px-3">
@@ -1666,7 +1668,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         }}
         onPayoutProcessed={(p) => {
           loadAllData();
-          showToast(`Disbursed $₹${p.amount} to ${p.affiliateName} (Ref: ${p.referenceId}).`);
+          showToast(`Disbursed ₹${p.amount} to ${p.affiliateName} (Ref: ${p.referenceId}).`);
         }}
       />
 

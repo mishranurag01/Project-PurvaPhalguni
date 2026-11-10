@@ -1,3 +1,7 @@
+import { WorkspaceHub } from "./WorkspaceHub";
+import { WorkspaceContext } from "./WorkspaceContext";
+import { WorkspaceState } from "../../src/components/admin/WorkspaceState";
+import { ADMINISTRATION_GROUPS } from "./navigationConfig";
 import { RenderWakeControl } from './RenderWakeControl';
 import { AdministrationDrawer } from "./AdministrationDrawer";
 import { ADMIN_FEATURES } from "../../src/shared/adminFeatures";
@@ -80,6 +84,7 @@ export function StudioWorkspace({
   }, [route.screen, route.bookingId, route.adminFeature]);
   return (
     <div className="studio-app">
+      <a href="#studio-content" className="studio-skip" onClick={event => { event.preventDefault(); document.getElementById("studio-content")?.focus(); }}>Skip to workspace</a>
       <aside className="studio-sidebar">
         <a className="brand" href="#/home" onClick={navigate}>
           <img src="/icons/studio-192.png" alt="" width="42" height="42" />
@@ -106,12 +111,14 @@ export function StudioWorkspace({
           </span>
           <AccountMenu user={user} onSignOut={onSignOut} />
         </header>
-        <div className="panel"><RenderWakeControl /></div>
+        <div className="studio-servicebar"><span className="servicebar-label">Practice connectivity</span><RenderWakeControl /></div>
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
           <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
+          <WorkspaceContext screen={route.screen} feature={route.adminFeature} onNavigate={navigate} />
+          {route.screen === "admin" && <header className="page-intro admin-page-intro"><p className="eyebrow">Administration</p><h1>{ADMINISTRATION_GROUPS.flatMap(group => group.entries).find(entry => entry.id === route.adminFeature)?.label || ADMIN_FEATURES.find(feature => feature.id === (route.adminFeature || 'dashboard'))?.label}</h1><p className="muted">A considered space to manage your practice.</p></header>}
           {route.screen === "admin" ? (
-            <Suspense fallback={<p role="status">Loading administration…</p>}>
+            <Suspense fallback={<WorkspaceState kind="loading" title="Loading administration…">Verifying access and loading your workspace.</WorkspaceState>}>
               <Administration
                 shellNavigation={{ feature: route.adminFeature || 'dashboard', onNavigate: feature => {
                   if (PracticeStore.hasPendingAdministration) {
@@ -126,11 +133,7 @@ export function StudioWorkspace({
               />
             </Suspense>
           ) : route.screen === "workspace" ? (
-            <section className="panel"><h1>Workspace</h1><p className="muted">Professional tools and operational workspaces</p>
-              <nav aria-label="Workspace tools" className="workspace-tools">{WORKSPACE_FEATURES.map(id => <a key={id} href={`#/admin/${id}`} onClick={navigate}>{ADMIN_FEATURES.find(feature => feature.id === id)?.label}</a>)}
-                <a href="#/notifications" onClick={navigate}>Notification inbox</a><a href="#/settings" onClick={navigate}>Studio settings & installation</a>
-              </nav>
-            </section>
+            <WorkspaceHub onNavigate={navigate} />
           ) : route.screen === "home" ? (
             <Dashboard user={user} feed={feed} />
           ) : route.screen === "settings" ? (
@@ -159,7 +162,7 @@ export function StudioWorkspace({
                   offline writes.
                 </dd>
                 <dt>Notifications</dt>
-                <dd>Persistent inbox only. Push and email are not enabled.</dd>
+                <dd><a href="#/notifications" onClick={navigate}>Manage notification preferences in your inbox.</a></dd>
                 <dt>Installation</dt>
                 <dd>
                   {install.standalone
@@ -203,10 +206,10 @@ export function StudioWorkspace({
                     ? "Personalize a draft. You press Send in WhatsApp."
                     : route.screen === "notifications"
                       ? "Persistent alerts, with your own read receipts."
-                      : "Review, reconcile and schedule with the same Phase 2 safeguards."}
+                      : "Review requests, reconcile payments and plan consultations."}
                 </p>
               </div>
-              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+              <Suspense fallback={<WorkspaceState kind="loading" title="Loading workspace…">Preparing your practice tools.</WorkspaceState>}>
                 <Management
                   key={route.screen}
                   mode={route.screen}

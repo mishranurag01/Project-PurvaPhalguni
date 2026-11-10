@@ -1,3 +1,4 @@
+import { WorkspaceState } from "./WorkspaceState";
 import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
 import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
@@ -50,7 +51,7 @@ export function AccessScreen({
           <p role="status">{state.phase === "signing_out" ? "Signing out securely…" : "Verifying your administrator session…"}</p>
         ) : (
           <>
-            {state.message && <p role="alert">{state.message}</p>}
+            {state.phase === "denied" ? <WorkspaceState kind="permission" title="Administrator access required">{state.message || "Sign in with an authorized administrator account to continue."}</WorkspaceState> : state.message && <p role="alert">{state.message}</p>}
             {(state.phase === "signed_out" || state.phase === "denied") && (
               <form
                 onSubmit={async (event) => {

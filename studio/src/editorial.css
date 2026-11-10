@@ -1,0 +1,223 @@
+/* Studio's editorial skin. No public website or backend theme changes. */
+@font-face {
+  font-family: Inter; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('./assets/fonts/inter-latin-variable.woff2?inline') format('woff2');
+}
+@font-face {
+  font-family: 'Playfair Display'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('./assets/fonts/playfair-latin-variable.woff2?inline') format('woff2');
+}
+:root {
+  --studio-background: #0F121C; --studio-surface: #161A26;
+  --studio-raised: #1C2130; --studio-input: #111520;
+  --studio-gold: #D4AF37; --studio-teal: #008080;
+  --studio-success: #00E676; --studio-warning: #FF9100; --studio-error: #FF5252;
+  --studio-shadow: 6px 6px 16px #07090f66, -2px -2px 8px #ffffff03;
+  --studio-inset: inset 2px 2px 5px #07090f66, inset -1px -1px 3px #ffffff03;
+  --bg-main: var(--studio-background); --bg-surface: var(--studio-surface); --bg-ivory: var(--studio-input); --bg-cream: var(--studio-raised);
+  --text-primary: #EAEAF0; --text-secondary: #AFB7CA; --border-subtle: #353C50;
+  --color-background: var(--studio-background); --color-card: var(--studio-surface); --color-foreground: #EAEAF0;
+  --panel: var(--studio-surface); --gold: var(--studio-gold);
+  --line: #353C50; --muted: #AFB7CA; --text: #EAEAF0;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-sans); background: var(--studio-background); color: var(--text);
+}
+body { line-height: 1.55; background: var(--studio-background); color: var(--text); }
+.studio-app, .studio-main { background: var(--studio-background); color: var(--text); }
+.studio-app, .access-screen { --admin-accent: var(--gold); }
+.studio-app :is(h1,h2,h3,h4), .access-card h1 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -.025em; line-height: 1.25; color: var(--text); }
+.studio-app h1 { font-size: clamp(1.85rem, 3vw, 2.7rem); }
+.studio-app h2 { font-size: 1.4rem; }
+.studio-app h3 { font-size: 1.15rem; }
+.studio-app .eyebrow, .access-card .eyebrow { font: 600 .64rem/1.5 var(--font-sans); letter-spacing: .18em; color: var(--gold); }
+.studio-app p { line-height: 1.65; }
+.studio-app :is(button, input, textarea, select), .access-card :is(button,input) { font-family: var(--font-sans); }
+.studio-app button, .access-card button {
+  background: var(--studio-raised); color: var(--text); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 2px 2px 5px #0003; font-size: .8rem; font-weight: 500;
+  white-space: normal; min-height: 44px; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.studio-app button:not(:disabled):hover, .access-card button:not(:disabled):hover { border-color: #8C7950; background: #242A3B; }
+.studio-app button:disabled, .studio-app fieldset:disabled button { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.studio-app :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible, .access-card :is(button,input):focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 4px;
+}
+.studio-app :is(input:not([type='checkbox']):not([type='radio']),select,textarea), .access-card input {
+  background: var(--studio-input); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+  min-width: 0; max-width: 100%; padding: .8rem .9rem; box-shadow: var(--studio-inset); font-size: .875rem;
+}
+.studio-app input::placeholder, .studio-app textarea::placeholder { color: #929BB0; opacity: 1; }
+.studio-app :is(input[type='checkbox'], input[type='radio']) { accent-color: var(--gold); }
+.studio-app label { color: var(--muted); font-size: .8rem; line-height: 1.6; }
+.studio-app label :is(input,select,textarea) { margin-top: .45rem; }
+.studio-app :is(.gold-button,button.gold-button), .access-card .gold-button {
+  background: var(--gold); color: #17150D; border: 1px solid var(--gold); font-weight: 600;
+  box-shadow: 3px 3px 8px #0004; padding: .8rem 1rem; border-radius: 10px;
+}
+.studio-app .gold-button:hover, .access-card .gold-button:hover { background: #E4C357; color: #17150D; }
+.studio-app .quiet { background: transparent; color: var(--muted); box-shadow: none; }
+.studio-topbar { min-height: 72px; background: var(--studio-background); }
+.studio-topbar .mobile-brand { font-family: var(--font-sans); font-size: .73rem; letter-spacing: .02em; }
+.studio-topbar .mobile-brand strong { font-family: var(--font-serif); font-weight: 500; font-size: 1.2rem; margin-left: 0; }
+.studio-app .account-link { border-radius: 50%; color: var(--gold); width: 44px; padding: 0; background: var(--studio-surface); }
+.studio-servicebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: 0 20px; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.servicebar-label { color: var(--muted); font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; }
+.studio-servicebar button { font-size: .7rem; box-shadow: none; }
+.studio-servicebar [role='status'] { font-size: .7rem; }
+.studio-app .brand { padding-block: .5rem; }
+.studio-app .brand strong { font-family: var(--font-serif); font-weight: 500; }
+.studio-sidebar .sidebar-note { font-size: .65rem; letter-spacing: .05em; }
+.studio-app .administration-navigation h2 { font-family: var(--font-sans); font-weight: 600; font-size: .63rem; letter-spacing: .12em; line-height: 1.6; }
+.studio-app .administration-navigation a { font-size: .76rem; padding: .75rem .6rem; }
+.studio-app .nav-items :is(a,button) { border: 0; background: transparent; box-shadow: none; color: var(--muted); }
+.studio-app .nav-items :is(a,button)[aria-current='page'], .studio-app .administration-navigation a[aria-current='page'] {
+  color: var(--gold); background: var(--studio-surface); box-shadow: inset 2px 0 var(--gold);
+}
+.studio-app .nav-items button:hover { background: var(--studio-surface); }
+.studio-app .studio-bottom { box-shadow: 0 -4px 14px #0003; }
+.studio-app .studio-breadcrumb { font-size: .7rem; margin-bottom: 1.5rem; text-transform: capitalize; }
+.studio-breadcrumb a:hover { color: var(--gold); }
+#studio-content { width: 100%; max-width: 1440px; padding-top: 28px; }
+.page-intro { margin-bottom: 1.8rem; }
+.page-intro .muted { max-width: 58ch; font-size: .9rem; margin-bottom: 0; }
+.panel, .stat-card, .access-card { border: 1px solid var(--line); background: var(--studio-surface); border-radius: 18px; box-shadow: var(--studio-shadow); }
+.studio-app .panel { padding: clamp(20px, 2.5vw, 30px); }
+.dashboard-hero { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.25rem; padding-block: .5rem; }
+.dashboard-hero h1 { margin-bottom: .7rem; }
+.dashboard-action { display: inline-flex; gap: .65rem; align-items: center; min-height: 44px; font-size: .8rem; flex-shrink: 0; }
+.studio-app .stat-grid { gap: 14px; margin: 1.75rem 0 2rem; }
+.studio-app .stat-card { padding: clamp(16px, 2vw, 24px); min-height: 160px; gap: 1rem; }
+.studio-app .stat-label { display: flex; align-items: center; gap: .6rem; font-size: .72rem; }
+.stat-label svg { color: var(--gold); flex-shrink: 0; }
+.studio-app .stat-card strong { font-family: var(--font-serif); font-size: clamp(1.8rem, 3vw, 2.5rem); font-weight: 500; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+.studio-app .stat-card .stat-note { font-size: .66rem; }
+.studio-app .stat-card:hover { border-color: #8C7950; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.panel-heading h2, .panel-heading h3, .panel-heading p { margin-bottom: 0; }
+.panel-heading .eyebrow { margin-bottom: .5rem; }
+.panel-heading > a { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--gold); }
+.studio-app .activity-list a { padding: 1rem 0; gap: .35rem; }
+.studio-app .activity-list strong { font-size: .88rem; color: var(--text); }
+.studio-app .activity-list span { font-size: .74rem; }
+.studio-app .activity-list time { font-size: .65rem; }
+.workspace-state { display: flex; align-items: flex-start; gap: .85rem; border: 1px dashed var(--line); border-radius: 12px; padding: 1.25rem; margin: 1rem 0; background: var(--studio-input); color: var(--muted); font-size: .85rem; }
+.workspace-state svg { flex-shrink: 0; color: var(--gold); margin-top: .15rem; }
+.workspace-state strong { display: block; color: var(--text); font-weight: 500; font-size: .875rem; }
+.workspace-state p { font-size: .78rem; margin: .4rem 0 0; }
+.workspace-state.state-loading { border-style: solid; }
+.studio-app .state-error, .studio-app .state-permission { border-color: #75424C; border-style: solid; background: #281B25; }
+.studio-app [role='alert'], .access-card [role='alert'] { color: #FFB8B8; background: #281B25; border-color: #75424C; font-size: .8rem; border-radius: 10px; }
+.workspace-state [role='alert'] { padding: 0; border: 0; }
+.studio-app [role='status'], .studio-app .state-banner { color: #D9C17D; font-size: .78rem; }
+.studio-app .state-banner { background: #26221B; border-color: #655734; padding: .9rem 1rem; }
+.context-tabs, .workspace-context { display: flex; flex-wrap: wrap; gap: .5rem; padding: .4rem; background: var(--studio-input); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 1.5rem; }
+.studio-app .context-tabs button, .workspace-context a { border: 1px solid transparent; background: transparent; box-shadow: none; color: var(--muted); padding: .7rem 1rem; font: 500 .76rem/1.4 var(--font-sans); min-height: 44px; border-radius: 8px; display: flex; align-items: center; }
+.studio-app .context-tabs button[aria-selected='true'], .workspace-context a[aria-current='page'] { background: var(--studio-raised); border-color: var(--line); color: var(--gold); }
+.workspace-context { margin-bottom: 2rem; }
+.workspace-tools { display: block; }
+.workspace-tools > [role='tabpanel']:focus-visible { outline-offset: 6px; }
+.collection-description { margin: 0 0 1.25rem; color: var(--muted); font-size: .85rem; }
+.workspace-card-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 1rem; }
+.studio-app .workspace-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 1.6rem; min-height: 220px; background: var(--studio-surface); box-shadow: var(--studio-shadow); border-radius: 16px; }
+.workspace-card-icon { color: #5CC7C3; margin-bottom: 1.5rem; }
+.studio-app .workspace-card h2 { font-size: 1.3rem; margin: 0 0 .65rem; }
+.workspace-card p { color: var(--muted); margin: 0; font-size: .78rem; max-width: 32ch; }
+.workspace-card-arrow { position: absolute; right: 1.2rem; top: 1.4rem; color: var(--gold); }
+.studio-app .workspace-card:hover { background: var(--studio-raised); border-color: #8C7950; }
+.studio-app .management-grid { display: grid; gap: 1.25rem; }
+.studio-app .studio-management > section, .studio-app .management-grid > section { background: var(--studio-surface); border-color: var(--line); padding: clamp(18px, 2.5vw, 28px); border-radius: 16px; box-shadow: var(--studio-shadow); }
+.studio-app .booking-filters { display: grid; grid-template-columns: minmax(0,1fr); gap: .4rem 1rem; }
+.studio-app .booking-desk > label { margin-top: 0; }
+.studio-app .booking-desk > [role='tabpanel'] { margin-top: 1.5rem; }
+.studio-app .booking-desk [aria-label='Manual UPI reconciliation and appointment confirmation'] { padding-top: 1.5rem; margin-top: 1.5rem; border-top: 1px solid var(--line); background: transparent; box-shadow: none; }
+.studio-app details { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; margin-block: 1rem; background: var(--studio-input); }
+.studio-app summary { color: var(--text); min-height: 44px; padding: .5rem 0; cursor: pointer; }
+.studio-app fieldset { min-width: 0; }
+.studio-app legend { color: var(--gold); padding-block: .6rem; }
+.studio-app table { width: 100%; border-collapse: collapse; font-size: .8rem; background: var(--studio-surface); }
+.studio-app :is(th,td) { border-bottom: 1px solid var(--line); padding: .95rem 1rem; text-align: left; overflow-wrap: normal; }
+.studio-app th { background: var(--studio-input); color: var(--muted); font: 600 .66rem/1.5 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.studio-app td { color: var(--text); line-height: 1.6; }
+.studio-app tbody tr:hover { background: var(--studio-raised); }
+.studio-app .overflow-x-auto { border: 1px solid var(--line); border-radius: 12px; max-width: 100%; overflow-x: auto; }
+/* Bridge the existing shared management utility colors to Studio semantic tokens. */
+.studio-app .admin-foundation { color-scheme: dark; color: var(--text); --admin-surface: var(--studio-surface); --admin-text: var(--text); --admin-line: var(--line); --admin-accent: var(--gold); --admin-shadow: var(--studio-shadow); }
+.studio-app .pp-admin-console { background: transparent; color: var(--text); }
+.studio-app .pp-admin-console.pp-admin-fullscreen { min-height: 0; border: 0; padding: 0; }
+.studio-app .pp-admin-console .pp-admin-workspace { padding: 0; min-width: 0; }
+.studio-app .pp-admin-console .studio-admin-embedded { min-height: 0; }
+.studio-app .pp-admin-console :is(h1,h2,h3,h4,h5,h6,.font-serif) { font-family: var(--font-serif); color: var(--text); letter-spacing: -.02em; font-weight: 500; }
+.studio-app .pp-admin-console.pp-admin-fullscreen h2 { font-size: 1.4rem; }
+.studio-app .pp-admin-console.pp-admin-fullscreen h3 { font-size: 1.15rem; }
+.studio-app .pp-admin-console :is(.bg-white,[class*='bg-[#']) { background-color: var(--studio-surface); background-image: none; }
+.studio-app .pp-admin-console :is([class*='border-[#'],[class*='divide-[#']) { border-color: var(--line); }
+.studio-app :is(.pp-admin-console,.studio-management) :is([class*='text-[#'],.text-black,.text-gray-900,.text-slate-900) { color: var(--text); }
+.studio-app :is(.pp-admin-console,.studio-management) :is([class*='text-[#6'],[class*='text-[#5'],[class*='text-[#7'],[class*='text-[#4'],.text-gray-500,.text-slate-500) { color: var(--muted); }
+.studio-app :is(.pp-admin-console,.studio-management) :is([class*='text-[#087e80]'],[class*='text-[#C59B4B]']) { color: #5CC7C3; }
+.studio-app .pp-admin-console :is(.bg-gray-50,.bg-slate-50,.bg-stone-50,[class~='bg-[#FAF8F5]'],[class~='bg-[#f1f8f7]'],[class~='bg-[#eaf5f4]']) { background: var(--studio-input); }
+.studio-app .pp-admin-console :is(.rounded-3xl,.rounded-2xl) { border-radius: 16px; box-shadow: var(--studio-shadow); }
+.studio-app .pp-admin-console :is(.pp-admin-kpi,.pp-admin-workspace > div > .bg-white,.pp-admin-workspace section.bg-white) { background: var(--studio-surface); border-color: var(--line); }
+.studio-app .pp-admin-console .pp-admin-kpi::after { display: none; }
+.studio-app .pp-admin-console :is(input:not([type='checkbox']):not([type='radio']),select,textarea) { background: var(--studio-input); color: var(--text); border-color: var(--line); }
+.studio-app .pp-admin-console button { background: var(--studio-raised); color: var(--text); border: 1px solid var(--line); }
+.studio-app .pp-admin-console button[aria-pressed='true'] { background: #173737; color: #86DEDA; border-color: var(--studio-teal); }
+.studio-app .pp-admin-console :is(.bg-amber-50,.bg-amber-100) { background: #302719; color: #F5CD8C; border-color: #75603D; }
+.studio-app .pp-admin-console :is(.bg-green-50,.bg-green-100,.bg-emerald-50) { background: #142F28; color: #8AE2B2; }
+.studio-app .pp-admin-console :is(.bg-red-50,.bg-red-100) { background: #331F29; color: #FFB8B8; }
+.studio-app .pp-admin-console :is(.text-red-700,.text-red-600) { color: #FFB8B8; }
+.studio-app .pp-admin-console :is(.text-green-700,.text-emerald-700) { color: #8AE2B2; }
+.studio-app .pp-admin-console tbody tr:hover { background: var(--studio-raised); }
+.studio-app .pp-admin-console :is([role='alert'],.admin-status[role='alert']) { background: #281B25; color: #FFB8B8; border-color: #75424C; }
+.studio-app .pp-admin-console .admin-status { background: var(--studio-surface); color: var(--muted); }
+.studio-app .pp-admin-console [role='dialog'] { background: #080B12B8; }
+.studio-app .pp-admin-console [role='dialog'] > div { background: var(--studio-surface); padding-bottom: max(28px,env(safe-area-inset-bottom)); }
+.studio-app .pp-admin-console :is(.animate-pulse,.animate-fade-in-up) { animation: none; }
+.studio-app [hidden] { display: none !important; }
+.studio-skip { position: fixed; left: 16px; top: 10px; z-index: 100; transform: translateY(-160%); padding: .8rem 1rem; background: var(--gold); color: #17150D; border-radius: 8px; }
+.studio-skip:focus { transform: none; }
+.access-screen { background: var(--studio-background); }
+.access-card { padding: clamp(24px, 5vw, 40px); }
+.access-card .muted { font-size: .9rem; }
+.studio-app .administration-drawer { box-shadow: 8px 0 24px #0005; border-color: var(--line); }
+.studio-app .administration-drawer header h2 { font: 500 1.2rem var(--font-serif); }
+@media (min-width: 640px) {
+  .studio-app .booking-filters { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+  .studio-servicebar { margin-inline: 28px; }
+}
+@media (min-width: 1280px) {
+  #studio-content { padding: 40px 40px 48px; }
+  .studio-servicebar { margin-inline: 40px; }
+  .studio-app .studio-management:has(> .booking-desk) { grid-template-columns: 1fr; }
+}
+@media (max-width: 479px) {
+  .studio-app .stat-card { min-height: 154px; padding: 16px; }
+  .studio-app .stat-label { flex-wrap: wrap; gap: .4rem; }
+  .studio-app .stat-card .stat-note { font-size: .63rem; }
+  .studio-servicebar { margin-inline: 16px; }
+  .servicebar-label { display: none; }
+  .dashboard-action { width: 100%; justify-content: center; }
+  .studio-app .workspace-card { min-height: 190px; }
+  .studio-app .context-tabs button, .workspace-context a { padding: .65rem .7rem; font-size: .7rem; }
+  .studio-app :is(button,a,input,select,textarea) { scroll-margin-block: 90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-app *, .studio-app *::before, .studio-app *::after { animation: none !important; transition: none !important; }
+}
+.studio-app :is(.pp-admin-console,.studio-management) button[class~='bg-[#087e80]'] { background: var(--studio-teal); color: #fff; border-color: #289D9D; }
+.studio-app :is(.pp-admin-console,.studio-management) button[class~='bg-[#087e80]']:hover { background: #006F70; }
+.studio-app .pp-admin-console button[class~='bg-[#0F172A]'] { background: var(--gold); color: #17150D; border-color: var(--gold); }
+.booking-details-dialog { position: fixed; inset: 0 0 0 auto; width: min(100%, 540px); height: 100dvh; max-height: 100dvh; max-width: 100vw; margin: 0 0 0 auto; padding: 0; border: 1px solid var(--line,#dce9e9); border-radius: 16px 0 0 16px; background: var(--panel,#fff); color: var(--text,#183039); overflow-y: auto; }
+.booking-details-dialog::backdrop { background: #080B12B8; }
+.studio-app .booking-details-dialog > div { padding-bottom: max(28px,env(safe-area-inset-bottom)); }
+.studio-app .admin-foundation .booking-details-dialog { background: var(--panel); color: var(--text); border-color: var(--line); }
+.studio-app .booking-details-dialog::backdrop { background: #080B12B8; }
+.studio-app .pp-admin-console [class*='bg-amber-'] { background: #302719; border-color: #75603D; }
+.studio-app .pp-admin-console [class*='text-amber-'] { color: #F5CD8C; }
+.studio-app .service-duration { flex-wrap: wrap; width: 100%; }
+.studio-app .service-duration > span { flex: 0 0 auto; }
+.studio-app .service-duration select { width: auto; flex: 1 1 100px; }
+.studio-app .studio-management { background: transparent; }
+.studio-app .pp-admin-console [class*='text-emerald-'], .studio-app .pp-admin-console [class*='text-green-'] { color: #8AE2B2; }
+.studio-app .pp-admin-console [class*='text-red-'] { color: #FFB8B8; }
+.studio-app .pp-admin-console [class*='text-gray-'], .studio-app .pp-admin-console [class*='text-slate-'] { color: var(--muted); }
