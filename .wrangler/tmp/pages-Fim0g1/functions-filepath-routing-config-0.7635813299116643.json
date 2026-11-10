@@ -1,0 +1,29 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/studio/:path*",
+      "mountPath": "/api/studio",
+      "method": "",
+      "module": [
+        "api/studio/[[path]].ts:onRequest"
+      ]
+    },
+    {
+      "routePath": "/api/wake",
+      "mountPath": "/api",
+      "method": "",
+      "module": [
+        "api/wake.ts:onRequest"
+      ]
+    },
+    {
+      "routePath": "/",
+      "mountPath": "/",
+      "method": "",
+      "middleware": [
+        "_middleware.js:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}
