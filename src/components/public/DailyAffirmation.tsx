@@ -24,7 +24,7 @@ export function DailyAffirmation() {
           aria-live="polite"
           className={cardClass}
         >
-          <p className="font-serif text-xl font-medium leading-relaxed text-white sm:text-2xl">
+          <p className="font-serif text-2xl font-medium leading-snug text-white sm:text-3xl" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
             {text}
           </p>
         </div>
@@ -45,7 +45,7 @@ export function DailyAffirmation() {
               <circle cx="24" cy="24" r="3" fill="currentColor" stroke="none" />
             </svg>
             <span className="min-w-0 flex-1">
-              <span className="block font-serif text-lg font-medium leading-snug text-white">Your Daily Affirmation</span>
+              <span className="block font-serif text-2xl font-medium leading-snug text-white" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>Your Daily Affirmation</span>
               <span className="mt-1 block text-sm leading-snug text-[#F3E9DE]">A message waiting for you</span>
             </span>
           </span>
