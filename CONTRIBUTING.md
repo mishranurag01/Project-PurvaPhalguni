@@ -1,61 +1,65 @@
-# Contributing Guidelines — PURVAPHALGUNI
+# Contributing to PurvaPhalguni
 
-Thank you for contributing to the PURVAPHALGUNI codebase. Please adhere to the following standards to ensure consistency, type safety, and architectural integrity.
+Read the [README](README.md) and [security policy](SECURITY.md) before changing code. Use synthetic accounts and demo Firebase emulators for development.
 
----
+## Workflow
 
-## ✦ Code Organization Standards
+1. Confirm the intended base branch with the maintainer; this repository has active integration and feature branches. Do not assume every branch is a release target.
+2. Create a focused branch, for example `feature/<topic>`, `fix/<topic>`, or `docs/<topic>`. These are recommended conventions, not enforced branch rules.
+3. Keep changes small and preserve shared behavior across the public website and Studio. Update dependencies with npm and include the regenerated lockfile.
+4. Open a pull request against the agreed base. Explain the problem, resulting behavior, validation, and remaining limitations. Include screenshots for visible changes and note configuration, rules, indexes, or migration requirements.
+5. Resolve review findings before merging. Deployment and cloud configuration changes require explicit owner authorization; a code review does not authorize deployment.
 
-1. **Folder Placement**:
-   - `src/components/ui/`: Reusable UI primitives with zero domain knowledge (buttons, toasts, modals).
-   - `src/components/astrology/`: Reusable astronomical instruments (kundali, dasha charts, planetary matrices).
-   - `src/components/public/`: Landing page sections, informational folios, and public reservation wizards.
-   - `src/components/client/`: Client-specific portal modules.
-   - `src/components/affiliate/`: Practitioner enclave modules.
-   - `src/components/admin/`: Director suite administrative tools.
-   - `src/services/api/`: Pluggable API service modules.
-   - `src/hooks/`: Reusable React hooks.
+Use concise, descriptive commits, preferably `feat:`, `fix:`, `docs:`, or `test:`. Avoid unrelated formatting, generated reports, and machine-specific files.
 
-2. **File Naming Conventions**:
-   - **Components**: `PascalCase.tsx` (e.g., `HeroSection.tsx`, `InteractiveKundali.tsx`)
-   - **Hooks**: `camelCase.ts` prefixed with `use` (e.g., `usePractice.ts`, `useBookings.ts`)
-   - **Services & Utils**: `camelCase.ts` (e.g., `bookingService.ts`, `cryptoAuth.ts`)
-   - **Types**: `camelCase.ts` or descriptive nouns (e.g., `practice.ts`, `astrology.ts`)
+## Code standards
 
----
+- Use TypeScript with explicit domain and component-prop types. Prefer `unknown` with validation over new `any` types; do not suppress errors to make checks pass.
+- Follow surrounding naming and formatting: PascalCase components, `use`-prefixed hooks, and descriptive service/module names.
+- Keep identity, permissions, validation, and sensitive mutations authoritative on the server. UI visibility and route guards are not authorization.
+- Reuse shared contracts and administration components. Keep public styling and Studio appearance scoped to their respective shells.
+- Preserve labelled controls, keyboard navigation, focus management, responsive layouts, and reduced-motion behavior.
+- Use symbolic, non-diagnostic language. Do not suggest that astrology establishes disease, treatment, or clinical prognosis.
 
-## ✦ TypeScript Discipline
+## Security precautions
 
-- **Strict Type Checking**: No `any` types in new modules. Use generics, union types, or `unknown` with type guards.
-- **Top-Level Imports**: Place standard React hooks first, followed by third-party packages, types, services, and local components.
-- **Explicit Interfaces**: All component props must have an explicit interface defined directly above the component.
+Never commit private keys, service-account files, real passwords, tokens, client records, or sensitive screenshots/logs. Treat all `VITE_` values as public. Do not weaken authentication, Firestore rules, origin allowlists, proxy checks, or production gates for tests. Report vulnerabilities privately using [SECURITY.md](SECURITY.md).
 
-```typescript
-// Good
-interface PlanetaryCardProps {
-  planet: PlanetName;
-  degree: number;
-  isRetrograde: boolean;
-  onSelect?: (planet: PlanetName) => void;
-}
+Use the `demo-purvaphalguni` emulator project. Do not run seeding, destructive tests, or notification/payment experiments against real accounts or cloud data.
 
-export const PlanetaryCard: React.FC<PlanetaryCardProps> = ({ ... }) => { ... };
+## Required verification
+
+For code changes, run:
+
+```bash
+npm run lint
+npm run build:admin
+npm run test:all
 ```
 
----
+`lint` is TypeScript checking, not a separate style linter. `test:all` starts Auth and Firestore emulators and runs the unit/API/security and rules suites. Use Node.js 24 and Java 21 as in CI. Rules and authorization changes need negative tests for denied access, cross-account access, and privilege escalation.
 
-## ✦ Ethical Medical Astrology Guidelines
+For browser tooling:
 
-When writing copy or developing user-facing text:
-- **Never claim diagnostic efficacy**: Do not write "Jupiter indicates liver infection" or "Saturn diagnoses bone fractures".
-- **Use reflective framing**: Write "Jupiter is symbolically associated with metabolic expansion and hepatic pacing; in contemplative reflection, consider cooling daily rhythms."
-- **Prominently maintain the disclaimer**: All health-adjacent views must be labeled with the non-diagnostic notice.
+```bash
+npm ci --prefix tools/browser
+npm exec --prefix tools/browser -- playwright install chromium
+```
 
----
+If tools are not available through normal module resolution, set `PLAYWRIGHT_MODULE_PATH` to the absolute `tools/browser/node_modules/playwright` directory. Studio QA accepts `AXE_MODULE_PATH` for the absolute `axe-core/axe.min.js` path; the public runner uses `AXE_CORE_PATH` instead.
 
-## ✦ Verification Checklist Before Committing
+Run the suites relevant to the change:
 
-- [ ] Run `npm run lint` (`tsc --noEmit`) to verify zero type errors.
-- [ ] Run `npm run build` to ensure the Vite production bundle builds cleanly.
-- [ ] Ensure all brand instances use **Purva Phalguni** (or **PURVAPHALGUNI** for wordmark headings).
-- [ ] Check responsive behavior on mobile (375px), tablet (768px), and desktop (1280px+).
+- Public routes/content: `npm run test:public:browser`.
+- Studio layout/accessibility: `npm run test:studio:qa:browser`, `npm run test:studio:navigation:browser`, and `npm run test:studio:editorial:browser`.
+- Shared administration/authentication: `npm run test:admin:browser`.
+- Service workers/offline/install behavior: `npm run test:studio:pwa:browser`.
+- Headers or staging boundaries: `npm run test:headers:browser` and `npm run test:staging:ingress`.
+
+Inspect mobile and desktop behavior independently for each affected frontend. Automated accessibility checks do not replace keyboard, screen-reader, or physical-device acceptance. Report checks not run and why; do not present fixture checks as live authentication verification.
+
+## Documentation
+
+Update user-facing instructions and relevant `docs/` references when behavior, commands, environment variables, deployment gates, or contracts change. Distinguish implemented code from planned or unactivated capabilities. Never add credentials or claim compliance/certification without evidence.
+
+For documentation-only changes, check Markdown structure, local links, command names against `package.json`, and run `git diff --check`. No application rebuild is needed unless executable configuration or code changes.

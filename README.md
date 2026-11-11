@@ -1,213 +1,68 @@
-# PURVAPHALGUNI — Medical Astrology & Cartomancy
+# PurvaPhalguni
 
-> **Where celestial patterns meet the language of health and human experience.**
+> The sky is a map, not a verdict.
 
-PURVAPHALGUNI is a specialized, modern digital sanctuary uniting classical sidereal astronomical mechanics (Parashari Jyotish, Lahiri Ayanamsha) with Hermetic symbolic cartomancy into a structured, reflective, non-diagnostic interpretive framework.
+PurvaPhalguni brings sidereal astrology, symbolic cartomancy, and consultation management into one platform. Its public website and practitioner Studio share domain logic, administration components, and backend services.
 
----
+## Current features
 
-## ✦ Table of Contents
+- **Public website:** Observatory charts and location controls, zodiac UI, daily horoscope and Panchang through a FreeHoroscopeAPI adapter, service information, booking requests, and About and policy pages.
+- **Account workflows:** client and practitioner portals, profiles, consent, assigned-client access, messaging, and shared reading summaries through authenticated backend routes.
+- **Studio PWA:** responsive workspaces for bookings, messages, services, practitioners, and administration; account settings; dark/light/system appearance; keyboard and reduced-motion support; installation and a public-shell offline fallback.
+- **Shared administration:** permission controls, audited resource updates, revision-conflict handling, pricing publication, and payout ledger entries. Recording a payout does not transfer money.
 
-- [Vision & Architectural Identity](#-vision--architectural-identity)
-- [Key Features](#-key-features)
-- [Directory & Folder Structure](#-directory--folder-structure)
-- [Architecture & State Management](#-architecture--state-management)
-- [Ethical Medical Astrology Delineation](#-ethical-medical-astrology-delineation)
-- [Getting Started](#-getting-started)
-- [Available Scripts](#-available-scripts)
-- [Environment Configuration](#-environment-configuration)
-- [Design Language](#-design-language)
-- [Documentation Index](#-documentation-index)
+These features are implemented in source; availability depends on backend configuration and release gates. Automated payment checkout, broader messaging pagination/read receipts, and production activation of gated services are not implied. Physical-device and assistive-technology acceptance remain separate from browser automation. See the [feature audit](docs/UNFINISHED_FEATURES_AUDIT.md) and [Studio acceptance notes](docs/STUDIO_UIUX_PHASE4.md).
 
----
+## Stack and architecture
 
-## ✦ Vision & Architectural Identity
+React and TypeScript power both Vite frontends, with Tailwind CSS, Motion, and Three.js for presentation. A Node.js/Express API verifies Firebase identity and authorizes access to Firestore. `PracticeStore` is a synchronized in-memory view, not a second database.
 
-PURVAPHALGUNI is purposefully crafted to depart from stereotypical commercial astrology websites:
+| Location | Responsibility |
+| --- | --- |
+| `src/components/`, `src/features/` | Public website, portals, and shared administration |
+| `studio/` | Independently built Studio shell and PWA |
+| `src/services/`, `src/shared/` | Data access, domain contracts, and shared policies |
+| `src/server/` | Authentication, authorization, and trusted API operations |
+| `deploy/` | Staging proxy, wake-up, and migration ingress configuration |
+| `firestore.rules`, `src/tests/` | Database access policy and regression tests |
 
-- **Observatory Aesthetic**: Evokes an ancient astronomical manuscript translated into a contemporary luxury interface.
-- **Cinematic Ignition Sequence**: Visitors experience a quiet celestial genesis where a microscopic ember of light expands to reveal the brand identity letter-by-letter (`P → U → R → V → A → P → H → A → L → G → U → N → I`).
-- **Tactile Micro-Interactions**: Segmented square tabs, chart house cells, and navigation buttons respond with spring zoom elevation (`scale-105` to `scale-110`).
-- **Silky Smooth Navigation**: Anchor redirects and scroll targets navigate with smooth easing curves and viewport awareness.
+Cloudflare Pages serves static frontend artifacts; the repository also contains a Cloudflare Worker ingress and Render staging backend configuration, including guarded wake-up requests and a secret-authenticated proxy. Firebase supplies authentication and data storage. Configuration files describe intended deployment boundaries, not proof of live activation. See [coordinated releases](docs/COORDINATED_ADMIN_RELEASE.md), [Render setup](docs/RENDER_STAGING_SETUP.md), and [staging ingress](docs/CLOUDFLARE_STAGING_INGRESS.md).
 
----
+## Local development
 
-## ✦ Key Features
-
-1. **Sidereal Observatory Instruments**:
-   - High-precision calculation of Lagna (Ascendant), Moon (Janma Rasi), planetary dignities, and houses using Lahiri Ayanamsha.
-   - Dual-chart rendering: North Indian Diamond Kundali and South Indian Square format with interactive house zoom.
-   - 120-year Vimshottari Dasha progression and real-time Gochara transits.
-
-2. **Humoral & Iatromathematical Framework**:
-   - Triad analysis: Pitta (transformation/metabolic fire), Vata (nervous transmission/air), and Kapha (structural/cellular stability).
-   - Somatic house gateways: 1st (Vitality), 6th (Daily Disciplines), 8th (Somatic Regeneration), and 12th (Restorative Haven).
-
-3. **Hermetic Decanate Cartomancy**:
-   - 10° zodiac decanate spreads that act as non-diagnostic mirrors for pacing and subconscious decompression.
-
-4. **Private Multirole Consultation Sanctuaries**:
-   - **Client Sanctuary**: View upcoming consultations, birth chart coordinates, and download confidential reading dossiers.
-   - **Practitioner Enclave (Affiliate)**: Assigned client caseload, private practitioner notes, honoraria payouts, and shared summaries.
-   - **Director Suite (Admin)**: Practice-wide telemetry, fee schedule management, client review moderation, audit logs, and practitioner bulletins.
-
-5. **Confidential Booking Flow**:
-   - 9-step guided consultation wizard with interactive square tab progression.
-
----
-
-## ✦ Directory & Folder Structure
-
-```
-├── .env.example              # Environment variables template
-├── index.html                # Application entry HTML with Google Fonts
-├── metadata.json             # Applet branding and capabilities
-├── package.json              # Dependencies and build scripts
-├── vite.config.ts            # Vite bundler configuration
-│
-├── docs/                     # Detailed architectural folios
-│   ├── API_SPEC.md           # API endpoints & data contracts
-│   └── STATE_MANAGEMENT.md   # State architecture & event bus
-│
-├── src/
-│   ├── config/               # Validated environment & static constants
-│   │   ├── env.ts            # Safe environment parser
-│   │   └── constants.ts      # Branding, routes, timings, observatory specs
-│   │
-│   ├── types/                # Strongly typed domain models
-│   │   ├── astrology.ts      # Planets, signs, houses, nakshatras, dashas
-│   │   ├── practice.ts       # Users, roles, bookings, settings, summaries
-│   │   └── api.ts            # Scalable API response wrappers & query params
-│   │
-│   ├── errors/               # Centralized domain error handling
-│   │   ├── AppError.ts       # Custom typed error hierarchy
-│   │   └── errorHandler.ts   # Error normalizer and safe logger
-│   │
-│   ├── context/              # React Context state management
-│   │   └── PracticeContext.tsx # Centralized practice provider & hooks
-│   │
-│   ├── hooks/                # Domain & utility hooks
-│   │   ├── usePracticeStore.ts  # Generic store listener
-│   │   ├── useAuth.ts           # Authentication & role management
-│   │   ├── useBookings.ts       # Booking metrics & filtering
-│   │   └── useScrollNavigation.ts# Viewport tracking & smooth scroll
-│   │
-│   ├── services/             # Business logic & data access
-│   │   ├── api/              # Scalable API service layer
-│   │   │   ├── apiClient.ts  # Extensible HTTP/mock client with latency
-│   │   │   ├── bookingService.ts
-│   │   │   ├── authService.ts
-│   │   │   └── index.ts
-│   │   ├── store.ts          # Central state store with Pub/Sub event bus
-│   │   ├── demoData.ts       # Sanitized demonstration seed records
-│   │   ├── jhoraService.ts   # Sidereal chart computation engine
-│   │   └── astrologyCalculationProvider.ts
-│   │
-│   ├── utils/                # Pure mathematical & sensory helpers
-│   │   ├── cryptoAuth.ts     # Mock PBKDF2/SHA-256 hashing
-│   │   ├── soundAmbience.ts  # Web Audio synthesizers (chimes & soft taps)
-│   │   ├── vedicCalculations.ts# Canonical Lahiri algorithms
-│   │   └── formatters.ts     # Dates, currency, astronomical degrees
-│   │
-│   └── components/           # Modularized UI component hierarchy
-│       ├── ui/               # Reusable primitives (Buttons, Toasts, Orbs)
-│       ├── astrology/        # Reusable chart widgets (Kundali, Dasha, Matrix)
-│       ├── common/           # Shared guards (ErrorBoundary, RolePreviews)
-│       ├── intro/            # Celestial Ignition cinematic sequence
-│       ├── public/           # Public observatory landing page & booking
-│       ├── client/           # Client portal suite
-│       ├── affiliate/        # Practitioner enclave
-│       └── admin/            # Director suite & management modals
-```
-
----
-
-## ✦ Architecture & State Management
-
-- **Single Source of Truth**: `PracticeStore` maintains state in memory with event-driven synchronization (`SERVICES_UPDATED`, `SETTINGS_UPDATED`, `BOOKINGS_UPDATED`).
-- **Privacy-First Design**: To uphold client privacy during prototype evaluation, NO birth credentials, health inquiries, or notes are stored in insecure `localStorage`.
-- **Reactive React Layer**: `PracticeProvider` wraps the entire app, allowing any component to subscribe via `usePractice()` without prop drilling.
-
----
-
-## ✦ Ethical Medical Astrology Delineation
-
-PURVAPHALGUNI maintains a strict, unambiguous boundary between **medical science** and **astrological interpretation**:
-
-- **Strict Non-Diagnostic Commitment**: Astrology and cartomancy do not diagnose, treat, prevent, or cure any pathology.
-- **Language Discipline**: Content is framed exclusively in *symbolic*, *exploratory*, *reflective*, and *contemplative* language.
-- **Zero Medical Advice**: The application never replaces certified medical doctors, laboratory testing, or evidence-based treatments.
-
----
-
-## ✦ Getting Started
-
-### Prerequisites
-
-- Node.js 18+ or Bun
-- npm or pnpm
-
-### Installation
+Use Node.js 24, npm, and Java 21 for Firebase emulators, matching CI.
 
 ```bash
-# Install dependencies
-npm install
-
-# Launch development observatory on port 3000
+npm ci
 npm run dev
 ```
 
-The application will run locally at `http://localhost:3000`.
+The public development server binds to `http://127.0.0.1:3000`. Review `.env.example` before creating local configuration: its demo values are placeholders, and `VITE_` variables are public. Keep private credentials out of the checkout and use synthetic data.
 
----
+For the authenticated local Studio stack, run separately:
 
-## ✦ Available Scripts
-
-| Script | Purpose |
-| :--- | :--- |
-| `npm run dev` | Starts Vite development server at `http://0.0.0.0:3000` |
-| `npm run build` | Builds optimized production bundle to `dist/` |
-| `npm run preview` | Previews production build locally |
-| `npm run lint` | Runs TypeScript type checking (`tsc --noEmit`) |
-| `npm run clean` | Removes build artifacts |
-
----
-
-## ✦ Environment Configuration
-
-Create a `.env` file based on `.env.example`:
-
-```env
-# Floating role switcher panel in bottom corner (true for dev demo, false in production)
-VITE_DEMO_MODE=false
-
-# Canonical application URL
-APP_URL="https://purvaphalguni.com"
-
-# Optional development seed accounts
-VITE_DEFAULT_ADMIN_EMAIL="director@purvaphalguni.com"
-VITE_DEFAULT_AFFILIATE_EMAIL="practitioner@purvaphalguni.com"
-VITE_DEFAULT_CLIENT_EMAIL="client@purvaphalguni.com"
+```bash
+npm run studio:local
 ```
 
----
+This starts demo Auth/Firestore emulators, seeds synthetic accounts, serves the API on loopback port 3001, and Studio on `http://127.0.0.1:3100`. Ordinary Studio builds target local emulators; release builds require explicit Firebase configuration. Do not point local tests at production.
 
-## ✦ Design Language
+## Verification
 
-| Element | Specification |
-| :--- | :--- |
-| **Wordmark Typography** | *Cormorant Garamond* (Light, tracking `0.18em` to `0.35em`) |
-| **Interface Typography** | *Plus Jakarta Sans* |
-| **Astronomical Code** | Monospace uppercase |
-| **Primary Palette** | Soft Ivory (`#FAF8F5`), Deep Charcoal (`#0F172A`) |
-| **Celestial Accents** | Antique Gold (`#C59B4B`), Champagne (`#DFBF77`), Deep Burgundy |
+| Command | Purpose |
+| --- | --- |
+| `npm run lint` | TypeScript checking (`tsc --noEmit`; no separate ESLint script) |
+| `npm run build:admin` | Build public website and Studio |
+| `npm run test:all` | Unit/API/security tests and Firestore rules under demo emulators |
+| `npm run test:public:browser` | Public website browser regressions |
+| `npm run test:studio:qa:browser` | Studio accessibility, responsive layout, and dialog checks |
+| `npm run test:admin:browser` | Authenticated shared-administration browser checks |
+| `npm run test:studio:pwa:browser` | PWA lifecycle and cache-privacy checks |
 
----
+Browser tools are isolated in `tools/browser/`; consult the [contribution guide](CONTRIBUTING.md) for setup and additional suites.
 
-## ✦ Documentation Index
+## Ethical boundaries
 
-- [Architecture Reference](./ARCHITECTURE.md)
-- [Security & Secrets Policy](./docs/SECURITY.md)
-- [API Interface Specification](./docs/API_SPEC.md)
-- [State Management & Event Bus](./docs/STATE_MANAGEMENT.md)
-- [Contributing Guidelines](./CONTRIBUTING.md)
+Astrology and cartomancy are reflective practices, not medical evidence. They must not diagnose, treat, prevent, or cure illness, predict clinical outcomes, or replace qualified medical care. Health-adjacent content must retain clear non-diagnostic language. Birth details, location, consultation concerns, and private notes require careful handling; see the [security policy](SECURITY.md).
+
+Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
