@@ -13,7 +13,7 @@ export function DailyAffirmation() {
     return () => clearTimeout(timer);
   }, [text]);
 
-  const cardClass = 'w-full rounded-2xl border border-[#D9A87B]/80 bg-[#171B2D] px-5 py-5 text-left text-[#FFF9F0] shadow-md shadow-black/15';
+  const cardClass = 'w-full rounded-2xl border-2 border-[#D9A87B] bg-[#111827] px-5 py-5 text-left text-white';
 
   return (
     <div className="mt-6 w-full max-w-xl">
@@ -24,7 +24,7 @@ export function DailyAffirmation() {
           aria-live="polite"
           className={cardClass}
         >
-          <p className="font-serif text-xl font-medium leading-relaxed text-[#FFF9F0] sm:text-2xl">
+          <p className="text-xl font-semibold leading-relaxed tracking-normal text-white sm:text-2xl">
             {text}
           </p>
         </div>
@@ -45,8 +45,8 @@ export function DailyAffirmation() {
               <circle cx="24" cy="24" r="3" fill="currentColor" stroke="none" />
             </svg>
             <span className="min-w-0 flex-1">
-              <span className="block font-serif text-lg font-medium leading-snug text-[#FFF9F0]">Your Daily Affirmation</span>
-              <span className="mt-1 block text-sm leading-snug text-[#EAD9CB]">A message waiting for you</span>
+              <span className="block text-lg font-bold leading-snug tracking-normal text-white">Your Daily Affirmation</span>
+              <span className="mt-1 block text-sm font-semibold leading-snug text-[#F3E9DE]">A message waiting for you</span>
             </span>
           </span>
         </button>
