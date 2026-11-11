@@ -2,6 +2,7 @@ import { openAdminFeature, waitForAdminWorkspace, assertStudioLocation } from ".
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ADMIN_FEATURES } from "../src/shared/adminFeatures";
+import { ADMINISTRATION_GROUPS } from "../studio/src/navigationConfig";
 
 export async function phase5BrowserChecks(
   website: any,
@@ -18,8 +19,20 @@ export async function phase5BrowserChecks(
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(300);
       for (const feature of ADMIN_FEATURES) {
-        const item = await openAdminFeature(page, feature.id);
-        assert.equal(await item.getAttribute("aria-current"), "page");
+        await openAdminFeature(page, feature.id);
+        if (index === 0) {
+          const current = page.locator('#admin-navigation button[aria-current="page"]');
+          await current.waitFor({ state: 'visible' });
+          assert.equal((await current.innerText()).trim(), feature.label);
+        } else {
+          await assertStudioLocation(page, feature.id);
+          const administrative = ADMINISTRATION_GROUPS.some(group => group.entries.some(entry => entry.id === feature.id));
+          const current = width < 1024
+            ? administrative ? page.locator('.studio-bottom .nav-items button[aria-current="page"]') : page.locator('.studio-bottom .nav-items a[href="#/workspace"][aria-current="page"]')
+            : administrative ? page.locator(`.studio-sidebar .administration-navigation a[href="#/admin/${feature.id}"][aria-current="page"]`) : page.locator('.studio-sidebar .nav-items a[href="#/workspace"][aria-current="page"]');
+          await current.waitFor({ state: 'visible' });
+          assert.equal(await current.getAttribute('aria-current'), 'page');
+        }
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(200);
         if (feature.id === "studio") {

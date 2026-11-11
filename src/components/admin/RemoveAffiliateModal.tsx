@@ -107,7 +107,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex items-center gap-3 mb-2 pr-12">
           <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
             <PauseCircle className="w-5 h-5" />
           </div>

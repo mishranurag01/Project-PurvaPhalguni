@@ -58,4 +58,6 @@
   inset: 0; margin: auto; width: min(672px, calc(100vw - 32px)); height: max-content;
   max-height: calc(100dvh - 32px); border-radius: 24px;
 }
-.admin-foundation .admin-centered-dialog > div { width: 100%; max-width: none; max-height: none; }
+.admin-foundation .admin-centered-dialog > div { width: 100%; max-width: none; }
+.admin-foundation .admin-centered-dialog > div > div.flex.items-center > div:last-child { min-width: 0; flex: 1 1 0%; }
+.admin-foundation .admin-centered-dialog h3 { overflow-wrap: anywhere; }

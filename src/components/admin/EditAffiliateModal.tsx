@@ -139,7 +139,7 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-2.5 mb-2">
+        <div className="flex items-center gap-2.5 mb-2 pr-12">
           <div className="w-9 h-9 rounded-xl bg-[#FAF3E3] border border-[#C59B4B]/30 flex items-center justify-center text-[#C59B4B]">
             <Edit3 className="w-5 h-5" />
           </div>
@@ -398,11 +398,11 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
           {/* Commission & Capacity */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E8E2D8]">
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="editaffiliatemodal-commission-rate" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Commission Rate (%)
               </label>
               <div className="flex items-center gap-1.5">
-                <input
+                <input id="editaffiliatemodal-commission-rate"
                   type="number"
                   min="5"
                   max="90"

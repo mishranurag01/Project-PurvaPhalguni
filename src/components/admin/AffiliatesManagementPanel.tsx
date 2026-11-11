@@ -768,7 +768,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           </div>
 
           {/* Permission Matrix Table */}
-          <div className="overflow-x-auto rounded-2xl border border-[#E8E2D8]">
+          <div className="overflow-x-auto rounded-2xl border border-[#E8E2D8]" role="region" aria-label="Practitioner workload table" tabIndex={0}>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF8F5] border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
@@ -1096,7 +1096,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           </div>
 
           {/* Workload Cases Table */}
-          <div className="overflow-x-auto rounded-2xl border border-[#E8E2D8]">
+          <div className="overflow-x-auto rounded-2xl border border-[#E8E2D8]" role="region" aria-label="Practitioner assignment table" tabIndex={0}>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#FAF8F5] border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">

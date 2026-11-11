@@ -72,7 +72,7 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-2">
+        <div className="flex items-center gap-3 mb-2 pr-12">
           <div className="w-10 h-10 rounded-xl bg-[#FAF3E3] border border-[#C59B4B]/30 flex items-center justify-center text-[#C59B4B]">
             <Radio className="w-5 h-5 animate-pulse" />
           </div>

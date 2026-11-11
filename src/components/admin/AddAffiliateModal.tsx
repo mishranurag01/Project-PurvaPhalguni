@@ -133,7 +133,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-2.5 mb-2">
+        <div className="flex items-center gap-2.5 mb-2 pr-12">
           <div className="w-9 h-9 rounded-xl bg-[#FAF3E3] border border-[#C59B4B]/30 flex items-center justify-center text-[#C59B4B]">
             <UserPlus className="w-5 h-5" />
           </div>
@@ -405,11 +405,11 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
+              <label htmlFor="addaffiliatemodal-commission-rate" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
                 Commission Rate (%)
               </label>
               <div className="flex items-center gap-1.5">
-                <input
+                <input id="addaffiliatemodal-commission-rate"
                   type="number"
                   min="5"
                   max="90"

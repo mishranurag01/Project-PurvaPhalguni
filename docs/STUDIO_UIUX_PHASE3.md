@@ -1,29 +1,34 @@
-# Studio UI/UX Phase 3 — QA handoff
+# Studio UI/UX Phase 3 — Final QA
 
-**Status: INCOMPLETE — do not merge yet.** This document records the interrupted Phase 3 QA session on `Friday-3`. No Phase 3 commit or push was made. The branch was at `5ef42ce9004e797e76e11d72a0c29646a768baff`, matching `origin/Friday-3` when checked. Existing untracked `.wrangler/` was left untouched.
+**QA status: automated checks passed; manual device/accessibility review remains.** Work was performed on `Friday-3`, sourced from `STUDIO` at `9fe5e3361ac6dcdb0ee749b5e3129ca743233fe9`. At start, HEAD was `0763d37d90cb73ce2a992c014fd5b1674b7fadec` (commits `e10659f` and `0763d37` had been added since the prior review); `origin/Friday-3` was still `5ef42ce9004e797e76e11d72a0c29646a768baff`. The local commits were preserved. Generated `.wrangler/tmp` files accidentally present in the newer commit are removed from the index in the Phase 3 cleanup commit while their local copies remain untouched.
 
-## Verified during this session
+## Changes and confirmed defects
 
-- Read the Phase 1 and Phase 2 handoff documents and inspected the existing Phase 1/2 implementation.
-- Added four focused regression tests. All four passed (`/tmp/friday3-phase3-focused.log`): Studio PWA palette consistency, admin deep-link feature IDs, content-editor label associations, and non-admin fail-closed presentation.
-- `git diff --check` reported no whitespace errors.
-- Existing first accessibility browser run completed but failed: axe reported 19 violations across 38 tested page states. Findings included unnamed controls, insufficient contrast, missing form labels, and an unfocusable scrolling region. Fixes were started; the follow-up expanded run did not produce a result.
-- Emulator integration run failed during demo fixture setup because `publishPublicReadModels` rejected credential fields in seeded profiles. Production guard was not changed. A fixture cleanup was subsequently edited, but the corrected run has not been confirmed.
-- Six responsive screenshots were generated at 320px with enlarged text. Their geometry showed branding and bottom-navigation label overlap; responsive CSS fixes and stronger assertions were added, but not rerun.
-- `adb devices -l` showed no attached Android device. No physical Android/PWA testing was performed.
-- Production builds previously completed after replacing legacy JSON imports and removing an ineffective lazy import. The existing large-chunk warning remains; no Phase 3 final build was completed.
+- Repaired the legacy cross-origin browser runner to use current Studio navigation and workspace routes. The runner now covers desktop/mobile active destinations and deep links.
+- Resolved axe findings for unnamed form fields, non-focusable horizontal scrolling, and low-contrast status colors. A follow-up automated audit covered 54 page/viewport states with zero WCAG automated violations.
+- Fixed 200% zoom/mobile brand and bottom-navigation wrapping; added geometry assertions.
+- Reused the native dialog primitive for legacy practitioner and payout forms, adding dialog labels, focus/Escape behavior, and explicit form labels. Improved narrow-screen title wrapping and dialog scrolling. Payout presentation now clearly states INR and that the workflow records an external payment in the ledger without transferring funds; record-writing and amount validation remain unchanged.
+- Aligned installed PWA and offline page theme colors with the Studio background. No service-worker/cache logic, APIs, backend, payment processing, database schema, Firebase configuration, or security rules were changed.
+- Build warnings for legacy JSON module imports and an ineffective lazy import were resolved. The existing large bundle warnings remain: approximately 1,008 KB public and 882 KB Studio JavaScript chunks (gzip 305/269 KB). Splitting the shared application/auth data graph is outside this QA-only scope.
 
-## Changes prepared, not yet validated or committed
+## Automated checks
 
-Accessibility semantics/contrast and responsive fixes in Studio/admin UI; native dialog wrappers for legacy practitioner and payout forms; corrected payout copy/currency display without changing its record-writing handler; PWA theme-color alignment; browser navigation test-runner repair; focused tests and an accessibility browser runner. See the current working-tree diff for exact files. No backend, API, payment processing, or security-rule changes are intended.
+- `npm run lint` (TypeScript): passed.
+- `npm run build:admin`: passed for public and Studio builds; only the existing large-chunk warnings remain.
+- `npm run test:all`: passed — 281 app tests, 16 security tests, 84 Firestore rules tests.
+- Cross-origin `test:admin:browser` with Auth/Firestore emulators: passed. Covered both admin sign-ins, update notice with a pending draft, 14 navigation features at six widths on each frontend (320–1440px, no horizontal overflow), pending-save guard, client assignment synchronization, stale-write conflict, and authorization revocation.
+- `test:studio:qa:browser`: passed — 54 states, zero axe violations, plus 200% text reflow, focus/Escape and drawer assertions. Safe-area inset emulation was attempted but unsupported by this browser. Axe reported incomplete/manual review checks; this is not a WCAG conformance certification.
+- `test:studio:navigation:browser`: passed — 14 checks, including 375/768/1024/1440px breakpoints, drawer keyboard behavior, active route and unauthenticated deep-link protection.
+- `test:studio:editorial:browser`: passed — six groups covering five primary screens at representative widths, fonts, workspace tabs, pending-save behavior, and no overflow.
+- `test:studio:pwa:browser`: passed — seven checks for manifest/assets, IndexedDB notification deduplication, cache contents, offline/reconnect behavior, update waiting/activation, push receipts, and sign-out suppression.
+- `git diff --check`: passed.
 
-## Required before merge recommendation
+Firestore unavailable messages in isolated no-auth presentation runs and expected permission-denied emulator logs are test-environment behavior; no production services were contacted.
 
-1. Inspect/fix the seeded demo profile so the existing public-read-model credential guard remains intact; rerun the cross-origin admin browser integration test.
-2. Run the updated accessibility suite and resolve remaining axe findings. Inspect the generated desktop/mobile/dialog/safe-area screenshots; record automated and manual limitations accurately.
-3. Rerun responsive/browser regression tests, TypeScript, production builds, full emulator/security suites, PWA checks, and relevant Phase 1/2 regression tests. Capture exit codes and results.
-4. Inspect build warnings and final diff against `STUDIO`; confirm no backend/security/configuration changes and no accidental edits to `.wrangler/`.
-5. Document manual physical Android checks still required (install/update, standalone status/navigation bars and safe areas, keyboard, offline/cache update, notifications) because no device was attached.
-6. Only after verified results, commit and push Phase 3 changes to `Friday-3`, verify remote synchronization, then make a GO / CONDITIONAL GO / NO-GO merge recommendation.
+## Manual checks still needed
 
-Current recommendation: **NO-GO pending completion of verification**. This reflects missing verification, not a finding that the prepared UI changes are inherently unsafe.
+No physical Android device was attached; Chrome safe-area emulation reported unsupported. Verify Android install/update, standalone status/navigation bars, gesture and keyboard insets, drawer/bottom navigation interaction, offline reload/cache update, and notification delivery on a physical device. Assistive technology and manual keyboard/contrast review also remain advisable even though automated findings are zero.
+
+## Integration recommendation
+
+**CONDITIONAL GO** to merge into `STUDIO` after reviewing the final commit/diff and confirming `Friday-3` is pushed and synchronized. Keep the Android and assistive-technology checks as follow-up release QA. No merge or deployment was performed in this phase.
