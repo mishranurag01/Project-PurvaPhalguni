@@ -105,7 +105,7 @@ export async function phase5BrowserChecks(
       });
       if (index === 1 && width < 1024) {
         const save = page
-          .getByRole("button", { name: "Save Changes", exact: true })
+          .getByRole("button", { name: "Save & Apply Now", exact: true })
           .last();
         await save.scrollIntoViewIfNeeded();
         const saveBox = await save.boundingBox();
@@ -154,10 +154,11 @@ export async function phase5BrowserChecks(
         ),
       );
     } else {
-      await studio
-        .locator(".studio-sidebar")
-        .getByRole("link", { name: "Settings", exact: true })
-        .waitFor({ state: "visible" });
+      assert.equal(
+        await studio.locator(".studio-sidebar").getByRole("link", { name: "Settings", exact: true }).count(),
+        0,
+        "profile Settings must not appear in persistent desktop navigation",
+      );
     }
   }
   writeFileSync(
@@ -165,7 +166,7 @@ export async function phase5BrowserChecks(
     JSON.stringify(viewports, null, 2),
   );
   passed(
-    "Phase 5: all 14 shared sections accessible with no page overflow at six widths in both interfaces; five equal touch-sized tabs and desktop Settings",
+    "Phase 5: all 14 shared sections accessible with no page overflow at six widths in both interfaces; five equal touch-sized tabs and account-only profile Settings",
   );
 
   await studio.setViewportSize({ width: 375, height: 700 });
@@ -180,11 +181,17 @@ export async function phase5BrowserChecks(
   });
   await menu.getByRole("heading", { name: "Account information" }).waitFor();
   assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  const appearance = menu.locator("#studio-appearance");
+  await appearance.evaluate((control: HTMLElement) => {
+    if (document.activeElement !== control)
+      throw Error("Appearance selector did not receive initial focus");
+  });
+  await studio.keyboard.press("Tab");
   await menu
     .getByRole("link", { name: "Settings", exact: true })
     .evaluate((link: HTMLElement) => {
       if (document.activeElement !== link)
-        throw Error("Settings did not receive focus");
+        throw Error("Settings did not follow Appearance in the keyboard order");
     });
   await studio.keyboard.press("Escape");
   assert.equal(await trigger.getAttribute("aria-expanded"), "false");
@@ -246,7 +253,7 @@ export async function phase5BrowserChecks(
   const card = studio
     .locator("div.space-y-3")
     .filter({
-      has: studio.getByRole("heading", { name: "Astrology", exact: true }),
+      has: studio.getByRole("heading", { name: "Astrology (A)", exact: true }),
     })
     .first();
   let release!: () => void;
@@ -273,8 +280,9 @@ export async function phase5BrowserChecks(
   await studio.route(routePattern, intercept);
   try {
     await price.fill(String(Number(oldPrice) + 1));
+    studio.once("dialog", (dialog: any) => void dialog.accept());
     await card
-      .getByRole("button", { name: "Save Changes", exact: true })
+      .getByRole("button", { name: "Save & Apply Now", exact: true })
       .click();
     await pending;
     await trigger.click();

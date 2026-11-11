@@ -79,6 +79,8 @@ import {
 } from 'lucide-react';
 import { soundSynth } from '../../utils/soundAmbience';
 import { PermissionDenied } from '../common/PermissionDenied';
+import { AccessibleSwitch } from '../../../studio/src/AccessibleSwitch';
+import { hasStudioDraftsPending, setStudioDraftPending } from '../../../studio/src/appearance';
 
 interface AdminPortalProps {
   admin: UserProfile;
@@ -110,7 +112,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const [activeTab, setLocalTab] = useState<AdminFeature>(shellNavigation?.feature || 'dashboard');
   const setActiveTab = (feature: AdminFeature) => {
-    if (shellNavigation) shellNavigation.onNavigate(feature);
+    if (shellNavigation) {
+      if (hasStudioDraftsPending()) {
+        window.dispatchEvent(new Event('admin-navigation-blocked'));
+        return;
+      }
+      shellNavigation.onNavigate(feature);
+    }
     else setLocalTab(feature);
   };
   useEffect(() => {
@@ -134,40 +142,68 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [services, setServices] = useState<ServicePlan[]>([]);
   // Pricing changes stay in the editor until the administrator explicitly saves.
   const [priceDrafts, setPriceDrafts] = useState<Record<string, VisionPriceConfig>>({});
+  const [durationDrafts, setDurationDrafts] = useState<Record<string, number>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const [serviceErrors, setServiceErrors] = useState<Record<string, string>>({});
   const getPriceDraft = (service: ServicePlan): VisionPriceConfig =>
     priceDrafts[service.id] ?? service.visionPricing ?? VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES] ?? {
       original: service.price, discounted: service.price, festive: service.price,
       showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
     };
   const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
-    if (!priceDrafts[service.id]) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
+    if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
+    setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
     setPriceDrafts(previous => ({
       ...previous,
-      [service.id]: { ...(previous[service.id] ?? getPriceDraft(service)), ...patch }
+      [service.id]: { ...(previous[service.id] ?? { ...getPriceDraft(service), serviceEnabled: service.isActive }), ...patch }
     }));
   };
+  const updateDurationDraft = (service: ServicePlan, minutes: number) => {
+    if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
+    setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+    setDurationDrafts(previous => ({ ...previous, [service.id]: minutes }));
+  };
+  useEffect(() => {
+    if (!shellNavigation) return;
+    setStudioDraftPending('studio-services', Object.keys(priceDrafts).length > 0 || Object.keys(durationDrafts).length > 0);
+    return () => setStudioDraftPending('studio-services', false);
+  }, [shellNavigation, priceDrafts, durationDrafts]);
   const saveVisionPrice = async (service: ServicePlan) => {
-    const next = getPriceDraft(service);
+    const next = { ...getPriceDraft(service), serviceEnabled: priceDrafts[service.id]?.serviceEnabled ?? service.isActive };
     if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) {
-      setActionNotification('Please enter valid non-negative prices before saving.');
+      const message = 'Please enter valid non-negative prices before saving.';
+      setServiceErrors(previous => ({ ...previous, [service.id]: message }));
+      setActionNotification(message);
       return;
     }
+    if (!window.confirm(`Apply pricing, duration, and availability changes for ${service.name} to future bookings now? Existing confirmed appointments and their recorded details will not change.`)) return;
     setSavingPriceId(service.id);
     try {
-      const nextServices = services.map(item => item.id === service.id ? { ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled } : item);
+      const durationMinutes = durationDrafts[service.id] ?? service.durationMinutes;
+      const nextServices = services.map(item => item.id === service.id ? { ...service, durationMinutes, duration: `${durationMinutes} min`, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled } : item);
       if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, duration and button text.');
-      PracticeStore.saveServices(nextServices, priceVersions.current[service.id]);
+      PracticeStore.saveServices(nextServices, priceVersions.current[service.id], { id: admin.id, name: admin.name });
       await PracticeStore.waitForAdministration();
       delete priceVersions.current[service.id];
       setServices(PracticeStore.getServices());
       setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
-      setActionNotification('Pricing saved centrally.');
+      setDurationDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+      setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+      setActionNotification('Changes saved and applied to new booking options. Existing appointments are unchanged.');
     } catch (error) {
-      setActionNotification(error instanceof Error ? `Price update failed: ${error.message}` : 'Price update failed.');
+      const message = error instanceof Error ? `Changes could not be applied: ${error.message}` : 'Changes could not be applied.';
+      setServiceErrors(previous => ({ ...previous, [service.id]: message }));
+      setActionNotification(message);
     } finally {
       setSavingPriceId(null);
     }
+  };
+  const discardServiceDraft = (serviceId: string) => {
+    setPriceDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
+    setDurationDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
+    setServiceErrors(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
+    delete priceVersions.current[serviceId];
+    setActionNotification('Unsaved service changes discarded.');
   };
 
   const [bookingFeedState, setBookingFeedState] = useState('Loading persistent bookings…');
@@ -335,32 +371,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const updated = reviews.filter((r) => r.id !== reviewId);
     setReviews(updated);
     PracticeStore.saveReviews(updated);
-  };
-
-  // Service management (Dispatches real-time SERVICES_UPDATED events)
-  const handleToggleServiceActive = (serviceId: string) => {
-    soundSynth.playSoftTap();
-    const current = services.find((s) => s.id === serviceId);
-    if (!current) return;
-    const updated = PracticeStore.updateService(serviceId, { isActive: !current.isActive, ...(current.visionPricing ? { visionPricing: { ...current.visionPricing, serviceEnabled: !current.isActive } } : {}) });
-    if (updated) {
-      setServices(PracticeStore.getServices());
-      setActionNotification(`Service "${updated.name}" is now ${updated.isActive ? 'Active' : 'Archived'}. Check central save status.`);
-      setTimeout(() => setActionNotification(null), 4000);
-    }
-  };
-
-  const handleUpdateServiceDuration = (serviceId: string, newDurationMinutes: number) => {
-    soundSynth.playSoftTap();
-    const updated = PracticeStore.updateService(serviceId, {
-      durationMinutes: newDurationMinutes,
-      duration: `${newDurationMinutes} min`
-    });
-    if (updated) {
-      setServices(PracticeStore.getServices());
-      setActionNotification(`Updated "${updated.name}" duration to ${newDurationMinutes} min. Event broadcasted to Affiliate & Client portals.`);
-      setTimeout(() => setActionNotification(null), 4000);
-    }
   };
 
   // Client assignment to affiliate
@@ -800,20 +810,25 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
 
               <div className="space-y-6">
-                {services.map((s) => (
+                {services.map((s) => {
+                  const pricing = { ...getPriceDraft(s), serviceEnabled: priceDrafts[s.id]?.serviceEnabled ?? s.isActive };
+                  const durationMinutes = durationDrafts[s.id] ?? s.durationMinutes;
+                  const hasDraft = !!priceDrafts[s.id] || durationDrafts[s.id] !== undefined;
+                  const display = visionPriceDisplay(pricing);
+                  const currentPrice = s.visionPricing ? visionPriceDisplay(s.visionPricing).amount : s.price;
+                  return (
                   <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
-                        <span className="font-mono text-xs text-[#A87F32] font-semibold">{s.code}</span>
-                        <h4 className="text-sm font-semibold text-black">{s.name}</h4>
+                        <h4 className="service-title text-sm font-semibold text-black">{s.name} <span className="service-code">({s.code})</span></h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatVisionINR(s.price)}</span>
+                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatVisionINR(currentPrice)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                             s.isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                               : 'bg-gray-100 text-gray-600 border-gray-200'
                           }`}>
-                            {s.isActive ? 'Active in Directory' : 'Archived'}
+                            {s.isActive ? 'Available for new bookings' : 'Unavailable for new bookings'}
                           </span>
                         </div>
                       </div>
@@ -821,11 +836,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <div className="flex flex-wrap items-center gap-3">
                         {/* Duration Control */}
                         <div className="service-duration flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
-                          <span className="text-[#64748B] font-medium">Duration:</span>
+                          <label htmlFor={`studio-service-duration-${s.id}`} className="text-[#64748B] font-medium">Duration</label>
                           <select
-                            aria-label={"Duration for " + s.name}
-                            value={s.durationMinutes || 60}
-                            onChange={(e) => handleUpdateServiceDuration(s.id, parseInt(e.target.value, 10))}
+                            id={`studio-service-duration-${s.id}`}
+                            aria-label={`Duration for ${s.name}`}
+                            value={durationMinutes || 60}
+                            disabled={savingPriceId !== null}
+                            onChange={(e) => updateDurationDraft(s, parseInt(e.target.value, 10))}
                             className="bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
                           >
                             {![30,45,60,75,90,120].includes(s.durationMinutes) && <option value={s.durationMinutes}>{s.durationMinutes} min</option>}
@@ -837,56 +854,68 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             <option value={120}>120 min</option>
                           </select>
                         </div>
-
+                        <AccessibleSwitch checked={pricing.serviceEnabled} disabled={savingPriceId !== null} label="Available for new bookings" onChange={enabled => {
+                          if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
+                          soundSynth.playSoftTap();
+                          updateVisionPrice(s, { serviceEnabled: enabled });
+                        }} />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4 service-editor-fields">
                       {(['original', 'discounted', 'festive'] as const).map(tier => {
-                        const pricing = getPriceDraft(s);
-                        return <label key={tier} className="text-xs font-semibold text-[#526071] capitalize">
-                          {tier} price (₹)
-                          <input aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing?.[tier] ?? s.price}
+                        const inputId = `studio-service-${s.id}-${tier}`;
+                        return <div key={tier} className="service-price-field text-xs font-semibold text-[#526071] capitalize">
+                          <label htmlFor={inputId}>{tier} price (INR)</label>
+                          <input id={inputId} aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing[tier] ?? s.price}
+                            disabled={savingPriceId !== null}
                             onChange={e => updateVisionPrice(s, { [tier]: Number(e.target.value) })}
                             className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2 text-[#0F172A]" />
-                          {tier !== 'festive' && <span className="flex gap-2 items-center mt-2 font-normal normal-case">
-                            <input type="checkbox" checked={tier === 'original' ? !!pricing?.showOriginal : !!pricing?.showDiscounted}
-                              onChange={e => updateVisionPrice(s, tier === 'original' ? { showOriginal: e.target.checked } : { showDiscounted: e.target.checked })} /> Strike through
-                          </span>}
-                        </label>;
+                          {tier !== 'festive' && <AccessibleSwitch checked={tier === 'original' ? pricing.showOriginal : pricing.showDiscounted} disabled={savingPriceId !== null}
+                            label={`Show ${tier} price with strikethrough`}
+                            onChange={checked => updateVisionPrice(s, tier === 'original' ? { showOriginal: checked } : { showDiscounted: checked })} />}
+                        </div>;
                       })}
                       <label className="text-xs font-semibold text-[#526071]">Active selling price
-                        <select value={getPriceDraft(s).activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
+                        <select disabled={savingPriceId !== null} value={pricing.activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
                           <option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option>
                         </select>
                       </label>
                       <label className="text-xs font-semibold text-[#526071]">Booking button text
-                        <input value={getPriceDraft(s).buttonLabel}
+                        <input disabled={savingPriceId !== null} value={pricing.buttonLabel}
                           maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
                           className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2" />
                       </label>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-[#526071]">
-                        <input type="checkbox" checked={getPriceDraft(s).serviceEnabled}
-                          onChange={e => updateVisionPrice(s, { serviceEnabled: e.target.checked })} /> {getPriceDraft(s).serviceEnabled ? "Enabled — uncheck to lock" : "Locked — check to unlock"}
-                      </label>
-                      
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-3">
-                      {priceDrafts[s.id] && <span className="text-xs text-amber-700">Unsaved changes</span>}
-                      <button type="button" disabled={!priceDrafts[s.id] || savingPriceId !== null} onClick={() => saveVisionPrice(s)} className="rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#1E293B]">
-                        {savingPriceId === s.id ? 'Saving...' : 'Save Changes'}
+                      {hasDraft && <span className="service-unsaved text-xs text-amber-700">Unsaved changes</span>}
+                      {hasDraft && <button type="button" className="service-discard" disabled={savingPriceId !== null} onClick={() => discardServiceDraft(s.id)}>Discard changes</button>}
+                      <button type="button" disabled={!hasDraft || savingPriceId !== null} onClick={() => saveVisionPrice(s)} className="service-save rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#1E293B]">
+                        {savingPriceId === s.id ? 'Saving...' : 'Save & Apply Now'}
                       </button>
                     </div>
+                    {serviceErrors[s.id] && <p role="alert" className="service-error">{serviceErrors[s.id]}</p>}
                     <p className="text-xs text-[#526071]">{s.shortDesc}</p>
+
+                    <details className="service-preview">
+                      <summary>Preview new booking details</summary>
+                      <div className="service-preview-card" aria-label={`Public service preview for ${s.name}`}>
+                        <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
+                        <p>{s.shortDesc}</p>
+                        <p>{durationMinutes} min · {display.reference ? <><s>{formatVisionINR(display.referencePrice || 0)}</s> </> : null}<strong>{formatVisionINR(display.amount)}</strong></p>
+                        <p>{pricing.serviceEnabled ? 'Available for new bookings' : 'Not available for new bookings'}</p>
+                        <button type="button" disabled={!pricing.serviceEnabled}>{pricing.buttonLabel}</button>
+                      </div>
+                    </details>
 
                     <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px] text-[#78716C]">
                       <span>Includes: {s.includes.slice(0, 2).join(' · ')}...</span>
                       <span className="font-mono text-[10px] text-[#A87F32]">
-                        Pricing is published only after Save Changes
+                        Saving publishes the current catalog for future bookings; existing appointments are unchanged. Changes are recorded in Security &amp; Audit Logs.
                       </span>
                     </div>
                   </div>
-                ))}
+                );})}
               </div>
             </div>
           )}

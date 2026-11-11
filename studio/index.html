@@ -9,6 +9,19 @@
     <meta name="theme-color" content="#0F121C" />
     <meta name="studio-app" content="purvaphalguni-studio" />
     <meta name="referrer" content="no-referrer" />
+    <script>
+      (() => {
+        let appearance = 'system';
+        try {
+          const saved = localStorage.getItem('purvaphalguni-studio-appearance');
+          if (saved === 'dark' || saved === 'light' || saved === 'system') appearance = saved;
+        } catch {}
+        const dark = appearance === 'dark' || (appearance === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.studioTheme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.studioAppearance = appearance;
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0F121C' : '#F4F5F7');
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icons/studio-192.png" />
     <link rel="apple-touch-icon" href="/icons/studio-192.png" />

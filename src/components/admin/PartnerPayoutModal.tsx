@@ -112,6 +112,8 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       return;
     }
 
+    if (!window.confirm(`Record ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(numericAmount)} as a payout ledger entry for ${currentPartner.name}? This records the external transfer details but does not transfer funds.`)) return;
+
     const newPayout = PracticeStore.sendPayout({
       affiliateId: currentPartner.id,
       affiliateName: currentPartner.name,

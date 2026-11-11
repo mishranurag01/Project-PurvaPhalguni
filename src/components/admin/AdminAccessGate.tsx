@@ -41,9 +41,6 @@ export function AccessScreen({
   return (
     <main className="access-screen">
       <section className="access-card" aria-label="Administrator sign-in">
-        <span className="eyebrow" aria-hidden="true">
-          PP
-        </span>
         <p className="eyebrow">PurvaPhalguni</p>
         <h1>Administration</h1>
         <p className="muted">Your private practice workspace.</p>

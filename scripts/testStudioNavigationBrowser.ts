@@ -69,7 +69,7 @@ try {
     passed(`both triggers, selection, active route, close button and backdrop at ${width}px`);
     await page.locator('.studio-bottom a[href="#/workspace"]').click();
     await page.getByRole('navigation', { name: 'Workspace tools' }).waitFor();
-    assert.equal(await page.locator('.workspace-tools a').count(), 8);
+    assert.equal(await page.locator('.workspace-tools a').count(), 7);
   }
   // The real application remains protected; the fixture deliberately mounts only the shell.
   await page.goto('http://127.0.0.1:4196/#/admin/audit');

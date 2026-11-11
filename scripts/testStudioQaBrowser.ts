@@ -39,11 +39,17 @@ try {
       }
       await page.evaluate(() => document.fonts.ready);
       await page.addScriptTag({ path: axePath });
-      const audit = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] } }));
-      const violations = audit.violations.map((issue: any) => ({ id: issue.id, impact: issue.impact, help: issue.help, tags: issue.tags, nodes: issue.nodes.map((node: any) => ({ target: node.target, html: node.html, summary: node.failureSummary })) }));
-      results.push({ width, view, violations, incomplete: audit.incomplete.map((issue: any) => ({id:issue.id,nodes:issue.nodes.length})) });
-      writeFileSync(`${output}/accessibility.json`, JSON.stringify(results,null,2));
-      console.log(`${width} ${view}: ${violations.length} accessibility violations`, violations.map((issue: any) => issue.id).join(', '));
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((value: string) => {
+          document.documentElement.dataset.studioTheme = value;
+          document.documentElement.dataset.studioAppearance = value;
+        }, theme);
+        const audit = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] } }));
+        const violations = audit.violations.map((issue: any) => ({ id: issue.id, impact: issue.impact, help: issue.help, tags: issue.tags, nodes: issue.nodes.map((node: any) => ({ target: node.target, html: node.html, summary: node.failureSummary })) }));
+        results.push({ width, view, theme, violations, incomplete: audit.incomplete.map((issue: any) => ({id:issue.id,nodes:issue.nodes.length})) });
+        writeFileSync(`${output}/accessibility.json`, JSON.stringify(results,null,2));
+        console.log(`${width} ${view} ${theme}: ${violations.length} accessibility violations`, violations.map((issue: any) => issue.id).join(', '));
+      }
       if (view.startsWith('modal-')) {
         await page.screenshot({path:`${output}/${view}-${width}.png`});
         for (let index=0;index<16;index++) await page.keyboard.press('Tab');

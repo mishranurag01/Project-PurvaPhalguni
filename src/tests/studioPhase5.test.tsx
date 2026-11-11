@@ -15,7 +15,7 @@ test("mobile navigation has precisely the five approved destinations in order", 
   assert.match(html, /<span>Admin<\/span>/);
   assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
 });
-test("Settings never highlights an unrelated mobile destination and remains in desktop navigation", () => {
+test("Settings is absent from persistent mobile and desktop primary navigation", () => {
   assert.doesNotMatch(
     renderToStaticMarkup(<StudioNavigation active="settings" />),
     /aria-current/,
@@ -23,7 +23,7 @@ test("Settings never highlights an unrelated mobile destination and remains in d
   const desktop = renderToStaticMarkup(
     <StudioNavigation active="settings" desktop />,
   );
-  assert.match(desktop, /href="#\/settings" aria-current="page"/);
+  assert.doesNotMatch(desktop, /href="#\/settings"/);
 });
 test("profile disclosure begins closed with no account details exposed", () => {
   const html = renderToStaticMarkup(

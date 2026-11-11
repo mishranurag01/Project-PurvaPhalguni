@@ -16,7 +16,7 @@ test('Workspace collections preserve every legacy tool and every link remains ro
   assert.equal((html.match(/role="tab"/g) || []).length, 3);
   assert.equal((html.match(/role="tabpanel"/g) || []).length, 3);
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(links.length, 8);
+  assert.equal(links.length, 7);
   for (const href of links) assert.notEqual(studioRoute(href).screen, 'home');
   const ids = [...ADMINISTRATION_GROUPS.flatMap(group => group.entries.map(entry => entry.id)), ...links.flatMap(href => studioRoute(href).adminFeature || [])];
   for (const feature of ADMIN_FEATURES) assert.ok(ids.includes(feature.id), feature.id);

@@ -43,7 +43,6 @@ export function StudioNavigation({ active, desktop = false, drawerOpen = false, 
     </button>}
     {desktop && <>
       <a href="#/notifications" onClick={onNavigate} aria-current={active === 'notifications' ? 'page' : undefined}><Bell size={21} aria-hidden="true" /><span>Notification inbox</span></a>
-      <a href="#/settings" onClick={onNavigate} aria-current={active === 'settings' ? 'page' : undefined}><Settings size={21} aria-hidden="true" /><span>Settings</span></a>
     </>}
   </div>;
 }

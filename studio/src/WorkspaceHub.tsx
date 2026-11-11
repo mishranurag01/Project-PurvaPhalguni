@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, BookOpen, CalendarDays, Compass, MessageCircle, Settings, Users } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, Compass, MessageCircle, Users } from 'lucide-react';
 import { ContextTabs } from '../../src/components/admin/ContextTabs';
 const collections = [
   { id: 'practice', label: 'Practice', description: 'The daily work of a considered practice.', links: [
@@ -14,7 +14,6 @@ const collections = [
   ] },
   { id: 'account', label: 'Inbox & account', description: 'Stay informed and make this workspace your own.', links: [
     { href: '#/notifications', label: 'Notification inbox', note: 'Alerts, read receipts and notification preferences', icon: MessageCircle },
-    { href: '#/settings', label: 'Studio settings & installation', note: 'Your account, connectivity and installed app', icon: Settings },
   ] },
 ] as const;
 export function WorkspaceHub({ onNavigate }: { onNavigate: React.MouseEventHandler<HTMLAnchorElement> }) {

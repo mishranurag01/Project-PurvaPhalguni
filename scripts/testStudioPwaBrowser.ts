@@ -74,6 +74,9 @@ try {
       updateViaCache: "none",
     });
   });
+  // The first uncontrolled document is not retroactively claimed by a newly
+  // installed worker. Reload once to exercise the built app under control.
+  await page.reload();
   await page.waitForFunction(
     () => !!navigator.serviceWorker.controller,
     undefined,

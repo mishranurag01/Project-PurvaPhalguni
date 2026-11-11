@@ -4,6 +4,8 @@ import { StudioApp } from "./App";
 import "../../src/index.css";
 import "./studio.css";
 import "./editorial.css";
+import { subscribeStudioAppearance } from './appearance';
+subscribeStudioAppearance(() => {});
 class StudioBoundary extends React.Component<
   { children: React.ReactNode },
   { failed: boolean }

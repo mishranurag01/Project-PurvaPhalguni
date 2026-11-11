@@ -12,6 +12,7 @@ import {
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
 import { soundSynth } from '../../utils/soundAmbience';
+import { formatVisionINR } from '../../utils/visionPricing';
 import {
   Users,
   UserPlus,
@@ -138,6 +139,8 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
     const currentPerms = target.permissions || {
       ...ROLE_PERMISSION_DEFAULTS[target.practitionerRole || 'associate_astrologer']
     };
+    const enabling = !currentPerms[permKey];
+    if (!window.confirm(`${enabling ? 'Grant' : 'Remove'} ${permKey} permission for ${target.name}? This changes the practitioner's access immediately.`)) return;
 
     const updatedPerms: PractitionerPermissions = {
       ...currentPerms,
@@ -153,6 +156,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
   const handleApplyRolePreset = (affiliateId: string, newRoleTier: PractitionerRoleTier) => {
     const target = affiliates.find((a) => a.id === affiliateId);
     if (!target) return;
+    if (!window.confirm(`Apply the ${PRACTITIONER_ROLE_LABELS[newRoleTier]} role preset to ${target.name}? This replaces their current role permissions.`)) return;
 
     const newPerms = { ...ROLE_PERMISSION_DEFAULTS[newRoleTier] };
     PracticeStore.updateAffiliatePermissions(affiliateId, newPerms, newRoleTier);
@@ -176,17 +180,17 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
+    <div className="practitioner-governance bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
       {/* Header with Title & Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
-        <div>
+      <div className="practitioner-header flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E2D8]">
+        <div className="practitioner-intro">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C59B4B] animate-pulse" />
             <span className="text-[10px] uppercase tracking-widest text-[#C59B4B] font-bold">
               Practitioner Governance & Role-Based Permissions
             </span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
+          <h3 className="practitioner-heading text-xl sm:text-2xl font-serif font-bold text-[#0F172A] mt-0.5">
             Affiliates & Clinical Practitioners Management
           </h3>
           <p className="text-xs text-[#64748B] mt-0.5">
@@ -194,10 +198,10 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="practitioner-action-toolbar">
           <button
             onClick={onAddAffiliate}
-            className="px-4 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-1.5 shadow-xs"
+            className="practitioner-action practitioner-action-primary px-4 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-1.5 shadow-xs"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Add Practitioner</span>
@@ -205,7 +209,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
           <button
             onClick={onBroadcast}
-            className="px-3.5 py-2 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs font-medium text-[#0F172A] hover:bg-[#FAF3E3] transition-colors flex items-center gap-1.5"
+            className="practitioner-action practitioner-action-secondary px-3.5 py-2 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs font-medium text-[#0F172A] hover:bg-[#FAF3E3] transition-colors flex items-center gap-1.5"
           >
             <Radio className="w-3.5 h-3.5 text-[#C59B4B]" />
             <span>Broadcast Sync</span>
@@ -213,7 +217,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
           <button
             onClick={() => onSendPayout()}
-            className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors flex items-center gap-1.5"
+            className="practitioner-action practitioner-action-tertiary px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors flex items-center gap-1.5"
           >
             <DollarSign className="w-3.5 h-3.5" />
             <span>Send Payout</span>
@@ -222,8 +226,8 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
       </div>
 
       {/* Top Practitioner Statistics KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
+      <div className="practitioner-kpi-grid grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="practitioner-kpi p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
           <div className="flex items-center justify-between text-[#78716C] text-xs">
             <span>Total Practitioners</span>
             <Users className="w-4 h-4 text-[#C59B4B]" />
@@ -236,7 +240,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
+        <div className="practitioner-kpi p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
           <div className="flex items-center justify-between text-[#78716C] text-xs">
             <span>Role Tiers</span>
             <ShieldCheck className="w-4 h-4 text-[#C59B4B]" />
@@ -244,12 +248,12 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
             4 Tiers
           </div>
-          <span className="text-[10px] text-[#78716C] mt-0.5 block truncate">
+          <span className="text-[10px] text-[#78716C] mt-0.5 block">
             {seniorCount} Sr · {associateCount} Assoc · {cartomancyCount} Carto · {apprenticeCount} Appr
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
+        <div className="practitioner-kpi p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
           <div className="flex items-center justify-between text-[#78716C] text-xs">
             <span>Caseload Progress</span>
             <BarChart3 className="w-4 h-4 text-emerald-700" />
@@ -262,24 +266,25 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
+        <div className="practitioner-kpi p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8]">
           <div className="flex items-center justify-between text-[#78716C] text-xs">
             <span>Unpaid Honoraria Due</span>
             <CreditCard className="w-4 h-4 text-[#A87F32]" />
           </div>
           <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-            ₹{workloadSummary.totalPendingPayouts.toLocaleString("en-IN")}
+            {formatVisionINR(workloadSummary.totalPendingPayouts)}
           </div>
           <span className="text-[11px] text-emerald-700 mt-0.5 block">
-            ${workloadSummary.totalPaidOut.toLocaleString()} Settled
+            {formatVisionINR(workloadSummary.totalPaidOut)} Settled
           </span>
         </div>
       </div>
 
       {/* Sub-Panel Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E8E2D8] pb-1 text-xs">
+      <div className="practitioner-subtabs flex flex-wrap items-center gap-2 border-b border-[#E8E2D8] pb-1 text-xs" aria-label="Practitioner workspaces">
         <button
           onClick={() => setSubTab('accounts')}
+          type="button" aria-pressed={subTab === 'accounts'}
           className={`pb-2.5 px-3.5 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${
             subTab === 'accounts'
               ? 'border-[#C59B4B] text-[#0F172A]'
@@ -292,6 +297,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
         <button
           onClick={() => setSubTab('permissions')}
+          type="button" aria-pressed={subTab === 'permissions'}
           className={`pb-2.5 px-3.5 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${
             subTab === 'permissions'
               ? 'border-[#C59B4B] text-[#0F172A]'
@@ -300,13 +306,11 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
         >
           <Sliders className="w-4 h-4" />
           <span>Role-Based Permission Matrix</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-[#FAF3E3] text-[#7A5B20] border border-[#C59B4B]/30 font-mono text-[9px] font-bold">
-            Access Control
-          </span>
         </button>
 
         <button
           onClick={() => setSubTab('workload')}
+          type="button" aria-pressed={subTab === 'workload'}
           className={`pb-2.5 px-3.5 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${
             subTab === 'workload'
               ? 'border-[#C59B4B] text-[#0F172A]'
@@ -324,6 +328,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
         <button
           onClick={() => setSubTab('bulletins')}
+          type="button" aria-pressed={subTab === 'bulletins'}
           className={`pb-2.5 px-3.5 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${
             subTab === 'bulletins'
               ? 'border-[#C59B4B] text-[#0F172A]'
@@ -341,14 +346,15 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
           {/* Search & Filter Toolbar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]" />
+            <div className="practitioner-search relative flex-1 max-w-md">
+              <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by practitioner name, code, email, specialty..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
+                aria-label="Search practitioners by name, code, email, or specialty"
+                className="w-full pl-10 pr-3 py-2 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
               />
             </div>
 
@@ -434,7 +440,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                 return (
                   <div
                     key={aff.id}
-                    className={`p-6 rounded-2xl border transition-all text-xs space-y-4 ${
+                    className={`practitioner-card p-6 rounded-2xl border transition-all text-xs space-y-4 ${
                       isDeactivated
                         ? 'bg-gray-50/80 border-gray-300 opacity-90'
                         : 'bg-[#FCFBF9] border-[#E8E2D8] hover:border-[#C59B4B]/50'
@@ -442,7 +448,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                   >
                     {/* Top Row: Avatar, Name, Role Tier, Status Badge, Actions */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3.5">
+                      <div className="practitioner-identity flex items-center gap-3.5">
                         <div
                           className={`w-12 h-12 rounded-2xl flex items-center justify-center font-serif font-bold text-lg ${
                             isDeactivated
@@ -538,7 +544,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                     )}
 
                     {/* Role-Based Permissions Checklist Bar */}
-                    <div className="p-3 rounded-xl bg-white border border-[#E8E2D8] space-y-2">
+                    <div className="practitioner-permissions p-3 rounded-xl bg-white border border-[#E8E2D8] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] uppercase tracking-wider text-[#78716C] font-bold flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-[#C59B4B]" />
@@ -552,7 +558,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                      <div className="practitioner-permission-badges flex items-center gap-1.5 flex-wrap text-[10px]">
                         <span
                           className={`px-2 py-0.5 rounded border ${
                             perms.canAccessJHoraEngine
@@ -678,10 +684,10 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                             Unpaid Due
                           </span>
                           <div className="font-bold text-[#0F172A] text-sm mt-0.5 font-mono">
-                            ₹{metric.pendingPayout.toLocaleString("en-IN")}
+                            {formatVisionINR(metric.pendingPayout)}
                           </div>
                           <span className="text-[10px] text-[#78716C]">
-                            Total paid: ${metric.paidOut}
+                            Total paid: {formatVisionINR(metric.paidOut)}
                           </span>
                         </div>
                       </div>
@@ -841,7 +847,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle JHora Calculation Engine"
+                          aria-label={`Toggle JHora Calculation Engine for ${aff.name}`} title="Toggle JHora Calculation Engine"
                         >
                           {perms.canAccessJHoraEngine ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -862,7 +868,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Constitutional Remedies Guidance"
+                          aria-label={`Toggle Constitutional Remedies Guidance for ${aff.name}`} title="Toggle Constitutional Remedies Guidance"
                         >
                           {perms.canSuggestRemedies ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -883,7 +889,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Client Direct Messaging"
+                          aria-label={`Toggle Client Direct Messaging for ${aff.name}`} title="Toggle Client Direct Messaging"
                         >
                           {perms.canDirectMessageClients ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -904,7 +910,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Natal Chart Export"
+                          aria-label={`Toggle Natal Chart Export for ${aff.name}`} title="Toggle Natal Chart Export"
                         >
                           {perms.canExportClientCharts ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -925,7 +931,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Research Notes Publication"
+                          aria-label={`Toggle Research Notes Publication for ${aff.name}`} title="Toggle Research Notes Publication"
                         >
                           {perms.canPublishToSanctuaryNotes ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -946,7 +952,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Unassigned Queue Access"
+                          aria-label={`Toggle Unassigned Queue Access for ${aff.name}`} title="Toggle Unassigned Queue Access"
                         >
                           {perms.canViewUnassignedQueue ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -967,7 +973,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Fee Modification"
+                          aria-label={`Toggle Fee Modification for ${aff.name}`} title="Toggle Fee Modification"
                         >
                           {perms.canModifyConsultationFees ? (
                             <Check className="w-4 h-4 stroke-[3]" />
@@ -988,7 +994,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                               ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300 font-bold hover:bg-amber-200'
                               : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                           }`}
-                          title="Toggle Mandatory Admin Review on Summaries"
+                          aria-label={`Toggle mandatory administrator review on summaries for ${aff.name}`} title="Toggle Mandatory Admin Review on Summaries"
                         >
                           {perms.requireAdminSummaryReview ? (
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />

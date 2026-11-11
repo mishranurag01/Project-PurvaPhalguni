@@ -331,7 +331,7 @@ try {
     page
       .locator("div.space-y-3")
       .filter({
-        has: page.getByRole("heading", { name: "Astrology", exact: true }),
+        has: page.getByRole("heading", { name: "Astrology (A)", exact: true }),
       })
       .first();
   // Hold a Studio draft while the other origin commits, then prove optimistic conflict rejection.
@@ -341,9 +341,10 @@ try {
   await website
     .getByLabel("discounted price for Astrology", { exact: true })
     .fill("601");
-  await card(website).getByRole("checkbox").first().check();
+  await card(website).getByRole("switch", { name: "Show original price with strikethrough", exact: true }).click();
+  website.once("dialog", (dialog: any) => void dialog.accept());
   await card(website)
-    .getByRole("button", { name: "Save Changes", exact: true })
+    .getByRole("button", { name: "Save & Apply Now", exact: true })
     .click();
   await eventually(
     async () =>
@@ -352,8 +353,9 @@ try {
         .find((s: any) => s.id === "service-a").price === 601,
     "website price save",
   );
+  studio.once("dialog", (dialog: any) => void dialog.accept());
   await card(studio)
-    .getByRole("button", { name: "Save Changes", exact: true })
+    .getByRole("button", { name: "Save & Apply Now", exact: true })
     .click();
   await studio
     .getByText(/This record changed in another session/)
@@ -378,7 +380,7 @@ try {
     "601",
   );
   assert.equal(
-    await card(studio).getByRole("checkbox").first().isChecked(),
+    (await card(studio).getByRole("switch", { name: "Show original price with strikethrough", exact: true }).getAttribute("aria-checked")) === "true",
     true,
   );
   passed(
@@ -387,8 +389,9 @@ try {
   await website
     .getByLabel("discounted price for Astrology", { exact: true })
     .fill("603");
+  website.once("dialog", (dialog: any) => void dialog.accept());
   await card(website)
-    .getByRole("button", { name: "Save Changes", exact: true })
+    .getByRole("button", { name: "Save & Apply Now", exact: true })
     .click();
   await eventually(
     async () =>
@@ -403,14 +406,16 @@ try {
   await studio
     .getByLabel("discounted price for Astrology", { exact: true })
     .fill("604");
-  await card(studio).getByRole("checkbox").last().uncheck();
+  const discountedStrike = card(studio).getByRole("switch", { name: "Show discounted price with strikethrough", exact: true });
+  if (await discountedStrike.getAttribute("aria-checked") === "true") await discountedStrike.click();
   await card(studio).getByLabel("Booking button text").fill("Audit locked");
+  studio.once("dialog", (dialog: any) => void dialog.accept());
   await card(studio)
-    .getByRole("button", { name: "Save Changes", exact: true })
+    .getByRole("button", { name: "Save & Apply Now", exact: true })
     .click();
   await eventually(
     async () =>
-      !(await card(website).getByRole("checkbox").last().isChecked()) &&
+      (await card(website).getByRole("switch", { name: "Show discounted price with strikethrough", exact: true }).getAttribute("aria-checked")) === "false" &&
       (await card(website).getByLabel("Booking button text").inputValue()) ===
         "Audit locked" &&
       (await website

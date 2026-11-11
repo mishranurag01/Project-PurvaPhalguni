@@ -93,6 +93,10 @@ const EditAffiliateForm: React.FC<EditAffiliateModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    const savedPermissions = affiliate.permissions || ROLE_PERMISSION_DEFAULTS[affiliate.practitionerRole || 'associate_astrologer'];
+    const permissionsChanged = roleTier !== (affiliate.practitionerRole || 'associate_astrologer') ||
+      Object.keys(permissions).some(key => permissions[key as keyof PractitionerPermissions] !== savedPermissions[key as keyof PractitionerPermissions]);
+    if (permissionsChanged && !window.confirm(`Apply the updated role and permissions for ${affiliate.name}? This changes which practitioner tools and client data they can access.`)) return;
     setSaving(true); setErrorMsg('');
     try {
 

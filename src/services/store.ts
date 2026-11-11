@@ -410,11 +410,11 @@ export class PracticeStore {
     return this.load('services', DEMO_SERVICES);
   }
 
-  static saveServices(services: ServicePlan[], version?: string): void {
+  static saveServices(services: ServicePlan[], version?: string, actor?: { id: string; name: string }): void {
     this.save('services', services, version);
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      actor?.id || 'user-admin-demo',
+      actor?.name || 'Demo Admin',
       'admin',
       'SERVICES_CHANGED',
       `Updated ${services.length} services configuration (pricing/durations).`

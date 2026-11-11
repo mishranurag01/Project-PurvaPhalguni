@@ -25,6 +25,7 @@ import { bookingLink, studioRoute, type Screen } from "./routes";
 import type { Identity } from "./session";
 import { STUDIO_VERSION } from "./version";
 import { useInstall } from "./install";
+import { hasStudioDraftsPending } from './appearance';
 const Management = lazy(() =>
   import("../../src/components/admin/StudioManagementPanel").then((module) => ({
     default: module.StudioManagementPanel,
@@ -49,7 +50,7 @@ export function StudioWorkspace({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const navigate: React.MouseEventHandler<HTMLAnchorElement> = event => {
-    if (PracticeStore.hasPendingAdministration) {
+    if (PracticeStore.hasPendingAdministration || hasStudioDraftsPending()) {
       event.preventDefault();
       window.dispatchEvent(new Event("admin-navigation-blocked"));
     }
@@ -59,7 +60,7 @@ export function StudioWorkspace({
   const install = useInstall();
   useEffect(() => {
     const update = () => {
-      if (PracticeStore.hasPendingAdministration) {
+      if (PracticeStore.hasPendingAdministration || hasStudioDraftsPending()) {
         history.replaceState(null, "", acceptedHash.current || "#/admin");
         window.dispatchEvent(new Event("admin-navigation-blocked"));
         return;
@@ -69,12 +70,19 @@ export function StudioWorkspace({
     };
     window.addEventListener("hashchange", update);
     const connection = () => setOnline(navigator.onLine);
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasStudioDraftsPending()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
     window.addEventListener("online", connection);
     window.addEventListener("offline", connection);
+    window.addEventListener('beforeunload', beforeUnload);
     return () => {
       window.removeEventListener("hashchange", update);
       window.removeEventListener("online", connection);
       window.removeEventListener("offline", connection);
+      window.removeEventListener('beforeunload', beforeUnload);
     };
   }, []);
   useEffect(() => {
@@ -95,9 +103,6 @@ export function StudioWorkspace({
         <p className="sidebar-note">Private administrator workspace</p>
         <nav aria-label="Operational navigation"><StudioNavigation active={navigationScreen} desktop onNavigate={navigate} /></nav>
         <AdministrationNavigation active={route.adminFeature} onNavigate={navigate} />
-        <button className="quiet signout" onClick={() => void onSignOut()}>
-          Sign out
-        </button>
       </aside>
       <div className="studio-main">
         <header className="studio-topbar">
