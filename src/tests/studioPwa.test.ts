@@ -6,6 +6,7 @@ import { studioRoute, bookingLink } from "../../studio/src/routes";
 import { publicFirebaseConfig } from "../../studio/config";
 import { requireStudioEmulators } from "../../scripts/studioEmulatorGuard";
 import { connectStudioAndroid } from "../../scripts/studioAndroidConnect";
+import { firebaseSignInFailure, sessionVerificationFailure } from "../services/studio/signInDiagnostics";
 import {
   publicAssetRequest,
   cacheableResponse,
@@ -86,7 +87,32 @@ test("PWA offline and backend failures fail closed", async () => {
   });
   e.session.identityChanged(identity);
   await tick();
-  assert.equal(e.states.at(-1)?.phase, "error");
+  const backendFailure = e.states.at(-1);
+  assert.equal(backendFailure?.phase, "error");
+  if (backendFailure?.phase === 'error') assert.match(backendFailure.message || '', /HTTP 503/);
+});
+test('login diagnostics distinguish Firebase credential/config errors from API route failures', () => {
+  assert.match(firebaseSignInFailure({ code: 'auth/invalid-credential' }), /Email or password/);
+  assert.match(firebaseSignInFailure({ code: 'auth/network-request-failed' }), /Firebase Authentication could not be reached/);
+  assert.match(firebaseSignInFailure({ code: 'auth/unauthorized-domain' }), /authorized domains/);
+  assert.match(firebaseSignInFailure({ code: 'auth/invalid-api-key' }), /STUDIO_FIREBASE_CONFIG_JSON/);
+  assert.match(sessionVerificationFailure({ status: 0 }), /network\/CORS errors/);
+  assert.match(sessionVerificationFailure({ status: 404 }), /not routed/);
+  assert.match(sessionVerificationFailure(Object.assign(new Error('Studio backend is not enabled.'), { status: 503 })), /HTTP 503.*not enabled/);
+  assert.match(sessionVerificationFailure({ status: 504 }), /HTTP 504/);
+  assert.match(sessionVerificationFailure({ status: 403 }), /administrator membership/);
+});
+test('the documented Studio dev command starts Auth, Firestore, and the local API with the UI', () => {
+  const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(packageJson.scripts['dev:studio'], 'npm run studio:local');
+  assert.match(packageJson.scripts['studio:local'], /emulators:exec.*studioLocalStack/);
+});
+test('initial signed-out session never displays a connection failure', async () => {
+  const h = harness();
+  h.session.identityChanged(null);
+  await tick();
+  assert.deepEqual(h.states.map(state => state.phase), ['signed_out']);
+  assert.ok(!h.states.some(state => state.phase === 'error' || state.phase === 'offline'));
 });
 test("PWA authorization denial signs out and ignores stale SDK identity", async () => {
   const h = harness(async () => {

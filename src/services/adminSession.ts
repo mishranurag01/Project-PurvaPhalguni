@@ -1,3 +1,4 @@
+import { sessionVerificationFailure } from './studio/signInDiagnostics';
 /** Framework-independent access state machine. Only a trusted API can grant access. */
 export interface Identity {
   uid: string;
@@ -83,7 +84,7 @@ export class StudioSession {
         phase: denied ? "denied" : "error",
         message: denied
           ? "Administrator access was denied or revoked. Sign out and contact the owner."
-          : "Connecting to server failed; Render may still be waking. Recheck Render, then retry verification. Your Firebase sign-in is retained.",
+          : sessionVerificationFailure(error),
       });
       // Never expose a new sign-in form while old SDK/token cleanup can still
       // clear a newly signed-in identity. Private UI stays locked immediately.

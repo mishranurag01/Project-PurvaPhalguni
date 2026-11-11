@@ -13,7 +13,7 @@
     "test": "tsx --test src/tests/renderWake.test.tsx src/tests/messageIngestion.test.ts src/tests/appRoutes.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/unifiedLogin.test.ts src/tests/visionPricing.test.ts src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/studioPwa.test.ts src/tests/staging.test.ts src/tests/renderStaging.test.ts src/tests/stagingIngress.test.ts src/tests/migrationReadiness.test.ts src/tests/trafficOptimization.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/studioNavigation.test.tsx src/tests/studioEditorial.test.tsx src/tests/studioPhase3.test.ts src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/razorpayIntegration.test.ts && npm run test:security",
     "test:rules": "tsx --test src/tests/firestoreRules.test.ts",
     "test:all": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
-    "dev:studio": "vite --config studio/vite.config.ts",
+    "dev:studio": "npm run studio:local",
     "build:studio": "vite build --config studio/vite.config.ts",
     "preview:studio": "vite preview --config studio/vite.config.ts",
     "dev:studio:api": "tsx scripts/studioLocalApi.ts",

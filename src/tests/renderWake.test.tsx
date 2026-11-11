@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { createRenderWake, wakeElapsed } from '../services/renderWake';
+import { createRenderWake, wakeElapsed, wakeStatusLabel } from '../services/renderWake';
 import { dailyAffirmation } from '../utils/dailyAffirmation';
 import { DailyAffirmation } from '../components/public/DailyAffirmation';
-import { RenderWakeControl } from '../../studio/src/RenderWakeControl';
+import { RenderWakeControl, renderWakeTimerStyle } from '../../studio/src/RenderWakeControl';
 import { wakeRequest } from '../../deploy/staging/wake';
 import { stagingProxy } from '../../deploy/staging/proxy';
 import { RENDER_STAGING_ORIGIN } from '../../deploy/migration/healthConfig';
@@ -41,12 +41,24 @@ test('network, non-JSON, redirects and rate limit failures never become online',
     assert.notEqual(await createRenderWake(async () => response)(), 'online');
   }
   assert.equal(await createRenderWake(async () => { throw Error('network'); })(), 'unavailable');
+  assert.equal(await createRenderWake(async () => Response.json({}, { status: 504 }))(), 'timeout');
+});
+test('Render status stays neutral until a request, transitions checking to waking, and only a verified result reports online', () => {
+  assert.equal(wakeStatusLabel('unchecked', 0), 'Not checked');
+  assert.doesNotMatch(wakeStatusLabel('unchecked', 0), /error|offline|online/i);
+  assert.equal(wakeStatusLabel('checking', 0), 'Checking Render health…');
+  assert.equal(wakeStatusLabel('checking', 30), 'Waking Render…');
+  assert.equal(wakeStatusLabel('online', 4, 'online'), 'Online');
+  assert.match(wakeStatusLabel('error', 60, 'timeout'), /timed out/i);
+  assert.match(wakeStatusLabel('error', 3, 'unavailable'), /could not be verified/i);
+  assert.match(wakeStatusLabel('limited', 0, 'limited'), /wait/i);
 });
 test('timer clamps at thirty seconds independently of backend status; initial UI is accessible', () => {
   assert.equal(wakeElapsed(1000, 1000), 0); assert.equal(wakeElapsed(0, 29000), 29);
   assert.equal(wakeElapsed(0, 30000), 30); assert.equal(wakeElapsed(0, 99000), 30);
   const html = renderToStaticMarkup(<RenderWakeControl />);
-  assert.match(html, /Wake Render/); assert.match(html, /Backend not checked/); assert.doesNotMatch(html, /Online/);
+  assert.match(html, /Check Render/); assert.match(html, /Not checked/); assert.doesNotMatch(html, /Online/);
+  assert.equal(renderWakeTimerStyle.fontSize, 14);
   assert.match(renderToStaticMarkup(<DailyAffirmation />), /aria-expanded="false"/);
 });
 test('affirmations rotate exactly at 04:00 IST and remain stable during that day', () => {

@@ -269,6 +269,14 @@ try {
       await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
       websiteConsentHandled = true;
     }
+    if (new URL(url).origin === studioOrigin) {
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill('SyntheticWrongPassword2026!');
+      await page.getByRole("button", { name: "Sign in to administration", exact: true }).click();
+      await page.getByRole('alert').filter({ hasText: 'Email or password was not accepted.' }).waitFor();
+      assert.equal(await page.locator('.pp-admin-workspace').count(), 0, 'invalid Firebase credentials never open the protected workspace');
+      await page.getByLabel("Password", { exact: true }).fill(password);
+    }
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     let verifiedUid: string | undefined;

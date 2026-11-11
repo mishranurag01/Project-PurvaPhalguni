@@ -21,6 +21,7 @@ import {
   type AccessState,
   type Identity,
 } from "../../services/adminSession";
+import { firebaseSignInFailure } from "../../services/studio/signInDiagnostics";
 
 export function AccessScreen({
   state,
@@ -62,10 +63,8 @@ export function AccessScreen({
                   try {
                     await onSignIn(email, password);
                     setPassword("");
-                  } catch {
-                    setError(
-                      "Sign-in failed. Check your account and connection. Only an authorized administrator can enter.",
-                    );
+                  } catch (signInError) {
+                    setError(firebaseSignInFailure(signInError));
                   } finally {
                     setBusy(false);
                   }
