@@ -1,3 +1,6 @@
+import { renderBrowserHeaders } from '../src/shared/browserSecurity';
+import { browserHeaders } from '../scripts/browserHeaders';
+import { developmentAccess } from '../scripts/developmentAccess';
 import { releaseMetadata } from '../scripts/releaseMetadata.ts';
 import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
@@ -17,7 +20,7 @@ const localConfig = {
   projectId: "demo-purvaphalguni",
   appId: "1:123:web:studio-local",
 };
-function publicShellManifest() {
+function publicShellManifest(policy: string) {
   let output = defaultOutput;
   return {
     configResolved(config: ResolvedConfig) {
@@ -36,7 +39,7 @@ function publicShellManifest() {
           .filter((name) => /\.(js|css)$/.test(name))
           .map((name) => "/assets/" + name),
       ].sort();
-      const revision = createHash("sha256");
+      const revision = createHash("sha256").update(policy);
       for (const asset of assets)
         revision
           .update(asset)
@@ -49,6 +52,7 @@ function publicShellManifest() {
   };
 }
 export default defineConfig(({ mode }) => {
+  const access = developmentAccess();
   // Safe local build by default. Release is a separate, explicit configuration
   // choice; this neither provisions nor deploys any Firebase/hosting resource.
   const release = mode === "release";
@@ -75,7 +79,7 @@ export default defineConfig(({ mode }) => {
     root,
     base: "/",
     publicDir: path.join(root, "public"),
-    plugins: [react(), tailwindcss(), publicShellManifest(), releaseMetadata("studio", release ? (process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production") : "local", config.projectId)],
+    plugins: [browserHeaders({apiBaseUrl:process.env.VITE_API_BASE_URL,studio:true,authDomain:config.authDomain,localEmulators:!release}), access.plugin, react(), tailwindcss(), publicShellManifest(renderBrowserHeaders({studio:true,authDomain:config.authDomain,localEmulators:!release,apiBaseUrl:process.env.VITE_API_BASE_URL})), releaseMetadata("studio", release ? (process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production") : "local", config.projectId)],
     define: {
       "import.meta.env.VITE_STUDIO_BUILD_ID": JSON.stringify(buildId),
       "import.meta.env.VITE_STUDIO_LOCAL_EMULATORS": JSON.stringify(
@@ -90,7 +94,10 @@ export default defineConfig(({ mode }) => {
     },
     build: { outDir: defaultOutput, emptyOutDir: true, sourcemap: false },
     server: {
-      host: "127.0.0.1",
+      ws: { host: access.host },
+      host: access.host,
+      allowedHosts: access.allowedHosts,
+      cors: access.cors,
       port: 3100,
       strictPort: true,
       fs: { allow: [path.resolve(root, "..")] },
@@ -99,7 +106,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
-      host: "127.0.0.1",
+      host: access.host,
+      allowedHosts: access.allowedHosts,
+      cors: access.cors,
       port: 3100,
       strictPort: true,
       proxy: {

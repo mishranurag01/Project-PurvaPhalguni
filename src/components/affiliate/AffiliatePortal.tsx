@@ -1,3 +1,4 @@
+import { PersistentMessages } from '../common/PersistentMessages';
 import React, { useState, useEffect } from 'react';
 import {
   UserProfile,
@@ -87,9 +88,6 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
   // Affiliate's Bookings
   const [bookings, setBookings] = useState<BookingSession[]>([]);
-  const [messages, setMessages] = useState<DirectMessage[]>([]);
-  const [activeChatClient, setActiveChatClient] = useState<UserProfile | null>(null);
-  const [chatInput, setChatInput] = useState('');
 
   // Live Admin Bulletins & Partner Payouts
   const [bulletins, setBulletins] = useState<AdminBulletin[]>([]);
@@ -129,12 +127,6 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
     // Load bookings for this affiliate
     const allBookings = PracticeStore.getBookings().filter((b) => b.affiliateId === affiliate.id);
     setBookings(allBookings);
-
-    // Messages
-    const myMsgs = PracticeStore.getMessages().filter(
-      (m) => m.senderId === affiliate.id || m.recipientId === affiliate.id
-    );
-    setMessages(myMsgs);
 
     // Practice Bulletins targeted to all or this affiliate
     const allBulletins = PracticeStore.getBulletins().filter(
@@ -195,9 +187,8 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   const pendingSessions = bookings.filter((b) => b.status === 'confirmed');
   const pendingSummaries = bookings.filter((b) => b.status === 'completed' && !b.hasSummaryShared);
   const deliveredSummaries = bookings.filter((b) => b.hasSummaryShared);
-  const unreadClientMsgs = messages.filter((m) => !m.isRead && m.senderRole === 'client');
 
-  const pendingWorksCount = pendingSessions.length + pendingSummaries.length + unreadClientMsgs.length;
+  const pendingWorksCount = pendingSessions.length + pendingSummaries.length;
   const completedWorksCount = completedConsultations.length + deliveredSummaries.length;
   const totalWorksCount = pendingWorksCount + completedWorksCount;
   const completionRate = totalWorksCount > 0 ? Math.round((completedWorksCount / totalWorksCount) * 100) : 100;
@@ -329,29 +320,6 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
       `${shareWithClientNow ? 'Shared' : 'Saved draft of'} reading summary for ${selectedClient.name}`,
       true
     );
-  };
-
-  const handleSendChatMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeChatClient || !chatInput.trim()) return;
-
-    soundSynth.playSoftTap();
-    const newMsg: DirectMessage = {
-      id: `msg-${Date.now()}`,
-      senderId: affiliate.id,
-      senderName: affiliate.name,
-      senderRole: 'affiliate',
-      recipientId: activeChatClient.id,
-      recipientName: activeChatClient.name,
-      text: chatInput.trim(),
-      timestamp: new Date().toISOString(),
-      isRead: false
-    };
-
-    const updated = [...messages, newMsg];
-    PracticeStore.saveMessages([...PracticeStore.getMessages(), newMsg]);
-    setMessages(updated);
-    setChatInput('');
   };
 
   const filteredClients = assignedClients.filter((c) =>
@@ -491,7 +459,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
             }`}
           >
             <MessageSquare className="w-4 h-4 text-[#C59B4B]" />
-            <span>Messages ({messages.length})</span>
+            <span>Messages</span>
           </button>
 
           <button
@@ -503,7 +471,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
             }`}
           >
             <DollarSign className="w-4 h-4 text-[#C59B4B]" />
-            <span>Referrals & Honoraria</span>
+            <span>Referrals &amp; Honoraria</span>
           </button>
         </div>
 
@@ -556,7 +524,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                       {pendingWorksCount}
                     </div>
                     <div className="text-[11px] text-[#78716C] mt-0.5">
-                      {pendingSessions.length} sessions, {pendingSummaries.length} summaries, {unreadClientMsgs.length} msgs
+                      {pendingSessions.length} sessions, {pendingSummaries.length} summaries
                     </div>
                   </div>
 
@@ -608,7 +576,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Radio className="w-4 h-4 text-[#C59B4B]" />
                     <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                      Practice Bulletins & Live Updates from Sanctuary Director
+                      Practice Bulletins &amp; Live Updates from Sanctuary Director
                     </h3>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-700 flex items-center gap-1">
@@ -694,9 +662,9 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                 <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Unread Client Messages</span>
                   <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                    {messages.filter((m) => !m.isRead && m.senderRole === 'client').length}
+                    —
                   </div>
-                  <span className="text-[11px] text-[#78716C]">Confidential inquiries</span>
+                  <span className="text-[11px] text-[#78716C]">Open Messages to view conversations</span>
                 </div>
               </div>
 
@@ -744,7 +712,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#C59B4B]" />
                     <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                      Practice Consultation Protocols & Honorarium Schedule
+                      Practice Consultation Protocols &amp; Honorarium Schedule
                     </h3>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[10px] font-mono text-emerald-800 border border-emerald-200 self-start sm:self-auto">
@@ -852,7 +820,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                           }}
                           className="text-xs text-[#0F172A] font-semibold hover:text-[#C59B4B] flex items-center gap-1"
                         >
-                          <span>Open Chart & Notes</span>
+                          <span>Open Chart &amp; Notes</span>
                           <Sparkles className="w-3.5 h-3.5 text-[#C59B4B]" />
                         </button>
                       </div>
@@ -1096,7 +1064,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                   <div>
                     <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                      Cartomancy Spread & Archetypal Medicines
+                      Cartomancy Spread &amp; Archetypal Medicines
                     </label>
                     <textarea
                       rows={3}
@@ -1108,7 +1076,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                   <div>
                     <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
-                      Somatic Pacing & Reflective Insights
+                      Somatic Pacing &amp; Reflective Insights
                     </label>
                     <textarea
                       rows={3}
@@ -1133,7 +1101,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                     reducedMotion={reducedMotion}
                   >
                     <Share2 className="w-3.5 h-3.5 text-[#C59B4B]" />
-                    <span>Publish & Share With Client</span>
+                    <span>Publish &amp; Share With Client</span>
                   </MagneticButton>
                 </div>
               </div>
@@ -1193,85 +1161,13 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
           )}
 
           {/* TAB 5: MESSAGES */}
-          {activeTab === 'messages' && (
-            <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm flex flex-col h-[520px]">
-              <div className="pb-3 border-b border-[#E8E2D8] flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-serif font-bold text-[#0F172A]">
-                    Client Dialogue Channel
-                  </h3>
-                  <p className="text-[11px] text-[#78716C]">
-                    Confidential communications with your assigned clients.
-                  </p>
-                </div>
-
-                <select
-                  value={activeChatClient?.id || ''}
-                  onChange={(e) => {
-                    const found = assignedClients.find((c) => c.id === e.target.value);
-                    if (found) setActiveChatClient(found);
-                  }}
-                  className="p-1.5 rounded-lg border border-[#E8E2D8] text-xs bg-[#FAF8F5]"
-                >
-                  <option value="">Select Client to Chat</option>
-                  {assignedClients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Message Thread */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {messages.map((m) => {
-                  const isMine = m.senderId === affiliate.id;
-                  return (
-                    <div key={m.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                      <div
-                        className={`max-w-md p-3.5 rounded-2xl text-xs leading-relaxed ${
-                          isMine
-                            ? 'bg-[#0F172A] text-white rounded-tr-xs'
-                            : 'bg-[#FAF8F5] border border-[#E8E2D8] text-[#0F172A] rounded-tl-xs'
-                        }`}
-                      >
-                        <span className="text-[9px] block text-[#94A3B8] mb-1 font-mono">{m.senderName}</span>
-                        {m.text}
-                      </div>
-                      <span className="text-[9px] text-[#94A3B8] mt-1 font-mono">
-                        {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Chat Input */}
-              <form onSubmit={handleSendChatMessage} className="pt-3 border-t border-[#E8E2D8] flex gap-2">
-                <input
-                  type="text"
-                  placeholder={activeChatClient ? `Message ${activeChatClient.name}...` : 'Select a client above to chat...'}
-                  disabled={!activeChatClient}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  className="flex-1 p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] text-xs focus:outline-none focus:border-[#C59B4B]"
-                />
-                <button
-                  type="submit"
-                  disabled={!activeChatClient}
-                  className="px-4 py-2 bg-[#0F172A] text-white rounded-xl text-xs font-medium hover:bg-[#1E293B]"
-                >
-                  Send
-                </button>
-              </form>
-            </div>
-          )}
+          {activeTab === 'messages' && <PersistentMessages actorId={affiliate.id} practitioner />}
 
           {/* TAB 6: REFERRALS & HONORARIA */}
           {activeTab === 'referrals' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Referral Link & Honorarium Ledger
+                Referral Link &amp; Honorarium Ledger
               </h3>
 
               <div className="p-5 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] space-y-3">
@@ -1331,7 +1227,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
               <div className="space-y-3 pt-4 border-t border-[#E8E2D8]">
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-base text-[#0F172A]">
-                    My Payout & Disbursement Records
+                    My Payout &amp; Disbursement Records
                   </h4>
                   <span className="text-xs text-[#64748B] font-mono">
                     Preferred: {affiliate.payoutMethodPreference?.toUpperCase() || 'WISE'}
@@ -1349,7 +1245,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                         <tr className="border-b border-[#E8E2D8] text-[#78716C] uppercase tracking-wider text-[10px]">
                           <th className="py-2.5 px-3">Date</th>
                           <th className="py-2.5 px-3">Amount</th>
-                          <th className="py-2.5 px-3">Method & Details</th>
+                          <th className="py-2.5 px-3">Method &amp; Details</th>
                           <th className="py-2.5 px-3">Reference / Batch ID</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3">Notes</th>

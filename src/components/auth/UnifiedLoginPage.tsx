@@ -219,7 +219,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 PURVAPHALGUNI
               </span>
               <p className="text-[10px] uppercase tracking-[0.22em] text-[#78716C] font-mono mt-1">
-                Medical Astrology & Cartomancy
+                Medical Astrology &amp; Cartomancy
               </p>
             </div>
 

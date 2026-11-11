@@ -179,3 +179,5 @@ pnpm-debug.log*
 
 # Separate Studio PWA build artifacts
 dist-studio/
+
+/security-reports/

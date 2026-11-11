@@ -1,3 +1,5 @@
+import { API_SECURITY_HEADERS } from '../shared/browserSecurity';
+import { messagesRouter } from './messages';
 import { ApiRequestBudget, DEFAULT_API_LIMITS, apiBudget, type ApiLimits } from './apiRateLimit';
 import { adminPublicRouter } from './adminPublic';
 /**
@@ -9,6 +11,7 @@ import { adminPublicRouter } from './adminPublic';
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { apiRouter } from './api';
+import { clientProfileRouter } from './clientProfile';
 import { feedbackRouter } from './feedback';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
@@ -16,6 +19,13 @@ import { bookingRequestsRouter } from './bookingRequests';
 export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Express {
   const app = express();
   app.locals.apiRequestBudget = new ApiRequestBudget({ ...DEFAULT_API_LIMITS, ...options.rateLimits });
+
+  // Mount exactly as the API router does, including Express's case-insensitive paths.
+  app.use('/api', (_req, res, next) => {
+    for (const [key,value] of Object.entries(API_SECURITY_HEADERS)) res.setHeader(key,value);
+    res.setHeader('Cache-Control','no-store');
+    next();
+  });
 
   // Bound request sizes to reduce accidental or malicious memory exhaustion.
   app.use(express.json({ limit: '1mb' }));
@@ -27,7 +37,7 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Referrer-Policy', res.getHeader('Referrer-Policy') || 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
@@ -72,6 +82,8 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
 
   // Public feedback, validated and rate-limited server-side.
   app.use('/api/feedback', feedbackRouter);
+  app.use('/api/client-profile', clientProfileRouter);
+  app.use('/api/messages', messagesRouter);
 
   // Mount API Router under /api
   app.use(['/api/administration-public', '/api/settings', '/api/services'], apiBudget('public', req => req.ip || 'unknown'));

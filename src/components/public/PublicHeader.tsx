@@ -105,7 +105,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               PURVAPHALGUNI
             </span>
             <span className="text-[9px] max-[360px]:text-[7px] uppercase tracking-[0.24em] max-[360px]:tracking-[0.18em] text-[#78716C] mt-1 block font-mono">
-              Medical Astrology & Cartomancy
+              Medical Astrology &amp; Cartomancy
             </span>
           </div>
         </button>
@@ -254,7 +254,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             onClick={() => onNavigate('about')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
-            About & Ethics
+            About &amp; Ethics
           </button>
 
           <div className="pt-3 border-t border-[#E8E2D8] space-y-2">

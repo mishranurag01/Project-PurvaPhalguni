@@ -237,6 +237,7 @@ export interface ReadingSummary {
   suggestedContemplations: string[];
   isSharedWithClient: boolean;
   sharedAt?: string;
+  approvedBy?: string; // Trusted administrator identity; practitioner edits invalidate approval.
 }
 
 export interface PractitionerNote {

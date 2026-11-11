@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { resolveAppRoute } from "../shared/appRoutes";
 test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history resolution", () => {
   for (const route of [
+    "/about",
+    "/feedback",
     "/ayurveda/kapha",
     "/ayurveda/pitta",
     "/ayurveda/vata",

@@ -1,5 +1,6 @@
 import { WorkspaceState } from "./WorkspaceState";
 import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
+import { appHref } from '../../shared/appNavigation';
 import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
 import React, { useEffect, useRef, useState } from "react";
@@ -135,7 +136,7 @@ export function AuthGate({
       signOut: async () => {
         try { await (await import('../../services/studio/pushNotifications')).disableStudioPush(); } catch { /* access remains locked; local token deletion is attempted */ }
         await signOut(auth);
-        window.location.replace("/");
+        window.location.replace(appHref('/'));
       },
       online: () => navigator.onLine,
       emit: setState,

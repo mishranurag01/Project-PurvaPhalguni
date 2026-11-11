@@ -21,7 +21,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-serif font-normal text-[#0F172A] leading-tight">
-            Medical Astrology & Cartomancy as <em className="text-[#A66C4E]">Reflective Practices</em>
+            Medical Astrology &amp; Cartomancy as <em className="text-[#A66C4E]">Reflective Practices</em>
           </h2>
 
           <p className="text-sm sm:text-base text-[#526071] leading-relaxed">
@@ -37,7 +37,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
               onClick={onReadMore}
               className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] hover:text-[#7A5B20] transition-colors border-b border-[#0F172A] pb-1 hover:border-[#C59B4B]"
             >
-              <span>Explore Our Full Philosophy & Ethics</span>
+              <span>Explore Our Full Philosophy &amp; Ethics</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -52,13 +52,13 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
               </div>
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-[#7A5B20] font-semibold">
-                  Lead Practitioner & Founder
+                  Lead Practitioner &amp; Founder
                 </span>
                 <h3 className="text-xl font-serif font-bold text-[#0F172A]">
                   Eleanor Vance, M.A.
                 </h3>
                 <span className="text-xs text-[#78716C]">
-                  Parashari Jyotish Scholar & Bioethicist
+                  Parashari Jyotish Scholar &amp; Bioethicist
                 </span>
               </div>
             </div>
@@ -71,7 +71,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
               <div className="pt-3 border-t border-[#E8E2D8]/60 space-y-2">
                 <div className="flex items-center gap-2 text-[#0F172A] font-medium">
                   <ShieldCheck className="w-4 h-4 text-[#15803D]" />
-                  <span>Licensed Bioethics & Non-Diagnostic Oath</span>
+                  <span>Licensed Bioethics &amp; Non-Diagnostic Oath</span>
                 </div>
                 <div className="flex items-center gap-2 text-[#0F172A] font-medium">
                   <Feather className="w-4 h-4 text-[#7A5B20]" />
@@ -79,7 +79,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ settings, onReadMore
                 </div>
                 <div className="flex items-center gap-2 text-[#0F172A] font-medium">
                   <HeartPulse className="w-4 h-4 text-[#6D58A0]" />
-                  <span>Reflective Vitality & Rest Scheduling</span>
+                  <span>Reflective Vitality &amp; Rest Scheduling</span>
                 </div>
               </div>
             </div>

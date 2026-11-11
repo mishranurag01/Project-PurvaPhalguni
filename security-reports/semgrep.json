@@ -1,0 +1,244 @@
+{
+  "tool": "semgrep",
+  "status": "ERROR",
+  "exit_code": 1,
+  "finding_count": 29,
+  "execution_or_coverage_errors": 22,
+  "notes": [
+    "Semgrep default ignore/size/language limits still apply; review coverage manually."
+  ],
+  "findings": [
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/validate.yml",
+      "line": 27,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/validate.yml",
+      "line": 29,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/validate.yml",
+      "line": 33,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 17,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 18,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 22,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 38,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 43,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 55,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 58,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 62,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 69,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 73,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 97,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 112,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 113,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag",
+      "file": ".github/workflows/verify-coordinated-admin.yml",
+      "line": 129,
+      "severity": "High",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "generic.nginx.security.request-host-used.request-host-used",
+      "file": "deploy/staging/nginx.conf.example",
+      "line": 22,
+      "severity": "Low",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "html.security.audit.missing-integrity.missing-integrity",
+      "file": "index.html",
+      "line": 8,
+      "severity": "Low",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag",
+      "file": "scripts/testAuditPhase2Browser.ts",
+      "line": 120,
+      "severity": "Low",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring",
+      "file": "src/errors/errorHandler.ts",
+      "line": 63,
+      "severity": "Low",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.express.security.cors-misconfiguration.cors-misconfiguration",
+      "file": "src/server/app.ts",
+      "line": 58,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.express.security.injection.raw-html-format.raw-html-format",
+      "file": "src/server/feedback.ts",
+      "line": 51,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring",
+      "file": "src/services/store.ts",
+      "line": 1035,
+      "severity": "Low",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "file": "vite.config.ts",
+      "line": 24,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "file": "vite.config.ts",
+      "line": 25,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "file": "vite.config.ts",
+      "line": 27,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "file": "vite.config.ts",
+      "line": 29,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    },
+    {
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "file": "vite.config.ts",
+      "line": 31,
+      "severity": "Medium",
+      "evidence": "Scanner rule matched; source text and secret/HTTP values withheld.",
+      "triage": "Unconfirmed; manual review required"
+    }
+  ]
+}

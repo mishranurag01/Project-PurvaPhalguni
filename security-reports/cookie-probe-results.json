@@ -1,0 +1,12 @@
+{
+  "probe": "Actual authenticateToken middleware in an isolated Express 4 child process",
+  "request": "Loopback-only GET /probe with malformed unrelated cookie; no Authorization header",
+  "node_version": "v24.21.0",
+  "express_version": "4.22.3",
+  "child_exit_code": 1,
+  "uri_error": true,
+  "express_error_handler_caught": false,
+  "timeout": false,
+  "raw_stderr_persisted": false,
+  "production_calls": false
+}

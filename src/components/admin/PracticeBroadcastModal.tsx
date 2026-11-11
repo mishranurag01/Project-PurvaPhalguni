@@ -114,7 +114,7 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
 
             <div>
               <label htmlFor="practicebroadcastmodal-field-2" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-                Priority & Category
+                Priority &amp; Category
               </label>
               <select id="practicebroadcastmodal-field-2"
                 value={priority}
@@ -123,8 +123,8 @@ export const PracticeBroadcastModal: React.FC<PracticeBroadcastModalProps> = ({
               >
                 <option value="protocol">Ethical Practice Protocol (Standard)</option>
                 <option value="urgent">Urgent Ethical Standards Notice (Red Priority)</option>
-                <option value="scheduling">Sanctuary Scheduling & Calendar Shifts</option>
-                <option value="payout">Honoraria & Disbursement Announcement</option>
+                <option value="scheduling">Sanctuary Scheduling &amp; Calendar Shifts</option>
+                <option value="payout">Honoraria &amp; Disbursement Announcement</option>
                 <option value="general">General Practice Announcement</option>
               </select>
             </div>

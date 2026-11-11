@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { useDialogFocus } from './useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import {
@@ -230,7 +231,7 @@ export const CookieSettingsPanel: React.FC<{
           {/* Policy Information */}
           <div className="bg-[#FAF8F5] rounded-lg p-6 border border-[#E8E2D8] mt-6">
             <h4 className="text-lg font-semibold text-[#0F172A] mb-3">
-              Privacy & Data
+              Privacy &amp; Data
             </h4>
             <p className="text-sm text-[#526071] mb-3">
               Your choices are saved locally and will persist across visits. You can
@@ -239,7 +240,7 @@ export const CookieSettingsPanel: React.FC<{
             <p className="text-sm text-[#526071]">
               For more information, see our{' '}
               <a
-                href="/privacy"
+                href={appHref('/policy/privacy')}
                 className="text-[#7A5B20] hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -248,7 +249,7 @@ export const CookieSettingsPanel: React.FC<{
               </a>{' '}
               and{' '}
               <a
-                href="/cookie-policy"
+                href={appHref('/policy?document=cookies')}
                 className="text-[#7A5B20] hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"

@@ -1,3 +1,4 @@
+import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 /** A withdrawal invalidates older per-request consent, even after account regrant. */
 export function consentEvidenceCurrent(
   profile: Record<string, any>,
@@ -6,7 +7,7 @@ export function consentEvidenceCurrent(
   if (
     profile.consentGiven !== true ||
     profile.consentWithdrawn === true ||
-    snapshot?.version !== 'v2.4' ||
+    snapshot?.version !== PUBLISHED_CONSENT_VERSION ||
     snapshot?.disclaimerAcknowledged !== true ||
     typeof snapshot?.agreedAt !== 'string'
   )

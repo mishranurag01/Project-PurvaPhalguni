@@ -9,14 +9,24 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
 const axePath = require.resolve(process.env.AXE_MODULE_PATH || 'axe-core/axe.min.js');
 const output = '/tmp/studio-phase3';
 mkdirSync(output, { recursive: true });
+// Explicitly register this fixture listener with the existing local origin policy.
+const previousPort = process.env.PORT;
+process.env.PORT = '4198';
 const server = await createServer({ configFile: 'studio/vite.config.ts', server: { port: 4198, strictPort: true, hmr: false, watch: null } });
+if (previousPort === undefined) delete process.env.PORT;
+else process.env.PORT = previousPort;
 let browser: any;
 const results: any[] = [];
+const diagnostics: any[] = [];
 try {
   await server.listen();
   browser = await chromium.launch({ headless: true, args: ['--disable-background-networking','--no-proxy-server'] });
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   page.setDefaultTimeout(60000);
+  page.on('response', (response: any) => diagnostics.push({type:'response',url:response.url(),status:response.status()}));
+  page.on('requestfailed', (request: any) => diagnostics.push({type:'requestfailed',url:request.url(),failure:request.failure()}));
+  page.on('console', (message: any) => { if (message.type() === 'error') diagnostics.push({type:'console',message:message.text()}); });
+  page.on('pageerror', (error: Error) => diagnostics.push({type:'pageerror',message:error.message}));
   await page.addInitScript('window.__name = value => value;');
   await page.route('**/*', (route: any) => {
     const url = new URL(route.request().url());
@@ -101,6 +111,7 @@ try {
   console.log(`Audited ${results.length} viewports/pages; ${violations} WCAG violations. Incomplete rules require manual review. Report: ${output}/accessibility.json`);
   assert.equal(violations,0,'WCAG automated findings must be resolved or explicitly investigated');
 } finally {
+  writeFileSync(`${output}/diagnostics.json`, JSON.stringify(diagnostics,null,2));
   writeFileSync(`${output}/accessibility.json`, JSON.stringify(results,null,2));
   await browser?.close();
   await server.close();

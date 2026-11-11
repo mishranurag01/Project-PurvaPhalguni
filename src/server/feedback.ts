@@ -1,11 +1,10 @@
+import { FeedbackBudget } from './feedbackBudget';
 import { Router, type Request, type Response } from 'express';
 
 export const feedbackRouter = Router();
 const ratings = new Set(['bad', 'okay', 'good', 'amazing']);
 const categories = new Set(['Website experience', 'Astrology', 'Cartomancy', 'Suggestions', 'Other']);
-const hits = new Map<string, { count: number; expires: number }>();
-const WINDOW = 60 * 60 * 1000;
-const LIMIT = 5;
+const budget = new FeedbackBudget();
 function clean(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.length <= max ? value.trim() : null;
 }
@@ -14,12 +13,6 @@ function escapeHtml(value: string): string {
 }
 feedbackRouter.post('/', async (req: Request, res: Response) => {
   const key = req.ip || 'unknown';
-  const now = Date.now();
-  if (hits.size > 10000) for (const [ip, value] of hits) if (value.expires < now) hits.delete(ip);
-  const current = hits.get(key);
-  if (current && current.expires > now && current.count >= LIMIT) {
-    res.status(429).json({ success: false, error: 'Please wait before submitting more feedback.' }); return;
-  }
   const body = req.body || {};
   if (body.website) { res.status(200).json({ success: true }); return; }
   const rating = clean(body.rating, 20);
@@ -32,7 +25,11 @@ feedbackRouter.post('/', async (req: Request, res: Response) => {
       (email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     res.status(400).json({ success: false, error: 'Please check your feedback details.' }); return;
   }
-  hits.set(key, { count: current && current.expires > now ? current.count + 1 : 1, expires: current && current.expires > now ? current.expires : now + WINDOW });
+  const wait = budget.consume(key);
+  if (wait) {
+    res.setHeader('Retry-After', String(wait));
+    res.status(429).json({ success: false, error: 'Please wait before submitting more feedback.' }); return;
+  }
   try {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {

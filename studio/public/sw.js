@@ -58,6 +58,10 @@ self.addEventListener("fetch", (event) => {
             headers: {
               "Content-Type": "text/plain",
               "Cache-Control": "no-store",
+              "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+              "X-Content-Type-Options": "nosniff",
+              "Referrer-Policy": "no-referrer",
+              "X-Frame-Options": "DENY",
             },
           })
         );

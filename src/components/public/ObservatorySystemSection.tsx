@@ -5,6 +5,7 @@ const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: 
 const loadDasha = () => import('../DashaTransitTimeline').then(m => ({ default: m.DashaTransitTimeline }));
 const InteractiveKundali = lazy(loadKundali);
 const DashaTransitTimeline = lazy(loadDasha);
+const DailyAstrologySections = lazy(() => import('./DailyAstrologySections'));
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
@@ -221,7 +222,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            Medical Astrology & <em className="text-[#A66C4E]">Humoral Rhythm</em>
+            Medical Astrology &amp; <em className="text-[#A66C4E]">Humoral Rhythm</em>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
             In classical astronomical philosophy, the micro-cosmos of human vitality responds to planetary weather. We examine constitutional predispositions, circadian metabolism, and somatic equilibrium through a strictly symbolic and non-diagnostic lens.
@@ -242,7 +243,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
-                Element: Water · Moon & Venus
+                Element: Water · Moon &amp; Venus
               </span>
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
                 <Droplets className="w-5 h-5" />
@@ -270,7 +271,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#B45309] font-semibold">
-                Element: Fire · Sun & Mars
+                Element: Fire · Sun &amp; Mars
               </span>
               <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center">
                 <Flame className="w-5 h-5" />
@@ -299,7 +300,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
-                Element: Air · Mercury & Saturn
+                Element: Air · Mercury &amp; Saturn
               </span>
               <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#6D58A0] flex items-center justify-center">
                 <Wind className="w-5 h-5" />
@@ -450,6 +451,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         )}
       </section>
 
+      {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
+      <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
+        <DailyAstrologySections location={chartState.result?.location} />
+      </Suspense>
+
       {/* Location Selector Modal */}
       {showLocationSelector && (
         <LocationSelector
@@ -530,7 +536,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               <p className="text-sm font-serif font-semibold text-[#0F172A]">{cardThemes}</p>
             </div>
             <div>
-              <h4 className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-bold mb-2">Meaning & Reflection</h4>
+              <h4 className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-bold mb-2">Meaning &amp; Reflection</h4>
               <p className="text-sm text-[#526071] leading-7">{cardMeaning}</p>
             </div>
             </div>

@@ -41,6 +41,28 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Reads trusted persisted state, never role/status claims from a stale token.
+    // get()/exists() do not invoke allow rules, so this is not recursive.
+    function isActiveClient() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(path) &&
+        get(path).data.id == request.auth.uid &&
+        get(path).data.role == 'client' &&
+        get(path).data.get('activeStatus', 'active') == 'active';
+    }
+
+    // Privacy exception: no read access is needed to submit this exact patch.
+    function restrictedClientWithdrawal() {
+      return existing().id == request.auth.uid && existing().role == 'client' &&
+        existing().get('activeStatus', 'active') in ['suspended', 'deactivated'] &&
+        existing().get('consentGiven', false) == true &&
+        incoming().consentGiven == false && incoming().consentWithdrawn == true &&
+        incoming().consentUpdatedAt == request.time &&
+        incoming().lastConsentWithdrawalAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(
+          ['consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt']);
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -88,17 +110,22 @@ service cloud.firestore {
     // Entity Validation Helpers
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
-        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt', 'createdAt', 'activeStatus']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt', 'createdAt', 'activeStatus', 'consentDate', 'consentVersion', 'latitude', 'longitude', 'timezone']) &&
+        (!('consentDate' in data) || (data.consentDate is string && data.consentDate.size() <= 10)) &&
+        (!('consentVersion' in data) || (data.consentVersion is string && data.consentVersion.size() <= 80)) &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 100)) &&
         data.id is string && data.id.size() <= 128 &&
         data.email is string && data.email.size() <= 256 &&
         data.name is string && data.name.size() <= 120 &&
         data.role in ['client', 'affiliate', 'admin'] &&
         (!('activeStatus' in data) || data.activeStatus in ['active', 'pending', 'suspended', 'deactivated']) &&
-        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
         (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 10 && data.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
         (!('birthTime' in data) || (data.birthTime is string && data.birthTime.size() <= 5 && data.birthTime.matches('^[0-9]{2}:[0-9]{2}$'))) &&
-        (!('birthCity' in data) || (data.birthCity is string && data.birthCity.size() <= 120)) &&
-        (!('primaryIntention' in data) || (data.primaryIntention is string && data.primaryIntention.size() <= 1000)) &&
+        (!('birthCity' in data) || (data.birthCity is string && data.birthCity.size() <= 200)) &&
+        (!('primaryIntention' in data) || (data.primaryIntention is string && data.primaryIntention.size() <= 2000)) &&
         (!('assignedAffiliateId' in data) || (data.assignedAffiliateId is string && data.assignedAffiliateId.size() <= 128)) &&
         (!('consentGiven' in data) || data.consentGiven is bool) &&
         (!('consentWithdrawn' in data) || data.consentWithdrawn is bool) &&
@@ -140,14 +167,14 @@ service cloud.firestore {
 
     function isValidSummary(data) {
       return data.keys().hasAll(['id', 'bookingId', 'clientId', 'authorId', 'title', 'coreAstrologicalFocus', 'isSharedWithClient']) &&
-        data.keys().hasOnly(['id', 'bookingId', 'clientId', 'authorId', 'authorName', 'title', 'coreAstrologicalFocus', 'cartomancySpreads', 'reflectiveInsights', 'suggestedContemplations', 'isSharedWithClient', 'createdAt', 'updatedAt', 'sharedAt']) &&
+        data.keys().hasOnly(['id', 'bookingId', 'clientId', 'authorId', 'authorName', 'title', 'coreAstrologicalFocus', 'cartomancySpreads', 'reflectiveInsights', 'suggestedContemplations', 'isSharedWithClient', 'createdAt', 'updatedAt', 'sharedAt', 'approvedBy']) &&
         data.id is string && data.id.size() <= 128 &&
         isValidId(data.bookingId) &&
         isValidId(data.clientId) &&
         isValidId(data.authorId) &&
         data.title is string && data.title.size() <= 200 &&
         data.coreAstrologicalFocus is string && data.coreAstrologicalFocus.size() <= 5000 &&
-        data.isSharedWithClient is bool &&
+        data.isSharedWithClient is bool && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() > 0 && data.approvedBy.size() <= 128)) &&
         (!('cartomancySpreads' in data) || (data.cartomancySpreads is string && data.cartomancySpreads.size() <= 10000)) &&
         (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120)) &&
         (!('reflectiveInsights' in data) || (data.reflectiveInsights is string && data.reflectiveInsights.size() <= 10000)) &&
@@ -196,6 +223,23 @@ service cloud.firestore {
         (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
     }
 
+    function messagingEnabled(profile) {
+      return profile.get('permissions', {}).get('canDirectMessageClients', false) == true;
+    }
+    // approvedBy is written only by a trusted administrator. Any practitioner
+    // edit must remove it, invalidating approval of the previous content.
+    function summaryVisible(data) {
+      return data.isSharedWithClient == true &&
+        (data.get('approvedBy', '') != '' ||
+         get(/databases/$(database)/documents/users/$(data.authorId)).data.get('permissions', {}).get('requireAdminSummaryReview', true) == false);
+    }
+    function validSummaryPublication(data) {
+      return isAdmin() ||
+        (!('approvedBy' in data) &&
+         (!data.isSharedWithClient ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('permissions', {}).get('requireAdminSummaryReview', true) == false));
+    }
+
     function canReadMessage(data) {
       let caller = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       let otherId = data.senderId == request.auth.uid ? data.recipientId : data.senderId;
@@ -203,8 +247,8 @@ service cloud.firestore {
       return caller.get('activeStatus', 'active') == 'active' &&
         other.get('activeStatus', 'active') == 'active' &&
         (data.senderId == request.auth.uid || data.recipientId == request.auth.uid) &&
-        ((caller.role == 'client' && other.role == 'affiliate' && hasClientAssignment(request.auth.uid, otherId)) ||
-         (caller.role == 'affiliate' && other.role == 'client' && hasClientAssignment(otherId, request.auth.uid)));
+        ((caller.role == 'client' && other.role == 'affiliate' && messagingEnabled(other) && hasClientAssignment(request.auth.uid, otherId)) ||
+         (caller.role == 'affiliate' && other.role == 'client' && messagingEnabled(caller) && hasClientAssignment(otherId, request.auth.uid)));
     }
 
     function hasClientAssignment(clientId, affiliateId) {
@@ -238,18 +282,20 @@ service cloud.firestore {
 
     // 1. Users Collection: Strict PII Isolation
     match /users/{userId} {
-      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow list: if isSignedIn() && (resource.data.id == request.auth.uid || isAdmin());
+      allow get: if isValidId(userId) && isSignedIn() && ((request.auth.uid == userId && (resource == null || isActiveClient() || existing().role == 'affiliate')) || isAdmin());
+      allow list: if isSignedIn() && ((resource.data.id == request.auth.uid && (isActiveClient() || resource.data.role == 'affiliate')) || isAdmin());
       allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
                     incoming().id == userId && incoming().createdAt == request.time &&
                     !('consentUpdatedAt' in incoming()) && !('lastConsentWithdrawalAt' in incoming()) &&
+                    !('consentDate' in incoming()) && !('consentVersion' in incoming()) &&
                     ((isAdmin() && hasValidAffiliateAssignment(incoming())) ||
-                      (request.auth.uid == userId && incoming().role == 'client' && !('assignedAffiliateId' in incoming())));
+                      (request.auth.uid == userId && incoming().role == 'client' && !('activeStatus' in incoming()) && !('assignedAffiliateId' in incoming())));
       allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && validConsentChange() && (
         (isAdmin() && hasValidAffiliateAssignment(incoming()) &&
           (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)) ||
         (
           request.auth.uid == userId &&
+          (isActiveClient() || existing().role == 'affiliate' || restrictedClientWithdrawal()) &&
           incoming().id == existing().id &&
           incoming().role == existing().role &&
           incoming().get('assignedAffiliateId',null) == existing().get('assignedAffiliateId',null) &&
@@ -263,12 +309,12 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isSignedIn() && (
         isStudioAdmin() ||
-        resource.data.clientId == request.auth.uid ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid) ||
         bookingAffiliateAccess(resource.data)
       );
       allow list: if isSignedIn() && (
         isStudioAdmin() ||
-        resource.data.clientId == request.auth.uid ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid) ||
         bookingAffiliateAccess(resource.data)
       );
       // Booking writes are performed only by trusted server-side services.
@@ -293,25 +339,27 @@ service cloud.firestore {
         (resource.data.authorId == request.auth.uid &&
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
           hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
-        (resource.data.clientId == request.auth.uid && resource.data.isSharedWithClient == true)
+        (isActiveClient() && resource.data.clientId == request.auth.uid && summaryVisible(resource.data))
       );
       allow list: if isSignedIn() && (
         isAdmin() ||
         (resource.data.authorId == request.auth.uid &&
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
           hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
-        (resource.data.clientId == request.auth.uid && resource.data.isSharedWithClient == true)
+        (isActiveClient() && resource.data.clientId == request.auth.uid && summaryVisible(resource.data))
       );
       allow create: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
         incoming().id == summaryId && incoming().authorId == request.auth.uid &&
         'createdAt' in incoming() && 'updatedAt' in incoming() &&
-        hasValidSummaryBooking(incoming());
+        hasValidSummaryBooking(incoming()) && validSummaryPublication(incoming()) &&
+        (!('approvedBy' in incoming()) || incoming().approvedBy == request.auth.uid);
       allow update: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
         incoming().id == summaryId && existing().id == summaryId &&
         incoming().authorId == existing().authorId && incoming().clientId == existing().clientId &&
         incoming().bookingId == existing().bookingId &&
         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-        hasValidSummaryBooking(incoming()) &&
+        hasValidSummaryBooking(incoming()) && validSummaryPublication(incoming()) &&
+        (!('approvedBy' in incoming()) || (isAdmin() && incoming().approvedBy == request.auth.uid)) &&
         (isAdmin() || existing().authorId == request.auth.uid);
       allow delete: if isValidId(summaryId) && (isAdmin() || (isSignedIn() &&
         existing().authorId == request.auth.uid &&

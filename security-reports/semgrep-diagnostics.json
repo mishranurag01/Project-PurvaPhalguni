@@ -1,0 +1,2744 @@
+{
+  "exit_code": 1,
+  "raw_output_persisted": false,
+  "version": "1.184.0",
+  "engine_requested": "OSS",
+  "results": 29,
+  "scanned_files": 328,
+  "errors": [
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "index.html",
+            "start": {
+              "line": 6,
+              "col": 48,
+              "offset": 0
+            },
+            "end": {
+              "line": 6,
+              "col": 60,
+              "offset": 12
+            }
+          }
+        ]
+      ],
+      "path": "index.html",
+      "locations": [
+        {
+          "file": "index.html",
+          "start": {
+            "line": 6,
+            "col": 48,
+            "offset": 0
+          },
+          "end": {
+            "line": 6,
+            "col": 60,
+            "offset": 12
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/DashaTransitTimeline.tsx",
+            "start": {
+              "line": 200,
+              "col": 27,
+              "offset": 0
+            },
+            "end": {
+              "line": 200,
+              "col": 46,
+              "offset": 19
+            }
+          },
+          {
+            "path": "src/components/DashaTransitTimeline.tsx",
+            "start": {
+              "line": 288,
+              "col": 27,
+              "offset": 0
+            },
+            "end": {
+              "line": 288,
+              "col": 46,
+              "offset": 19
+            }
+          }
+        ]
+      ],
+      "path": "src/components/DashaTransitTimeline.tsx",
+      "locations": [
+        {
+          "file": "src/components/DashaTransitTimeline.tsx",
+          "start": {
+            "line": 200,
+            "col": 27,
+            "offset": 0
+          },
+          "end": {
+            "line": 200,
+            "col": 46,
+            "offset": 19
+          }
+        },
+        {
+          "file": "src/components/DashaTransitTimeline.tsx",
+          "start": {
+            "line": 288,
+            "col": 27,
+            "offset": 0
+          },
+          "end": {
+            "line": 288,
+            "col": 46,
+            "offset": 19
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/PlanetaryMatrix.tsx",
+            "start": {
+              "line": 45,
+              "col": 41,
+              "offset": 0
+            },
+            "end": {
+              "line": 45,
+              "col": 52,
+              "offset": 11
+            }
+          },
+          {
+            "path": "src/components/PlanetaryMatrix.tsx",
+            "start": {
+              "line": 130,
+              "col": 53,
+              "offset": 0
+            },
+            "end": {
+              "line": 130,
+              "col": 59,
+              "offset": 6
+            }
+          }
+        ]
+      ],
+      "path": "src/components/PlanetaryMatrix.tsx",
+      "locations": [
+        {
+          "file": "src/components/PlanetaryMatrix.tsx",
+          "start": {
+            "line": 45,
+            "col": 41,
+            "offset": 0
+          },
+          "end": {
+            "line": 45,
+            "col": 52,
+            "offset": 11
+          }
+        },
+        {
+          "file": "src/components/PlanetaryMatrix.tsx",
+          "start": {
+            "line": 130,
+            "col": 53,
+            "offset": 0
+          },
+          "end": {
+            "line": 130,
+            "col": 59,
+            "offset": 6
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 222,
+              "col": 42,
+              "offset": 0
+            },
+            "end": {
+              "line": 222,
+              "col": 64,
+              "offset": 22
+            }
+          },
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 285,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 285,
+              "col": 52,
+              "offset": 14
+            }
+          },
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 321,
+              "col": 36,
+              "offset": 0
+            },
+            "end": {
+              "line": 321,
+              "col": 56,
+              "offset": 20
+            }
+          },
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 380,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 380,
+              "col": 57,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 442,
+              "col": 45,
+              "offset": 0
+            },
+            "end": {
+              "line": 442,
+              "col": 62,
+              "offset": 17
+            }
+          },
+          {
+            "path": "src/components/admin/AddAffiliateModal.tsx",
+            "start": {
+              "line": 498,
+              "col": 29,
+              "offset": 0
+            },
+            "end": {
+              "line": 498,
+              "col": 46,
+              "offset": 17
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/AddAffiliateModal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 222,
+            "col": 42,
+            "offset": 0
+          },
+          "end": {
+            "line": 222,
+            "col": 64,
+            "offset": 22
+          }
+        },
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 285,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 285,
+            "col": 52,
+            "offset": 14
+          }
+        },
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 321,
+            "col": 36,
+            "offset": 0
+          },
+          "end": {
+            "line": 321,
+            "col": 56,
+            "offset": 20
+          }
+        },
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 380,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 380,
+            "col": 57,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 442,
+            "col": 45,
+            "offset": 0
+          },
+          "end": {
+            "line": 442,
+            "col": 62,
+            "offset": 17
+          }
+        },
+        {
+          "file": "src/components/admin/AddAffiliateModal.tsx",
+          "start": {
+            "line": 498,
+            "col": 29,
+            "offset": 0
+          },
+          "end": {
+            "line": 498,
+            "col": 46,
+            "offset": 17
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 559,
+              "col": 42,
+              "offset": 0
+            },
+            "end": {
+              "line": 559,
+              "col": 63,
+              "offset": 21
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 776,
+              "col": 30,
+              "offset": 0
+            },
+            "end": {
+              "line": 776,
+              "col": 39,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 879,
+              "col": 80,
+              "offset": 0
+            },
+            "end": {
+              "line": 879,
+              "col": 95,
+              "offset": 15
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 909,
+              "col": 31,
+              "offset": 0
+            },
+            "end": {
+              "line": 909,
+              "col": 56,
+              "offset": 25
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 996,
+              "col": 32,
+              "offset": 0
+            },
+            "end": {
+              "line": 996,
+              "col": 47,
+              "offset": 15
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1000,
+              "col": 39,
+              "offset": 0
+            },
+            "end": {
+              "line": 1000,
+              "col": 54,
+              "offset": 15
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1145,
+              "col": 60,
+              "offset": 0
+            },
+            "end": {
+              "line": 1145,
+              "col": 69,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1249,
+              "col": 47,
+              "offset": 0
+            },
+            "end": {
+              "line": 1249,
+              "col": 60,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1412,
+              "col": 36,
+              "offset": 0
+            },
+            "end": {
+              "line": 1412,
+              "col": 58,
+              "offset": 22
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1470,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 1470,
+              "col": 60,
+              "offset": 16
+            }
+          },
+          {
+            "path": "src/components/admin/AdminPortal.tsx",
+            "start": {
+              "line": 1474,
+              "col": 36,
+              "offset": 0
+            },
+            "end": {
+              "line": 1474,
+              "col": 57,
+              "offset": 21
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/AdminPortal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 559,
+            "col": 42,
+            "offset": 0
+          },
+          "end": {
+            "line": 559,
+            "col": 63,
+            "offset": 21
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 776,
+            "col": 30,
+            "offset": 0
+          },
+          "end": {
+            "line": 776,
+            "col": 39,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 879,
+            "col": 80,
+            "offset": 0
+          },
+          "end": {
+            "line": 879,
+            "col": 95,
+            "offset": 15
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 909,
+            "col": 31,
+            "offset": 0
+          },
+          "end": {
+            "line": 909,
+            "col": 56,
+            "offset": 25
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 996,
+            "col": 32,
+            "offset": 0
+          },
+          "end": {
+            "line": 996,
+            "col": 47,
+            "offset": 15
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1000,
+            "col": 39,
+            "offset": 0
+          },
+          "end": {
+            "line": 1000,
+            "col": 54,
+            "offset": 15
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1145,
+            "col": 60,
+            "offset": 0
+          },
+          "end": {
+            "line": 1145,
+            "col": 69,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1249,
+            "col": 47,
+            "offset": 0
+          },
+          "end": {
+            "line": 1249,
+            "col": 60,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1412,
+            "col": 36,
+            "offset": 0
+          },
+          "end": {
+            "line": 1412,
+            "col": 58,
+            "offset": 22
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1470,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 1470,
+            "col": 60,
+            "offset": 16
+          }
+        },
+        {
+          "file": "src/components/admin/AdminPortal.tsx",
+          "start": {
+            "line": 1474,
+            "col": 36,
+            "offset": 0
+          },
+          "end": {
+            "line": 1474,
+            "col": 57,
+            "offset": 21
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 186,
+              "col": 39,
+              "offset": 0
+            },
+            "end": {
+              "line": 186,
+              "col": 63,
+              "offset": 24
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 190,
+              "col": 24,
+              "offset": 0
+            },
+            "end": {
+              "line": 190,
+              "col": 59,
+              "offset": 35
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 334,
+              "col": 36,
+              "offset": 0
+            },
+            "end": {
+              "line": 334,
+              "col": 49,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 419,
+              "col": 32,
+              "offset": 0
+            },
+            "end": {
+              "line": 419,
+              "col": 41,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 716,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 716,
+              "col": 51,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 757,
+              "col": 39,
+              "offset": 0
+            },
+            "end": {
+              "line": 757,
+              "col": 63,
+              "offset": 24
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 765,
+              "col": 30,
+              "offset": 0
+            },
+            "end": {
+              "line": 765,
+              "col": 47,
+              "offset": 17
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 774,
+              "col": 72,
+              "offset": 0
+            },
+            "end": {
+              "line": 774,
+              "col": 83,
+              "offset": 11
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1044,
+              "col": 26,
+              "offset": 0
+            },
+            "end": {
+              "line": 1044,
+              "col": 68,
+              "offset": 42
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1083,
+              "col": 27,
+              "offset": 0
+            },
+            "end": {
+              "line": 1083,
+              "col": 40,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1093,
+              "col": 52,
+              "offset": 0
+            },
+            "end": {
+              "line": 1093,
+              "col": 61,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1095,
+              "col": 50,
+              "offset": 0
+            },
+            "end": {
+              "line": 1095,
+              "col": 56,
+              "offset": 6
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1204,
+              "col": 40,
+              "offset": 0
+            },
+            "end": {
+              "line": 1204,
+              "col": 48,
+              "offset": 8
+            }
+          },
+          {
+            "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+            "start": {
+              "line": 1223,
+              "col": 36,
+              "offset": 0
+            },
+            "end": {
+              "line": 1223,
+              "col": 66,
+              "offset": 30
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/AffiliatesManagementPanel.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 186,
+            "col": 39,
+            "offset": 0
+          },
+          "end": {
+            "line": 186,
+            "col": 63,
+            "offset": 24
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 190,
+            "col": 24,
+            "offset": 0
+          },
+          "end": {
+            "line": 190,
+            "col": 59,
+            "offset": 35
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 334,
+            "col": 36,
+            "offset": 0
+          },
+          "end": {
+            "line": 334,
+            "col": 49,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 419,
+            "col": 32,
+            "offset": 0
+          },
+          "end": {
+            "line": 419,
+            "col": 41,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 716,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 716,
+            "col": 51,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 757,
+            "col": 39,
+            "offset": 0
+          },
+          "end": {
+            "line": 757,
+            "col": 63,
+            "offset": 24
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 765,
+            "col": 30,
+            "offset": 0
+          },
+          "end": {
+            "line": 765,
+            "col": 47,
+            "offset": 17
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 774,
+            "col": 72,
+            "offset": 0
+          },
+          "end": {
+            "line": 774,
+            "col": 83,
+            "offset": 11
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1044,
+            "col": 26,
+            "offset": 0
+          },
+          "end": {
+            "line": 1044,
+            "col": 68,
+            "offset": 42
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1083,
+            "col": 27,
+            "offset": 0
+          },
+          "end": {
+            "line": 1083,
+            "col": 40,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1093,
+            "col": 52,
+            "offset": 0
+          },
+          "end": {
+            "line": 1093,
+            "col": 61,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1095,
+            "col": 50,
+            "offset": 0
+          },
+          "end": {
+            "line": 1095,
+            "col": 56,
+            "offset": 6
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1204,
+            "col": 40,
+            "offset": 0
+          },
+          "end": {
+            "line": 1204,
+            "col": 48,
+            "offset": 8
+          }
+        },
+        {
+          "file": "src/components/admin/AffiliatesManagementPanel.tsx",
+          "start": {
+            "line": 1223,
+            "col": 36,
+            "offset": 0
+          },
+          "end": {
+            "line": 1223,
+            "col": 66,
+            "offset": 30
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/EditAffiliateModal.tsx",
+            "start": {
+              "line": 254,
+              "col": 49,
+              "offset": 0
+            },
+            "end": {
+              "line": 254,
+              "col": 62,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/admin/EditAffiliateModal.tsx",
+            "start": {
+              "line": 321,
+              "col": 81,
+              "offset": 0
+            },
+            "end": {
+              "line": 321,
+              "col": 95,
+              "offset": 14
+            }
+          },
+          {
+            "path": "src/components/admin/EditAffiliateModal.tsx",
+            "start": {
+              "line": 434,
+              "col": 35,
+              "offset": 0
+            },
+            "end": {
+              "line": 434,
+              "col": 56,
+              "offset": 21
+            }
+          },
+          {
+            "path": "src/components/admin/EditAffiliateModal.tsx",
+            "start": {
+              "line": 484,
+              "col": 34,
+              "offset": 0
+            },
+            "end": {
+              "line": 484,
+              "col": 52,
+              "offset": 18
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/EditAffiliateModal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/EditAffiliateModal.tsx",
+          "start": {
+            "line": 254,
+            "col": 49,
+            "offset": 0
+          },
+          "end": {
+            "line": 254,
+            "col": 62,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/admin/EditAffiliateModal.tsx",
+          "start": {
+            "line": 321,
+            "col": 81,
+            "offset": 0
+          },
+          "end": {
+            "line": 321,
+            "col": 95,
+            "offset": 14
+          }
+        },
+        {
+          "file": "src/components/admin/EditAffiliateModal.tsx",
+          "start": {
+            "line": 434,
+            "col": 35,
+            "offset": 0
+          },
+          "end": {
+            "line": 434,
+            "col": 56,
+            "offset": 21
+          }
+        },
+        {
+          "file": "src/components/admin/EditAffiliateModal.tsx",
+          "start": {
+            "line": 484,
+            "col": 34,
+            "offset": 0
+          },
+          "end": {
+            "line": 484,
+            "col": 52,
+            "offset": 18
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/PartnerPayoutModal.tsx",
+            "start": {
+              "line": 149,
+              "col": 42,
+              "offset": 0
+            },
+            "end": {
+              "line": 149,
+              "col": 50,
+              "offset": 8
+            }
+          },
+          {
+            "path": "src/components/admin/PartnerPayoutModal.tsx",
+            "start": {
+              "line": 283,
+              "col": 34,
+              "offset": 0
+            },
+            "end": {
+              "line": 283,
+              "col": 52,
+              "offset": 18
+            }
+          },
+          {
+            "path": "src/components/admin/PartnerPayoutModal.tsx",
+            "start": {
+              "line": 314,
+              "col": 29,
+              "offset": 0
+            },
+            "end": {
+              "line": 314,
+              "col": 40,
+              "offset": 11
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/PartnerPayoutModal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/PartnerPayoutModal.tsx",
+          "start": {
+            "line": 149,
+            "col": 42,
+            "offset": 0
+          },
+          "end": {
+            "line": 149,
+            "col": 50,
+            "offset": 8
+          }
+        },
+        {
+          "file": "src/components/admin/PartnerPayoutModal.tsx",
+          "start": {
+            "line": 283,
+            "col": 34,
+            "offset": 0
+          },
+          "end": {
+            "line": 283,
+            "col": 52,
+            "offset": 18
+          }
+        },
+        {
+          "file": "src/components/admin/PartnerPayoutModal.tsx",
+          "start": {
+            "line": 314,
+            "col": 29,
+            "offset": 0
+          },
+          "end": {
+            "line": 314,
+            "col": 40,
+            "offset": 11
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/PracticeBroadcastModal.tsx",
+            "start": {
+              "line": 117,
+              "col": 26,
+              "offset": 0
+            },
+            "end": {
+              "line": 117,
+              "col": 36,
+              "offset": 10
+            }
+          },
+          {
+            "path": "src/components/admin/PracticeBroadcastModal.tsx",
+            "start": {
+              "line": 126,
+              "col": 65,
+              "offset": 0
+            },
+            "end": {
+              "line": 126,
+              "col": 82,
+              "offset": 17
+            }
+          },
+          {
+            "path": "src/components/admin/PracticeBroadcastModal.tsx",
+            "start": {
+              "line": 127,
+              "col": 50,
+              "offset": 0
+            },
+            "end": {
+              "line": 127,
+              "col": 77,
+              "offset": 27
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/PracticeBroadcastModal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/PracticeBroadcastModal.tsx",
+          "start": {
+            "line": 117,
+            "col": 26,
+            "offset": 0
+          },
+          "end": {
+            "line": 117,
+            "col": 36,
+            "offset": 10
+          }
+        },
+        {
+          "file": "src/components/admin/PracticeBroadcastModal.tsx",
+          "start": {
+            "line": 126,
+            "col": 65,
+            "offset": 0
+          },
+          "end": {
+            "line": 126,
+            "col": 82,
+            "offset": 17
+          }
+        },
+        {
+          "file": "src/components/admin/PracticeBroadcastModal.tsx",
+          "start": {
+            "line": 127,
+            "col": 50,
+            "offset": 0
+          },
+          "end": {
+            "line": 127,
+            "col": 77,
+            "offset": 27
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/admin/RemoveAffiliateModal.tsx",
+            "start": {
+              "line": 178,
+              "col": 42,
+              "offset": 0
+            },
+            "end": {
+              "line": 178,
+              "col": 148,
+              "offset": 106
+            }
+          },
+          {
+            "path": "src/components/admin/RemoveAffiliateModal.tsx",
+            "start": {
+              "line": 217,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 217,
+              "col": 49,
+              "offset": 11
+            }
+          }
+        ]
+      ],
+      "path": "src/components/admin/RemoveAffiliateModal.tsx",
+      "locations": [
+        {
+          "file": "src/components/admin/RemoveAffiliateModal.tsx",
+          "start": {
+            "line": 178,
+            "col": 42,
+            "offset": 0
+          },
+          "end": {
+            "line": 178,
+            "col": 148,
+            "offset": 106
+          }
+        },
+        {
+          "file": "src/components/admin/RemoveAffiliateModal.tsx",
+          "start": {
+            "line": 217,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 217,
+            "col": 49,
+            "offset": 11
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 474,
+              "col": 29,
+              "offset": 0
+            },
+            "end": {
+              "line": 474,
+              "col": 40,
+              "offset": 11
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 579,
+              "col": 42,
+              "offset": 0
+            },
+            "end": {
+              "line": 579,
+              "col": 80,
+              "offset": 38
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 715,
+              "col": 55,
+              "offset": 0
+            },
+            "end": {
+              "line": 715,
+              "col": 76,
+              "offset": 21
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 823,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 823,
+              "col": 51,
+              "offset": 7
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1067,
+              "col": 41,
+              "offset": 0
+            },
+            "end": {
+              "line": 1067,
+              "col": 63,
+              "offset": 22
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1079,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 1079,
+              "col": 59,
+              "offset": 21
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1104,
+              "col": 35,
+              "offset": 0
+            },
+            "end": {
+              "line": 1104,
+              "col": 54,
+              "offset": 19
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1170,
+              "col": 31,
+              "offset": 0
+            },
+            "end": {
+              "line": 1170,
+              "col": 50,
+              "offset": 19
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1230,
+              "col": 31,
+              "offset": 0
+            },
+            "end": {
+              "line": 1230,
+              "col": 53,
+              "offset": 22
+            }
+          },
+          {
+            "path": "src/components/affiliate/AffiliatePortal.tsx",
+            "start": {
+              "line": 1248,
+              "col": 62,
+              "offset": 0
+            },
+            "end": {
+              "line": 1248,
+              "col": 71,
+              "offset": 9
+            }
+          }
+        ]
+      ],
+      "path": "src/components/affiliate/AffiliatePortal.tsx",
+      "locations": [
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 474,
+            "col": 29,
+            "offset": 0
+          },
+          "end": {
+            "line": 474,
+            "col": 40,
+            "offset": 11
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 579,
+            "col": 42,
+            "offset": 0
+          },
+          "end": {
+            "line": 579,
+            "col": 80,
+            "offset": 38
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 715,
+            "col": 55,
+            "offset": 0
+          },
+          "end": {
+            "line": 715,
+            "col": 76,
+            "offset": 21
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 823,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 823,
+            "col": 51,
+            "offset": 7
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1067,
+            "col": 41,
+            "offset": 0
+          },
+          "end": {
+            "line": 1067,
+            "col": 63,
+            "offset": 22
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1079,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 1079,
+            "col": 59,
+            "offset": 21
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1104,
+            "col": 35,
+            "offset": 0
+          },
+          "end": {
+            "line": 1104,
+            "col": 54,
+            "offset": 19
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1170,
+            "col": 31,
+            "offset": 0
+          },
+          "end": {
+            "line": 1170,
+            "col": 50,
+            "offset": 19
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1230,
+            "col": 31,
+            "offset": 0
+          },
+          "end": {
+            "line": 1230,
+            "col": 53,
+            "offset": 22
+          }
+        },
+        {
+          "file": "src/components/affiliate/AffiliatePortal.tsx",
+          "start": {
+            "line": 1248,
+            "col": 62,
+            "offset": 0
+          },
+          "end": {
+            "line": 1248,
+            "col": 71,
+            "offset": 9
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/auth/UnifiedLoginPage.tsx",
+            "start": {
+              "line": 221,
+              "col": 35,
+              "offset": 0
+            },
+            "end": {
+              "line": 221,
+              "col": 47,
+              "offset": 12
+            }
+          }
+        ]
+      ],
+      "path": "src/components/auth/UnifiedLoginPage.tsx",
+      "locations": [
+        {
+          "file": "src/components/auth/UnifiedLoginPage.tsx",
+          "start": {
+            "line": 221,
+            "col": 35,
+            "offset": 0
+          },
+          "end": {
+            "line": 221,
+            "col": 47,
+            "offset": 12
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 233,
+              "col": 30,
+              "offset": 0
+            },
+            "end": {
+              "line": 233,
+              "col": 42,
+              "offset": 12
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 281,
+              "col": 27,
+              "offset": 0
+            },
+            "end": {
+              "line": 281,
+              "col": 36,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 392,
+              "col": 55,
+              "offset": 0
+            },
+            "end": {
+              "line": 392,
+              "col": 67,
+              "offset": 12
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 425,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 425,
+              "col": 55,
+              "offset": 17
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 492,
+              "col": 34,
+              "offset": 0
+            },
+            "end": {
+              "line": 492,
+              "col": 43,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 528,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 528,
+              "col": 54,
+              "offset": 10
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 586,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 586,
+              "col": 68,
+              "offset": 24
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 615,
+              "col": 35,
+              "offset": 0
+            },
+            "end": {
+              "line": 615,
+              "col": 52,
+              "offset": 17
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 664,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 664,
+              "col": 66,
+              "offset": 22
+            }
+          },
+          {
+            "path": "src/components/client/ClientPortal.tsx",
+            "start": {
+              "line": 693,
+              "col": 34,
+              "offset": 0
+            },
+            "end": {
+              "line": 693,
+              "col": 52,
+              "offset": 18
+            }
+          }
+        ]
+      ],
+      "path": "src/components/client/ClientPortal.tsx",
+      "locations": [
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 233,
+            "col": 30,
+            "offset": 0
+          },
+          "end": {
+            "line": 233,
+            "col": 42,
+            "offset": 12
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 281,
+            "col": 27,
+            "offset": 0
+          },
+          "end": {
+            "line": 281,
+            "col": 36,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 392,
+            "col": 55,
+            "offset": 0
+          },
+          "end": {
+            "line": 392,
+            "col": 67,
+            "offset": 12
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 425,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 425,
+            "col": 55,
+            "offset": 17
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 492,
+            "col": 34,
+            "offset": 0
+          },
+          "end": {
+            "line": 492,
+            "col": 43,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 528,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 528,
+            "col": 54,
+            "offset": 10
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 586,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 586,
+            "col": 68,
+            "offset": 24
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 615,
+            "col": 35,
+            "offset": 0
+          },
+          "end": {
+            "line": 615,
+            "col": 52,
+            "offset": 17
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 664,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 664,
+            "col": 66,
+            "offset": 22
+          }
+        },
+        {
+          "file": "src/components/client/ClientPortal.tsx",
+          "start": {
+            "line": 693,
+            "col": 34,
+            "offset": 0
+          },
+          "end": {
+            "line": 693,
+            "col": 52,
+            "offset": 18
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/common/CookieSettingsPanel.tsx",
+            "start": {
+              "line": 234,
+              "col": 23,
+              "offset": 0
+            },
+            "end": {
+              "line": 234,
+              "col": 29,
+              "offset": 6
+            }
+          }
+        ]
+      ],
+      "path": "src/components/common/CookieSettingsPanel.tsx",
+      "locations": [
+        {
+          "file": "src/components/common/CookieSettingsPanel.tsx",
+          "start": {
+            "line": 234,
+            "col": 23,
+            "offset": 0
+          },
+          "end": {
+            "line": 234,
+            "col": 29,
+            "offset": 6
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/common/NotAuthenticated.tsx",
+            "start": {
+              "line": 36,
+              "col": 21,
+              "offset": 0
+            },
+            "end": {
+              "line": 36,
+              "col": 117,
+              "offset": 96
+            }
+          }
+        ]
+      ],
+      "path": "src/components/common/NotAuthenticated.tsx",
+      "locations": [
+        {
+          "file": "src/components/common/NotAuthenticated.tsx",
+          "start": {
+            "line": 36,
+            "col": 21,
+            "offset": 0
+          },
+          "end": {
+            "line": 36,
+            "col": 117,
+            "offset": 96
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/AboutPage.tsx",
+            "start": {
+              "line": 15,
+              "col": 19,
+              "offset": 0
+            },
+            "end": {
+              "line": 15,
+              "col": 27,
+              "offset": 8
+            }
+          },
+          {
+            "path": "src/components/public/AboutPage.tsx",
+            "start": {
+              "line": 38,
+              "col": 73,
+              "offset": 0
+            },
+            "end": {
+              "line": 38,
+              "col": 83,
+              "offset": 10
+            }
+          },
+          {
+            "path": "src/components/public/AboutPage.tsx",
+            "start": {
+              "line": 92,
+              "col": 30,
+              "offset": 0
+            },
+            "end": {
+              "line": 92,
+              "col": 48,
+              "offset": 18
+            }
+          },
+          {
+            "path": "src/components/public/AboutPage.tsx",
+            "start": {
+              "line": 132,
+              "col": 45,
+              "offset": 0
+            },
+            "end": {
+              "line": 132,
+              "col": 62,
+              "offset": 17
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/AboutPage.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/AboutPage.tsx",
+          "start": {
+            "line": 15,
+            "col": 19,
+            "offset": 0
+          },
+          "end": {
+            "line": 15,
+            "col": 27,
+            "offset": 8
+          }
+        },
+        {
+          "file": "src/components/public/AboutPage.tsx",
+          "start": {
+            "line": 38,
+            "col": 73,
+            "offset": 0
+          },
+          "end": {
+            "line": 38,
+            "col": 83,
+            "offset": 10
+          }
+        },
+        {
+          "file": "src/components/public/AboutPage.tsx",
+          "start": {
+            "line": 92,
+            "col": 30,
+            "offset": 0
+          },
+          "end": {
+            "line": 92,
+            "col": 48,
+            "offset": 18
+          }
+        },
+        {
+          "file": "src/components/public/AboutPage.tsx",
+          "start": {
+            "line": 132,
+            "col": 45,
+            "offset": 0
+          },
+          "end": {
+            "line": 132,
+            "col": 62,
+            "offset": 17
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 24,
+              "col": 31,
+              "offset": 0
+            },
+            "end": {
+              "line": 24,
+              "col": 46,
+              "offset": 15
+            }
+          },
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 40,
+              "col": 49,
+              "offset": 0
+            },
+            "end": {
+              "line": 40,
+              "col": 57,
+              "offset": 8
+            }
+          },
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 55,
+              "col": 37,
+              "offset": 0
+            },
+            "end": {
+              "line": 55,
+              "col": 46,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 61,
+              "col": 45,
+              "offset": 0
+            },
+            "end": {
+              "line": 61,
+              "col": 58,
+              "offset": 13
+            }
+          },
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 74,
+              "col": 44,
+              "offset": 0
+            },
+            "end": {
+              "line": 74,
+              "col": 65,
+              "offset": 21
+            }
+          },
+          {
+            "path": "src/components/public/AboutSection.tsx",
+            "start": {
+              "line": 82,
+              "col": 45,
+              "offset": 0
+            },
+            "end": {
+              "line": 82,
+              "col": 62,
+              "offset": 17
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/AboutSection.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 24,
+            "col": 31,
+            "offset": 0
+          },
+          "end": {
+            "line": 24,
+            "col": 46,
+            "offset": 15
+          }
+        },
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 40,
+            "col": 49,
+            "offset": 0
+          },
+          "end": {
+            "line": 40,
+            "col": 57,
+            "offset": 8
+          }
+        },
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 55,
+            "col": 37,
+            "offset": 0
+          },
+          "end": {
+            "line": 55,
+            "col": 46,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 61,
+            "col": 45,
+            "offset": 0
+          },
+          "end": {
+            "line": 61,
+            "col": 58,
+            "offset": 13
+          }
+        },
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 74,
+            "col": 44,
+            "offset": 0
+          },
+          "end": {
+            "line": 74,
+            "col": 65,
+            "offset": 21
+          }
+        },
+        {
+          "file": "src/components/public/AboutSection.tsx",
+          "start": {
+            "line": 82,
+            "col": 45,
+            "offset": 0
+          },
+          "end": {
+            "line": 82,
+            "col": 62,
+            "offset": 17
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/FaqSection.tsx",
+            "start": {
+              "line": 55,
+              "col": 24,
+              "offset": 0
+            },
+            "end": {
+              "line": 55,
+              "col": 33,
+              "offset": 9
+            }
+          },
+          {
+            "path": "src/components/public/FaqSection.tsx",
+            "start": {
+              "line": 61,
+              "col": 32,
+              "offset": 0
+            },
+            "end": {
+              "line": 61,
+              "col": 76,
+              "offset": 44
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/FaqSection.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/FaqSection.tsx",
+          "start": {
+            "line": 55,
+            "col": 24,
+            "offset": 0
+          },
+          "end": {
+            "line": 55,
+            "col": 33,
+            "offset": 9
+          }
+        },
+        {
+          "file": "src/components/public/FaqSection.tsx",
+          "start": {
+            "line": 61,
+            "col": 32,
+            "offset": 0
+          },
+          "end": {
+            "line": 61,
+            "col": 76,
+            "offset": 44
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/ObservatorySystemSection.tsx",
+            "start": {
+              "line": 224,
+              "col": 31,
+              "offset": 0
+            },
+            "end": {
+              "line": 224,
+              "col": 32,
+              "offset": 1
+            }
+          },
+          {
+            "path": "src/components/public/ObservatorySystemSection.tsx",
+            "start": {
+              "line": 245,
+              "col": 40,
+              "offset": 0
+            },
+            "end": {
+              "line": 245,
+              "col": 47,
+              "offset": 7
+            }
+          },
+          {
+            "path": "src/components/public/ObservatorySystemSection.tsx",
+            "start": {
+              "line": 273,
+              "col": 38,
+              "offset": 0
+            },
+            "end": {
+              "line": 273,
+              "col": 44,
+              "offset": 6
+            }
+          },
+          {
+            "path": "src/components/public/ObservatorySystemSection.tsx",
+            "start": {
+              "line": 302,
+              "col": 41,
+              "offset": 0
+            },
+            "end": {
+              "line": 302,
+              "col": 49,
+              "offset": 8
+            }
+          },
+          {
+            "path": "src/components/public/ObservatorySystemSection.tsx",
+            "start": {
+              "line": 533,
+              "col": 113,
+              "offset": 0
+            },
+            "end": {
+              "line": 533,
+              "col": 125,
+              "offset": 12
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/ObservatorySystemSection.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/ObservatorySystemSection.tsx",
+          "start": {
+            "line": 224,
+            "col": 31,
+            "offset": 0
+          },
+          "end": {
+            "line": 224,
+            "col": 32,
+            "offset": 1
+          }
+        },
+        {
+          "file": "src/components/public/ObservatorySystemSection.tsx",
+          "start": {
+            "line": 245,
+            "col": 40,
+            "offset": 0
+          },
+          "end": {
+            "line": 245,
+            "col": 47,
+            "offset": 7
+          }
+        },
+        {
+          "file": "src/components/public/ObservatorySystemSection.tsx",
+          "start": {
+            "line": 273,
+            "col": 38,
+            "offset": 0
+          },
+          "end": {
+            "line": 273,
+            "col": 44,
+            "offset": 6
+          }
+        },
+        {
+          "file": "src/components/public/ObservatorySystemSection.tsx",
+          "start": {
+            "line": 302,
+            "col": 41,
+            "offset": 0
+          },
+          "end": {
+            "line": 302,
+            "col": 49,
+            "offset": 8
+          }
+        },
+        {
+          "file": "src/components/public/ObservatorySystemSection.tsx",
+          "start": {
+            "line": 533,
+            "col": 113,
+            "offset": 0
+          },
+          "end": {
+            "line": 533,
+            "col": 125,
+            "offset": 12
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/PublicFooter.tsx",
+            "start": {
+              "line": 33,
+              "col": 33,
+              "offset": 0
+            },
+            "end": {
+              "line": 33,
+              "col": 45,
+              "offset": 12
+            }
+          },
+          {
+            "path": "src/components/public/PublicFooter.tsx",
+            "start": {
+              "line": 76,
+              "col": 28,
+              "offset": 0
+            },
+            "end": {
+              "line": 76,
+              "col": 35,
+              "offset": 7
+            }
+          },
+          {
+            "path": "src/components/public/PublicFooter.tsx",
+            "start": {
+              "line": 90,
+              "col": 25,
+              "offset": 0
+            },
+            "end": {
+              "line": 90,
+              "col": 39,
+              "offset": 14
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/PublicFooter.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/PublicFooter.tsx",
+          "start": {
+            "line": 33,
+            "col": 33,
+            "offset": 0
+          },
+          "end": {
+            "line": 33,
+            "col": 45,
+            "offset": 12
+          }
+        },
+        {
+          "file": "src/components/public/PublicFooter.tsx",
+          "start": {
+            "line": 76,
+            "col": 28,
+            "offset": 0
+          },
+          "end": {
+            "line": 76,
+            "col": 35,
+            "offset": 7
+          }
+        },
+        {
+          "file": "src/components/public/PublicFooter.tsx",
+          "start": {
+            "line": 90,
+            "col": 25,
+            "offset": 0
+          },
+          "end": {
+            "line": 90,
+            "col": 39,
+            "offset": 14
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/PublicHeader.tsx",
+            "start": {
+              "line": 108,
+              "col": 33,
+              "offset": 0
+            },
+            "end": {
+              "line": 108,
+              "col": 45,
+              "offset": 12
+            }
+          },
+          {
+            "path": "src/components/public/PublicHeader.tsx",
+            "start": {
+              "line": 257,
+              "col": 19,
+              "offset": 0
+            },
+            "end": {
+              "line": 257,
+              "col": 27,
+              "offset": 8
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/PublicHeader.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/PublicHeader.tsx",
+          "start": {
+            "line": 108,
+            "col": 33,
+            "offset": 0
+          },
+          "end": {
+            "line": 108,
+            "col": 45,
+            "offset": 12
+          }
+        },
+        {
+          "file": "src/components/public/PublicHeader.tsx",
+          "start": {
+            "line": 257,
+            "col": 19,
+            "offset": 0
+          },
+          "end": {
+            "line": 257,
+            "col": 27,
+            "offset": 8
+          }
+        }
+      ]
+    },
+    {
+      "code": 3,
+      "level": "warn",
+      "type": [
+        "PartialParsing",
+        [
+          {
+            "path": "src/components/public/ServicesPage.tsx",
+            "start": {
+              "line": 31,
+              "col": 35,
+              "offset": 0
+            },
+            "end": {
+              "line": 31,
+              "col": 36,
+              "offset": 1
+            }
+          },
+          {
+            "path": "src/components/public/ServicesPage.tsx",
+            "start": {
+              "line": 133,
+              "col": 53,
+              "offset": 0
+            },
+            "end": {
+              "line": 133,
+              "col": 67,
+              "offset": 14
+            }
+          }
+        ]
+      ],
+      "path": "src/components/public/ServicesPage.tsx",
+      "locations": [
+        {
+          "file": "src/components/public/ServicesPage.tsx",
+          "start": {
+            "line": 31,
+            "col": 35,
+            "offset": 0
+          },
+          "end": {
+            "line": 31,
+            "col": 36,
+            "offset": 1
+          }
+        },
+        {
+          "file": "src/components/public/ServicesPage.tsx",
+          "start": {
+            "line": 133,
+            "col": 53,
+            "offset": 0
+          },
+          "end": {
+            "line": 133,
+            "col": 67,
+            "offset": 14
+          }
+        }
+      ]
+    }
+  ]
+}

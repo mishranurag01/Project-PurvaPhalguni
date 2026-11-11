@@ -1,7 +1,23 @@
+import type { BookingSession } from '../../types/practice';
 import { auth } from '../firebase';
 export interface RequestReceipt {
-  id: string; status: 'pending_verification'; paymentStatus: 'pending'; amount: number;
+  id: string; status: BookingSession['status']; paymentStatus: BookingSession['paymentStatus']; amount: number;
   currency: 'INR'; appointmentTimezone: string; serviceName: string; date: string; timeSlot: string; createdAt: string; message: string;
+}
+export function parseRequestReceipt(data: any): RequestReceipt {
+  if (!data || typeof data.id !== 'string' || !data.id ||
+      !['pending_verification','confirmed','rescheduled','completed','cancelled'].includes(data.status) ||
+      !['pending','paid','refunded','not_required'].includes(data.paymentStatus))
+    throw new Error('Unexpected request response. Contact the administrator before submitting again.');
+  return data;
+}
+export function requestReceiptText(receipt: RequestReceipt) {
+  const pending = receipt.status === 'pending_verification' && receipt.paymentStatus === 'pending';
+  return {
+    heading: pending ? 'Request received — awaiting administrator review' : `Booking status: ${receipt.status.replaceAll('_',' ')}`,
+    description: pending ? 'Your consultation request was received. Your appointment is not confirmed, and no payment was collected. No email or calendar invitation was sent.' : `Booking status: ${receipt.status.replaceAll('_',' ')}. Payment status: ${receipt.paymentStatus.replaceAll('_',' ')}.`,
+    payment: pending ? (receipt.amount === 0 ? '₹0 quote — free eligibility awaiting review' : 'Pending — no payment collected') : receipt.paymentStatus.replaceAll('_',' '),
+  };
 }
 export class RequestSubmissionError extends Error { constructor(message: string, public canCorrect: boolean) { super(message); } }
 export async function submitConsultationRequest(body: unknown): Promise<RequestReceipt> {
@@ -12,6 +28,5 @@ export async function submitConsultationRequest(body: unknown): Promise<RequestR
   }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new RequestSubmissionError(data?.error || 'Request submission is unavailable. Retry without changing the details.', [400,401,403].includes(response.status));
-  if (!data || typeof data.id !== 'string' || data.status !== 'pending_verification' || data.paymentStatus !== 'pending') throw new Error('Unexpected request response. Contact the administrator before submitting again.');
-  return data;
+  return parseRequestReceipt(data);
 }

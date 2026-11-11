@@ -282,7 +282,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           {/* Notes */}
           <div>
             <label htmlFor="partnerpayoutmodal-field-5" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-              Disbursement Notes & Covered Sessions
+              Disbursement Notes &amp; Covered Sessions
             </label>
             <textarea id="partnerpayoutmodal-field-5"
               rows={2}

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import {
@@ -107,7 +108,7 @@ before(async () => {
         id: 'affiliate1',
         email: 'affiliate1@example.test',
         name: 'Test Affiliate',
-        role: 'affiliate',
+        role: 'affiliate', permissions: { canDirectMessageClients: true, requireAdminSummaryReview: false },
       }),
       setDoc(doc(db, 'users/admin1'), {
         id: 'admin1',
@@ -367,9 +368,11 @@ test('An admin can create a summary with matching client and booking', async () 
   }));
 });
 
-test('Summary list queries must constrain client-visible documents', async () => {
-  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'readingSummaries'),
+test('Summary list queries require provable approval; backend supports mixed-author lists', async () => {
+  await assertFails(getDocs(query(collection(dbFor('client1'), 'readingSummaries'),
     where('clientId', '==', 'client1'), where('isSharedWithClient', '==', true))));
+  await assertSucceeds(getDocs(query(collection(dbFor('client1'), 'readingSummaries'),
+    where('clientId', '==', 'client1'), where('isSharedWithClient', '==', true), where('approvedBy', '>', ''))));
   await assertFails(getDocs(collection(dbFor('client1'), 'readingSummaries')));
   await assertSucceeds(getDocs(query(collection(dbFor('affiliate1'), 'readingSummaries'),
     where('authorId', '==', 'affiliate1'), where('clientId', '==', 'client1'))));
@@ -793,7 +796,7 @@ test('Message reads require active accounts and a current trusted assignment', a
     await setDoc(doc(db, 'users/message-read-client'), {
       role: 'client', activeStatus: 'active', assignedAffiliateId: 'message-read-affiliate', consentGiven: true,
     });
-    await setDoc(doc(db, 'users/message-read-affiliate'), { role: 'affiliate', activeStatus: 'active' });
+    await setDoc(doc(db, 'users/message-read-affiliate'), { role: 'affiliate', permissions: { canDirectMessageClients: true, requireAdminSummaryReview: false }, activeStatus: 'active' });
     await setDoc(doc(db, 'messages/message-read'), {
       ...message, id: 'message-read', senderId: 'message-read-client', recipientId: 'message-read-affiliate',
     });
@@ -850,4 +853,140 @@ test('optimization read models are get-only, public projections are isolated, an
   });
   await assertFails(getDoc(doc(admin, 'administrationSignals/current')));
   await assertFails(getDoc(doc(admin, 'studioPreferenceSignals/opt-admin')));
+});
+
+test('Beta: stale client identity obeys authoritative profile status for protected reads', { timeout: 30000 }, async () => {
+  const uid = 'beta-client';
+  const db = dbFor(uid); // Reuse the same authenticated context through status changes.
+  const profile = { id: uid, email: 'beta@example.test', name: 'Beta', role: 'client' };
+  await testEnv.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'bookings/beta-booking'), { ...booking, id: 'beta-booking', clientId: uid });
+    await setDoc(doc(c.firestore(), 'readingSummaries/beta-summary'), { ...summary, id: 'beta-summary', clientId: uid, isSharedWithClient: true });
+  });
+  for (const status of ['active', undefined, 'suspended', 'deactivated', 'disabled', 'pending', null, 'missing']) {
+    await testEnv.withSecurityRulesDisabled(async c => {
+      const ref = doc(c.firestore(), `users/${uid}`);
+      if (status === 'missing') await deleteDoc(ref);
+      else await setDoc(ref, { ...profile, ...(status === undefined ? {} : { activeStatus: status }) });
+    });
+    const check = status === 'active' || status === undefined ? assertSucceeds : assertFails;
+    await (status === 'missing' ? assertSucceeds : check)(getDoc(doc(db, `users/${uid}`))); // No document contents; onboarding existence probe.
+    await check(getDoc(doc(db, 'bookings/beta-booking')));
+    await check(getDocs(query(collection(db, 'bookings'), where('clientId', '==', uid))));
+    await check(getDoc(doc(db, 'readingSummaries/beta-summary')));
+    await assertFails(getDoc(doc(db, 'users/client2')));
+    if (status !== 'missing') {
+      await assertFails(updateDoc(doc(db, `users/${uid}`), { role: 'admin' }));
+      await assertSucceeds(getDoc(doc(dbFor('admin1'), `users/${uid}`)));
+    }
+  }
+});
+
+test('Beta: restricted consent withdrawal is the only allowed client write', { timeout: 30000 }, async () => {
+  for (const status of ['active', 'suspended', 'deactivated']) {
+    const uid = `beta-${status}`;
+    const db = dbFor(uid);
+    const ref = doc(db, `users/${uid}`);
+    await testEnv.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), `users/${uid}`), {
+      id: uid, name: 'Beta', email: 'beta@example.test', role: 'client', activeStatus: status,
+      consentGiven: true, consentWithdrawn: false,
+    }));
+    const withdrawal = { consentGiven: false, consentWithdrawn: true, consentUpdatedAt: serverTimestamp(), lastConsentWithdrawalAt: serverTimestamp() };
+    await assertFails(updateDoc(ref, { ...withdrawal, role: 'admin' }));
+    if (status !== 'active') await assertFails(updateDoc(ref, { ...withdrawal, activeStatus: 'active', name: 'Changed' }));
+    await assertFails(updateDoc(ref, { ...withdrawal, lastConsentWithdrawalAt: '2020-01-01' }));
+    if (status !== 'active') await assertFails(updateDoc(ref, { name: 'Changed' }));
+    await assertSucceeds(updateDoc(ref, withdrawal));
+    const grant = { consentGiven: true, consentWithdrawn: false, consentUpdatedAt: serverTimestamp() };
+    await (status === 'active' ? assertSucceeds : assertFails)(updateDoc(ref, grant));
+    if (status !== 'active') {
+      await assertFails(updateDoc(ref, withdrawal)); // true -> false only, not repeated writes.
+      await assertFails(getDoc(ref));
+      await assertFails(deleteDoc(ref));
+    }
+  }
+});
+
+test('Beta: onboarding permits own first profile without self-assigned status or privilege', { timeout: 30000 }, async () => {
+  const uid = 'beta-new';
+  const ref = doc(dbFor(uid), `users/${uid}`);
+  assert.equal((await assertSucceeds(getDoc(ref))).exists(), false);
+  const profile = { id: uid, name: 'New', email: 'new@example.test', role: 'client', consentGiven: true, consentWithdrawn: false, createdAt: serverTimestamp() };
+  for (const patch of [{ role: 'admin' }, { role: 'affiliate' }, { activeStatus: 'active' }, { activeStatus: 'suspended' }, { assignedAffiliateId: 'affiliate1' }, { name: 42 }]) {
+    await assertFails(setDoc(ref, { ...profile, ...patch }));
+  }
+  await assertFails(setDoc(doc(dbFor('other-new'), `users/${uid}`), profile));
+  await assertSucceeds(setDoc(ref, profile));
+  await assertFails(setDoc(ref, { ...profile, role: 'admin' }));
+  await assertFails(updateDoc(ref, { activeStatus: 'active' }));
+});
+
+test('Gamma: review-required summaries need admin approval bound to content', {timeout:30000}, async () => {
+  const author='gamma-practitioner', client='gamma-client', id='gamma-summary';
+  await testEnv.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore();
+    await setDoc(doc(db,`users/${author}`),{id:author,role:'affiliate',activeStatus:'active',permissions:{requireAdminSummaryReview:true,canDirectMessageClients:false}});
+    await setDoc(doc(db,`users/${client}`),{id:client,role:'client',activeStatus:'active',assignedAffiliateId:author,consentGiven:true});
+    await setDoc(doc(db,'bookings/gamma-booking'),{clientId:client,affiliateId:author});
+  });
+  const practitioner=dbFor(author), consumer=dbFor(client), admin=dbFor('admin1');
+  const data={...summary,id,bookingId:'gamma-booking',clientId:client,authorId:author,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),isSharedWithClient:true};
+  const ref=doc(practitioner,`readingSummaries/${id}`);
+  await assertFails(setDoc(ref,data));
+  await assertFails(setDoc(ref,{...data,approvedBy:'admin1'}));
+  await assertSucceeds(setDoc(ref,{...data,isSharedWithClient:false}));
+  await assertFails(getDoc(doc(consumer,`readingSummaries/${id}`)));
+  await assertSucceeds(updateDoc(doc(admin,`readingSummaries/${id}`),{isSharedWithClient:true,approvedBy:'admin1'}));
+  await assertSucceeds(getDoc(doc(consumer,`readingSummaries/${id}`)));
+  await assertFails(updateDoc(ref,{title:'Unreviewed edit'}));
+  await assertFails(updateDoc(ref,{approvedBy:author}));
+  await assertSucceeds(updateDoc(ref,{approvedBy:deleteField(),isSharedWithClient:false,title:'Draft edit'}));
+  await assertFails(getDoc(doc(consumer,`readingSummaries/${id}`)));
+  for (const permissions of [{}, {requireAdminSummaryReview:'false'}, {requireAdminSummaryReview:false}]) {
+    await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),`users/${author}`),{permissions}));
+    await (permissions.requireAdminSummaryReview===false?assertSucceeds:assertFails)(updateDoc(ref,{isSharedWithClient:true}));
+  }
+  // A live permission change also hides previously self-published content.
+  await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),`users/${author}`),{permissions:{requireAdminSummaryReview:true}}));
+  await assertFails(getDoc(doc(consumer,`readingSummaries/${id}`)));
+  await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),`users/${client}`),{consentWithdrawn:true}));
+  await assertFails(getDoc(ref));
+  await assertFails(updateDoc(ref,{isSharedWithClient:false}));
+});
+
+test('Gamma: message SDK reads recheck explicit practitioner permission', {timeout:30000}, async () => {
+  const author='gamma-message-author', client='gamma-message-client';
+  await testEnv.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore();
+    await setDoc(doc(db,`users/${author}`),{role:'affiliate',activeStatus:'active'});
+    await setDoc(doc(db,`users/${client}`),{role:'client',activeStatus:'active',assignedAffiliateId:author,consentGiven:true});
+    await setDoc(doc(db,'messages/gamma-message'),{senderId:author,recipientId:client});
+  });
+  for (const permissions of [{}, {canDirectMessageClients:'true'}, {canDirectMessageClients:true}, {canDirectMessageClients:false}]) {
+    await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),`users/${author}`),{permissions}));
+    for (const uid of [author,client]) await (permissions.canDirectMessageClients===true?assertSucceeds:assertFails)(getDoc(doc(dbFor(uid),'messages/gamma-message')));
+  }
+});
+
+test('Epsilon: authoritative legacy profile metadata remains compatible with SDK self edits',async()=>{
+  const uid='epsilon-sdk-profile';
+  await testEnv.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'users/'+uid),{
+    id:uid,name:'Client',email:'client@example.test',role:'client',activeStatus:'active',
+    consentGiven:true,consentWithdrawn:false,consentDate:'2026-11-07',consentVersion:'v2.4',
+    latitude:0,longitude:0,timezone:'Etc/UTC',
+  }));
+  const ref=doc(dbFor(uid),'users/'+uid);
+  await assertSucceeds(updateDoc(ref,{name:'Updated'}));
+  await assertFails(updateDoc(ref,{consentVersion:'forged'}));
+  await assertFails(updateDoc(ref,{role:'admin'}));
+});
+
+test('Epsilon: SDK clients cannot reset intake budgets, forge aliases or seed consent audit metadata',async()=>{
+  for(const uid of ['client1','admin1']){
+    await assertFails(setDoc(doc(dbFor(uid),'bookingRequestBudgets/forged'),{lastCreatedAt:'reset'}));
+    await assertFails(setDoc(doc(dbFor(uid),'bookingRequestKeys/forged'),{bookingId:'someone-else',digest:'forged'}));
+  }
+  await assertFails(setDoc(doc(dbFor('epsilon-forged-consent'),'users/epsilon-forged-consent'),{
+    id:'epsilon-forged-consent',name:'Client',email:'client@example.test',role:'client',createdAt:serverTimestamp(),consentDate:'2026-01-01',consentVersion:'forged',
+  }));
 });

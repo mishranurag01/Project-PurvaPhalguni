@@ -285,8 +285,9 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  await db.doc('users/studio-client').update({consentGiven:true,consentWithdrawn:false,lastConsentWithdrawalAt:new Date()});
  assert.equal((await confirmation()).status,409); // restoration does not revive old consent
  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
- await db.doc('bookings/free-legacy').set({...booked,id:'free-legacy',pricingSnapshot:null});assert.equal((await confirmation('free-legacy')).status,409);
- await db.doc('bookings/paid-cannot-be-free').set({...booked,id:'paid-cannot-be-free',amount:399,pricingSnapshot:{...booked.pricingSnapshot,amount:399}});
+ const {requestDigest: _intakeDigest, ...paymentFixture} = booked;
+ await db.doc('bookings/free-legacy').set({...paymentFixture,id:'free-legacy',pricingSnapshot:null});assert.equal((await confirmation('free-legacy')).status,409);
+ await db.doc('bookings/paid-cannot-be-free').set({...paymentFixture,id:'paid-cannot-be-free',amount:399,pricingSnapshot:{...booked.pricingSnapshot,amount:399}});
  assert.equal((await confirmation('paid-cannot-be-free')).status,409); // current free catalog cannot waive paid quote
  await db.doc('manualPaymentClaims/'+id).set({amountPaise:100,status:'pending'});assert.equal((await confirmation()).status,409);await db.doc('manualPaymentClaims/'+id).delete();
  const [a,b]=await Promise.all([confirmation(),confirmation()]);assert.deepEqual([a.status,b.status],[200,200]);
@@ -295,7 +296,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  assert.equal((await db.doc('manualPaymentClaims/'+id).get()).exists,false);
  const notifications=await db.collection('adminNotifications').where('bookingId','==',id).get();assert.equal(notifications.size,2);assert.equal(notifications.docs.some(n=>n.get('kind')==='payment_verified'),false);
  assert.equal((await db.collection('bookingEvents').where('bookingId','==',id).get()).size,2);
- const secondResponse=await intake({...body,idempotencyKey:'free-request-key-0002'});assert.equal(secondResponse.status,201);const secondId=(await secondResponse.json() as any).id;
+ const secondResponse=await intake({...body,idempotencyKey:'free-request-key-0002',time:'14:15'});assert.equal(secondResponse.status,201);const secondId=(await secondResponse.json() as any).id;
  const overlapResponse=await request('/slots',adminToken,'POST',{practitionerId:'studio-affiliate',serviceId:'service-c',startAt:'2099-08-01T14:15:00.000Z',endAt:'2099-08-01T14:45:00.000Z',timezone:'Etc/UTC',operationId:'free-overlap-operation-01'});assert.equal(overlapResponse.status,200);const overlapId=(await overlapResponse.json() as any).id;
  assert.equal((await confirmation(secondId,{...confirm,slotId:overlapId,operationId:'free-overlap-confirm-01'})).status,409);
  assert.equal((await db.doc('bookings/'+secondId).get()).get('paymentStatus'),'pending');assert.equal((await db.doc('bookingSlots/'+overlapId).get()).get('bookingId'),null);
@@ -474,6 +475,10 @@ test('confirmation honors the same saved service duration exposed in both admini
   cartomancy.visionPricing={...cartomancy.visionPricing,activeTier:'festive',festive:0,serviceEnabled:true}; cartomancy.isActive=true;
   assert.equal((await request('/administration/services',adminToken,'PUT',{version:state.services.version,value:services})).status,200);
   await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
+  // Independent scheduling scenario starts in a fresh rolling intake window.
+  for (const record of (await db.collection('bookings').where('clientId','==','studio-client').get()).docs) {
+    if (record.get('requestDigest')) await record.ref.update({createdAt:new Date(Date.now()-86400001).toISOString()});
+  }
   await db.doc('users/unified-duration-practitioner').set({id:'unified-duration-practitioner',role:'affiliate',name:'Practitioner',activeStatus:'active'});
   const intake = await fetch(base.replace('/studio','/bookings'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify({workflow:'unpaid_request',idempotencyKey:'unified-duration-request-001',serviceId:'service-c',clientName:'Duration client',clientPhone:'',whatsappConsent:false,date:'2099-12-03',time:'10:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}})});
   assert.equal(intake.status,201); const booking = await intake.json() as any;

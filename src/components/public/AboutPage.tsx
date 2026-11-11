@@ -12,7 +12,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
       {/* Header */}
       <div className="text-center max-w-4xl mx-auto mb-16">
         <span className="text-xs uppercase tracking-widest text-[#C59B4B] font-semibold">
-          Lineage & Ethics
+          Lineage &amp; Ethics
         </span>
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-light text-[#0F172A] mt-2 leading-tight">
           The Reflective Tradition of <em className="text-[#A66C4E]">Medical Astrology</em>
@@ -35,7 +35,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-semibold text-[#0F172A] leading-tight">
-                Bridging Astronomy, <em className="text-[#A66C4E]">Soul & Somatics</em>
+                Bridging Astronomy, <em className="text-[#A66C4E]">Soul &amp; Somatics</em>
               </h2>
               <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D8] text-xs sm:text-sm text-[#78716C] italic font-serif leading-relaxed">
                 "A physician without a knowledge of astrology has no right to call himself a physician."
@@ -89,7 +89,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
           <div className="flex items-center gap-2.5">
             <Lock className="w-6 h-6 text-[#15803D]" />
             <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F172A]">
-              Client Privacy & Data Sovereignty
+              Client Privacy &amp; Data Sovereignty
             </h3>
           </div>
 
@@ -129,7 +129,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ settings }) => {
           <HeartPulse className="w-6 h-6 text-[#C59B4B] shrink-0 mt-0.5" />
           <div>
             <span className="font-bold uppercase tracking-wider block text-xs mb-1 font-mono">
-              Reflective Spiritual Boundary & Practice Policy
+              Reflective Spiritual Boundary &amp; Practice Policy
             </span>
             <p className="leading-relaxed">
               {settings.requiredDisclaimer}
