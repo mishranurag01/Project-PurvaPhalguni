@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Do not disclose exploit details, credentials, or personal data in public issues or pull requests. If GitHub private vulnerability reporting is enabled for this repository, use **Security → Report a vulnerability**. Otherwise, ask a repository maintainer to establish a private reporting channel without posting sensitive details. No dedicated security email or response-time commitment is established in this repository.
+Do not disclose exploit details, credentials, or personal data in public issues or pull requests. Report vulnerabilities privately to **security@purvaphalguni.com**. Do not disclose exploit details or sensitive information in public issues or pull requests. No response-time commitment is currently established.
 
 Include the affected revision, component, impact, prerequisites, and minimal reproduction using synthetic data. Redact tokens and personal information. Test only systems and accounts you are authorized to assess; avoid accessing others' records, disrupting services, or sending real payments/notifications. Coordinate public disclosure with the maintainer after remediation.
 
