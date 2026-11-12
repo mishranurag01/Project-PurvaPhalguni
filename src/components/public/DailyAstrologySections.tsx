@@ -157,17 +157,28 @@ export default function DailyAstrologySections({ location }: { location?: Locati
     <section aria-labelledby="daily-horoscope-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Daily celestial reflection</p>
       <h2 id="daily-horoscope-title" className="mt-2 font-serif text-3xl text-slate-900">Your Daily Horoscope</h2>
-      <div className="mt-5 grid grid-cols-12 gap-1 sm:gap-2 md:gap-3" role="group" aria-label="Select your zodiac sign">
-        {ZODIAC_SIGNS.map(value => <button key={value} type="button" aria-label={value[0].toUpperCase() + value.slice(1)} aria-pressed={sign === value} onClick={() => setSign(value)} style={{ border: sign === value ? "1px solid #B89552" : "1px solid #D8C8A8", opacity: 1, boxShadow: "none" }} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-md px-0 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B] sm:rounded-lg sm:py-2 ${sign === value ? 'bg-[#FAF3E3] text-slate-700 ring-1 ring-[#C59B4B]' : 'bg-white text-slate-700 hover:bg-[#FCFBF9]'}`}>
+      <p className="mt-2 text-sm text-slate-700">Select your sign to see today's horoscope.</p>
+      <div className="mt-5 flex gap-1 overflow-x-auto pb-2 sm:gap-2 md:gap-3" role="group" aria-label="Select your zodiac sign">
+        {ZODIAC_SIGNS.map(value => <button key={value} type="button" aria-label={value[0].toUpperCase() + value.slice(1)} aria-pressed={sign === value} onClick={() => setSign(value)} style={{ border: sign === value ? "1px solid #B89552" : "1px solid #D8C8A8", opacity: 1, boxShadow: "none" }} className={`flex min-h-[76px] min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B] sm:min-w-[88px] sm:rounded-lg ${sign === value ? 'bg-[#FAF3E3] text-slate-700 ring-1 ring-[#C59B4B]' : 'bg-white text-slate-700 hover:bg-[#FCFBF9]'}`}>
           <ZodiacIcon sign={value} />
-          <span className="max-w-full text-[7px] font-medium capitalize leading-tight tracking-tighter sm:text-[10px] md:text-xs">{value}</span>
+          <span className="max-w-full text-xs font-medium capitalize leading-tight">{value}</span>
         </button>)}
       </div>
-      <div className="mt-5 min-h-20 text-slate-700" role="status" aria-live="polite">
-        {horoscopeLoading ? 'Loading today’s horoscope…' : horoscopeError ? 'Today’s horoscope is temporarily unavailable.' : reading}
+      <div className="mt-5 grid min-h-28 gap-4 rounded-xl border border-[#E8E2D8] bg-white p-4 text-slate-700 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6 sm:p-5" role="status" aria-live="polite">
+        <div>
+          <h3 className="font-serif text-2xl capitalize text-slate-900">{sign}</h3>
+          <p className="mt-2 text-xs text-[#526071]">{new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}</p>
+        </div>
+        <div className="min-w-0 text-sm leading-relaxed text-slate-700 sm:text-base">
+          {horoscopeLoading ? 'Loading today’s horoscope…' : horoscopeError ? (
+            <div>
+              <p>Today’s horoscope is temporarily unavailable.</p>
+              <button type="button" onClick={() => setRetry(n => n + 1)} className="mt-3 rounded-lg border border-amber-500 px-4 py-2 text-sm text-slate-800">Try again</button>
+            </div>
+          ) : reading}
+        </div>
       </div>
-      {horoscopeError && <button type="button" onClick={() => setRetry(n => n + 1)} className="mb-4 rounded-lg border border-amber-500 px-4 py-2 text-sm text-slate-800">Try again</button>}
-      <Attribution />
+      <div className="mt-4"><Attribution /></div>
     </section>
     <section aria-labelledby="daily-panchang-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Vedic calendar</p>
