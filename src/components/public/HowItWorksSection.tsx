@@ -1,86 +1,46 @@
 import React from 'react';
 import { Calendar, CheckSquare, CreditCard, Sparkles, FileText } from 'lucide-react';
 
-export const HowItWorksSection: React.FC = () => {
-  const steps = [
-    {
-      num: '01',
-      title: 'Choose a Reading',
-      desc: 'Select from M + A (Medical Astrology), M + C (Medical Cartomancy), or our integrated M + A + C complete insight folio.',
-      icon: Sparkles
-    },
-    {
-      num: '02',
-      title: 'Select Date & Time',
-      desc: 'Pick your preferred private session window from our practice calendar across worldwide timezones.',
-      icon: Calendar
-    },
-    {
-      num: '03',
-      title: 'Profile & Consent Form',
-      desc: 'Provide your birth certificate minute, birthplace coordinates, and review our transparent non-diagnostic ethical consent agreement.',
-      icon: CheckSquare
-    },
-    {
-      num: '04',
-      title: 'Pay & Confirm',
-      desc: 'Confirm your session and receive an instant calendar invitation (.ics) with your private video sanctuary link.',
-      icon: CreditCard
-    },
-    {
-      num: '05',
-      title: 'Session & Summary Folio',
-      desc: 'Experience your confidential consultation, followed by a personalized reading summary with contemplative homework in your portal.',
-      icon: FileText
-    }
-  ];
+const steps = [
+  { num: '01', title: 'Choose a Reading', desc: 'Select from M + A (Medical Astrology), M + C (Medical Cartomancy), or our integrated M + A + C complete insight folio.', icon: Sparkles },
+  { num: '02', title: 'Select Date & Time', desc: 'Pick your preferred private session window from our practice calendar across worldwide timezones.', icon: Calendar },
+  { num: '03', title: 'Profile & Consent Form', desc: 'Provide your birth certificate minute, birthplace coordinates, and review our transparent non-diagnostic ethical consent agreement.', icon: CheckSquare },
+  { num: '04', title: 'Pay & Confirm', desc: 'Confirm your session and receive an instant calendar invitation (.ics) with your private video sanctuary link.', icon: CreditCard },
+  { num: '05', title: 'Session & Summary Folio', desc: 'Experience your confidential consultation, followed by a personalized reading summary with contemplative homework in your portal.', icon: FileText }
+];
 
-  return (
-    <section id="how-it-works" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
-      <div className="text-center max-w-3xl mx-auto mb-16">
-        <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
-          Seamless Journey
-        </span>
-        <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal text-[#0F172A] mt-2">
-          How It <em className="text-[#A66C4E]">Works</em>
-        </h2>
-        <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
-          Five deliberate steps toward reflective clarity, ethical consent, and restorative pacing.
-        </p>
-      </div>
+export const HowItWorksSection: React.FC = () => (
+  <section id="how-it-works" className="border-t border-[#E8E2D8] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 xl:px-12">
+    <div className="mx-auto max-w-[1100px]">
+      <header className="mx-auto mb-12 max-w-3xl text-center sm:mb-16">
+        <span className="text-xs font-semibold uppercase tracking-widest text-[#7A5B20]">Seamless Journey</span>
+        <h2 className="mt-2 font-serif text-3xl font-normal text-[#0F172A] sm:text-4xl md:text-5xl">How It <em className="text-[#A66C4E]">Works</em></h2>
+        <p className="mt-3 text-sm leading-relaxed text-[#526071] sm:text-base">Five deliberate steps toward reflective clarity, ethical consent, and restorative pacing.</p>
+      </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-        {steps.map((st, i) => {
-          const Icon = st.icon;
+      <ol className="relative mx-auto max-w-[940px]">
+        {/* Continuous spine: left on phones, centered on larger screens. */}
+        <div aria-hidden="true" className="absolute bottom-12 left-[31px] top-12 w-px bg-gradient-to-b from-[#C59B4B]/15 via-[#C59B4B]/70 to-[#C59B4B]/15 sm:left-1/2 sm:-translate-x-1/2" />
+        {steps.map((step, index) => {
+          const Icon = step.icon;
+          const left = index % 2 === 0;
           return (
-            <div
-              key={st.num}
-              className="bg-white rounded-2xl border border-[#E8E2D8] hover:border-[#C59B4B] p-6 flex flex-col justify-between transition-all duration-300 transform hover:scale-105 hover:-translate-y-2 hover:shadow-lg relative group cursor-default"
-            >
-              <div>
-                <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D8]/60">
-                  <span className="text-2xl font-serif font-bold text-[#7A5B20] group-hover:scale-110 transition-transform duration-300 inline-block">{st.num}</span>
-                  <div className="w-8 h-8 rounded-lg bg-[#FAF8F5] group-hover:bg-[#FAF3E3] group-hover:scale-110 border border-[#E8E2D8] group-hover:border-[#C59B4B] flex items-center justify-center text-[#0F172A] transition-all duration-300">
-                    <Icon className="w-4 h-4 text-[#7A5B20]" />
-                  </div>
-                </div>
-
-                <h3 className="text-base font-serif font-bold text-[#0F172A] mt-4">
-                  {st.title}
-                </h3>
-
-                <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-                  {st.desc}
-                </p>
+            <li key={step.num} className="relative grid min-h-[164px] grid-cols-[64px_minmax(0,1fr)] items-center gap-5 py-4 sm:min-h-[180px] sm:grid-cols-[minmax(0,1fr)_112px_minmax(0,1fr)] sm:gap-4">
+              <div className={`relative z-10 col-start-1 row-start-1 flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#D8BD84] bg-[#FFFDF8] shadow-[0_0_0_5px_#FAF8F5,0_0_22px_rgba(197,155,75,.22)] sm:col-start-2 sm:mx-auto sm:h-[92px] sm:w-[92px]`}>
+                <div className="absolute inset-[5px] rounded-full border border-[#C59B4B]/30" />
+                <Icon className="h-6 w-6 text-[#8B682D] sm:h-8 sm:w-8" strokeWidth={1.5} aria-hidden="true" />
+                <span className="sr-only">Step {step.num}</span>
               </div>
-
-              <div className="mt-4 pt-3 border-t border-[#E8E2D8]/40 text-[10px] text-[#526071] font-mono">
-                Step {i + 1} of 5
+              <div className={`col-start-2 row-start-1 max-w-md sm:col-span-1 ${left ? 'sm:col-start-1 sm:row-start-1 sm:justify-self-end sm:text-right' : 'sm:col-start-3 sm:row-start-1 sm:justify-self-start sm:text-left'}`}>
+                <span className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#9B793D]">Step {step.num}</span>
+                <h3 className="mt-1 font-serif text-xl font-semibold leading-snug text-[#0F172A] sm:text-2xl">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#526071]">{step.desc}</p>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </section>
-  );
-};
+      </ol>
+      <p className="mx-auto mt-7 max-w-lg text-center text-xs leading-relaxed text-[#64748B]">A thoughtful path from choosing a service to receiving your consultation summary.</p>
+    </div>
+  </section>
+);
