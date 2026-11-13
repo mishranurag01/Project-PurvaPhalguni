@@ -224,7 +224,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   };
 
   return (
-    <div className="space-y-24 py-12">
+    <div className="space-y-12 py-12">
       {/*
         SECTION 1: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
@@ -498,7 +498,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       )}
 
       {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
-      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-4 sm:pt-5 pb-4 sm:pb-5">
+      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-0! pt-5 pb-5">
         <button
           type="button"
           onClick={onOpenRamShalaka}
@@ -522,7 +522,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="cartomancy"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-0! pt-8 sm:pt-10"
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
