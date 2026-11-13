@@ -254,12 +254,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('kapha')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("kapha"); } }}
-            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'kapha'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'kapha' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'kapha' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">KAPHA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
                 Element: Water · Moon &amp; Venus
@@ -268,15 +272,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
                 <Droplets className="w-5 h-5" />
               </div>
             </div>
-            {activeHumor === 'kapha' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
-            {activeHumor === 'pitta' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
-            {activeHumor === 'vata' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
               <span className="decoration-dotted underline underline-offset-4 decoration-current">Kapha Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
-            {activeHumor === 'kapha' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Kapha Kaal</p>}
-            {activeHumor === 'pitta' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Pitta Kaal</p>}
-            {activeHumor === 'vata' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Vata Kaal</p>}
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
             </p>
@@ -288,12 +286,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('pitta')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("pitta"); } }}
-            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'pitta'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'pitta' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'pitta' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">PITTA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#B45309] font-semibold">
                 Element: Fire · Sun &amp; Mars
@@ -317,12 +319,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('vata')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("vata"); } }}
-            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'vata'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'vata' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'vata' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">VATA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
                 Element: Air · Mercury &amp; Saturn
