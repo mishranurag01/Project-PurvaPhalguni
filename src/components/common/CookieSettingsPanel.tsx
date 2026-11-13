@@ -263,7 +263,7 @@ export const CookieSettingsPanel: React.FC<{
                 Cookie Policy
               </a>
               .
-            </p>
+            </p>}
           </div>}
 
           {/* Action Buttons */}
