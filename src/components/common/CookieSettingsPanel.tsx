@@ -119,117 +119,44 @@ export const CookieSettingsPanel: React.FC<{
             </p>
           )}
 
-          {/* Category Controls */}
+          {/* Accessible right-aligned switches; necessary remains permanently enabled. */}
           <div className={expanded ? "space-y-4" : "space-y-2"}>
-            {/* Strictly Necessary - Always Active */}
-            <div className={expanded ? "rounded-lg border border-[#E8E2D8] bg-[#FAF8F5] p-4" : "py-2"}>
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={true}
-                  disabled
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B]"
-                  aria-label="Strictly necessary cookies (always active)"
-                />
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.necessary.title}
-                  </h3>
-                  {expanded && <p className="text-sm text-[#526071] mb-2">
-                    {CATEGORY_INFO.necessary.description}
-                  </p>}
-                  {expanded && <div className="text-xs text-[#526071]">
-                    <p className="font-medium mb-1">Technologies:</p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {ACTIVE_TECHNOLOGIES.necessary.map((tech, idx) => (
-                        <li key={idx}>{tech}</li>
-                      ))}
-                    </ul>
-                  </div>}
-                </div>
-              </div>
-            </div>
-
-            {/* Functional Preferences */}
-            <div className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={preferences.functional}
-                  onChange={(e) => handleToggle('functional', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Functional cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.functional.title}
-                  </h3>
-                  {expanded && <p className="text-sm text-[#526071] mb-2">
-                    {CATEGORY_INFO.functional.description}
-                  </p>}
-                  {expanded && <div className="text-xs text-[#526071]">
-                    <p className="font-medium mb-1">Technologies:</p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {ACTIVE_TECHNOLOGIES.functional.map((tech, idx) => (
-                        <li key={idx}>{tech}</li>
-                      ))}
-                    </ul>
-                  </div>}
-                </div>
-              </div>
-            </div>
-
-            {/* Analytics */}
-            <div className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={preferences.analytics}
-                  onChange={(e) => handleToggle('analytics', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Analytics cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.analytics.title}
-                  </h3>
-                  {expanded && <p className="text-sm text-[#526071]">
-                    {CATEGORY_INFO.analytics.description}
-                  </p>}
-                  {expanded && ACTIVE_TECHNOLOGIES.analytics.length === 0 && (
-                    <p className="text-xs text-[#526071] mt-2 italic">
-                      No analytics services are currently active.
-                    </p>
+            {(['necessary', 'functional', 'analytics', 'marketing'] as const).map((category) => {
+              const required = category === 'necessary';
+              const enabled = required || preferences[category];
+              return (
+                <div key={category} className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
+                  <div className="flex items-center justify-between gap-4">
+                    <h3 id={`cookie-category-${category}`} className="min-w-0 flex-1 text-sm font-semibold text-[#0F172A]">
+                      {CATEGORY_INFO[category].title}
+                    </h3>
+                    <button type="button" role="switch" aria-checked={enabled}
+                      aria-labelledby={`cookie-category-${category}`}
+                      aria-disabled={required ? true : undefined}
+                      disabled={required}
+                      onClick={() => handleToggle(category, !enabled)}
+                      className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20] ${enabled ? 'border-[#7A5B20] bg-[#7A5B20]' : 'border-[#526071] bg-[#526071]'} ${required ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}>
+                      <span aria-hidden="true" className={`absolute h-7 w-7 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+                  {expanded && (
+                    <div className="mt-3 text-sm leading-6 text-[#526071]">
+                      <p>{CATEGORY_INFO[category].description}</p>
+                      {ACTIVE_TECHNOLOGIES[category].length > 0 && (
+                        <div className="mt-2 text-xs">
+                          <p className="font-medium">Technologies:</p>
+                          <ul className="list-disc pl-5">
+                            {ACTIVE_TECHNOLOGIES[category].map((tech) => <li key={tech}>{tech}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {category === 'analytics' && ACTIVE_TECHNOLOGIES.analytics.length === 0 && <p className="mt-2 text-xs italic">No analytics services are currently active.</p>}
+                      {category === 'marketing' && ACTIVE_TECHNOLOGIES.marketing.length === 0 && <p className="mt-2 text-xs italic">No advertising services are currently active.</p>}
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
-
-            {/* Advertising and Marketing */}
-            <div className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={preferences.marketing}
-                  onChange={(e) => handleToggle('marketing', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Marketing cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.marketing.title}
-                  </h3>
-                  {expanded && <p className="text-sm text-[#526071]">
-                    {CATEGORY_INFO.marketing.description}
-                  </p>}
-                  {expanded && ACTIVE_TECHNOLOGIES.marketing.length === 0 && (
-                    <p className="text-xs text-[#526071] mt-2 italic">
-                      No advertising services are currently active.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
 
           <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="mt-5 w-full min-h-11 text-sm font-semibold text-[#7A5B20] hover:underline">{expanded ? "Hide details ↑" : "Expand details ↓"}</button>
