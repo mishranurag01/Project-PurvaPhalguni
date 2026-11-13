@@ -102,8 +102,27 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
   const [showLocationSelector, setShowLocationSelector] = useState(false);
 
-  // Medical Astrology Active Humor
-  const [activeHumor, setActiveHumor] = useState<'pitta' | 'vata' | 'kapha'>('pitta');
+  // Traditional four-hour dosha windows, interpreted in the visitor's local time.
+  // The classical source establishes the sequence; clock boundaries are conventional.
+  const currentDosha = (): 'kapha' | 'pitta' | 'vata' => {
+    const hour = new Date().getHours();
+    if ((hour >= 6 && hour < 10) || (hour >= 18 && hour < 22)) return 'kapha';
+    if ((hour >= 10 && hour < 14) || hour >= 22 || hour < 2) return 'pitta';
+    return 'vata';
+  };
+  const [activeHumor, setActiveHumor] = useState<'kapha' | 'pitta' | 'vata' | null>(null);
+  useEffect(() => {
+    const refresh = () => setActiveHumor(currentDosha());
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   // Shared daily card: deterministic by India calendar day beginning at 04:00 IST.
   const dailyCardIndex = () => {
@@ -235,7 +254,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('kapha')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("kapha"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'kapha'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
@@ -249,21 +268,27 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
                 <Droplets className="w-5 h-5" />
               </div>
             </div>
+            {activeHumor === 'kapha' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            {activeHumor === 'pitta' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            {activeHumor === 'vata' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
               <span className="decoration-dotted underline underline-offset-4 decoration-current">Kapha Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
+            {activeHumor === 'kapha' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Kapha Kaal</p>}
+            {activeHumor === 'pitta' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Pitta Kaal</p>}
+            {activeHumor === 'vata' && <p className="mt-2 text-xs font-semibold text-[#7A5B20]" aria-live="off">Current Vata Kaal</p>}
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
-              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
+              <span>Traditional Dosha Periods: 6–10 AM · 6–10 PM</span>
             </div>
           </div>
           {/* Pitta (Fire & Transformation) */}
           <div
             onClick={() => onOpenDosha?.('pitta')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("pitta"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'pitta'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
@@ -284,7 +309,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               Governs metabolic heat, enzyme conversion, sharp intellectual discernment, and liver vitality. High solar and martial aspects amplify internal fire, necessitating cooling routines and release of perfectionism.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#7A5B20] font-medium flex items-center gap-1.5">
-              <span>Circadian Zenith: 10:00 – 14:00 (Solar Peak)</span>
+              <span>Traditional Dosha Periods: 10 AM–2 PM · 10 PM–2 AM</span>
             </div>
           </div>
 
@@ -292,7 +317,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('vata')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("vata"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'vata'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
@@ -313,11 +338,12 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               Governs sensory communication, rapid nervous firing, respiration, and cellular movement. Variable planetary transits induce dry fatigue and restless sleep, resolved through rhythmic warmth and oiling.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#6D58A0] font-medium flex items-center gap-1.5">
-              <span>Circadian Vulnerability: 02:00 – 06:00 (Nocturnal Shift)</span>
+              <span>Traditional Dosha Periods: 2–6 AM · 2–6 PM</span>
             </div>
           </div>
 
         </div>
+        <p className="-mt-8 mb-12 text-center text-xs leading-relaxed text-[#64748B]">Traditional sequence: अष्टाङ्गहृदय, सूत्रस्थान १/७ · Fixed four-hour periods are conventional approximations based on local clock time.</p>
 
         {/* The 12 Bhavas of Vitality Overview */}
         <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
