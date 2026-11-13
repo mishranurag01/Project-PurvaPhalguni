@@ -1,15 +1,18 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Calendar, CheckSquare, CreditCard, Sparkles, FileText } from 'lucide-react';
 
 const steps = [
   { num: '01', title: 'Choose a Reading', desc: 'Select from M + A (Medical Astrology), M + C (Medical Cartomancy), or our integrated M + A + C complete insight folio.', icon: Sparkles },
   { num: '02', title: 'Select Date & Time', desc: 'Pick your preferred private session window from our practice calendar across worldwide timezones.', icon: Calendar },
   { num: '03', title: 'Profile & Consent Form', desc: 'Provide your birth certificate minute, birthplace coordinates, and review our transparent non-diagnostic ethical consent agreement.', icon: CheckSquare },
-  { num: '04', title: 'Pay & Confirm', desc: 'Confirm your session and receive an instant calendar invitation (.ics) with your private video sanctuary link.', icon: CreditCard },
-  { num: '05', title: 'Session & Summary Folio', desc: 'Experience your confidential consultation, followed by a personalized reading summary with contemplative homework in your portal.', icon: FileText }
+  { num: '04', title: 'Pay & Confirm', desc: 'Complete the applicable payment and booking confirmation steps. Your appointment details will be provided once the booking is confirmed.', icon: CreditCard },
+  { num: '05', title: 'Session & Summary Folio', desc: 'Attend your confidential consultation and receive any summary or follow-up materials included with your selected service.', icon: FileText }
 ];
 
-export const HowItWorksSection: React.FC = () => (
+export const HowItWorksSection: React.FC = () => {
+  const reducedMotion = useReducedMotion();
+  return (
   <section id="how-it-works" className="border-t border-[#E8E2D8] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 xl:px-12">
     <div className="mx-auto max-w-[1100px]">
       <header className="mx-auto mb-12 max-w-3xl text-center sm:mb-16">
@@ -20,13 +23,13 @@ export const HowItWorksSection: React.FC = () => (
 
       <ol className="relative mx-auto max-w-[940px]">
         {/* Continuous spine: left on phones, centered on larger screens. */}
-        <div aria-hidden="true" className="absolute bottom-12 left-[31px] top-12 w-px bg-gradient-to-b from-[#C59B4B]/15 via-[#C59B4B]/70 to-[#C59B4B]/15 sm:left-1/2 sm:-translate-x-1/2" />
+        <div aria-hidden="true" className="absolute bottom-12 left-[31px] top-12 w-px bg-gradient-to-b from-[#C59B4B]/20 via-[#C59B4B]/80 to-[#C59B4B]/20 sm:left-1/2 sm:-translate-x-1/2" />
         {steps.map((step, index) => {
           const Icon = step.icon;
           const left = index % 2 === 0;
           return (
-            <li key={step.num} className="relative grid min-h-[164px] grid-cols-[64px_minmax(0,1fr)] items-center gap-5 py-4 sm:min-h-[180px] sm:grid-cols-[minmax(0,1fr)_112px_minmax(0,1fr)] sm:gap-4">
-              <div className={`relative z-10 col-start-1 row-start-1 flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#D8BD84] bg-[#FFFDF8] shadow-[0_0_0_5px_#FAF8F5,0_0_22px_rgba(197,155,75,.22)] sm:col-start-2 sm:mx-auto sm:h-[92px] sm:w-[92px]`}>
+            <motion.li key={step.num} initial={reducedMotion ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: reducedMotion ? 0 : 0.5, ease: "easeOut", delay: reducedMotion ? 0 : Math.min(index * 0.06, 0.24) }} className="relative grid min-h-[164px] grid-cols-[64px_minmax(0,1fr)] items-center gap-5 py-4 sm:min-h-[180px] sm:grid-cols-[minmax(0,1fr)_112px_minmax(0,1fr)] sm:gap-4">
+              <div className={`relative z-10 col-start-1 row-start-1 flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#D8BD84] bg-[#FFFDF8] shadow-[0_0_0_5px_#FAF8F5,0_0_26px_rgba(197,155,75,.27)] sm:col-start-2 sm:mx-auto sm:h-[92px] sm:w-[92px]`}>
                 <div className="absolute inset-[5px] rounded-full border border-[#C59B4B]/30" />
                 <Icon className="h-6 w-6 text-[#8B682D] sm:h-8 sm:w-8" strokeWidth={1.5} aria-hidden="true" />
                 <span className="sr-only">Step {step.num}</span>
@@ -36,11 +39,12 @@ export const HowItWorksSection: React.FC = () => (
                 <h3 className="mt-1 font-serif text-xl font-semibold leading-snug text-[#0F172A] sm:text-2xl">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#526071]">{step.desc}</p>
               </div>
-            </li>
+            </motion.li>
           );
         })}
       </ol>
       <p className="mx-auto mt-7 max-w-lg text-center text-xs leading-relaxed text-[#64748B]">A thoughtful path from choosing a service to receiving your consultation summary.</p>
     </div>
   </section>
-);
+  );
+};
