@@ -8,13 +8,13 @@ const audioFiles: Record<Dosha, { prasar: string; treatment: string }> = {
  vata: { prasar: 'Evam Parkupitanam.opus', treatment: 'vatasyaupkarama.opus' },
 };
 const audioUrl = (filename: string) => `${import.meta.env.BASE_URL}${encodeURIComponent(filename)}`;
-const ShlokaAudio: React.FC<{ filename: string }> = ({ filename }) => {
+const ShlokaAudio: React.FC<{ filename: string; disabled?: boolean }> = ({ filename, disabled = false }) => {
  const audioRef = useRef<HTMLAudioElement>(null);
  const [playing, setPlaying] = useState(false);
  const [error, setError] = useState(false);
  const toggle = async () => {
   const audio = audioRef.current;
-  if (!audio) return;
+  if (!audio || disabled) return;
   if (!audio.paused) { audio.pause(); return; }
   document.querySelectorAll<HTMLAudioElement>('audio[data-shloka-audio]').forEach(other => {
    if (other !== audio) other.pause();
@@ -23,17 +23,28 @@ const ShlokaAudio: React.FC<{ filename: string }> = ({ filename }) => {
   try { await audio.play(); } catch { setError(true); setPlaying(false); }
  };
  return <span className="inline-flex shrink-0 items-center gap-2 align-middle">
-  <button type="button" onClick={toggle} aria-label={playing ? 'Pause shloka recitation' : 'Play shloka recitation'} aria-pressed={playing}
-   title={playing ? 'Pause recitation' : 'Listen to recitation'}
-   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#C59B4B] bg-[#FAF3E3] text-[#7A5B20] transition-colors hover:bg-[#F0E2C5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20]">
+  <button type="button" onClick={toggle} disabled={disabled} aria-label={disabled ? "Recitation coming soon" : playing ? 'Pause shloka recitation' : 'Play shloka recitation'} aria-pressed={playing}
+   title={disabled ? 'Recitation coming soon' : playing ? 'Pause recitation' : 'Listen to recitation'}
+   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#C59B4B] bg-[#FAF3E3] text-[#7A5B20] transition-colors hover:bg-[#F0E2C5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20] disabled:cursor-not-allowed disabled:opacity-50">
    {playing ? <Pause size={16} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
   </button>
   {error && <span role="status" className="text-xs text-red-700">Audio unavailable</span>}
-  <audio ref={audioRef} data-shloka-audio preload="none" src={audioUrl(filename)}
+  <audio ref={audioRef} data-shloka-audio preload="none" src={disabled ? undefined : audioUrl(filename)}
    onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
    onEnded={() => setPlaying(false)} onError={() => { setError(true); setPlaying(false); }} />
  </span>;
 };
+const karmaPassages: Record<Dosha, string> = {
+ vata: '… तं चलः।\\nउत्साहोच्छ्वासनिःश्वासचेष्टावेगप्रवर्तनैः॥१॥\\nसम्यग्गत्या च धातूनामक्षाणां पाटवेन च।\\nअनुगृह्णात्यविकृतः …',
+ pitta: '… पित्तं पक्त्यूष्मदर्शनैः॥२॥\\nक्षुत्तृड्रुचिप्रभामेधाधीशौर्यतनुमार्दवैः।',
+ kapha: 'श्लेष्मा स्थिरत्वस्निग्धत्वसन्धिबन्धक्षमादिभिः॥३॥',
+};
+const karmaAudioFiles: Record<Dosha, string> = {
+ vata: 'Vata Karma.opus',
+ pitta: 'Pitta Karma.opus',
+ kapha: 'Kapha Karma.opus',
+};
+const sharedKarmaIntro = 'दोषधातुमला मूलं सदा देहस्य …';
 const general = 'चयो वृद्धिः स्वधाम्न्येव प्रद्वेषो वृद्धिहेतुषु।\nविपरीतगुणेच्छा च कोपस्तून्मार्गगामिता॥';
 export const DoshaKnowledgePage: React.FC<{ dosha: Dosha; onBack: () => void; onSelect: (dosha: Dosha) => void }> = ({dosha,onBack,onSelect}) => {
  const d = content[dosha];
@@ -44,6 +55,8 @@ export const DoshaKnowledgePage: React.FC<{ dosha: Dosha; onBack: () => void; on
  <p className="mt-3 text-sm text-[#526071]">Classical Sanskrit passages, dosha stages, Nanatmaja Vikara and traditional management.</p>
  <nav aria-label="Other constitutions" className="my-8 flex flex-wrap gap-3">{(['kapha','pitta','vata'] as const).map(key=><button key={key} onClick={()=>onSelect(key)} aria-current={key===dosha?'page':undefined} className={`rounded-full border px-5 py-2 text-sm ${key===dosha?'bg-[#FAF3E3] border-[#C59B4B]':'bg-white border-[#E8E2D8]'}`}>{content[key].name}</button>)}</nav>
  <div className="space-y-7">
+ <section className="rounded-3xl border border-[#E8E2D8] bg-white p-6 sm:p-9"><h2 className="mb-3 font-serif text-2xl">Dosha · Dhatu · Mala — दोषधातुमल</h2><p className="mb-4 text-xs text-[#7A5B20]">अष्टाङ्गहृदय, सूत्रस्थान ११/१ — दोषादिविज्ञानीय</p><p lang="sa" className="mb-4 whitespace-pre-line leading-9 text-[#334155]">{sharedKarmaIntro}</p><p className="text-sm leading-7 text-[#526071]">The Doshas, Dhatus, and Malas are described as the fundamental constituents of the body. Their balanced functioning supports normal physiology; disturbance of that balance is associated with disease in classical Ayurveda.</p></section>
+ <section className="rounded-3xl border border-[#E8E2D8] bg-white p-6 sm:p-9"><h2 className="mb-3 font-serif text-2xl">{d.name} Karma · {dosha === 'vata' ? 'वात कर्म' : dosha === 'pitta' ? 'पित्त कर्म' : 'कफ कर्म'}</h2><div className="mb-4 flex items-start justify-between gap-3"><p className="min-w-0 flex-1 text-xs text-[#7A5B20]">अष्टाङ्गहृदय, सूत्रस्थान ११/१–३ — दोषादिविज्ञानीय</p><ShlokaAudio filename={karmaAudioFiles[dosha]} disabled /></div><p lang="sa" className="whitespace-pre-line leading-9 text-[#334155]">{karmaPassages[dosha]}</p></section>
  <section className="rounded-3xl border border-[#E8E2D8] bg-white p-6 sm:p-9"><h2 className="mb-3 font-serif text-2xl">Prakriti · प्रकृति</h2><div className="mb-4 flex items-start justify-between gap-3"><p className="min-w-0 flex-1 text-xs text-[#7A5B20]">{d.ref}</p><ShlokaAudio filename={`${d.name} Prakriti.opus`} /></div><p lang="sa" className="whitespace-pre-line leading-9 text-[#334155]">{d.prakriti}</p></section>
  <section className="rounded-3xl border border-[#E8E2D8] bg-white p-6 sm:p-9"><h2 className="mb-3 font-serif text-2xl">Sanchaya · Prakopa · Prasara</h2><div className="flex items-start justify-between gap-3"><p className="min-w-0 flex-1 text-xs text-[#7A5B20]">अष्टाङ्गहृदय, सूत्रस्थान १२ — सामान्य संचय/प्रकोप परिभाषा</p><ShlokaAudio filename="Chyo Vridhi swadhamnyev.opus" /></div><p lang="sa" className="my-4 whitespace-pre-line leading-9">{general}</p><div className="flex items-start justify-between gap-3"><p className="min-w-0 flex-1 text-xs text-[#7A5B20]">सुश्रुत संहिता, सूत्रस्थान २१/३२ — प्रसार लक्षण</p><ShlokaAudio filename={audioFiles[dosha].prasar} /></div><p lang="sa" className="mt-3 leading-9">{d.prasar}</p><p className="mt-4 text-xs text-[#526071]">These are general classical definitions and dosha-specific spreading signs, not nine separate full verses.</p></section>
  <section className="rounded-3xl border border-[#E8E2D8] bg-white p-6 sm:p-9"><h2 className="mb-3 font-serif text-2xl">Nanatmaja Vikara · नानात्मज विकार ({d.terms.split('|').length})</h2><p className="mb-5 text-xs text-[#7A5B20]">चरक संहिता, सूत्रस्थान २० — महारोगाध्याय</p><ol className="grid gap-x-8 gap-y-2 sm:grid-cols-2 list-decimal pl-5 text-sm leading-7 text-[#334155]">{d.terms.split('|').map((term,i)=><li key={i}>{term}</li>)}</ol><p className="mt-6 text-xs text-[#526071]">English terms indicate approximate symptoms or clinical correlations, not equivalent diagnoses. Sanskrit wording and enumerations require editorial verification against a critical edition before clinical or academic publication.</p></section>
