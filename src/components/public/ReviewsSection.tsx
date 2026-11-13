@@ -38,6 +38,8 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews }) => {
                 <line x1="0" y1="100" x2="100" y2="0" stroke="#9B793D" strokeOpacity=".68" strokeWidth=".65" vectorEffect="non-scaling-stroke" />
               </svg>
               <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[35deg] border border-[#9B793D]/55 bg-[#FFFDF8]/95 px-4 py-1 font-sans text-sm font-bold tracking-[.35em] text-[#7A5B20] shadow-sm sm:text-base">DEMO</span>
+              {/* Horizontal, gently pulsing invitation; stays readable and respects reduced-motion settings. */}
+              <span className="absolute left-1/2 top-[66%] w-[min(90%,19rem)] -translate-x-1/2 rounded-md border border-[#9B793D]/65 bg-[#FFFDF8]/95 px-3 py-2 text-center font-sans text-xs font-semibold tracking-wide text-[#7A5B20] shadow-[0_3px_16px_rgba(87,70,40,.12)] animate-[pulse_3s_ease-in-out_infinite] motion-reduce:animate-none sm:text-sm">We are looking for your reviews</span>
             </div>
             <div>
               {/* Star Rating & Date */}
