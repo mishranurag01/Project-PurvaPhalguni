@@ -250,7 +250,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Kapha Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Kapha Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
@@ -278,7 +278,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Pitta Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Pitta Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs metabolic heat, enzyme conversion, sharp intellectual discernment, and liver vitality. High solar and martial aspects amplify internal fire, necessitating cooling routines and release of perfectionism.
@@ -307,7 +307,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Vata Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Vata Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs sensory communication, rapid nervous firing, respiration, and cellular movement. Variable planetary transits induce dry fatigue and restless sleep, resolved through rhythmic warmth and oiling.
