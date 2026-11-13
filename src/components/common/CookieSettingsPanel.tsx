@@ -127,7 +127,7 @@ export const CookieSettingsPanel: React.FC<{
               return (
                 <div key={category} className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
                   <div className="flex items-center justify-between gap-4">
-                    <h3 id={`cookie-category-${category}`} className="min-w-0 flex-1 text-sm font-semibold text-[#0F172A]">
+                    <h3 id={`cookie-category-${category}`} className="min-w-0 flex-1 text-base font-semibold leading-6 text-[#0F172A]">
                       {CATEGORY_INFO[category].title}
                     </h3>
                     <button type="button" role="switch" aria-checked={enabled}
@@ -135,8 +135,8 @@ export const CookieSettingsPanel: React.FC<{
                       aria-disabled={required ? true : undefined}
                       disabled={required}
                       onClick={() => handleToggle(category, !enabled)}
-                      className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20] ${enabled ? 'border-[#7A5B20] bg-[#7A5B20]' : 'border-[#526071] bg-[#526071]'} ${required ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}>
-                      <span aria-hidden="true" className={`absolute h-7 w-7 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                      className={`relative inline-flex h-[42px] w-[58px] shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20] ${enabled ? 'border-[#7A5B20] bg-[#7A5B20]' : 'border-[#526071] bg-[#526071]'} ${required ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}>
+                      <span aria-hidden="true" className={`absolute h-6 w-6 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-7' : 'translate-x-1'}`} />
                     </button>
                   </div>
                   {expanded && (
