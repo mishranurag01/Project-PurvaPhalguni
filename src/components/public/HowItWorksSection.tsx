@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Calendar, CheckSquare, CreditCard, Sparkles, FileText } from 'lucide-react';
 
 const steps = [
-  { num: '01', title: 'Choose a Reading', desc: 'Select from M + A (Medical Astrology), M + C (Medical Cartomancy), or our integrated M + A + C complete insight folio.', icon: Sparkles },
+  { num: '01', title: 'Choose a Reading', desc: 'Select from MA (Medical Astrology), MCa (Medical Cartomancy), or our integrated MAC complete insight folio.', icon: Sparkles },
   { num: '02', title: 'Select Date & Time', desc: 'Pick your preferred private session window from our practice calendar across worldwide timezones.', icon: Calendar },
   { num: '03', title: 'Profile & Consent Form', desc: 'Provide your birth certificate minute, birthplace coordinates, and review our transparent non-diagnostic ethical consent agreement.', icon: CheckSquare },
   { num: '04', title: 'Pay & Confirm', desc: 'Complete the applicable payment and booking confirmation steps. Your appointment details will be provided once the booking is confirmed.', icon: CreditCard },
