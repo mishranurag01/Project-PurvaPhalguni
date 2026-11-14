@@ -1,0 +1,39 @@
+/* Scoped to the website gate; standalone Studio owns its own shell. */
+.website-admin-access {
+  min-height: 100dvh;
+  padding: clamp(16px, 5vw, 48px);
+  display: grid;
+  place-items: center;
+  background: #0b1428;
+  color: #f0f3f9;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.website-admin-access .access-card {
+  width: min(100%, 480px);
+  padding: clamp(20px, 5vw, 40px);
+  border: 1px solid #566985;
+  border-radius: 18px;
+  background: #121f36;
+  overflow-wrap: anywhere;
+}
+.website-admin-access h1 { font-family: Georgia, serif; font-size: 2rem; }
+.website-admin-access .eyebrow { color: #e3c27f; letter-spacing: .16em; text-transform: uppercase; }
+.website-admin-access :is(.muted, .fine-print) { color: #bac6da; }
+.website-admin-access .fine-print { margin-top: 24px; font-size: .8rem; }
+.website-admin-access form, .website-admin-access label { display: grid; gap: 8px; }
+.website-admin-access form { gap: 16px; margin-block: 20px; }
+.website-admin-access :is(button, input) {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #68758d;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #0b1428;
+  color: #f0f3f9;
+  font: inherit;
+}
+.website-admin-access button { cursor: pointer; margin-block: 6px; }
+.website-admin-access .gold-button { background: #e3c27f; color: #17150d; }
+.website-admin-access :focus-visible { outline: 2px solid #e3c27f; outline-offset: 3px; }
+.website-admin-access [role='alert'] { color: #ffb8b8; margin-block: 16px; }
+.website-admin-access button:disabled { opacity: .6; cursor: wait; }
