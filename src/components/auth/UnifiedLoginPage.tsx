@@ -20,7 +20,7 @@ import {
   Chrome,
   Apple
 } from 'lucide-react';
-import { MagneticButton } from '../MagneticButton';
+import { CelestialCompanion } from './CelestialCompanion';
 
 interface UnifiedLoginPageProps {
   onSuccessRedirect?: (role: string) => void;
@@ -42,6 +42,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   // Registration form state
   const [regName, setRegName] = useState('');
@@ -197,17 +198,17 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   };
 
   return (
-    <div className="flex w-full items-center justify-center py-3 px-1 sm:py-6 sm:px-4 relative z-10">
-      <div className="max-w-md w-full">
+    <div className="flex w-full items-center justify-center py-6 px-1 sm:py-10 sm:px-4 relative z-10">
+      <div className="max-w-lg w-full">
         {/* Main Card */}
-        <div className={`bg-white/90 backdrop-blur-md rounded-3xl border border-[#E8E2D8] ${authMode === "login" ? "px-6 py-6 sm:px-8 sm:py-7" : "p-6 sm:p-8"} shadow-xl shadow-slate-900/5 relative overflow-hidden ring-1 ring-[#0052FF]/[0.04]`}>
+        <div className={`bg-[#101413]/95 backdrop-blur-md rounded-3xl border border-[#D9A87B]/35 ${authMode === "login" ? "px-6 py-6 sm:px-8 sm:py-7" : "p-6 sm:p-8"} shadow-2xl shadow-black/40 relative overflow-hidden`}>
           {onCancel && (
-            <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E8E2D8] bg-white/80 text-[#475569] transition-colors hover:bg-[#FAF3E3] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0052FF]">
+            <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#6B5741] bg-[#1A201E] text-[#D9C2A6] transition-colors hover:bg-[#2D261F] hover:text-[#F3E4D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
                     {/* Subtle Top Celestial Accent Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C59B4B]/70 via-[#0052FF] to-[#4D7CFF]/70" />
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#D9A87B]/20 via-[#D9A87B] to-[#D9A87B]/20" />
 
           {/* Header & Emblem */}
           <div className="text-center space-y-2 mb-5 pt-11 sm:pt-10">
@@ -224,6 +225,9 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </div>
 
           </div>
+
+          <CelestialCompanion passwordFocused={passwordFocused} passwordVisible={showPassword} busy={isSubmitting} />
+          <h1 className="mb-5 mt-3 text-center font-serif text-2xl text-[#F3E4D0]">{authMode === "login" ? "Welcome back" : "Begin your journey"}</h1>
 
           {/* Validation / Error Message Area */}
           {errorMessage && (
@@ -250,15 +254,15 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           {/* Social sign-in options. Google creates client-only profiles after explicit consent. */}
           <div className="space-y-2 mb-4">
             <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === "register" && !acceptedTerms)}
-              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-white hover:bg-[#FAF8F5] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#1A201E] hover:bg-[#29302A] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
               <Chrome className="w-4 h-4" /> Continue with Google
             </button>
             <button type="button" disabled aria-disabled="true"
-              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-[#94A3B8] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-[#A99A85] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
               <Apple className="w-4 h-4" /> Continue with Apple <span className="font-normal">(Coming soon)</span>
             </button>
             {authMode === 'register' && (
-              <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#64748B] cursor-pointer">
+              <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#B9A994] cursor-pointer">
                 <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
                 <span>I agree to the required privacy, terms, and consultation consent. This is required for Google sign-up and registration.</span>
               </label>
@@ -325,7 +329,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-[#222722] focus:outline-none focus:ring-2 focus:ring-[#D9A87B] focus:border-[#D9A87B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -352,6 +356,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     required
                     disabled={isSubmitting}
                     value={password}
+                    onFocus={() => setPasswordFocused(true)}
+                    onBlur={() => setPasswordFocused(false)}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder=""
                     className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50 font-mono"
@@ -373,7 +379,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting || !email.trim() || !password.trim()}
-                  className="w-full py-3 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:ring-offset-2"
+                  className="w-full py-3 px-4 rounded-xl bg-[#D9A87B] hover:bg-[#E7BA90] hover:-translate-y-0.5 active:translate-y-0 text-[#15110E] text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:ring-offset-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -383,7 +389,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                   ) : (
                     <>
                       <span>Sign In</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#C59B4B]" />
+                      <ArrowRight className="w-3.5 h-3.5 text-[#2A2116]" />
                     </>
                   )}
                 </button>
