@@ -174,7 +174,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         </header>
 
         {/* Welcome and social identity — left on desktop, first on mobile. */}
-        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-5 pb-4 pt-16 sm:px-10 lg:min-h-screen lg:justify-center lg:px-10 xl:px-14 lg:pb-12 lg:pt-24">
+        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-5 pb-4 pt-12 sm:px-10 lg:min-h-screen lg:justify-center lg:px-10 xl:px-14 lg:pb-12 lg:pt-24">
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 w-full max-w-md lg:ml-0 lg:mr-auto">
