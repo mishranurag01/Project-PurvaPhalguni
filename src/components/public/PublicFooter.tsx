@@ -1,7 +1,7 @@
 import { appHref } from '../../shared/appNavigation';
 import React from 'react';
-import { WebsiteSettings, UserRole } from '../../types/practice';
-import { Sparkles, Shield, HeartPulse, Lock, Mail, Phone, MapPin, X } from 'lucide-react';
+import { WebsiteSettings } from '../../types/practice';
+import { Sparkles, HeartPulse, Lock, Mail, Phone, MapPin } from 'lucide-react';
 
 interface PublicFooterProps {
   settings: WebsiteSettings;
@@ -17,43 +17,43 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
   const openPolicy = (type: string) => { window.history.pushState({}, '', appHref(`/policy?document=${encodeURIComponent(type)}`)); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
 
   return (
-    <footer className="bg-[#0F172A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#1E293B]">
+    <footer className="bg-[#090909] text-[#FAF8F5] pt-14 pb-9 border-t border-[#D9A87B]/30">
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 xl:gap-16 pb-12 border-b border-[#1E293B]">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-10 xl:gap-16 pb-12 border-b border-[#D9A87B]/20">
           {/* Brand & Purpose Column */}
-          <div className="md:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#C59B4B]" />
+              <Sparkles className="w-5 h-5 text-[#D9A87B]" />
               <span className="font-serif text-2xl font-light tracking-[0.16em] text-white">
                 PURVAPHALGUNI
               </span>
             </div>
 
-            <p className="text-xs text-[#C59B4B] uppercase tracking-[0.2em] font-mono">
+            <p className="text-xs text-[#D9A87B] uppercase tracking-[0.2em] font-mono">
               Medical Astrology &amp; Cartomancy
             </p>
 
-            <p className="text-xs text-[#94A3B8] max-w-xl leading-relaxed">
-              Where celestial patterns meet the language of health and human experience. An intellectual observatory combining classical sidereal mechanics with hermetic symbolic cartomancy.
+            <p className="text-sm text-[#B6B0A9] max-w-xl leading-relaxed">
+              Explore celestial rhythms, traditional knowledge and symbolic reflection with curiosity and care. The sky is a map, not a verdict.
             </p>
 
-            <div className="p-3.5 rounded-xl bg-[#1E293B]/70 border border-[#334155] text-xs text-[#CBD5E1] space-y-1.5 max-w-xl">
-              <div className="flex items-center gap-2 text-[#C59B4B] font-semibold text-[11px] uppercase tracking-wider">
+            <div className="p-3.5 rounded-xl bg-[#15120F] border border-[#D9A87B]/25 text-xs text-[#CBD5E1] space-y-1.5 max-w-xl">
+              <div className="flex items-center gap-2 text-[#D9A87B] font-semibold text-[11px] uppercase tracking-wider">
                 <HeartPulse className="w-4 h-4" />
-                <span>Mandatory Non-Medical Disclaimer</span>
+                <span>Medical &amp; Ethical Notice</span>
               </div>
-              <p className="text-[11px] leading-relaxed text-[#94A3B8]">
-                {settings.requiredDisclaimer}
+              <p className="text-[11px] leading-relaxed text-[#B6B0A9]">
+                Astrology and cartomancy are offered for reflective and educational guidance, not medical diagnosis or treatment. Professional medical consultations are planned for the future and will begin only after the necessary qualifications, registration and legal requirements are met. Any diagnosis requires appropriate clinical assessment and investigations.
               </p>
             </div>
           </div>
 
           {/* Quick Navigation Links */}
           <div>
-            <h5 className="text-xs font-semibold uppercase tracking-wider text-[#C59B4B] mb-3">
-              Practice Navigation
+            <h5 className="text-xs font-semibold uppercase tracking-wider text-[#D9A87B] mb-3">
+              Explore PurvaPhalguni
             </h5>
-            <ul className="space-y-2 text-xs text-[#94A3B8]">
+            <ul className="space-y-2 text-xs text-[#B6B0A9]">
               <li>
                 <button
                   onClick={() => {
@@ -62,7 +62,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
-                  Home Sanctuary
+                  Home
                 </button>
               </li>
               <li>
@@ -73,12 +73,15 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
-                  Services &amp; Plans
+                  Consultations &amp; Plans
                 </button>
               </li>
               <li>
-                <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">राम शलाका प्रश्नावली · Free</a>
+                <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Shri Ram Shalaka Prashnavali</a>
               </li>
+              <li><a href={appHref('/')} className="hover:text-white transition-colors">Daily Horoscope &amp; Panchang</a></li>
+              <li><a href={appHref('/')} className="hover:text-white transition-colors">Celestial Observatory &amp; Daily Affirmation</a></li>
+              <li><a href={appHref('/')} className="hover:text-white transition-colors">Cartomancy &amp; Ayurveda</a></li>
               <li>
                 <button
                   onClick={() => {
@@ -106,34 +109,34 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
 
           {/* Contact & Portals */}
           <div>
-            <h5 className="text-xs font-semibold uppercase tracking-wider text-[#C59B4B] mb-3">
-              Sanctuary Gates
+            <h5 className="text-xs font-semibold uppercase tracking-wider text-[#D9A87B] mb-3">
+              Contact &amp; Access
             </h5>
-            <div className="space-y-2 text-xs text-[#94A3B8] mb-4">
+            <div className="space-y-2 text-xs text-[#B6B0A9] mb-4">
               <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#C59B4B]" />
+                <Mail className="w-3.5 h-3.5 text-[#D9A87B]" />
                 <span>{settings.contactEmail && !/example\.com|demo@/i.test(settings.contactEmail) ? settings.contactEmail : "Email address to be announced"}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-[#C59B4B]" />
+                <Phone className="w-3.5 h-3.5 text-[#D9A87B]" />
                 <span>{settings.contactPhone && !/555|010-0000|example/i.test(settings.contactPhone) ? settings.contactPhone : "Indian contact number (+91) to be announced"}</span>
               </div>
               <div className="flex items-start gap-2">
-                <MapPin className="w-3.5 h-3.5 text-[#C59B4B] shrink-0 mt-0.5" />
+                <MapPin className="w-3.5 h-3.5 text-[#D9A87B] shrink-0 mt-0.5" />
                 <span>{settings.officeLocation && !/prototype|example|suite 100/i.test(settings.officeLocation) ? settings.officeLocation : "Location to be announced"}</span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#1E293B] space-y-2 text-xs">
-              <span className="text-[10px] uppercase tracking-wider text-[#94A3B8] block font-mono">
-                Practice Access:
+            <div className="pt-2 border-t border-[#D9A87B]/20 space-y-2 text-xs">
+              <span className="text-[10px] uppercase tracking-wider text-[#B6B0A9] block font-mono">
+                Account Access:
               </span>
               <div>
                 <button
                   onClick={onOpenSignIn}
-                  className="px-3 py-1.5 rounded-lg bg-[#1E293B] text-white hover:bg-[#334155] text-xs transition-colors inline-flex items-center gap-1.5 border border-white/10"
+                  className="px-3 py-1.5 rounded-lg bg-[#191510] text-white hover:bg-[#33271C] text-xs transition-colors inline-flex items-center gap-1.5 border border-white/10"
                 >
-                  <Lock className="w-3 h-3 text-[#C59B4B]" />
+                  <Lock className="w-3 h-3 text-[#D9A87B]" />
                   <span>Portal Sign In</span>
                 </button>
               </div>
@@ -142,7 +145,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
         </div>
 
         {/* Bottom Legal Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#94A3B8] gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#B6B0A9] gap-4">
           <p>© {new Date().getFullYear()} PURVAPHALGUNI. All rights reserved.</p>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px]">
