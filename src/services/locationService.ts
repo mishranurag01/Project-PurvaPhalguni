@@ -3,7 +3,7 @@
  *
  * Handles location resolution with fallback chain:
  * 1. Browser geolocation (navigator.geolocation)
- * 2. IP-based geolocation (IPinfo Lite - free, no token required)
+ * 2. IP-based geolocation (only with valid functional consent)
  * 3. Manual location selection (JHora location search)
  *
  * Per task requirements:
@@ -14,6 +14,7 @@
  * - Do NOT persist precise coordinates across sessions
  */
 
+import { canUseFunctional, onConsentUpdate } from './consentManagerService';
 import { searchLocation, autocompleteLocation } from './jhoraApiClient';
 
 // ============================================================================
@@ -193,9 +194,16 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<stri
  * @throws {Error} When IP geolocation service fails
  */
 export async function getIPLocation(): Promise<LocationResult> {
+  if (!canUseFunctional()) throw new Error('Functional consent is required for IP location.');
+  const controller = new AbortController();
+  const revoke = () => { if (!canUseFunctional()) controller.abort(); };
+  const unsubscribe = onConsentUpdate(revoke);
+  // Native storage events cover withdrawal in another tab of this origin.
+  window.addEventListener('storage', revoke);
   try {
     // IPinfo Lite - free endpoint, no authentication required
     const response = await fetch('https://ipinfo.io/json', {
+      signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
       headers: {
         Accept: 'application/json',
       },
@@ -206,6 +214,9 @@ export async function getIPLocation(): Promise<LocationResult> {
     }
 
     const data: IPInfoResponse = await response.json();
+    if (controller.signal.aborted || !canUseFunctional()) {
+      throw new Error('Functional consent was withdrawn during IP location lookup.');
+    }
 
     // Parse location coordinates
     const [latStr, lonStr] = data.loc.split(',');
@@ -237,6 +248,9 @@ export async function getIPLocation(): Promise<LocationResult> {
     throw new Error(
       `IP geolocation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
+  } finally {
+    unsubscribe();
+    window.removeEventListener('storage', revoke);
   }
 }
 
@@ -350,7 +364,7 @@ export interface LocationResolutionOptions {
  * Resolve location using fallback chain:
  * 1. Preferred location (if provided)
  * 2. Browser geolocation (if not skipped)
- * 3. IP-based geolocation (if not skipped)
+ * 3. IP-based geolocation (if consented and not skipped)
  * 4. Throw error requiring manual selection
  *
  * Per task requirements:
@@ -382,7 +396,7 @@ export async function resolveLocation(
   }
 
   // 3. Try IP-based geolocation
-  if (!options?.skipIPLocation) {
+  if (!options?.skipIPLocation && canUseFunctional()) {
     try {
       const ipLocation = await getIPLocation();
       console.log('✅ IP-based location obtained (approximate)');

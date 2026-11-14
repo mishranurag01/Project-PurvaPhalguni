@@ -31,7 +31,6 @@ export function DailyAffirmation() {
       ) : (
         <button
           type="button"
-          aria-label="Reveal your daily affirmation"
           onClick={() => {
             setText(dailyAffirmation());
             void wakeRender();

@@ -225,6 +225,10 @@ try {
     if (new URL(route.request().url()).hostname === 'ipinfo.io') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ loc: '28.61,77.21', country: 'IN', region: 'Delhi', city: 'Delhi', timezone: 'Asia/Kolkata' }) });
     return route.abort();
   });
+  let ipinfoAttempts = 0;
+  publicContext.on('request', (request: any) => {
+    if (new URL(request.url()).hostname === 'ipinfo.io') ipinfoAttempts++;
+  });
   const publicTraffic = browserTraffic(publicContext);
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
@@ -236,9 +240,16 @@ try {
   // Covers a former polling interval using actual wall time and native Firebase transport.
   await publicPage.waitForTimeout(6100);
   assert.equal(publicTraffic.apiRequests, startupRequests, 'ordinary browsing must not poll /api after initial data arrives');
-  assert.ok(publicTraffic.externalJHoraAttempts >= 1, 'Observatory still attempts its direct external integration');
+  assert.equal(ipinfoAttempts, 0, 'Necessary Only must block the optional IPinfo fallback');
+  // The fixture's Permissions-Policy can deny geolocation. An explicit city
+  // selection preserves Observatory access without optional IP-based location.
+  await publicPage.getByRole('button', { name: 'Select Location', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'New Delhi, India', exact: true }).click();
+  await eventually(async () => publicTraffic.externalJHoraAttempts >= 1,
+    'Observatory attempts its direct external integration after manual city selection');
+  assert.equal(ipinfoAttempts, 0, 'manual Observatory location must not call IPinfo');
   await publicContext.close();
-  passed('actual public browsing has zero steady API requests, at most one startup fallback and direct JHora loading (external provider blocked)');
+  passed('public browsing has bounded startup, no polling or rejected-consent IPinfo, and manual-city JHora loading (external provider blocked)');
   for (const context of contexts) {
     // Keep loopback WebChannel streams on the browser's native network path.
     // Intercept only external providers, which remain blocked in this fixture.

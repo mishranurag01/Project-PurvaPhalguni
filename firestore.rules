@@ -256,6 +256,8 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(affiliateId)).data.get('activeStatus', 'active') == 'active' &&
         exists(/databases/$(database)/documents/users/$(clientId)) &&
         get(/databases/$(database)/documents/users/$(clientId)).data.role == 'client' &&
+        // Match backend isActiveStatus: legacy missing status remains active.
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('activeStatus', 'active') == 'active' &&
         get(/databases/$(database)/documents/users/$(clientId)).data.get('consentGiven',false) == true &&
         get(/databases/$(database)/documents/users/$(clientId)).data.get('consentWithdrawn',false) == false &&
         get(/databases/$(database)/documents/users/$(clientId)).data.assignedAffiliateId == affiliateId;

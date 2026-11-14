@@ -20,16 +20,15 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   const app = express();
   app.locals.apiRequestBudget = new ApiRequestBudget({ ...DEFAULT_API_LIMITS, ...options.rateLimits });
 
+  app.locals.apiAuthenticatedBudgets = true;
+  app.set('trust proxy', false);
+
   // Mount exactly as the API router does, including Express's case-insensitive paths.
   app.use('/api', (_req, res, next) => {
     for (const [key,value] of Object.entries(API_SECURITY_HEADERS)) res.setHeader(key,value);
     res.setHeader('Cache-Control','no-store');
     next();
   });
-
-  // Bound request sizes to reduce accidental or malicious memory exhaustion.
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
 
   // Baseline browser security headers. A strict CSP should be added after auditing
   // the app's inline scripts, styles, and external resource requirements.
@@ -79,6 +78,15 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
     }
     next();
   });
+
+  // CORS/preflight is cheap; allowed origins must also see budget responses.
+  // Budget every API route before parsing, token verification or Firebase reads.
+  // Use the socket peer, never caller-supplied forwarding headers.
+  app.use('/api', apiBudget('ip', req => req.socket.remoteAddress || 'unknown'));
+
+  // Bound request sizes to reduce accidental or malicious memory exhaustion.
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
 
   // Public feedback, validated and rate-limited server-side.
   app.use('/api/feedback', feedbackRouter);

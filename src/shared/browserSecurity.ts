@@ -19,8 +19,8 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   const csp=["default-src 'none'","base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'",
     "script-src 'self' https://apis.google.com https://www.gstatic.com",
     // React/Framer Motion style attributes and Tailwind/custom inline style blocks.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob: https://www.google.com/images/cleardot.gif https://commons.wikimedia.org https://upload.wikimedia.org",
     "media-src 'self' https://framerusercontent.com",
     `connect-src ${connect.join(' ')}`,`frame-src 'self' https://${domain}${options.localEmulators?' http://127.0.0.1:9099 http://localhost:9099':''}`,

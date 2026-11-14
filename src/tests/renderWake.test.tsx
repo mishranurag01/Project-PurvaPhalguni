@@ -59,7 +59,15 @@ test('timer clamps at thirty seconds independently of backend status; initial UI
   const html = renderToStaticMarkup(<RenderWakeControl />);
   assert.match(html, /Check Render/); assert.match(html, /Not checked/); assert.doesNotMatch(html, /Online/);
   assert.equal(renderWakeTimerStyle.fontSize, 14);
-  assert.match(renderToStaticMarkup(<DailyAffirmation />), /aria-expanded="false"/);
+  // The current contract is a one-way reveal, not an expandable/collapsible panel.
+  const affirmation = renderToStaticMarkup(<DailyAffirmation />);
+  assert.match(affirmation, /<button\b/);
+  assert.match(affirmation, /type="button"/);
+  // Let the visible button contents provide the name; an override can diverge.
+  assert.doesNotMatch(affirmation, /aria-label=/);
+  assert.match(affirmation, /A message waiting for you/);
+  assert.match(affirmation, /Your Daily Affirmation/);
+  assert.doesNotMatch(affirmation, /role="status"/);
 });
 test('affirmations rotate exactly at 04:00 IST and remain stable during that day', () => {
   assert.equal(dailyAffirmation(new Date('2026-11-09T22:29:59Z')), dailyAffirmation(new Date('2026-11-09T00:00:00Z')));
@@ -103,7 +111,7 @@ test('public activation wiring is fire-and-forget and preserves disabled-service
   const read = (p: string) => readFileSync(p, 'utf8');
   assert.match(read('src/components/public/HeroSection.tsx'), /<DailyAffirmation/);
   const affirmation = read('src/components/public/DailyAffirmation.tsx');
-  assert.match(affirmation, /setText\(text \? null : dailyAffirmation\(\)\); if \(!text\) void wakeRender\(\)/);
+  assert.match(affirmation, /onClick=\{\(\) => \{[^}]*\bvoid wakeRender\(\);/);
   assert.match(read('src/App.tsx'), /const openSignIn = \(\) => \{\s*void wakeRender/);
   assert.match(read('src/components/auth/UnifiedLoginPage.tsx'), /void wakeRender\(\);\s*setAuthMode\('register'\)/);
   assert.match(read('src/context/PracticeContext.tsx'), /if \(!service.isActive\) return;\s*void wakeRender\(\);\s*setPreselectedService\(service\)/);

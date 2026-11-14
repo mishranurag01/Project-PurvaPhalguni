@@ -1,3 +1,4 @@
+import { authenticatedApiBudget } from './apiRateLimit';
 import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 /**
  * Server Authorization & Authentication Middleware
@@ -104,6 +105,7 @@ async function authenticateTokenInternal(req: Request, res: Response, next: Next
   // legacy routes, while allowing Firebase ID tokens for the real auth system.
   const legacySession = ServerSessionStore.getSession(token);
   if (legacySession && process.env.NODE_ENV !== 'production' && process.env.STUDIO_BACKEND_ENABLED !== 'true') {
+    if (!authenticatedApiBudget(req, res, legacySession.userId)) return;
     const legacyUser = PracticeStore.getUsers().find((u) => u.id === legacySession.userId);
     if (!legacyUser) {
       ServerSessionStore.revokeSession(token);
@@ -132,6 +134,7 @@ async function authenticateTokenInternal(req: Request, res: Response, next: Next
   try {
     const { auth, db } = getFirebaseAdminServices();
     const decoded = await auth.verifyIdToken(token, true);
+    if (!authenticatedApiBudget(req, res, decoded.uid)) return;
     const userSnapshot = await db.collection('users').doc(decoded.uid).get();
     const adminSnapshot = await db.collection('admins').doc(decoded.uid).get();
 

@@ -4,7 +4,7 @@ import { authoritativeLegacyEnabled, matchLegacyRoute } from './legacyRoutePolic
 import { AstrologyCalculationProvider } from '../services/astrologyCalculationProvider';
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, FieldPath } from 'firebase-admin/firestore';
 import { getFirebaseAdminServices } from './firebaseAdmin';
 import { authenticateToken, sanitizeUserProfile } from './authMiddleware';
 import { assertTransactionAdmin } from './adminAuthorization';
@@ -126,7 +126,20 @@ authoritativeLegacy.use((req,res,next)=>{
         }
         if(bookingRoute || alias?.[1]==='bookings' || affiliateRoute?.[1]==='bookings'){
           if (bookingRoute?.[1]) validateDocumentId(bookingRoute[1]);
-          const records=bookingRoute?.[1]?[await tx.get(db.doc('bookings/'+bookingRoute[1]))]:(await tx.get(session.role==='admin'?db.collection('bookings'):db.collection('bookings').where(session.role==='affiliate'?'affiliateId':'clientId','==',session.userId))).docs;
+          // These queries contain only caller-visible records. Do not expose a
+          // pagination cursor from a practitioner query before consent filtering.
+          const paged = !bookingRoute?.[1] && session.role !== 'affiliate';
+          const cursor = req.query.cursor;
+          if (paged && cursor !== undefined) validateDocumentId(cursor);
+          let history: import('firebase-admin/firestore').Query = session.role === 'admin' ? db.collection('bookings') : db.collection('bookings').where(session.role === 'affiliate' ? 'affiliateId' : 'clientId', '==', session.userId);
+          if (paged) {
+            history = history.orderBy(FieldPath.documentId());
+            if (cursor !== undefined) history = history.startAfter(cursor);
+            history = history.limit(101);
+          }
+          const fetched = bookingRoute?.[1] ? [await tx.get(db.doc('bookings/' + bookingRoute[1]))] : (await tx.get(history)).docs;
+          const records = paged ? fetched.slice(0, 100) : fetched;
+          const nextCursor = paged && fetched.length > 100 ? records.at(-1)!.id : null;
           const data=[];
           for(const booking of records){
             if(!booking.exists)throw new RequestError(404,'Booking not found.');
@@ -148,7 +161,7 @@ authoritativeLegacy.use((req,res,next)=>{
             }
             const {requestDigest:_,requestEquivalentDigest:__,requestSlotDigest:___,...record}=booking.data()!;data.push({...record,id:booking.id});
           }
-          return {data:bookingRoute?.[1]?data[0]:data};
+          return {data:bookingRoute?.[1]?data[0]:data, ...(paged ? {nextCursor} : {})};
         }
         throw new RequestError(405,'Method not allowed.');
       });
