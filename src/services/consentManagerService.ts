@@ -37,6 +37,8 @@ export interface ConsentRecord {
 
 const CONSENT_STORAGE_KEY = 'purva_cookie_consent';
 const CONSENT_VERSION = '1.0';
+// Never retain optional authorization in this tab after a failed preference write.
+let consentStorageFailed = false;
 
 /**
  * Category descriptions for UI display
@@ -54,7 +56,7 @@ export const CATEGORY_INFO: Record<
   functional: {
     title: 'Functional Preferences',
     description:
-      'Remember your preferences like theme settings and non-sensitive choices to improve your experience.',
+      'Remember theme preferences and allow IPinfo to estimate your location when browser location is unavailable. Browser location permission and manual city selection remain separate.',
     alwaysActive: false,
   },
   analytics: {
@@ -79,9 +81,11 @@ export const ACTIVE_TECHNOLOGIES: Record<ConsentCategory, string[]> = {
   necessary: [
     'Session authentication cookie (session_token)',
     'Cookie consent preferences storage',
+    'Self-hosted website fonts (no font CDN requests)',
   ],
   functional: [
     'Theme preference (localStorage)',
+    'IPinfo approximate-location fallback (only with functional consent)',
     'Dev mode toggle (localStorage, dev-only)',
   ],
   analytics: [
@@ -101,6 +105,7 @@ export const ACTIVE_TECHNOLOGIES: Record<ConsentCategory, string[]> = {
  * @returns Consent record or null if not set
  */
 export function loadConsentRecord(): ConsentRecord | null {
+  if (consentStorageFailed) return null;
   try {
     const stored = localStorage.getItem(CONSENT_STORAGE_KEY);
     if (!stored) {
@@ -109,14 +114,14 @@ export function loadConsentRecord(): ConsentRecord | null {
 
     const record: ConsentRecord = JSON.parse(stored);
 
-    // Validate structure
+    // Only the current, complete affirmative choice can authorize optional work.
     if (
-      !record.version ||
-      !record.timestamp ||
-      !record.preferences ||
-      typeof record.preferences.necessary !== 'boolean'
+      record?.version !== CONSENT_VERSION ||
+      !Number.isFinite(record.timestamp) || record.timestamp <= 0 ||
+      !record.preferences || record.preferences.necessary !== true ||
+      !['functional', 'analytics', 'marketing'].every(category =>
+        typeof record.preferences[category as keyof ConsentPreferences] === 'boolean')
     ) {
-      console.warn('Invalid consent record format, clearing');
       localStorage.removeItem(CONSENT_STORAGE_KEY);
       return null;
     }
@@ -144,11 +149,14 @@ export function saveConsentRecord(preferences: ConsentPreferences): void {
 
   try {
     localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+    consentStorageFailed = false;
     console.log('✅ Consent preferences saved:', preferences);
 
     // Dispatch event for UI updates
     window.dispatchEvent(new CustomEvent('consent-updated', { detail: record }));
   } catch (error) {
+    consentStorageFailed = true;
+    window.dispatchEvent(new CustomEvent('consent-updated', { detail: null }));
     console.error('Failed to save consent record:', error);
   }
 }
@@ -159,11 +167,14 @@ export function saveConsentRecord(preferences: ConsentPreferences): void {
 export function clearConsentRecord(): void {
   try {
     localStorage.removeItem(CONSENT_STORAGE_KEY);
+    consentStorageFailed = false;
     console.log('✅ Consent record cleared');
 
     // Dispatch event for UI updates
     window.dispatchEvent(new CustomEvent('consent-updated', { detail: null }));
   } catch (error) {
+    consentStorageFailed = true;
+    window.dispatchEvent(new CustomEvent('consent-updated', { detail: null }));
     console.error('Failed to clear consent record:', error);
   }
 }
@@ -314,12 +325,6 @@ export function getThirdPartyServices(): Array<{
 }> {
   return [
     {
-      name: 'Google Fonts CDN',
-      purpose: 'Load web fonts for typography',
-      category: 'functional',
-      dataShared: 'IP address (automatically sent by browser when loading fonts)',
-    },
-    {
       name: 'Firebase (Google Cloud)',
       purpose: 'Authentication, database, and storage services',
       category: 'necessary',
@@ -334,9 +339,9 @@ export function getThirdPartyServices(): Array<{
     },
     {
       name: 'IPinfo.io',
-      purpose: 'Approximate location when browser location denied',
+      purpose: 'Approximate location fallback only with functional consent when browser location is unavailable',
       category: 'functional',
-      dataShared: 'IP address (for approximate country/region identification)',
+      dataShared: 'IP address and browser network metadata, only with functional consent',
     },
     // Note: Firebase Analytics is NOT active (measurementId is empty)
     // Note: No advertising/marketing services are active

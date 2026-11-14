@@ -10,7 +10,9 @@ import {healthIngress} from '../../deploy/migration/healthIngress';
 test('browser CSP is explicit and preserves known auth/media/font/API requirements',()=>{
  const h=browserSecurityHeaders(),csp=h['Content-Security-Policy'];
  assert.ok(csp.includes("frame-ancestors 'none'"));assert.ok(!csp.includes('unsafe-eval'));assert.ok(!/script-src[^;]*unsafe-inline/.test(csp));assert.ok(!csp.includes('*'));
- for(const host of ['fonts.googleapis.com','fonts.gstatic.com','identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni092.firebaseapp.com'])assert.ok(csp.includes(host));
+ assert.doesNotMatch(csp,/fonts\.(googleapis|gstatic)\.com/);
+ assert.ok(csp.includes("font-src 'self'"));
+ for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni092.firebaseapp.com'])assert.ok(csp.includes(host));
  assert.ok(csp.includes("media-src 'self'"));assert.ok(csp.includes("worker-src 'self'"));
  assert.ok(!csp.includes('127.0.0.1'));assert.ok(browserSecurityHeaders({studio:true,localEmulators:true})['Content-Security-Policy'].includes('http://127.0.0.1:9099'));
  assert.ok(browserSecurityHeaders({authDomain:'demo-preview.firebaseapp.com',apiBaseUrl:'https://api-stage.example.test'})['Content-Security-Policy'].includes('https://api-stage.example.test'));
