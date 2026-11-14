@@ -168,6 +168,32 @@ test('Kappa: route variants retain authoritative identity, assignment, consent a
         }
       }
     });
+    await t.test('V002: client/admin booking history uses bounded resumable pages', async () => {
+      const refs = Array.from({length:105}, (_,i) => db.doc('bookings/v002-page-' + String(i).padStart(3,'0')));
+      const batch = db.batch();
+      for (const ref of refs) batch.set(ref,{id:ref.id,clientId:'user-client-1',affiliateId:'user-affiliate-1',status:'pending_verification',paymentStatus:'pending'});
+      await batch.commit();
+      try {
+        for (const role of ['user-client-1','kappa-admin']) {
+          let cursor: string | null = null;
+          const seen: string[] = [];
+          let pages = 0;
+          do {
+            const result = await call('/bookings' + (cursor ? '?cursor='+encodeURIComponent(cursor) : ''),role,'GET');
+            assert.equal(result.status,200);
+            assert.ok(result.data.data.length<=100);
+            seen.push(...result.data.data.map((b:any)=>b.id).filter((id:string)=>id.startsWith('v002-page-')));
+            cursor=result.data.nextCursor;
+            assert.ok(++pages<=10,'cursor must make progress');
+          } while(cursor);
+          assert.equal(seen.length,105);
+          assert.equal(new Set(seen).size,105);
+        }
+        assert.equal((await call('/bookings?cursor=bad%2Fpath','user-client-1','GET')).status,400);
+      } finally {
+        const cleanup=db.batch();for(const ref of refs)cleanup.delete(ref);await cleanup.commit();
+      }
+    });
     await t.test('HEAD reads retain ownership checks and current account restrictions',async()=>{
       for(const variant of variants('/bookings/kappa-owned')){
         assert.equal((await call(variant,'user-client-1','HEAD')).status,200,variant);

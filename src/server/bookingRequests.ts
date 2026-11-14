@@ -1,3 +1,4 @@
+import { authenticatedApiBudget } from './apiRateLimit';
 import { checkBookingRequestPolicy } from './bookingRequestPolicy';
 import { isActiveStatus } from '../shared/accountStatus';
 import { nodeFirebaseIdentity } from './firebaseIdentity';
@@ -25,6 +26,7 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
     uid = identity.uid;
     email = identity.email || '';
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); return; }
+  if (!authenticatedApiBudget(req, res, uid)) return;
   try {
     const input = normalizeRequest(req.body);
     const { db } = getFirebaseAdminServices();
