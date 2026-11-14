@@ -84,7 +84,8 @@ const message = {
 
 before(async () => {
   testEnv = await initializeTestEnvironment({
-    projectId: 'demo-purvaphalguni',
+    // Malformed authorization fixtures must never enter the backend suites' roster.
+    projectId: 'demo-purvaphalguni-rules',
     firestore: {
       host: '127.0.0.1',
       port: Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':').at(-1) || 8080),
@@ -134,7 +135,10 @@ before(async () => {
 });
 
 after(async () => {
-  if (testEnv) await testEnv.cleanup();
+  if (testEnv) {
+    try { await testEnv.clearFirestore(); }
+    finally { await testEnv.cleanup(); }
+  }
 });
 
 function dbFor(uid?: string) {
