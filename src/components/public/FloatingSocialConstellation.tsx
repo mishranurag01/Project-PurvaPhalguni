@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Instagram, Facebook, Mail, MessageSquareText, X } from 'lucide-react';
 
-const WHATSAPP_URL = 'https://wa.me/918857887874';
+const WHATSAPP_URL = "https://wa.me/918857887874?text=Namaste!%F0%9F%99%8F%20I've%20been%20exploring%20PurvaPhalguni%20and%20would%20like%20to%20know%20more%20about%20your%20services.%20Could%20you%20please%20guide%20me%3F%F0%9F%AA%B7";
 const INSTAGRAM_URL = 'https://www.instagram.com/guy_with_polymorphic_cognition?rpxt=cjQ2MGFiNjA0OXRv';
 
 function WhatsAppIcon({ size = 24 }: { size?: number }) {
