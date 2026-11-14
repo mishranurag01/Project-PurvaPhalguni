@@ -10,8 +10,7 @@ import {
   ArrowLeft,
   User,
   Phone,
-  Chrome,
-  Apple
+  Chrome
 } from 'lucide-react';
 
 interface UnifiedLoginPageProps {
@@ -182,7 +181,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             <p className="mt-1 text-sm text-[#503922] lg:mt-3">Your journey begins here.</p>
             <div className="mt-3 space-y-2 lg:mt-6 lg:space-y-3">
               <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
-              <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#8C7258] bg-[#E9D5BA] px-4 text-sm font-medium text-[#66523F] opacity-80"><Apple className="h-5 w-5" />Continue with Apple <span className="text-xs">(Coming soon)</span></button>
+              <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#8C7258] bg-[#E9D5BA] px-4 text-sm font-medium text-[#66523F] opacity-80"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-current"><path d="M17.05 12.54c.03 3.08 2.7 4.1 2.73 4.11-.02.07-.43 1.49-1.41 2.95-.85 1.26-1.73 2.52-3.12 2.55-1.36.03-1.8-.82-3.36-.82-1.56 0-2.05.79-3.34.85-1.34.05-2.36-1.36-3.22-2.62-1.76-2.54-3.11-7.19-1.3-10.32a4.99 4.99 0 0 1 4.22-2.58c1.32-.03 2.57.9 3.37.9.8 0 2.3-1.11 3.88-.95.66.03 2.52.27 3.71 2.02-.1.06-2.21 1.29-2.19 3.91ZM14.5 4.95A4.89 4.89 0 0 0 15.62 1a4.98 4.98 0 0 0-3.25 1.87 4.69 4.69 0 0 0-1.16 3.83c1.23.1 2.5-.63 3.29-1.75Z"/></svg>Continue with Apple</button>
             </div>
             {authMode === 'register' && <label className="mt-5 flex items-start gap-2 text-xs leading-relaxed"><input type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-1 accent-[#62411F]" /><span>I agree to the required privacy, terms, and consultation consent.</span></label>}
           </div>
