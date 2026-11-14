@@ -135,7 +135,7 @@ function MainSanctuaryLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
+    <div className={`min-h-screen relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${currentRoute === '/login' ? 'bg-[#080B0A] text-[#F3E4D0]' : 'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
       {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
