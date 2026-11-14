@@ -41,7 +41,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        style={{ color: '#D9B99F', ['--wheel-bg' as string]: '#171B2D', ['--wheel-ink' as string]: '#E7C5AC' }}
+        style={{ color: '#D9B99F', ['--wheel-bg' as string]: '#090909', ['--wheel-ink' as string]: '#E7C5AC' }}
       >
         <circle cx="220" cy="220" r="200" fill="var(--wheel-bg)" />
         <g stroke="currentColor" strokeWidth=".7">
@@ -72,7 +72,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
         </g>
       </svg>
       <div className="pointer-events-none absolute left-1/2 top-[5%] -translate-x-1/2 whitespace-nowrap bg-[#FAF8F5] px-3 py-1 font-mono text-[10px] uppercase tracking-[.28em] text-[#8B5E38]">The celestial atlas</div>
-      <div className="pointer-events-none absolute bottom-[8%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#171B2D] px-4 py-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#D9C6B7]">Twelve houses · One perspective</div>
+      <div className="pointer-events-none absolute bottom-[8%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#090909] px-4 py-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#D9C6B7]">Twelve houses · One perspective</div>
     </div>
   );
 }
@@ -82,7 +82,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreServices,
   reducedMotion = false
 }) => (
-  <section className="relative isolate overflow-hidden bg-[#171B2D] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
+  <section className="relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
     <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
       {backgroundStars.map((star, i) => (
         <span key={i} className="absolute rounded-full bg-[#F8E8CD]" style={{
