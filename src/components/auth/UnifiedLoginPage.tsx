@@ -168,19 +168,19 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   return (
     <main className="relative z-10 min-h-screen w-full bg-[#F9F6F0] text-[#352619]">
       <section className="relative grid min-h-screen w-full grid-cols-1 overflow-hidden bg-[#F9F6F0] lg:grid-cols-2">
-        <header className="absolute left-5 top-5 z-30 flex items-center gap-4 sm:left-9 sm:top-8">
-          {onCancel && <button type="button" onClick={onCancel} aria-label="Back to website" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#8B6847] bg-[#F9F6F0]/95 text-[#352619]"><ArrowLeft className="h-5 w-5" /></button>}
+        <header className="absolute left-5 top-4 z-30 flex items-center gap-3 sm:left-9 sm:top-8">
+          {onCancel && <button type="button" onClick={onCancel} aria-label="Back to website" className="flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 border border-[#8B6847] bg-[#F9F6F0]/95 text-[#352619]"><ArrowLeft className="h-5 w-5" /></button>}
           <span className="font-serif text-base font-semibold tracking-[0.14em] sm:text-lg">PURVAPHALGUNI</span>
         </header>
 
         {/* Welcome and social identity — left on desktop, first on mobile. */}
-        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-6 pb-6 pt-28 sm:px-12 lg:min-h-screen lg:justify-center lg:px-16 lg:pb-16 lg:pt-36">
+        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-5 pb-5 pt-20 sm:px-12 lg:min-h-screen lg:justify-center lg:px-16 lg:pb-16 lg:pt-36">
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 mx-auto w-full max-w-md">
-            <h1 className="font-serif text-4xl font-medium sm:text-5xl">{authMode === 'login' ? 'Welcome' : 'Welcome'}</h1>
-            <p className="mt-2 text-sm text-[#503922]">Your journey begins here.</p>
-            <div className="mt-6 space-y-3">
+            <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl">{authMode === 'login' ? 'Welcome' : 'Welcome'}</h1>
+            <p className="mt-1 text-sm text-[#503922] lg:mt-3">Your journey begins here.</p>
+            <div className="mt-4 space-y-2 lg:mt-8 lg:space-y-3">
               <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
               <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#8C7258] bg-[#E9D5BA] px-4 text-sm font-medium text-[#66523F] opacity-80"><Apple className="h-5 w-5" />Continue with Apple <span className="text-xs">(Coming soon)</span></button>
             </div>
@@ -189,7 +189,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         </div>
 
         {/* Email and password — right on desktop, immediately after social login on mobile. */}
-        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-6 pb-10 pt-5 sm:px-12 lg:min-h-screen lg:px-16 lg:pt-36">
+        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-5 pb-5 pt-4 sm:px-12 lg:min-h-screen lg:px-16 lg:pt-36">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-7 hidden lg:block">
               <h2 className="font-serif text-4xl font-medium">{authMode === 'login' ? 'Welcome Back!' : 'Create an Account'}</h2>
@@ -431,11 +431,11 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </form>
           )}
             </div>
-            <div className="mt-6 text-center text-sm">
+            <div className="mt-4 text-center text-sm">
               {authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
               <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setErrorMessage(null); setSuccessNotice(null); }}>{authMode === 'login' ? 'Sign Up' : 'Sign In'}</button>
             </div>
-            <button type="button" onClick={() => navigateTo('/policy')} className="mt-4 block w-full text-center text-sm text-[#725B40] underline underline-offset-2">Privacy Policy</button>
+            <button type="button" onClick={() => navigateTo('/policy')} className="mt-2 block w-full text-center text-sm text-[#725B40] underline underline-offset-2">Privacy Policy</button>
           </div>
         </div>
       </section>
