@@ -178,7 +178,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 w-full max-w-md text-center lg:ml-0 lg:mr-auto lg:text-left">
-            <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl">Welcome!</h1>
+            <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl"><span className="lg:hidden">Welcome Back!</span><span className="hidden lg:inline">Welcome!</span></h1>
             <p className="mt-1 text-sm text-[#503922] lg:mt-3">Your journey begins here.</p>
             <div className="mt-3 space-y-2 lg:mt-6 lg:space-y-3">
               <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
