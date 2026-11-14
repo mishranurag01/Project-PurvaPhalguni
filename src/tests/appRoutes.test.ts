@@ -87,3 +87,13 @@ test('release metadata is emitted by the actual build plugin with public fields 
     }
   }
 });
+
+test('public application cannot mount Studio administration or send administrators there', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const context = readFileSync('src/context/PracticeContext.tsx', 'utf8');
+  assert.doesNotMatch(app, /WebsiteAdmin|AdminAccessGate|AdminPortal|DevRolePreview/);
+  assert.doesNotMatch(app + context, /navigateTo\(['"]\/admin['"]\)/);
+  assert.match(app, /history\.replaceState\(null, '', appHref\('\/'\)\)/);
+  const studio = readFileSync('studio/src/AuthGate.tsx', 'utf8');
+  assert.match(studio, /AdminAccessGate/);
+});

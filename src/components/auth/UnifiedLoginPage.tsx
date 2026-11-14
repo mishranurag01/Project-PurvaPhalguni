@@ -91,7 +91,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     try {
       const user = await signIn(cleanEmail, cleanPassword);
       soundSynth.playCelestialChime();
-      setSuccessNotice(`Authentication verified. Entering ${user.role} portal...`);
+      setSuccessNotice(user.role === 'admin' ? 'Authentication verified. Returning to the website...' : `Authentication verified. Entering ${user.role} portal...`);
       if (onSuccessRedirect) {
         onSuccessRedirect(user.role);
       }
@@ -178,8 +178,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     try {
       const user = await signInWithGoogle(authMode === 'register' ? acceptedTerms : true);
       soundSynth.playCelestialChime();
-      setSuccessNotice(`Welcome, ${user.name}. Entering your client portal...`);
-      if (onSuccessRedirect) onSuccessRedirect('client');
+      setSuccessNotice(`Welcome, ${user.name}. Authentication verified.`);
+      if (onSuccessRedirect) onSuccessRedirect(user.role);
     } catch (err: any) {
       soundSynth.playSoftTap();
       setErrorMessage(err?.message || 'Google sign-in could not be completed. Please try again.');

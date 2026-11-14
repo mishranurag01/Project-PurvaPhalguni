@@ -233,7 +233,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       } else if (session.user.role === 'affiliate') {
         navigateTo('/affiliate');
       } else if (session.user.role === 'admin') {
-        navigateTo('/admin');
+        navigateTo('/');
       }
 
       return session.user;
@@ -248,7 +248,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     setCurrentRole(session.user.role);
     setActiveUserId(session.user.id);
     showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Opening your authorized portal.` });
-    if (session.user.role === 'admin') navigateTo('/admin');
+    if (session.user.role === 'admin') navigateTo('/');
     else if (session.user.role === 'affiliate') navigateTo('/affiliate');
     else navigateTo('/client');
     return session.user;
@@ -308,7 +308,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (!activeUserId || role !== currentRole) return;
       if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
-      else if (role === 'admin') navigateTo('/admin');
+      else if (role === 'admin') navigateTo('/');
     },
     [activeUserId, currentRole, navigateTo]
   );
@@ -331,7 +331,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (userId !== activeUserId || role !== currentRole) return;
       if (role === 'client') navigateTo('/client');
       else if (role === 'affiliate') navigateTo('/affiliate');
-      else if (role === 'admin') navigateTo('/admin');
+      else if (role === 'admin') navigateTo('/');
     },
     [activeUserId, currentRole, navigateTo]
   );

@@ -3,7 +3,7 @@ import { stripAppBase } from './shared/appNavigation';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { DevRolePreview } from './components/common/DevRolePreview';
+import { appHref } from './shared/appNavigation';
 const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
@@ -24,7 +24,6 @@ import CosmicErrorPage from './components/public/CosmicErrorPage';
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
-const AdminPortal = lazy(() => import('./components/admin/WebsiteAdmin').then(module => ({ default: module.WebsiteAdmin })));
 import { CosmicNotFound } from './components/common/CosmicNotFound';
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
@@ -62,7 +61,6 @@ function MainSanctuaryLayout() {
     preselectedService,
     reducedMotion,
     navigateTo,
-    setRole,
     signOut,
     setPublicTab,
     selectServiceForBooking,
@@ -92,9 +90,16 @@ function MainSanctuaryLayout() {
     if (currentRoute === '/login' && currentUser && currentRole !== 'public') {
       if (currentRole === 'client') navigateTo('/client');
       else if (currentRole === 'affiliate') navigateTo('/affiliate');
-      else if (currentRole === 'admin') navigateTo('/admin');
+      else if (currentRole === 'admin') navigateTo('/');
     }
   }, [currentRoute, currentUser, currentRole, navigateTo]);
+
+  // Retire the public administration URL without adding a history-loop entry.
+  useEffect(() => {
+    if (currentRoute !== '/admin') return;
+    window.history.replaceState(null, '', appHref('/'));
+    navigateTo('/');
+  }, [currentRoute, navigateTo]);
 
   const openSignIn = () => {
     void wakeRender();
@@ -152,7 +157,7 @@ function MainSanctuaryLayout() {
           <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <UnifiedLoginPage
             onSuccessRedirect={(role) => {
-              if (role === 'admin') navigateTo('/admin');
+              if (role === 'admin') navigateTo('/');
               else if (role === 'affiliate') navigateTo('/affiliate');
               else navigateTo('/client');
             }}
@@ -367,21 +372,6 @@ function MainSanctuaryLayout() {
           )}
         </div>
       )}
-
-      {/* Administrator authorization belongs to the same trusted gate as Studio. */}
-      {currentRoute === '/admin' && (
-        <div className="relative z-10">
-          <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-            <AdminPortal onExit={() => signOut()} />
-          </Suspense>
-        </div>
-      )}
-
-      {/* Fixed bottom-corner development-only role preview switcher */}
-      <DevRolePreview
-        currentRole={currentRole}
-        onRoleChange={setRole}
-      />
 
       {/* Cinematic Celestial Ignition Opening Sequence */}
       {showIntro && currentRoute === '/' && (
