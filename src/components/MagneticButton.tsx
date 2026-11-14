@@ -3,7 +3,7 @@ import { soundSynth } from '../utils/soundAmbience';
 
 interface MagneticButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
-  variant?: 'primary' | 'gold' | 'secondary' | 'ghost' | 'navy';
+  variant?: 'primary' | 'gold' | 'secondary' | 'ghost' | 'navy' | 'celestial' | 'celestial-outline';
   className?: string;
   reducedMotion?: boolean;
   magneticStrength?: number; // max px offset
@@ -66,6 +66,12 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
     case 'primary':
     case 'navy':
       variantStyles = 'bg-gradient-to-r from-[#0052FF] to-[#4D7CFF] text-white border border-transparent shadow-sm shadow-[#0052FF]/15 hover:brightness-110 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#0052FF]/20 active:scale-[0.98]';
+      break;
+    case 'celestial':
+      variantStyles = 'bg-[#D9A87B] text-[#171B2D] border border-[#E8C5A4] shadow-sm shadow-[#D9A87B]/20 hover:bg-[#E8BC94] hover:shadow-lg hover:shadow-[#D9A87B]/20 active:scale-[0.98]';
+      break;
+    case 'celestial-outline':
+      variantStyles = 'bg-[#211F2B] text-[#F8F1E7] border border-[#D9A87B]/70 hover:bg-[#302A30] hover:border-[#E8BC94] hover:shadow-sm active:scale-[0.98]';
       break;
     case 'gold':
       variantStyles = 'bg-[#C59B4B] text-[#0F172A] font-medium border border-[#A87F32]/40 hover:bg-[#D4AF37] hover:shadow-md hover:shadow-[#C59B4B]/20 active:scale-[0.98]';
