@@ -167,14 +167,14 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
   return (
     <main className="relative z-10 min-h-screen w-full bg-[#F9F6F0] text-[#352619]">
-      <section className="relative grid min-h-screen w-full grid-cols-1 overflow-hidden bg-[#F9F6F0] lg:grid-cols-2">
+      <section className="relative grid w-full grid-cols-1 overflow-hidden lg:min-h-screen bg-[#F9F6F0] lg:grid-cols-2">
         <header className="absolute left-5 top-4 z-30 flex items-center gap-3 sm:left-9 sm:top-8">
           {onCancel && <button type="button" onClick={onCancel} aria-label="Back to website" className="flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 border border-[#8B6847] bg-[#F9F6F0]/95 text-[#352619]"><ArrowLeft className="h-5 w-5" /></button>}
           <span className="font-serif text-base font-semibold tracking-[0.14em] sm:text-lg">PURVAPHALGUNI</span>
         </header>
 
         {/* Welcome and social identity — left on desktop, first on mobile. */}
-        <div className="relative flex flex-col justify-start overflow-hidden bg-[#D9A87B] px-5 pb-4 pt-12 sm:px-10 lg:min-h-screen lg:justify-center lg:px-10 xl:px-14 lg:pb-12 lg:pt-24">
+        <div className="relative flex flex-col justify-start self-start overflow-hidden bg-[#D9A87B] px-5 pb-4 pt-[5.5rem] sm:px-10 lg:min-h-screen lg:justify-center lg:px-10 xl:px-14 lg:pb-12 lg:pt-24">
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 w-full max-w-md text-center lg:ml-0 lg:mr-auto lg:text-left">
@@ -189,7 +189,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         </div>
 
         {/* Email and password — right on desktop, immediately after social login on mobile. */}
-        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-5 pb-4 pt-3 sm:px-10 lg:min-h-screen lg:px-12 lg:pt-24">
+        <div className="relative flex flex-col justify-start bg-[#F9F6F0] px-5 pb-4 pt-3 lg:justify-center sm:px-10 lg:min-h-screen lg:px-12 lg:pt-24">
           <div className="w-full max-w-md lg:ml-0 lg:mr-auto">
             <div className="mb-7 hidden lg:block">
               <h2 className="font-serif text-4xl font-medium">{authMode === 'login' ? 'Welcome Back!' : 'Create an Account'}</h2>
