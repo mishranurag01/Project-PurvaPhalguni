@@ -189,125 +189,34 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   };
 
   return (
-    <div className="flex w-full items-center justify-center py-6 px-1 sm:py-10 sm:px-4 relative z-10">
-      <div className="max-w-lg w-full">
-        {/* Main Card */}
-        <div className={`bg-[#101413]/95 backdrop-blur-md rounded-3xl border border-[#D9A87B]/35 ${authMode === "login" ? "px-6 py-6 sm:px-8 sm:py-7" : "p-6 sm:p-8"} shadow-2xl shadow-black/40 relative overflow-hidden`}>
-          {onCancel && (
-            <button type="button" onClick={onCancel} aria-label="Return to previous page" className="absolute left-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#6B5741] bg-[#1A201E] text-[#D9C2A6] transition-colors hover:bg-[#2D261F] hover:text-[#F3E4D0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-                    {/* Subtle Top Celestial Accent Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#D9A87B]/20 via-[#D9A87B] to-[#D9A87B]/20" />
-
-          {/* Header & Emblem */}
-          <div className="text-center space-y-2 mb-5 pt-11 sm:pt-10">
-            <div>
-              <span
-                className="font-serif text-2xl sm:text-3xl font-light tracking-[0.18em] text-[#F3E4D0] block leading-tight"
-                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-              >
-                PURVAPHALGUNI
-              </span>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-[#D9A87B] font-mono mt-1">
-                Medical Astrology &amp; Cartomancy
-              </p>
+    <main className="relative z-10 mx-auto flex min-h-[calc(100vh-2rem)] w-full max-w-6xl items-center justify-center px-3 py-8 sm:px-6">
+      <section className="grid w-full overflow-hidden rounded-[2rem] border border-[#D9A87B]/35 bg-[#F9F6F0] shadow-[0_30px_100px_rgba(0,0,0,0.45)] lg:min-h-[610px] lg:grid-cols-2">
+        {/* Gold welcome and credentials panel — inspired by the supplied split-screen reference. */}
+        <div className="relative order-2 flex flex-col justify-center overflow-hidden bg-gradient-to-br from-[#D9A87B] via-[#C69A64] to-[#9B713F] px-6 py-9 text-[#281C10] sm:px-12 lg:order-1 lg:py-12">
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-36 h-80 w-80 rounded-full border-[50px] border-[#F9F6F0]/20" />
+          <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full border border-[#F9F6F0]/30" />
+          <div className="relative z-10 mx-auto w-full max-w-md">
+            <div className="mb-7 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#352518]/45 text-2xl" aria-hidden="true">✦</div>
+              <p className="font-serif text-xl tracking-[0.15em]">PURVAPHALGUNI</p>
+              <h2 className="mt-4 font-serif text-3xl sm:text-4xl">{authMode === 'login' ? 'Welcome Back!' : 'Begin Your Journey'}</h2>
+              <p className="mt-2 text-sm text-[#49331E]">{authMode === 'login' ? 'Enter your credentials to continue.' : 'Create your account to begin.'}</p>
             </div>
-
-          </div>
-
-          <CelestialCompanion passwordFocused={passwordFocused} passwordVisible={showPassword} busy={isSubmitting} />
-          <h1 className="mb-5 mt-3 text-center font-serif text-2xl text-[#F3E4D0]">{authMode === "login" ? "Welcome back" : "Begin your journey"}</h1>
-
-          {/* Validation / Error Message Area */}
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mb-6 p-3.5 rounded-2xl bg-rose-50/90 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in duration-200"
-            >
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1 leading-relaxed">{errorMessage}</div>
-            </div>
-          )}
-
-          {/* Success Notice Area */}
-          {successNotice && (
-            <div
-              role="status"
-              className="mb-6 p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 animate-in fade-in duration-200"
-            >
-              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div className="flex-1 leading-relaxed font-medium">{successNotice}</div>
-            </div>
-          )}
-
-          {/* Social sign-in options. Google creates client-only profiles after explicit consent. */}
-          <div className="space-y-2 mb-4">
-            <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === "register" && !acceptedTerms)}
-              className="w-full py-2.5 px-4 rounded-xl border border-[#D9A87B]/50 bg-[#1A201E] hover:bg-[#29302A] text-[#F3E4D0] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
-              <Chrome className="w-4 h-4" /> Continue with Google
-            </button>
-            <button type="button" disabled aria-disabled="true"
-              className="w-full py-2.5 px-4 rounded-xl border border-[#6B5741]/60 bg-[#161B19] text-[#A99A85] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
-              <Apple className="w-4 h-4" /> Continue with Apple <span className="font-normal">(Coming soon)</span>
-            </button>
-            {authMode === 'register' && (
-              <label className="flex items-start gap-2 text-[11px] leading-relaxed text-[#B9A994] cursor-pointer">
-                <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-0.5 accent-[#C59B4B]" />
-                <span>I agree to the required privacy, terms, and consultation consent. This is required for Google sign-up and registration.</span>
-              </label>
-            )}
-            <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#D9A87B] underline underline-offset-2">Policy information</button>
-          </div>
-
-          {/* Mode Switch Tabs (Sign In vs Sign Up) */}
-          <div className="flex rounded-xl bg-[#171C19] p-1 border border-[#6B5741]/60 mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                void wakeRender();
-                setAuthMode('login');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
-                authMode === 'login'
-                  ? 'bg-[#D9A87B] text-[#15110E] shadow-xs font-semibold'
-                  : 'text-[#D9C2A6] hover:text-[#F3E4D0]'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void wakeRender();
-                setAuthMode('register');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
-                authMode === 'register'
-                  ? 'bg-[#D9A87B] text-[#15110E] shadow-xs font-semibold'
-                  : 'text-[#D9C2A6] hover:text-[#F3E4D0]'
-              }`}
-            >
-              Sign Up
-            </button>
-          </div>
-
-          {/* 1. UNIFIED LOGIN FORM (Used for Client, Affiliated, and Admin) */}
-          {authMode === 'login' ? (
+            {errorMessage && <div role="alert" className="mb-4 rounded-xl border border-red-800/30 bg-white/90 p-3 text-sm text-red-900">{errorMessage}</div>}
+            {successNotice && <div role="status" className="mb-4 rounded-xl bg-white/80 p-3 text-sm text-[#2B402C]">{successNotice}</div>}
+            <div className="[&_input]:min-h-11 [&_label]:text-[#3B2A19] [&_input]:text-sm [&_button]:min-h-10">
+{authMode === 'login' ? (
             <form onSubmit={handleSignInSubmit} className="space-y-4" noValidate>
               {/* Email Input */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-email"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                 >
                   Registered Email Address
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -320,7 +229,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9A87B] focus:border-[#D9A87B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] placeholder:text-[#86745E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9A87B] focus:border-[#D9A87B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -330,13 +239,13 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                   >
                     Account Password
                   </label>
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -351,14 +260,14 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     onBlur={() => setPasswordFocused(false)}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50 font-mono"
+                    className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] placeholder:text-[#86745E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50 font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     disabled={isSubmitting}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#94A3B8] hover:text-[#0F172A] focus:outline-none transition-colors"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#86745E] hover:text-[#251C14] focus:outline-none transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -392,12 +301,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-name"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                 >
                   Full Name
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -409,7 +318,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -417,12 +326,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-email"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                 >
                   Email Address
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -434,7 +343,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -442,12 +351,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                 >
                   Create Secure Password (8+ chars)
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -460,14 +369,14 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono"
+                    className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => setShowRegPassword(!showRegPassword)}
                     disabled={isSubmitting}
                     aria-label={showRegPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#94A3B8] hover:text-[#0F172A] focus:outline-none transition-colors"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#86745E] hover:text-[#251C14] focus:outline-none transition-colors"
                   >
                     {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -476,23 +385,23 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
 
               <div className="space-y-1">
-                <label htmlFor="reg-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]">Confirm Password</label>
+                <label htmlFor="reg-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]">Confirm Password</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]"><Lock className="w-4 h-4" /></div>
-                  <input id="reg-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required disabled={isSubmitting} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="" className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono" />
-                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} disabled={isSubmitting} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#94A3B8] hover:text-[#0F172A]"><>{showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</></button>
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]"><Lock className="w-4 h-4" /></div>
+                  <input id="reg-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required disabled={isSubmitting} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="" className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono" />
+                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} disabled={isSubmitting} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#86745E] hover:text-[#251C14]"><>{showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</></button>
                 </div>
               </div>
 
               <div className="space-y-1">
                 <label
                   htmlFor="reg-phone"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#51402D]"
                 >
                   Contact Number
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#86745E]">
                     <Phone className="w-4 h-4" />
                   </div>
                   <input
@@ -504,7 +413,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={regPhone}
                     onChange={(e) => setRegPhone(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -513,7 +422,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting || !regName.trim() || !regEmail.trim() || regPassword.length < 8 || regPassword !== confirmPassword || !regPhone.trim() || !acceptedTerms}
-                  className="w-full py-3 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B]"
+                  className="w-full py-3 px-4 rounded-xl bg-[#B78A54] hover:bg-[#D9A87B] text-[#20160D] text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B]"
                 >
                   {isSubmitting ? (
                     <>
@@ -530,9 +439,42 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               </div>
             </form>
           )}
-
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+
+        {/* Cream social-auth panel with a broad sweeping gold corner. */}
+        <div className="relative order-1 flex min-h-[320px] flex-col justify-center overflow-hidden bg-[#F9F6F0] px-6 py-10 text-[#2B2117] sm:px-12 lg:order-2 lg:py-12">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-36 -top-52 h-[440px] w-[440px] rounded-full bg-[#D9A87B] sm:-right-44 sm:-top-56 sm:h-[520px] sm:w-[520px]" />
+          {onCancel && <button type="button" onClick={onCancel} aria-label="Return to homepage" className="absolute left-5 top-5 z-20 rounded-full border border-[#9E825E] bg-[#F9F6F0]/90 p-2 text-[#3B2A19]"><ArrowLeft className="h-5 w-5" /></button>}
+          <div className="relative z-10 mx-auto w-full max-w-sm text-center">
+            <p className="mb-2 font-serif text-4xl font-semibold text-[#3C2B1A]">{authMode === 'login' ? 'welcome' : 'join us'}</p>
+            <p className="mb-8 text-sm text-[#6B5A45]">{authMode === 'login' ? 'Sign in to your account to continue' : 'Sign up and begin your journey'}</p>
+            <div className="space-y-3">
+              <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)}
+                className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#B9A487] bg-white px-5 text-sm font-semibold text-[#38291A] transition-colors hover:bg-[#F0E7D9] disabled:cursor-not-allowed disabled:opacity-50">
+                <Chrome className="h-5 w-5" /> Continue with Google
+              </button>
+              <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#D0C3B0] bg-[#EEE9E0] px-5 text-sm text-[#736858] opacity-75">
+                <Apple className="h-5 w-5" /> Continue with Apple (Coming soon)
+              </button>
+            </div>
+            {authMode === 'register' && (
+              <label className="mt-5 flex items-start gap-2 text-left text-xs leading-relaxed text-[#594735]">
+                <input type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-1 accent-[#9B713F]" />
+                <span>I agree to the required privacy, terms, and consultation consent.</span>
+              </label>
+            )}
+            <div className="mt-7 text-sm">
+              {authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
+              <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setErrorMessage(null); setSuccessNotice(null); }}>
+                {authMode === 'login' ? 'Sign Up' : 'Sign In'}
+              </button>
+            </div>
+            <button type="button" onClick={() => navigateTo('/policy')} className="mt-5 text-xs text-[#725B40] underline underline-offset-2">Policy information</button>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 };
