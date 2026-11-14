@@ -144,7 +144,7 @@ function MainSanctuaryLayout() {
 
       {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
-        <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
+        <main className="relative z-10 flex w-full items-start justify-center p-0 lg:min-h-screen lg:items-center lg:p-0">
           <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <UnifiedLoginPage
             onCancel={returnFromSignIn}
