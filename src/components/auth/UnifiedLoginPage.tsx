@@ -205,12 +205,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           <div className="text-center space-y-2 mb-5 pt-11 sm:pt-10">
             <div>
               <span
-                className="font-serif text-2xl sm:text-3xl font-light tracking-[0.18em] text-[#0F172A] block leading-tight"
+                className="font-serif text-2xl sm:text-3xl font-light tracking-[0.18em] text-[#F3E4D0] block leading-tight"
                 style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
               >
                 PURVAPHALGUNI
               </span>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-[#78716C] font-mono mt-1">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-[#D9A87B] font-mono mt-1">
                 Medical Astrology &amp; Cartomancy
               </p>
             </div>
@@ -245,11 +245,11 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           {/* Social sign-in options. Google creates client-only profiles after explicit consent. */}
           <div className="space-y-2 mb-4">
             <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === "register" && !acceptedTerms)}
-              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#1A201E] hover:bg-[#29302A] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
+              className="w-full py-2.5 px-4 rounded-xl border border-[#D9A87B]/50 bg-[#1A201E] hover:bg-[#29302A] text-[#F3E4D0] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
               <Chrome className="w-4 h-4" /> Continue with Google
             </button>
             <button type="button" disabled aria-disabled="true"
-              className="w-full py-2.5 px-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-[#A99A85] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+              className="w-full py-2.5 px-4 rounded-xl border border-[#6B5741]/60 bg-[#161B19] text-[#A99A85] text-xs font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
               <Apple className="w-4 h-4" /> Continue with Apple <span className="font-normal">(Coming soon)</span>
             </button>
             {authMode === 'register' && (
@@ -258,11 +258,11 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 <span>I agree to the required privacy, terms, and consultation consent. This is required for Google sign-up and registration.</span>
               </label>
             )}
-            <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#475569] underline underline-offset-2">Policy information</button>
+            <button type="button" onClick={() => navigateTo('/policy')} className="text-[11px] text-[#D9A87B] underline underline-offset-2">Policy information</button>
           </div>
 
           {/* Mode Switch Tabs (Sign In vs Sign Up) */}
-          <div className="flex rounded-xl bg-[#FAF8F5] p-1 border border-[#E8E2D8] mb-6">
+          <div className="flex rounded-xl bg-[#171C19] p-1 border border-[#6B5741]/60 mb-6">
             <button
               type="button"
               onClick={() => {
@@ -272,8 +272,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               }}
               className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
                 authMode === 'login'
-                  ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#D9A87B] text-[#15110E] shadow-xs font-semibold'
+                  : 'text-[#D9C2A6] hover:text-[#F3E4D0]'
               }`}
             >
               Sign In
@@ -287,8 +287,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               }}
               className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
                 authMode === 'register'
-                  ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-                  : 'text-[#64748B] hover:text-[#0F172A]'
+                  ? 'bg-[#D9A87B] text-[#15110E] shadow-xs font-semibold'
+                  : 'text-[#D9C2A6] hover:text-[#F3E4D0]'
               }`}
             >
               Sign Up
@@ -302,7 +302,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-email"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                 >
                   Registered Email Address
                 </label>
@@ -320,7 +320,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder=""
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-[#222722] focus:outline-none focus:ring-2 focus:ring-[#D9A87B] focus:border-[#D9A87B] transition-all disabled:opacity-50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9A87B] focus:border-[#D9A87B] transition-all disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -330,7 +330,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                   >
                     Account Password
                   </label>
@@ -392,7 +392,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-name"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                 >
                   Full Name
                 </label>
@@ -417,7 +417,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-email"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                 >
                   Email Address
                 </label>
@@ -442,7 +442,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                 >
                   Create Secure Password (8+ chars)
                 </label>
@@ -476,7 +476,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
 
               <div className="space-y-1">
-                <label htmlFor="reg-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Confirm Password</label>
+                <label htmlFor="reg-confirm-password" className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]">Confirm Password</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#94A3B8]"><Lock className="w-4 h-4" /></div>
                   <input id="reg-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" required disabled={isSubmitting} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="" className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] transition-all disabled:opacity-50 font-mono" />
@@ -487,7 +487,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="reg-phone"
-                  className="block text-xs font-semibold uppercase tracking-wider text-[#475569]"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#D9C2A6]"
                 >
                   Contact Number
                 </label>
