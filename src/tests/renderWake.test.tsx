@@ -63,7 +63,9 @@ test('timer clamps at thirty seconds independently of backend status; initial UI
   const affirmation = renderToStaticMarkup(<DailyAffirmation />);
   assert.match(affirmation, /<button\b/);
   assert.match(affirmation, /type="button"/);
-  assert.match(affirmation, /aria-label="Reveal your daily affirmation"/);
+  // Let the visible button contents provide the name; an override can diverge.
+  assert.doesNotMatch(affirmation, /aria-label=/);
+  assert.match(affirmation, /A message waiting for you/);
   assert.match(affirmation, /Your Daily Affirmation/);
   assert.doesNotMatch(affirmation, /role="status"/);
 });

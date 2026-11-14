@@ -283,3 +283,85 @@ Original V-001/V-002/V-003 clearance reports remain historical per-fix evidence.
 Source scope excludes credential locations, `.aws`, `.wrangler`, raw audit evidence,
 logs, temporary harnesses and generated build output. No changes were made to
 VISION, main, J.A.R.V.I.S, the audit branch or the original remediation branches.
+
+## Clearance 07 — PR #64 browser acceptance repair
+
+Source at investigation: `2f6c258b81b65075856425675cee58a0d43534ba`.
+CI run `43587662998`, browser-acceptance job `132426094805`, tested
+GitHub's synthetic merge revision `07cbfa3bb0804da1c778e9dd55a5bd94a33d5b45`.
+The job log and `admin-browser-evidence` artifact were inspected locally.
+
+- **Accessibility, pre-existing defect:** both serious groups are
+  `label-content-name-mismatch` on the Daily Affirmation button at 375 and
+  1440 pixels, not two different controls. The accessible name omitted the
+  visible subtitle. The unchanged VISION component has the same defect;
+  its local public audit reproduces exactly these two groups with 11 functional
+  checks passing and no functional failures. The integration's pre-fix audit
+  reproduces the same result. The fix removes the overriding aria-label so the native button name comes
+  directly from its visible contents, without visual/style or action changes.
+  No axe rule, severity, target or gate was disabled.
+- **Observatory, outdated assertion exposed by V-003:** the original browser
+  fixture rejects functional consent (`Necessary Only`) and then expects a JHora
+  request. Under its Permissions-Policy, browser location can be unavailable;
+  the previous test depended on the unconsented IPinfo fallback. The unchanged
+  VISION browser suite passes 20/20, including this assertion; that result is
+  baseline behavior, not evidence that the old consent bypass is acceptable.
+  The repaired test retains bounded startup/no-polling checks, asserts zero
+  IPinfo requests after rejection, explicitly selects New Delhi, waits for the
+  actual JHora request, and again asserts zero IPinfo calls. All external
+  providers remain intercepted. No Observatory or consent implementation changes.
+
+The focused Daily Affirmation tests pass 13/13. The final native-name public audit passes 11 functional checks with no
+functional failures and no serious/critical groups. It observed one moderate
+responsive-overflow warning on `/ayurveda/kapha` at 375px; that separate layout
+observation is retained, not suppressed or changed in this repair. An initial
+custom-name candidate still failed axe and was replaced by native labeling before
+comprehensive verification. Additional final results follow below. Existing production/provider, governance,
+rate-budget, withdrawal and ULTRON limitations above remain applicable.
+
+Local evidence is retained outside Git: `/tmp/pr64-browser-ci.log`,
+`/tmp/pr64-ci-evidence/`, `/tmp/pr64-public-baseline.json`,
+`/tmp/pr64-admin-baseline.log`, `/tmp/pr64-observatory-reproduction.log`,
+and `/tmp/pr64-*.log`. The local Observatory failure reused the original
+pre-repair compiled integration artifacts and unchanged assertions (only the
+redundant build step was skipped in a temporary harness). The baseline ran the
+original CI admin-browser command from a detached VISION worktree. The final
+public audit uses the CI staging-fixture output and unchanged axe configuration.
+Initial local harness setup issues (browser cache under isolated HOME and an
+archive lacking Git metadata) were corrected before baseline classification;
+they were not the CI blockers. Raw logs/harnesses are not included in the PR.
+
+### Clearance 07 verification outcome
+
+**PASS locally; hosted CI recheck follows the repair push.**
+
+- Focused Daily Affirmation tests: **13/13**.
+- Original focused security set: **206/206**, zero failures/skips; all existing
+  Firestore, API-budget and consent assertions retained.
+- Final staging-fixture public audit: **11 functional checks passed**, zero
+  functional failures and **zero serious/critical groups**; the moderate
+  overflow observation described above remains outside these blockers.
+- Regular and staging Studio PWA acceptance: **7/7 each**.
+- Consent/withdrawal/font browser regression: **6/6**, zero hosted requests.
+- Actual compiled website/Studio admin-browser acceptance: **20/20**; the repaired
+  manual-location Observatory assertion and both zero-IPinfo assertions passed.
+  The exact CI chain `npm run test:admin:browser && npm run measure:traffic &&
+  npm run model:traffic` exited zero with normal request budgets enabled.
+- One comprehensive verification pass over all 45 registered files:
+  **536/536**, 27 suites, zero failures/cancellations/skips (134.573 seconds).
+- TypeScript passed; website and Studio production-optimized staging-fixture
+  builds passed. The admin-browser command also rebuilt both real frontends.
+  No deployed provider/release configuration is certified.
+
+Only the Daily Affirmation component, its focused regression test, the existing
+admin-browser fixture and this report changed. No dependency, visual styling,
+WCAG gate, authorization, request budget, consent or production configuration
+changes. All original worktrees/remediation commits and G-001 documentation
+remain preserved. No merge or deployment is authorized by this clearance.
+
+The final-source TypeScript recheck passed. A preceding recheck failed with
+TS2688 because the temporary dependency symlink was removed before it finished;
+restoring that link resolved the setup error without source changes. The traffic
+replay measured 93.15% fewer API calls, 98.67% fewer document reads and 98.12%
+fewer response bytes against its built-in synthetic baseline. These are local
+workload measurements, not production capacity or provider claims.
