@@ -166,22 +166,38 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   };
 
   return (
-    <main className="relative z-10 mx-auto flex min-h-[calc(100vh-2rem)] w-full max-w-6xl items-center justify-center px-3 py-8 sm:px-6">
-      <section className="grid w-full overflow-hidden rounded-[2rem] border border-[#D9A87B]/35 bg-[#F9F6F0] shadow-[0_30px_100px_rgba(0,0,0,0.45)] lg:min-h-[610px] lg:grid-cols-2">
-        {/* Gold welcome and credentials panel — inspired by the supplied split-screen reference. */}
-        <div className="relative order-2 flex flex-col justify-center overflow-hidden bg-gradient-to-br from-[#D9A87B] via-[#C69A64] to-[#9B713F] px-6 py-9 text-[#281C10] sm:px-12 lg:order-1 lg:py-12">
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-36 h-80 w-80 rounded-full border-[50px] border-[#F9F6F0]/20" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full border border-[#F9F6F0]/30" />
+    <main className="relative z-10 min-h-screen w-full bg-[#F9F6F0] text-[#352619]">
+      <section className="relative grid min-h-screen w-full grid-cols-1 overflow-hidden bg-[#F9F6F0] lg:grid-cols-2">
+        <header className="absolute left-5 top-5 z-30 flex items-center gap-4 sm:left-9 sm:top-8">
+          {onCancel && <button type="button" onClick={onCancel} aria-label="Back to website" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#8B6847] bg-[#F9F6F0]/95 text-[#352619]"><ArrowLeft className="h-5 w-5" /></button>}
+          <span className="font-serif text-base font-semibold tracking-[0.14em] sm:text-lg">PURVAPHALGUNI</span>
+        </header>
+
+        {/* Welcome and social identity — left on desktop, first on mobile. */}
+        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-6 pb-6 pt-28 sm:px-12 lg:min-h-screen lg:justify-center lg:px-16 lg:pb-16 lg:pt-36">
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 mx-auto w-full max-w-md">
-            <div className="mb-7 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#352518]/45 text-2xl" aria-hidden="true">✦</div>
-              <p className="font-serif text-xl tracking-[0.15em]">PURVAPHALGUNI</p>
-              <h2 className="mt-4 font-serif text-3xl sm:text-4xl">{authMode === 'login' ? 'Welcome Back!' : 'Begin Your Journey'}</h2>
-              <p className="mt-2 text-sm text-[#49331E]">{authMode === 'login' ? 'Enter your credentials to continue.' : 'Create your account to begin.'}</p>
+            <h1 className="font-serif text-4xl font-medium sm:text-5xl">{authMode === 'login' ? 'Welcome' : 'Welcome'}</h1>
+            <p className="mt-2 text-sm text-[#503922]">Your journey begins here.</p>
+            <div className="mt-6 space-y-3">
+              <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
+              <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#8C7258] bg-[#E9D5BA] px-4 text-sm font-medium text-[#66523F] opacity-80"><Apple className="h-5 w-5" />Continue with Apple <span className="text-xs">(Coming soon)</span></button>
             </div>
-            {errorMessage && <div role="alert" className="mb-4 rounded-xl border border-red-800/30 bg-white/90 p-3 text-sm text-red-900">{errorMessage}</div>}
-            {successNotice && <div role="status" className="mb-4 rounded-xl bg-white/80 p-3 text-sm text-[#2B402C]">{successNotice}</div>}
-            <div className="[&_input]:min-h-11 [&_label]:text-[#3B2A19] [&_input]:text-sm [&_button]:min-h-10">
+            {authMode === 'register' && <label className="mt-5 flex items-start gap-2 text-xs leading-relaxed"><input type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-1 accent-[#62411F]" /><span>I agree to the required privacy, terms, and consultation consent.</span></label>}
+          </div>
+        </div>
+
+        {/* Email and password — right on desktop, immediately after social login on mobile. */}
+        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-6 pb-10 pt-5 sm:px-12 lg:min-h-screen lg:px-16 lg:pt-36">
+          <div className="mx-auto w-full max-w-md">
+            <div className="mb-7 hidden lg:block">
+              <h2 className="font-serif text-4xl font-medium">{authMode === 'login' ? 'Welcome Back!' : 'Create an Account'}</h2>
+              <p className="mt-2 text-sm text-[#6D5942]">{authMode === 'login' ? 'Enter your credentials to continue.' : 'Complete your registration details.'}</p>
+            </div>
+            {errorMessage && <div role="alert" className="mb-4 rounded-xl border border-red-800/30 bg-red-50 p-3 text-sm text-red-900">{errorMessage}</div>}
+            {successNotice && <div role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-900">{successNotice}</div>}
+            <div className="[&_input]:min-h-12 [&_input]:text-base [&_label]:text-[#47331F] [&_button[type=submit]]:min-h-12">
 {authMode === 'login' ? (
             <form onSubmit={handleSignInSubmit} className="space-y-4" noValidate>
               {/* Email Input */}
@@ -415,38 +431,11 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </form>
           )}
             </div>
-          </div>
-        </div>
-
-        {/* Cream social-auth panel with a broad sweeping gold corner. */}
-        <div className="relative order-1 flex min-h-[320px] flex-col justify-center overflow-hidden bg-[#F9F6F0] px-6 py-10 text-[#2B2117] sm:px-12 lg:order-2 lg:py-12">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-36 -top-52 h-[440px] w-[440px] rounded-full bg-[#D9A87B] sm:-right-44 sm:-top-56 sm:h-[520px] sm:w-[520px]" />
-          {onCancel && <button type="button" onClick={onCancel} aria-label="Return to homepage" className="absolute left-5 top-5 z-20 rounded-full border border-[#9E825E] bg-[#F9F6F0]/90 p-2 text-[#3B2A19]"><ArrowLeft className="h-5 w-5" /></button>}
-          <div className="relative z-10 mx-auto w-full max-w-sm text-center">
-            <p className="mb-2 font-serif text-4xl font-semibold text-[#3C2B1A]">{authMode === 'login' ? 'welcome' : 'join us'}</p>
-            <p className="mb-8 text-sm text-[#6B5A45]">{authMode === 'login' ? 'Sign in to your account to continue' : 'Sign up and begin your journey'}</p>
-            <div className="space-y-3">
-              <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)}
-                className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#B9A487] bg-white px-5 text-sm font-semibold text-[#38291A] transition-colors hover:bg-[#F0E7D9] disabled:cursor-not-allowed disabled:opacity-50">
-                <Chrome className="h-5 w-5" /> Continue with Google
-              </button>
-              <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#D0C3B0] bg-[#EEE9E0] px-5 text-sm text-[#736858] opacity-75">
-                <Apple className="h-5 w-5" /> Continue with Apple (Coming soon)
-              </button>
-            </div>
-            {authMode === 'register' && (
-              <label className="mt-5 flex items-start gap-2 text-left text-xs leading-relaxed text-[#594735]">
-                <input type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} disabled={isSubmitting} className="mt-1 accent-[#9B713F]" />
-                <span>I agree to the required privacy, terms, and consultation consent.</span>
-              </label>
-            )}
-            <div className="mt-7 text-sm">
+            <div className="mt-6 text-center text-sm">
               {authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
-              <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setErrorMessage(null); setSuccessNotice(null); }}>
-                {authMode === 'login' ? 'Sign Up' : 'Sign In'}
-              </button>
+              <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setErrorMessage(null); setSuccessNotice(null); }}>{authMode === 'login' ? 'Sign Up' : 'Sign In'}</button>
             </div>
-            <button type="button" onClick={() => navigateTo('/policy')} className="mt-5 text-xs text-[#725B40] underline underline-offset-2">Policy information</button>
+            <button type="button" onClick={() => navigateTo('/policy')} className="mt-4 block w-full text-center text-sm text-[#725B40] underline underline-offset-2">Privacy Policy</button>
           </div>
         </div>
       </section>
