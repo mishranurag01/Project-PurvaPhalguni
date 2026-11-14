@@ -174,13 +174,13 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         </header>
 
         {/* Welcome and social identity — left on desktop, first on mobile. */}
-        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-5 pb-5 pt-20 sm:px-12 lg:min-h-screen lg:justify-center lg:px-16 lg:pb-16 lg:pt-36">
+        <div className="relative flex flex-col justify-end overflow-hidden bg-[#D9A87B] px-5 pb-4 pt-16 sm:px-10 lg:min-h-screen lg:justify-center lg:px-10 xl:px-14 lg:pb-12 lg:pt-24">
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
-          <div className="relative z-10 mx-auto w-full max-w-md">
+          <div className="relative z-10 w-full max-w-md lg:ml-0 lg:mr-auto">
             <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl">{authMode === 'login' ? 'Welcome' : 'Welcome'}</h1>
             <p className="mt-1 text-sm text-[#503922] lg:mt-3">Your journey begins here.</p>
-            <div className="mt-4 space-y-2 lg:mt-8 lg:space-y-3">
+            <div className="mt-3 space-y-2 lg:mt-6 lg:space-y-3">
               <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
               <button type="button" disabled aria-disabled="true" className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[#8C7258] bg-[#E9D5BA] px-4 text-sm font-medium text-[#66523F] opacity-80"><Apple className="h-5 w-5" />Continue with Apple <span className="text-xs">(Coming soon)</span></button>
             </div>
@@ -189,8 +189,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         </div>
 
         {/* Email and password — right on desktop, immediately after social login on mobile. */}
-        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-5 pb-5 pt-4 sm:px-12 lg:min-h-screen lg:px-16 lg:pt-36">
-          <div className="mx-auto w-full max-w-md">
+        <div className="relative flex flex-col justify-center bg-[#F9F6F0] px-5 pb-4 pt-3 sm:px-10 lg:min-h-screen lg:px-12 lg:pt-24">
+          <div className="w-full max-w-md lg:ml-0 lg:mr-auto">
             <div className="mb-7 hidden lg:block">
               <h2 className="font-serif text-4xl font-medium">{authMode === 'login' ? 'Welcome Back!' : 'Create an Account'}</h2>
               <p className="mt-2 text-sm text-[#6D5942]">{authMode === 'login' ? 'Enter your credentials to continue.' : 'Complete your registration details.'}</p>
