@@ -23,12 +23,10 @@ import {
 import { CelestialCompanion } from './CelestialCompanion';
 
 interface UnifiedLoginPageProps {
-  onSuccessRedirect?: (role: string) => void;
   onCancel?: () => void;
 }
 
 export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
-  onSuccessRedirect,
   onCancel
 }) => {
   const { signIn, signInWithGoogle, registerClient, navigateTo } = usePractice();
@@ -91,10 +89,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     try {
       const user = await signIn(cleanEmail, cleanPassword);
       soundSynth.playCelestialChime();
-      setSuccessNotice(user.role === 'admin' ? 'Authentication verified. Returning to the website...' : `Authentication verified. Entering ${user.role} portal...`);
-      if (onSuccessRedirect) {
-        onSuccessRedirect(user.role);
-      }
+      setSuccessNotice('Authentication verified. Opening your destination...');
     } catch (err: any) {
       soundSynth.playSoftTap();
       const message = err?.message || 'Invalid email or password. Please verify your credentials.';
@@ -156,9 +151,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       });
       soundSynth.playCelestialChime();
       setSuccessNotice(`Client sanctuary established for ${user.name}. Entering portal...`);
-      if (onSuccessRedirect) {
-        onSuccessRedirect('client');
-      }
     } catch (err: any) {
       soundSynth.playSoftTap();
       setErrorMessage(err?.message || 'Could not complete registration. Please try again.');
@@ -179,7 +171,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       const user = await signInWithGoogle(authMode === 'register' ? acceptedTerms : true);
       soundSynth.playCelestialChime();
       setSuccessNotice(`Welcome, ${user.name}. Authentication verified.`);
-      if (onSuccessRedirect) onSuccessRedirect(user.role);
     } catch (err: any) {
       soundSynth.playSoftTap();
       setErrorMessage(err?.message || 'Google sign-in could not be completed. Please try again.');

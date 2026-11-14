@@ -85,15 +85,6 @@ function MainSanctuaryLayout() {
     return () => window.clearTimeout(timer);
   }, [currentRoute, publicTab]);
 
-  // If authenticated user visits /login, redirect automatically to their portal
-  useEffect(() => {
-    if (currentRoute === '/login' && currentUser && currentRole !== 'public') {
-      if (currentRole === 'client') navigateTo('/client');
-      else if (currentRole === 'affiliate') navigateTo('/affiliate');
-      else if (currentRole === 'admin') navigateTo('/');
-    }
-  }, [currentRoute, currentUser, currentRole, navigateTo]);
-
   // Retire the public administration URL without adding a history-loop entry.
   useEffect(() => {
     if (currentRoute !== '/admin') return;
@@ -156,11 +147,6 @@ function MainSanctuaryLayout() {
         <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
           <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <UnifiedLoginPage
-            onSuccessRedirect={(role) => {
-              if (role === 'admin') navigateTo('/');
-              else if (role === 'affiliate') navigateTo('/affiliate');
-              else navigateTo('/client');
-            }}
             onCancel={returnFromSignIn}
           />
               </Suspense>

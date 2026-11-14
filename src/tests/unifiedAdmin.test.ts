@@ -42,7 +42,6 @@ test("both shells expose the complete single feature registry through the same w
     ].sort(),
   );
   for (const path of [
-    "src/components/admin/WebsiteAdmin.tsx",
     "studio/src/App.tsx",
   ])
     assert.match(readFileSync(path, "utf8"), /UnifiedAdminWorkspace/);
@@ -51,9 +50,7 @@ test("both shells expose the complete single feature registry through the same w
     assert.match(portal, new RegExp(`activeTab === '${feature.id}'`));
   assert.match(portal, /ADMIN_FEATURES\.filter/);
   const website = readFileSync('src/App.tsx', 'utf8');
-  const adminRoute = website.slice(website.indexOf("{currentRoute === '/admin'"), website.indexOf('{/* Fixed bottom-corner'));
-  assert.match(adminRoute, /<AdminPortal/);
-  assert.doesNotMatch(adminRoute, /currentUser\.role/); // Shared backend gate is the authority in both shells.
+  assert.doesNotMatch(website, /WebsiteAdmin|<AdminPortal/);
 });
 test("two interface sessions observe one central record and reject stale concurrent edits", async () => {
   let central = state();

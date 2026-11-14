@@ -1,3 +1,4 @@
+import { navigateAfterPublicLogin } from '../shared/publicAuthNavigation';
 import { wakeRender } from '../services/renderWake';
 import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
@@ -212,6 +213,10 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    * Authenticates with Firebase email/password, resolves the trusted Firestore profile,
    * restores the authenticated identity in context, and redirects to its portal.
    */
+  const completeLogin = useCallback((role: UserRole) => {
+    navigateAfterPublicLogin(role, navigateTo, url => window.location.assign(url));
+  }, [navigateTo]);
+
   const signIn = useCallback(
     async (email: string, passwordCandidate: string): Promise<UserProfile> => {
       const session = await authService.signInWithCredentials(email, passwordCandidate);
@@ -227,18 +232,11 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
         message: `Welcome, ${session.user.name}. Redirecting to your sanctuary portal.`
       });
 
-      // Role-based redirection to existing destination routes
-      if (session.user.role === 'client') {
-        navigateTo('/client');
-      } else if (session.user.role === 'affiliate') {
-        navigateTo('/affiliate');
-      } else if (session.user.role === 'admin') {
-        navigateTo('/');
-      }
+      completeLogin(session.user.role);
 
       return session.user;
     },
-    [navigateTo, showToast]
+    [completeLogin, showToast]
   );
 
   const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
@@ -248,11 +246,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     setCurrentRole(session.user.role);
     setActiveUserId(session.user.id);
     showToast({ type: 'success', title: 'Google Sign-In Successful', message: `Welcome, ${session.user.name}. Opening your authorized portal.` });
-    if (session.user.role === 'admin') navigateTo('/');
-    else if (session.user.role === 'affiliate') navigateTo('/affiliate');
-    else navigateTo('/client');
+    completeLogin(session.user.role);
     return session.user;
-  }, [navigateTo, showToast]);
+  }, [completeLogin, showToast]);
 
   /**
    * Client Self-Registration Action:
@@ -283,10 +279,10 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
         title: 'Client Sanctuary Established',
         message: `Welcome to PurvaPhalguni, ${session.user.name}. Entering client portal.`
       });
-      navigateTo('/client');
+      completeLogin(session.user.role);
       return session.user;
     },
-    [navigateTo, showToast]
+    [completeLogin, showToast]
   );
 
   /**

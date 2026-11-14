@@ -1,4 +1,3 @@
-import "./AdminAccessGate.css";
 import { WorkspaceState } from "./WorkspaceState";
 import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
 import { appHref } from '../../shared/appNavigation';
@@ -41,7 +40,7 @@ export function AccessScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
-    <main className="access-screen website-admin-access">
+    <main className="access-screen">
       <section className="access-card" aria-label="Administrator sign-in">
         <p className="eyebrow">PurvaPhalguni</p>
         <h1>Administration</h1>
