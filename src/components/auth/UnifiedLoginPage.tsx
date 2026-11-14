@@ -1,7 +1,5 @@
-import { wakeRender } from '../../services/renderWake';
 import React, { useState } from 'react';
 import { usePractice } from '../../context/PracticeContext';
-import { isDemoModeEnabled, getDemoCredentials, isProductionEnvironment } from '../../utils/cryptoAuth';
 import { soundSynth } from '../../utils/soundAmbience';
 import {
   Lock,
@@ -10,17 +8,11 @@ import {
   EyeOff,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
-  AlertTriangle,
   User,
-  Sparkles,
-  ChevronDown,
-  ChevronUp,
   Phone,
   Chrome,
   Apple
 } from 'lucide-react';
-import { CelestialCompanion } from './CelestialCompanion';
 
 interface UnifiedLoginPageProps {
   onCancel?: () => void;
@@ -30,8 +22,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   onCancel
 }) => {
   const { signIn, signInWithGoogle, registerClient, navigateTo } = usePractice();
-  const isDemo = isDemoModeEnabled();
-  const isProd = isProductionEnvironment();
 
   // Mode: 'login' or 'register'
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -40,7 +30,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
 
   // Registration form state
   const [regName, setRegName] = useState('');
@@ -56,9 +45,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
-
-  // Demo helper state (only visible in dev demo mode)
-  const [showDemoHelper, setShowDemoHelper] = useState(false);
 
   // Handle Unified Sign In
   const handleSignInSubmit = async (e: React.FormEvent) => {
@@ -179,15 +165,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     }
   };
 
-  // Quick fill for development demo credentials
-  const fillCredential = (targetEmail: string, targetPass: string) => {
-    if (!isDemo) return;
-    soundSynth.playSoftTap();
-    setEmail(targetEmail);
-    setPassword(targetPass);
-    setErrorMessage(null);
-  };
-
   return (
     <main className="relative z-10 mx-auto flex min-h-[calc(100vh-2rem)] w-full max-w-6xl items-center justify-center px-3 py-8 sm:px-6">
       <section className="grid w-full overflow-hidden rounded-[2rem] border border-[#D9A87B]/35 bg-[#F9F6F0] shadow-[0_30px_100px_rgba(0,0,0,0.45)] lg:min-h-[610px] lg:grid-cols-2">
@@ -256,8 +233,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     required
                     disabled={isSubmitting}
                     value={password}
-                    onFocus={() => setPasswordFocused(true)}
-                    onBlur={() => setPasswordFocused(false)}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder=""
                     className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#C8B69E] bg-white text-xs text-[#251C14] placeholder:text-[#86745E] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:border-[#C59B4B] transition-all disabled:opacity-50 font-mono"
