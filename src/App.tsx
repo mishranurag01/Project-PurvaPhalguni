@@ -113,7 +113,8 @@ function MainSanctuaryLayout() {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
   }
 
-  if (isOffline) {
+  // Feedback owns its offline state so the form and durable queue stay mounted.
+  if (isOffline && currentRoute !== '/feedback') {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind="offline" onRetry={() => { if (navigator.onLine) { setIsOffline(false); } else { window.alert('Still offline. Please reconnect and try again.'); } }} /></Suspense>;
   }
 
