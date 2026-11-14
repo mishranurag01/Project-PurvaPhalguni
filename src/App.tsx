@@ -33,6 +33,7 @@ import { IntroSequence } from './components/intro/IntroSequence';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
 import { ServicePlan } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
+import { FloatingSocialConstellation } from './components/public/FloatingSocialConstellation';
 
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState(() => {
@@ -141,6 +142,7 @@ function MainSanctuaryLayout() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
       {/* Subtle Celestial Geometry Backdrop */}
       <CelestialBackdrop reducedMotion={reducedMotion} />
+      {currentRoute !== '/login' && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
 
