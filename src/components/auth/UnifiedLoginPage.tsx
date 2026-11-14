@@ -166,7 +166,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   };
 
   return (
-    <main className="relative z-10 min-h-screen w-full bg-[#F9F6F0] text-[#352619]">
+    <main className="relative z-10 w-full bg-[#F9F6F0] text-[#352619] lg:min-h-screen">
       <section className="relative grid w-full grid-cols-1 overflow-hidden lg:min-h-screen bg-[#F9F6F0] lg:grid-cols-2">
         <header className="absolute left-5 top-4 z-30 flex items-center gap-3 sm:left-9 sm:top-8">
           {onCancel && <button type="button" onClick={onCancel} aria-label="Back to website" className="flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 border border-[#8B6847] bg-[#F9F6F0]/95 text-[#352619]"><ArrowLeft className="h-5 w-5" /></button>}
@@ -178,7 +178,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[420px] w-[420px] rounded-full bg-[#F9F6F0]/15 lg:-bottom-64 lg:-right-52 lg:h-[650px] lg:w-[650px]" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-44 top-1/2 hidden h-[500px] w-[500px] rounded-full border-[75px] border-[#F9F6F0]/15 lg:block" />
           <div className="relative z-10 w-full max-w-md text-center lg:ml-0 lg:mr-auto lg:text-left">
-            <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl">{authMode === 'login' ? 'Welcome' : 'Welcome'}</h1>
+            <h1 className="font-serif text-4xl font-medium lg:text-7xl xl:text-8xl">Welcome!</h1>
             <p className="mt-1 text-sm text-[#503922] lg:mt-3">Your journey begins here.</p>
             <div className="mt-3 space-y-2 lg:mt-6 lg:space-y-3">
               <button type="button" onClick={handleGoogleSignIn} disabled={isSubmitting || (authMode === 'register' && !acceptedTerms)} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FFFCF7] px-4 text-sm font-semibold text-[#352619] transition-colors hover:bg-white disabled:opacity-50"><Chrome className="h-5 w-5" />Continue with Google</button>
