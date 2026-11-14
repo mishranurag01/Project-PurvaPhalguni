@@ -158,6 +158,16 @@ test('Kappa: route variants retain authoritative identity, assignment, consent a
       const checkout=await call('/bookings/','user-client-1','POST',{});
       assert.equal(checkout.status,503);assert.equal(checkout.data.error.code,'SECURE_CHECKOUT_NOT_CONFIGURED');
     });
+    await t.test('V001: practitioner booking, note and summary reads honor target status', async () => {
+      await profile.update({assignedAffiliateId:'user-affiliate-1',consentGiven:true,consentWithdrawn:false});
+      for (const activeStatus of ['active','pending','suspended','deactivated','active']) {
+        await profile.update({activeStatus});
+        for (const path of ['/bookings/kappa-owned','/clients/user-client-1/notes','/clients/user-client-1/summaries']) {
+          assert.equal((await call(path,'user-affiliate-1','GET')).status,activeStatus==='active'?200:403,activeStatus+' '+path);
+          assert.equal((await call(path,'kappa-admin','GET')).status,200,activeStatus+' admin '+path);
+        }
+      }
+    });
     await t.test('HEAD reads retain ownership checks and current account restrictions',async()=>{
       for(const variant of variants('/bookings/kappa-owned')){
         assert.equal((await call(variant,'user-client-1','HEAD')).status,200,variant);

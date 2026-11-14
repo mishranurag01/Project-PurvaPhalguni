@@ -990,3 +990,118 @@ test('Epsilon: SDK clients cannot reset intake budgets, forge aliases or seed co
     id:'epsilon-forged-consent',name:'Client',email:'client@example.test',role:'client',createdAt:serverTimestamp(),consentDate:'2026-01-01',consentVersion:'forged',
   }));
 });
+
+
+// V-001: every assignment-helper consumer must honor the target's persisted
+// status. Distinct fixtures keep the Cartesian matrix independent of ordering.
+for (const status of ['active', 'pending', 'suspended', 'deactivated', undefined, null, 'disabled']) {
+  for (const assigned of [true, false]) {
+    for (const withdrawn of [false, true]) {
+      test(`V001: target=${String(status)} assigned=${assigned} withdrawn=${withdrawn}`, async () => {
+        const key = `v001-${String(status)}-${assigned}-${withdrawn}`;
+        const author = `${key}-author`;
+        const client = `${key}-client`;
+        const b = { ...booking, id: key, clientId: client, affiliateId: author };
+        const n = { ...note, id: key, clientId: client, authorId: author };
+        const s = { ...summary, id: key, bookingId: key, clientId: client, authorId: author, isSharedWithClient: false };
+        await testEnv.withSecurityRulesDisabled(async c => {
+          const db = c.firestore();
+          await Promise.all([
+            setDoc(doc(db, 'users', author), { id: author, role: 'affiliate', activeStatus: 'active' }),
+            setDoc(doc(db, 'users', client), {
+              ...clientProfile, id: client,
+              ...(status === undefined ? {} : { activeStatus: status }),
+              assignedAffiliateId: assigned ? author : 'other-practitioner',
+              consentGiven: true, consentWithdrawn: withdrawn,
+            }),
+            setDoc(doc(db, 'bookings', key), b),
+            setDoc(doc(db, 'practitionerNotes', key), n),
+            setDoc(doc(db, 'readingSummaries', key), s),
+          ]);
+        });
+        const db = dbFor(author);
+        const allowed = (status === 'active' || status === undefined) && assigned && !withdrawn;
+        const results: Record<string, boolean> = {};
+        const expected: Record<string, boolean> = {};
+        // Record every result before asserting, so baseline failures reproduce
+        // reads AND writes rather than stopping at the first vulnerable get.
+        const check = async (label: string, operation: () => Promise<unknown>, permit: boolean) => {
+          expected[label] = permit;
+          try { await operation(); results[label] = true; }
+          catch (error) {
+            assert.equal((error as { code: string }).code, 'permission-denied', label);
+            results[label] = false;
+          }
+        };
+        for (const [name, data] of [['bookings', b], ['practitionerNotes', n], ['readingSummaries', s]] as const) {
+          const ref = doc(db, name, key);
+          await check(`${name}:get`, () => getDoc(ref), allowed);
+          const constraints = [where('clientId', '==', client), where(name === 'bookings' ? 'affiliateId' : 'authorId', '==', author)];
+          await check(`${name}:list`, () => getDocs(query(collection(db, name), ...constraints)), allowed);
+          await check(`${name}:create`, () => setDoc(doc(db, name, `${key}-new`), { ...data, id: `${key}-new` }), name !== 'bookings' && allowed);
+          const patch = name === 'bookings' ? { status: 'completed' } : name === 'practitionerNotes' ? { text: 'Updated synthetic note' } : { title: 'Updated synthetic summary' };
+          await check(`${name}:update`, () => updateDoc(ref, patch), name !== 'bookings' && allowed);
+          await check(`${name}:delete`, () => deleteDoc(ref), name !== 'bookings' && allowed);
+        }
+        assert.deepEqual(results, expected);
+      });
+    }
+  }
+}
+
+test('V001: same practitioner context loses access after target restriction and regains it only after activation', async () => {
+  const key = 'v001-transition', author = `${key}-author`, client = `${key}-client`;
+  await testEnv.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'users', author), { id: author, role: 'affiliate', activeStatus: 'active' });
+    await setDoc(doc(db, 'users', client), { ...clientProfile, id: client, activeStatus: 'active', assignedAffiliateId: author });
+    await setDoc(doc(db, 'bookings', key), { ...booking, id: key, clientId: client, affiliateId: author });
+  });
+  const db = dbFor(author);
+  for (const status of ['active', 'pending', 'suspended', 'deactivated', 'active']) {
+    await testEnv.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users', client), { activeStatus: status }));
+    await (status === 'active' ? assertSucceeds : assertFails)(getDoc(doc(db, 'bookings', key)));
+  }
+});
+
+test('V001: active admins retain restricted-target access; restricted admins and practitioners cannot bypass status', async () => {
+  for (const status of ['active', 'pending', 'suspended', 'deactivated']) {
+    const key = `v001-admin-${status}`, client = `${key}-client`, author = `${key}-author`;
+    const n = { ...note, id: key, clientId: client, authorId: author };
+    const s = { ...summary, id: key, bookingId: key, clientId: client, authorId: author, isSharedWithClient: false };
+    await testEnv.withSecurityRulesDisabled(async c => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', client), { ...clientProfile, id: client, activeStatus: status, assignedAffiliateId: author });
+      await setDoc(doc(db, 'users', author), { id: author, role: 'affiliate', activeStatus: 'active' });
+      await setDoc(doc(db, 'bookings', key), { ...booking, id: key, clientId: client, affiliateId: author });
+      await setDoc(doc(db, 'practitionerNotes', key), n);
+      await setDoc(doc(db, 'readingSummaries', key), s);
+    });
+    const revokedAdmin = `${key}-revoked-admin`;
+    await testEnv.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'admins', revokedAdmin), { activeStatus: 'suspended' }));
+    const admin = dbFor('admin1');
+    for (const name of ['bookings', 'practitionerNotes', 'readingSummaries']) {
+      await assertSucceeds(getDoc(doc(admin, name, key)));
+      await assertFails(getDoc(doc(dbFor(), name, key)));
+      await assertFails(getDoc(doc(dbFor(revokedAdmin), name, key)));
+    }
+    for (const [name, data] of [['practitionerNotes', n], ['readingSummaries', s]] as const) {
+      await assertFails(setDoc(doc(dbFor(revokedAdmin), name, `${key}-revoked`), { ...data, id: `${key}-revoked`, authorId: revokedAdmin }));
+      await assertFails(updateDoc(doc(dbFor(revokedAdmin), name, key), name === 'practitionerNotes' ? { text: 'Denied' } : { title: 'Denied' }));
+      await assertFails(deleteDoc(doc(dbFor(revokedAdmin), name, key)));
+      await assertSucceeds(setDoc(doc(admin, name, `${key}-new`), { ...data, id: `${key}-new`, authorId: 'admin1' }));
+      await assertSucceeds(updateDoc(doc(admin, name, key), name === 'practitionerNotes' ? { text: 'Admin correction' } : { title: 'Admin correction' }));
+      // Assignment alone must never grant another author access.
+      await testEnv.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), name, key), { authorId: 'other-author' }));
+      await assertFails(getDoc(doc(dbFor(author), name, key)));
+      await assertFails(updateDoc(doc(dbFor(author), name, key), { authorId: author }));
+      await assertFails(deleteDoc(doc(dbFor(author), name, key)));
+      await assertSucceeds(deleteDoc(doc(admin, name, key)));
+    }
+    // Revoke the caller too, including for an otherwise-active target.
+    await testEnv.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users', author), { activeStatus: 'suspended' }));
+    await assertFails(getDoc(doc(dbFor(author), 'bookings', key)));
+    await assertFails(setDoc(doc(dbFor(author), 'practitionerNotes', `${key}-blocked`), { ...n, id: `${key}-blocked` }));
+    await assertFails(setDoc(doc(dbFor(author), 'readingSummaries', `${key}-blocked`), { ...s, id: `${key}-blocked` }));
+  }
+});
