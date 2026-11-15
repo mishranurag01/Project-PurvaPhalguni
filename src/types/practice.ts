@@ -209,8 +209,8 @@ export interface BookingSession {
     date: string;
     time: string;
     city: string;
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
   };
   consentSnapshot: {
     agreedAt: string;
