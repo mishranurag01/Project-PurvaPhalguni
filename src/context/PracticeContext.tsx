@@ -1,3 +1,4 @@
+import { bookingReferenceQuery } from "../shared/bookingPayment";
 import { wakeRender } from '../services/renderWake';
 import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
@@ -76,7 +77,10 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
     return '/';
   });
-  const [publicTab, setPublicTabState] = useState<'home' | 'services' | 'about' | 'booking'>('home');
+  const [publicTab, setPublicTabState] = useState<'home' | 'services' | 'about' | 'booking'>(() => {
+    const tab = typeof window !== 'undefined' ? window.history.state?.publicTab : null;
+    return ['home','services','booking'].includes(tab) ? tab : 'home';
+  });
   const [settings, setSettings] = useState<WebsiteSettings>(() => PracticeStore.getSettings());
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [users, setUsers] = useState<UserProfile[]>(() => PracticeStore.getUsers());
@@ -109,14 +113,15 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     setCurrentRoute(resolveAppRoute(target.split(/[?#]/)[0]));
     if (typeof window !== 'undefined' && window.history?.pushState) {
-      const browserUrl = appHref(target === '' ? '/' : target);
-      if (window.location.pathname + window.location.search + window.location.hash !== browserUrl) {
+      const recovery = nextTab === 'booking' ? bookingReferenceQuery(window.location.search) : '';
+      const browserUrl = appHref(target === '' ? '/' : target) + (recovery ? '?booking=' + encodeURIComponent(recovery) : '');
+      if (window.location.pathname + window.location.search + window.location.hash !== browserUrl || (nextTab && window.history.state?.publicTab !== nextTab)) {
         window.history.pushState(nextTab ? { publicTab: nextTab } : null, '', browserUrl);
       } else if (nextTab) {
         window.history.replaceState({ ...window.history.state, publicTab: nextTab }, '', browserUrl);
       }
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: nextTab === 'booking' || nextTab === 'services' ? 'instant' : 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -360,11 +365,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
     if (!service.isActive) return;
-    void wakeRender();
     setPreselectedService(service);
-    setPublicTabState('booking');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    navigateTo('/booking');
+  }, [navigateTo]);
 
   const clearPreselectedService = useCallback(() => {
     setPreselectedService(null);

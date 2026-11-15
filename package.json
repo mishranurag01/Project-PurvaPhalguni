@@ -60,7 +60,8 @@
     "test:scanner-policy": "python3 scripts/securityScan.test.py",
     "test:scanner-native": "python3 scripts/gitleaksSuppression.test.py",
     "booking:local": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/bookingLocalStack.ts\"",
-    "test:booking:browser": "tsx scripts/testBookingWizardBrowser.ts"
+    "test:booking:browser": "tsx scripts/testBookingWizardBrowser.ts",
+    "test:booking:navigation:browser": "tsx scripts/testBookingNavigationBrowser.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

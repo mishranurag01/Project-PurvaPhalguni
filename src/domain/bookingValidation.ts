@@ -1,3 +1,4 @@
+import { birthIssue, calendarDateValid } from "../shared/birthValidation";
 import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import type { BookingSession } from '../types/practice';
 import { visionPriceDisplay, type VisionPriceConfig } from '../utils/visionPricing';
@@ -13,9 +14,7 @@ function text(value: unknown, max: number, label: string, optional = false): str
   if (typeof value !== 'string' || value.length > max || (!optional && !value.trim())) fail(`Invalid ${label}.`);
   return value.trim();
 }
-function validDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
-}
+const validDate = calendarDateValid;
 export function normalizeRequest(raw: unknown): RequestInput {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Invalid request.');
   const data = raw as Record<string, unknown>;
@@ -34,10 +33,11 @@ export function normalizeRequest(raw: unknown): RequestInput {
   if (typeof data.whatsappConsent !== 'boolean' || (data.whatsappConsent && !phone)) fail('WhatsApp contact consent requires a valid phone.');
   const b = data.birthDetails as Record<string, unknown> | undefined;
   if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some(k => !['date','time','city','latitude','longitude'].includes(k))) fail('Invalid birth details.');
-  const birthDate = text(b.date, 10, 'birth date');
-  const birthTime = text(b.time, 5, 'birth time');
-  if (!validDate(birthDate) || birthDate > new Date().toISOString().slice(0, 10) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(birthTime)) fail('Invalid birth date/time.');
-  if ((b.latitude !== undefined && (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90)) || (b.longitude !== undefined && (typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180))) fail('Invalid birth coordinates.');
+  const birthDate = typeof b.date === 'string' ? b.date : '';
+  const birthTime = typeof b.time === 'string' ? b.time : '';
+  const birthCity = typeof b.city === 'string' ? b.city : '';
+  const issue = birthIssue({ date: birthDate, time: birthTime, city: birthCity, latitude:b.latitude as number | undefined, longitude:b.longitude as number | undefined });
+  if (issue) fail(issue.message);
   return { workflow: 'unpaid_request', idempotencyKey, serviceId: text(data.serviceId, 64, 'service'),
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
     date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,

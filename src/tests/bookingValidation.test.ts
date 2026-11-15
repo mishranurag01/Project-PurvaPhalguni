@@ -36,3 +36,22 @@ test('booking read model supports ISO and Firestore timestamps without inventing
 test('IST preferences convert to UTC without changing the requested wall time', () => { const result = normalizeRequest({...input, timezone:'Asia/Kolkata'}); assert.equal(result.requestedStartAt, '2099-01-01T08:30:00.000Z'); assert.equal(result.time, '14:00'); assert.equal(result.timezone, 'Asia/Kolkata'); });
 
 test('IST conversion crosses UTC date boundaries correctly', () => { const result = normalizeRequest({...input, time:'00:15', timezone:'Asia/Kolkata'}); assert.equal(result.requestedStartAt, '2098-12-31T18:45:00.000Z'); });
+
+test('server birth errors match shared client rules and reject partial/invalid coordinates', () => {
+  for (const [change, message] of [
+    [{date:''},'Enter your date of birth.'],
+    [{date:'2001-02-29'},'Enter a valid calendar date of birth.'],
+    [{date:'2099-11-19'},'Date of birth cannot be in the future.'],
+    [{time:''},'Select your birth time.'],
+    [{time:'12:60'},'Select a valid birth time, including AM or PM.'],
+    [{city:''},'Select your birth location from the suggestions.'],
+    [{latitude:28,longitude:undefined},'Birth location coordinates are invalid. Choose the location again.'],
+    [{latitude:NaN},'Birth location coordinates are invalid. Choose the location again.'],
+  ] as const) assert.throws(()=>normalizeRequest({...input,birthDetails:{...input.birthDetails,...change}}), error => error instanceof Error && error.message === message);
+  assert.equal(normalizeRequest({...input,birthDetails:{date:'2000-01-01',time:'00:00',city:'Jaunapur, South Delhi, Delhi, India'}}).birthDetails.time,'00:00');
+});
+
+ test('demo free service pricing agrees with the trusted active catalog tier', async () => {
+  const {DEMO_SERVICES} = await import('../services/demoData');
+  for (const service of DEMO_SERVICES.filter(service=>['service-a','service-c'].includes(service.id))) assert.equal(requestPrice(service.id,DEMO_SERVICES).amount,service.price);
+});

@@ -203,7 +203,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             variant="primary"
             onClick={() => {
               onNavigate('booking');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             reducedMotion={reducedMotion}
             className="text-xs py-2.5 px-4.5 shadow-xs hover:scale-105 active:scale-95 transition-transform"

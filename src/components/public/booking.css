@@ -3,7 +3,7 @@
   --booking-border: #e6e5e1;
   --booking-gold: #c9a47c;
   width: 100%;
-  max-width: none;
+  max-width: 1440px;
   margin-inline: auto;
   padding: 32px clamp(16px, 3vw, 64px) 72px;
   color: #30302c;
@@ -34,7 +34,7 @@
 }
 .booking-progress {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   width: min(100%, 1000px);
   margin: 36px 0 48px;
 }
@@ -492,134 +492,11 @@
   min-width: 44px;
 }
 
-/* Six-stage booking and payment: scoped matte black / champagne surfaces. */
-.booking-shell {
-  background: #111110;
-  color: #f1ede5;
-}
-.booking-shell > header {
-  background: #111110;
-  border-color: #3e382f;
-}
-.booking-shell > header :is(button, span) {
-  color: #e4ded3;
-}
-.booking-shell > header button[class*="from-[#0052FF]"] {
-  background: #211d18;
-  border-color: #66513c;
-  color: #d9a87b;
-}
-.booking-page {
-  --booking-gold: #d9a87b;
-  --booking-border: #454038;
-  color: #eee8de;
-}
-.booking-page :is(h1, h2, h3) {
-  color: #f5eee4;
-}
-.booking-heading > p,
-.booking-home,
-.booking-stage fieldset > p:first-child {
-  color: #bcb4a8;
-}
-.booking-progress {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.booking-step {
-  color: #c0b7aa;
-}
-.booking-step-circle {
-  background: #171614;
-  border-color: #62584a;
-}
-.booking-step.is-active {
-  color: #d9a87b;
-}
-.booking-step.is-active .booking-step-circle {
-  color: #16130f;
-  background: #d9a87b;
-}
-.booking-step.is-complete .booking-step-circle {
-  color: #d9a87b;
-  background: #252018;
-}
-.booking-practitioner,
-.booking-monogram,
-.booking-summary-header {
-  background: #201d18;
-  border-color: #454038;
-  color: #e6d3bd;
-}
-.booking-practitioner p + p {
-  color: #bcb4a8;
-}
-.booking-service,
-.booking-summary,
-.booking-account,
-.booking-contact {
-  background: #171715;
-  border-color: #454038;
-}
-.booking-service:disabled {
-  background: #141413;
-  color: #afa79a;
-}
-.booking-service-name,
-.booking-service-price {
-  color: inherit;
-}
-.booking-service-duration,
-.booking-service-status {
-  color: #bcb4a8;
-}
-.booking-service.is-selected {
-  border-color: #d9a87b;
-}
-.booking-service-indicator {
-  border-color: #62584a;
-}
-.booking-page .booking-input {
-  background: #171715;
-  border-color: #62584a;
-  color: #f5eee4;
-  color-scheme: dark;
-}
-.booking-page [class*="text-[#73736C]"],
-.booking-page [class*="text-[#687078]"],
-.booking-page [class*="text-[#687078]"] {
-  color: #bcb4a8;
-}
-.booking-page [class*="text-[#303030]"] {
-  color: #eee8de;
-}
-.booking-page :is([class*="bg-[#FAF"], [class*="bg-[#F4E7D8]"]) {
-  background: #211e19;
-  color: #e6d3bd;
-  border-color: #62513d;
-}
-.booking-page [class*="border-[#E"] {
-  border-color: #454038;
-}
-.booking-page .booking-summary-values :is(dt, dd) {
-  color: #d9d1c6;
-}
-.booking-summary-values > div {
-  border-color: #454038;
-}
-.booking-summary-empty {
-  color: #bcb4a8;
-  border-color: #454038;
-}
-.booking-draft,
-.booking-apple {
-  background: #211e19;
-  color: #c7b8a5;
-  border-color: #454038;
-}
-.booking-page .booking-actions button[type="submit"] {
-  background: #d9a87b !important;
-  color: #17130f !important;
-}
+/* Six-stage flow extends the approved light booking surfaces. */
+.booking-shell { color-scheme: light; color: #30302c; }
+.booking-stage-heading { scroll-margin-top: 112px; }
+.booking-page button { min-height: 44px; }
+.booking-page .booking-input { color-scheme: light; }
 .booking-columns:has(.booking-payment-flow) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -642,8 +519,8 @@
   padding: 12px 18px;
   border: 1px solid #8d7254;
   border-radius: 8px;
-  background: #211d18;
-  color: #f0d5b7;
+  background: #faf8f4;
+  color: #5d4935;
   text-align: center;
 }
 .booking-payment-flow button:disabled {
@@ -654,25 +531,25 @@
 }
 .payment-reference strong {
   display: block;
-  color: #d9a87b;
+  color: #8f6439;
 }
 .payment-amount {
   font-size: 32px;
-  color: #d9a87b;
+  color: #8f6439;
 }
 .payment-status {
   font-size: 12px;
   letter-spacing: 0.1em;
-  color: #d9a87b;
+  color: #8f6439;
 }
 .payment-instructions,
 .payment-claim,
 .payment-summary,
 .payment-claim-summary {
   padding: 24px;
-  border: 1px solid #454038;
+  border: 1px solid #e6e5e1;
   border-radius: 9px;
-  background: #191816;
+  background: #ffffff;
 }
 .payment-instructions {
   display: grid;
@@ -688,14 +565,14 @@
 }
 .payment-instructions figcaption {
   margin-top: 12px;
-  color: #c5bbae;
+  color: #73736c;
 }
 .payment-upi-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #d9a87b !important;
-  color: #17130f !important;
+  background: #d9a87b;
+  color: #292620;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -712,11 +589,11 @@
   min-height: 48px;
   min-width: 0;
   padding: 12px;
-  background: #111110;
-  color: #f4eee5;
-  border: 1px solid #62584a;
+  background: #ffffff;
+  color: #30302c;
+  border: 1px solid #d8c5af;
   border-radius: 8px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 .payment-summary {
   align-self: start;
@@ -725,22 +602,22 @@
 .payment-summary :is(dt, p),
 .payment-claim-summary dt {
   font-size: 12px;
-  color: #bcb4a8;
+  color: #73736c;
 }
 .payment-summary dd,
 .payment-claim-summary dd {
   padding: 8px 0 18px;
-  border-bottom: 1px solid #454038;
+  border-bottom: 1px solid #e6e5e1;
   margin-bottom: 16px;
   overflow-wrap: anywhere;
 }
 .payment-error {
   border: 1px solid #bf7968;
   padding: 16px;
-  color: #ffd7ce;
+  color: #8e382b;
 }
 .booking-payment-recovery {
-  border: 1px solid #62513d;
+  border: 1px solid #d8c5af;
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 24px;
@@ -782,39 +659,43 @@
     transition: none;
   }
 }
-.booking-page .bg-white {
-  background: #171715;
-}
-.booking-page [class*="text-[#30302C]"] {
-  color: #eee8de;
-}
-.booking-page [class*="bg-[#FFF"] {
-  background: #252018;
-  color: #e7c9a8;
-}
-.booking-page [class*="text-[#496A43]"] {
-  color: #b3ce9e;
-}
-.booking-page button[class*="bg-[#D9A87B]"] {
-  background: #d9a87b;
-  color: #17130f;
-}
-.booking-page button {
-  min-height: 44px;
-}
-.booking-page .booking-actions button:not([type="submit"]) {
-  color: #ded2c2;
-}
-.booking-shell > header .bg-white {
-  background: #1b1916;
-  color: #eee8de;
-}
 .payment-summary summary {
   min-height: 44px;
   cursor: pointer;
-  color: #e6d3bd;
+  color: #5d4935;
   font-weight: 500;
 }
 .payment-summary details[open] summary {
   margin-bottom: 16px;
+}
+
+.birth-clock-modal {
+  position: fixed; inset: 0; margin: auto; width: min(448px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px); padding: 0; border: 1px solid #e6e0d6;
+  border-radius: 12px; color: #30302c; background: white; color-scheme: light;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.birth-clock-modal::backdrop { background: rgb(0 0 0 / 40%); }
+.birth-clock-modal button { min-height: 44px; }
+.birth-clock-modal button:focus-visible { outline: 2px solid #a47749; outline-offset: -2px; }
+.booking-field-error { color: #943b30; font-size: 13px; margin-top: 6px; }
+.booking-input[aria-invalid="true"] { border-color: #943b30; }
+
+/* The shared footer keeps its site theme everywhere except the light booking page. */
+.booking-shell > footer { background: #faf9f6; color: #514b40; border-color: #e6e5e1; }
+.booking-shell > footer :is(.text-white, [class*="text-[#CBD5E1]"]) { color: #30302c; }
+.booking-shell > footer [class*="text-[#94A3B8]"] { color: #73736c; }
+.booking-shell > footer [class*="text-[#C59B4B]"] { color: #8f6439; }
+.booking-shell > footer [class*="border-[#"] { border-color: #e6e5e1; }
+
+.birth-clock-modal h3 { font-family: var(--font-sans); }
+
+/* Keep every action visible in short landscape/keyboard-sized viewports. */
+@media (max-height: 420px) {
+  .birth-clock-modal > div { padding: 12px; }
+  .birth-clock-modal .mt-4 { margin-top: 8px; }
+  .birth-clock-modal .mt-6 { margin-top: 12px; }
+  .birth-clock-modal .mb-3 { margin-bottom: 4px; }
+  .birth-clock-modal [role="group"] :is(button, input) { height: 44px; }
+  .birth-clock-modal [class*="h-[168px]"] { height: 132px; }
 }

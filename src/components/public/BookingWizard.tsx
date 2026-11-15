@@ -1,3 +1,4 @@
+import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
 import {
@@ -69,20 +70,46 @@ type WheelColumnProps = {
   onChange: (value: number) => void;
 };
 function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
+  const wheelElement = useRef<HTMLDivElement>(null);
+  const lastWheel = useRef(0);
+  const wheelAction = useRef<(delta: number) => void>(() => {});
   const startY = useRef<number | null>(null);
   const wheelRemainder = useRef(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const [motion, setMotion] = useState<"up" | "down">("up");
   const [motionKey, setMotionKey] = useState(0);
   const index = Math.max(0, options.indexOf(value));
   const wrap = (offset: number) => {
     const next =
       (index + (offset % options.length) + options.length) % options.length;
-    setMotion(offset > 0 ? "up" : "down");
     setMotionKey((previous) => previous + 1);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const reel = wheelElement.current?.firstElementChild as HTMLElement | null;
+      reel?.getAnimations().forEach(animation => animation.cancel());
+      const rowHeight = (wheelElement.current?.clientHeight || 168) / 3;
+      reel?.animate([{transform:`translateY(${offset > 0 ? rowHeight : -rowHeight}px)`}, {transform:"translateY(0)"}], {duration:160, easing:"ease-out"});
+    }
     onChange(options[next]);
   };
+  wheelAction.current = (delta) => {
+    if (editing) return;
+    wheelRemainder.current += delta;
+    if (Math.abs(wheelRemainder.current) < 35) return;
+    const direction = Math.sign(wheelRemainder.current);
+    wheelRemainder.current = 0;
+    if (performance.now() - lastWheel.current < 100) return;
+    lastWheel.current = performance.now();
+    wrap(direction);
+  };
+  useEffect(() => {
+    const element = wheelElement.current;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault(); event.stopPropagation();
+      wheelAction.current(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 168 : 1));
+    };
+    element?.addEventListener("wheel", wheel, {passive:false});
+    return () => element?.removeEventListener("wheel", wheel);
+  }, []);
   const finishEdit = () => {
     const next = Number(draft);
     if (draft.trim() !== "" && Number.isInteger(next) && options.includes(next))
@@ -95,16 +122,7 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
       <div
         role="group"
         aria-label={label}
-        onWheel={(event) => {
-          event.stopPropagation();
-          if (editing) return;
-          wheelRemainder.current += event.deltaY;
-          if (Math.abs(wheelRemainder.current) >= 35) {
-            const steps = Math.trunc(wheelRemainder.current / 35);
-            wheelRemainder.current -= steps * 35;
-            wrap(steps);
-          }
-        }}
+        ref={wheelElement}
         onTouchStart={(event) => {
           event.stopPropagation();
           startY.current = event.touches[0]?.clientY ?? null;
@@ -119,15 +137,14 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
           if (Math.abs(distance) > 14)
             wrap(
               Math.sign(distance) *
-                Math.max(1, Math.round(Math.abs(distance) / 42)),
+                1,
             );
           startY.current = null;
         }}
         className="select-none touch-none overflow-hidden rounded-lg overscroll-contain"
       >
         <div
-          key={motionKey}
-          className={motionKey ? (motion === "up" ? "birth-clock-wheel-up" : "birth-clock-wheel-down") : undefined}
+          data-motion={motionKey}
         >
         {[-1, 0, 1].map((offset) => {
           const option =
@@ -243,7 +260,6 @@ export function BookingWizard({
   const [birthClockHour, setBirthClockHour] = useState(12);
   const [birthClockMinute, setBirthClockMinute] = useState(0);
   const [birthClockPeriod, setBirthClockPeriod] = useState<"AM" | "PM">("AM");
-  const [birthGender, setBirthGender] = useState<"Male" | "Female" | "">("");
   const openBirthClock = () => {
     const match = /^(\d{2}):(\d{2})$/.exec(birthTime);
     if (match) {
@@ -251,27 +267,33 @@ export function BookingWizard({
       setBirthClockHour(hour % 12 || 12);
       setBirthClockMinute(Number(match[2]));
       setBirthClockPeriod(hour >= 12 ? "PM" : "AM");
-    }
+    } else { setBirthClockHour(12); setBirthClockMinute(0); setBirthClockPeriod("AM"); }
     setBirthClockOpen(true);
   };
+  const clockDialog = useRef<HTMLDialogElement>(null);
   // A modal clock must isolate page scrolling, including mobile touch scrolling.
   useEffect(() => {
     if (!birthClockOpen) return;
-    const previousBodyOverflow = document.body.style.overflow;
+    const dialog = clockDialog.current!;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const x = window.scrollX, y = window.scrollY;
+    const previousBody = {position:document.body.style.position, top:document.body.style.top, left:document.body.style.left, width:document.body.style.width, overflow:document.body.style.overflow};
     const previousHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = "hidden";
+    Object.assign(document.body.style, {position:"fixed", top:`-${y}px`, left:`-${x}px`, width:"100%", overflow:"hidden"});
     document.documentElement.style.overflow = "hidden";
+    dialog.showModal();
     return () => {
-      document.body.style.overflow = previousBodyOverflow;
+      dialog.close();
+      Object.assign(document.body.style, previousBody);
       document.documentElement.style.overflow = previousHtmlOverflow;
+      window.scrollTo({top:y,left:x,behavior:"instant"});
+      previousFocus?.focus({preventScroll:true});
     };
   }, [birthClockOpen]);
 
   const saveBirthClock = () => {
-    const hour24 = (birthClockHour % 12) + (birthClockPeriod === "PM" ? 12 : 0);
-    setBirthTime(
-      `${String(hour24).padStart(2, "0")}:${String(birthClockMinute).padStart(2, "0")}`,
-    );
+    setBirthTime(birthTime24(birthClockHour, birthClockMinute, birthClockPeriod));
+    setBirthError(null); setError("");
     setBirthClockOpen(false);
   };
 
@@ -290,6 +312,8 @@ export function BookingWizard({
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState("");
+  const [errorFocusRequest, setErrorFocusRequest] = useState(0);
+  const [birthError, setBirthError] = useState<{field:BirthField;message:string}|null>(null);
   const [paymentBookingId, setPaymentBookingId] = useState("");
   const [recoverableBookings, setRecoverableBookings] = useState<
     ResumableBooking[]
@@ -360,9 +384,9 @@ export function BookingWizard({
   );
   useLayoutEffect(() => {
     // Steps replace content in place; the previous step's scroll offset is invalid.
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     headingRef.current?.focus({ preventScroll: true });
-  }, [step, paymentBookingId]);
+    headingRef.current?.scrollIntoView({block:"start", behavior:"instant"});
+  }, [step, paymentBookingId, authMode, !!user?.email]);
   const fields = {
     service,
     signedIn: !!user?.email,
@@ -373,6 +397,9 @@ export function BookingWizard({
     birthDate,
     birthTime,
     birthCity: birthplace,
+    birthLocationSelected: !!birthLocation,
+    latitude: birthLocation?.latitude,
+    longitude: birthLocation?.longitude,
     intention,
     consent,
     nonMedical,
@@ -380,8 +407,18 @@ export function BookingWizard({
   };
   const showError = (message: string) => {
     setError(message);
-    requestAnimationFrame(() => errorRef.current?.focus());
+    const issue = birthIssue({date:birthDate,time:birthTime,city:birthplace,selected:!!birthLocation,latitude:birthLocation?.latitude,longitude:birthLocation?.longitude});
+    const field = issue?.message === message ? issue.field : null;
+    setBirthError(field ? issue : null);
+    setErrorFocusRequest(previous => previous + 1);
   };
+  useLayoutEffect(() => {
+    if (!error) return;
+    const field = birthError?.field;
+    const target = field ? document.getElementById(field === "birthCity" ? "india-birth-location" : field) : errorRef.current;
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center",behavior:"instant"});
+  }, [errorFocusRequest, error, birthError, step]);
   const advance = () => {
     if (step === 3 && !user?.email) {
       showError("Create an account or sign in to continue.");
@@ -665,7 +702,6 @@ export function BookingWizard({
             setBirthDate("");
             setBirthTime("");
             setBirthLocation(null);
-            setBirthGender("");
             setIntention("");
             setConsent(false);
             setNonMedical(false);
@@ -677,23 +713,21 @@ export function BookingWizard({
           Start a new consultation
         </button>
       )}
-      <style>{`\n        @keyframes birth-clock-up { from { transform: translateY(22px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }\n        @keyframes birth-clock-down { from { transform: translateY(-22px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }\n        .birth-clock-wheel-up { animation: birth-clock-up 180ms ease-out both; }\n        .birth-clock-wheel-down { animation: birth-clock-down 180ms ease-out both; }\n        @media (prefers-reduced-motion: reduce) { .birth-clock-wheel-up, .birth-clock-wheel-down { animation: none; } }\n      `}</style>
       {birthClockOpen && createPortal(
-        <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/40 p-3 sm:p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setBirthClockOpen(false);
+        <dialog ref={clockDialog} aria-label="Select birth time" className="birth-clock-modal"
+          onCancel={(event) => { event.preventDefault(); setBirthClockOpen(false); }}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), [tabindex='0']")].filter(e=>e.getClientRects().length);
+            const first=controls[0], last=controls.at(-1);
+            if (event.shiftKey && document.activeElement === first) {event.preventDefault();last?.focus();}
+            else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first?.focus();}
           }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Select birth time"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setBirthClockOpen(false);
-            }}
-            className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-xl border border-[#E6E0D6] bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-5"
-          >
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) setBirthClockOpen(false);
+          }}>
+          <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3">
               <Clock className="h-6 w-6 text-[#B98A55]" aria-hidden="true" />
               <div>
@@ -755,7 +789,7 @@ export function BookingWizard({
               </button>
             </div>
           </div>
-        </div>,
+        </dialog>,
         document.body,
       )}
       <div className="booking-columns">
@@ -1141,7 +1175,10 @@ export function BookingWizard({
                         Date of birth
                         <input
                           type="date"
-                          max={new Date().toISOString().slice(0, 10)}
+                          max={calendarToday()}
+                          id="birthDate"
+                          aria-invalid={birthError?.field === "birthDate"}
+                          aria-describedby={birthError?.field === "birthDate" ? "birthDate-error" : undefined}
                           onClick={(event) => {
                             try {
                               event.currentTarget.showPicker?.();
@@ -1150,14 +1187,18 @@ export function BookingWizard({
                             }
                           }}
                           value={birthDate}
-                          onChange={(event) => setBirthDate(event.target.value)}
+                          onChange={(event) => {setBirthDate(event.target.value); setBirthError(null); setError("");}}
                           className={inputClass}
                         />
+                        {birthError?.field === "birthDate" && <p id="birthDate-error" className="booking-field-error">{birthError.message}</p>}
                       </label>
                       <div className="block text-sm">
                         <span>Birth time (12-hour clock, AM/PM)</span>
                         <button
                           type="button"
+                          id="birthTime"
+                          aria-invalid={birthError?.field === "birthTime"}
+                          aria-describedby={birthError?.field === "birthTime" ? "birthTime-error" : undefined}
                           onClick={openBirthClock}
                           aria-haspopup="dialog"
                           aria-expanded={birthClockOpen}
@@ -1171,29 +1212,11 @@ export function BookingWizard({
                         </button>
                       </div>
                     </div>
-                    <fieldset className="mt-4">
-                      <legend className="text-sm">Gender</legend>
-                      <div className="mt-2 flex gap-3">
-                        {(["Male", "Female"] as const).map((option) => (
-                          <label
-                            key={option}
-                            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-3 text-sm ${birthGender === option ? "border-[#D9A87B] bg-[#F4E7D8]" : "border-[#E6E5E1] bg-white"}`}
-                          >
-                            <input
-                              type="radio"
-                              name="birthGender"
-                              value={option}
-                              checked={birthGender === option}
-                              onChange={() => setBirthGender(option)}
-                            />
-                            {option}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
+                    {birthError?.field === "birthTime" && <p id="birthTime-error" className="booking-field-error">{birthError.message}</p>}
                     <IndiaBirthLocation
                       value={birthLocation}
-                      onChange={setBirthLocation}
+                      error={birthError?.field === "birthCity" ? birthError.message : undefined}
+                      onChange={(place) => {setBirthLocation(place); setBirthError(null); setError("");}}
                     />
                   </>
                 )}
@@ -1274,7 +1297,6 @@ export function BookingWizard({
                           `${birthDate} ${birthTime} (local birth time)`,
                         ],
                         ["Birth Location", birthplace],
-                        ["Gender", birthGender || "Not selected"],
                         ["Consultation intention", intention || "Not supplied"],
                       ].map(([label, value]) => (
                         <div

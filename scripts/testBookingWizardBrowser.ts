@@ -1,6 +1,7 @@
 import { paymentReceiptHtml } from "../src/server/paymentReceipt";
 /** Isolated visual/input regression. External authentication is deliberately unavailable. */
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
 import { createRequire } from "node:module";
 import { writeFileSync, unlinkSync, mkdirSync, mkdtempSync } from "node:fs";
 import { build } from "vite";
@@ -114,6 +115,13 @@ app.get("/__receipt-test", (_req, res) =>
 app.use(express.static(output, { dotfiles: "allow" }));
 const server = app.listen(4197, "127.0.0.1");
 let browser: any;
+async function assertStageVisible(page:any) {
+  await page.waitForFunction(()=> {
+    const r=document.querySelector(".booking-stage-heading")?.getBoundingClientRect();
+    return r && r.top >= 80 && r.top < innerHeight - 100;
+  });
+  assert.equal(await page.locator(".booking-stage-heading").evaluate((e:Element)=>e===document.activeElement),true);
+}
 const capture = async (page: any, options: any) => {
   const details = page.locator(".booking-summary details");
   const mobile = page.viewportSize().width < 1024;
@@ -152,7 +160,7 @@ try {
   console.log(
     "PASS isolated A4 print document: authentic fixture fields, no website controls",
   );
-  for (const width of [375, 768, 1024, 1440, 1920]) {
+  for (const width of (process.argv.includes("--authenticated-only") ? [] : [320, 360, 375, 430, 768, 1024, 1440])) {
     const page = await browser.newPage({
       viewport: { width, height: 950 },
       reducedMotion: "reduce",
@@ -196,6 +204,11 @@ try {
       assert.equal(Math.abs(formBounds.y - summaryBounds.y) < 1, true);
       assert.equal(formBounds.width >= summaryBounds.width * 1.5, true);
     }
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({colorScheme});
+      assert.equal(await page.locator(".booking-shell").evaluate((e:Element)=>getComputedStyle(e).backgroundColor),"rgb(255, 255, 255)");
+      assert.equal(await page.locator(".booking-input").count(),0);
+    }
     const summary = page.locator("aside");
     if (width < 1024) await summary.locator("summary").click();
     await summary
@@ -206,6 +219,11 @@ try {
       path: `/tmp/booking-wizard-browser/${width}-service-empty.png`,
       fullPage: true,
     });
+    if (width === 1440) {
+      const style = await page.addStyleTag({content:execFileSync("git",["show","3f730ac:src/components/public/booking.css"],{encoding:"utf8"})});
+      await page.screenshot({path:"/tmp/booking-wizard-browser/before-theme-replayed.png",fullPage:true});
+      await style.evaluate((e:Element)=>e.remove());
+    }
     await page
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
@@ -217,6 +235,7 @@ try {
       fullPage: true,
     });
     await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await assertStageVisible(page);
     const date = page.getByLabel("Preferred date (IST)");
     await date.evaluate((input: HTMLInputElement) => {
       input.showPicker = () => {
@@ -296,6 +315,7 @@ try {
       .click();
     assert.equal(await page.locator("input[type=password]").count(), 2);
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    await assertStageVisible(page);
     assert.equal(await date.inputValue(), "2099-01-01");
     assert.equal(
       await page
@@ -331,8 +351,12 @@ try {
     );
   }
   const captureResponsive = async (page: any, stage: string) => {
-    for (const width of [375, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 360, 375, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 950 });
+      for (const colorScheme of ["light","dark"] as const) {
+        await page.emulateMedia({colorScheme});
+        assert.equal(await page.locator(".booking-shell").evaluate((e:Element)=>getComputedStyle(e).backgroundColor),"rgb(255, 255, 255)");
+      }
       await page.evaluate(
         () => new Promise((resolve) => requestAnimationFrame(resolve)),
       );
@@ -373,7 +397,9 @@ try {
     await page.getByRole("button", { name: "14:00", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    await assertStageVisible(page);
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    await assertStageVisible(page);
     await page
       .getByRole("button", { name: /^Astrology/ })
       .filter({ hasText: "Available for requests" })
@@ -446,16 +472,80 @@ try {
     });
     assert.equal(rejected.status, 403);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await assertStageVisible(page);
+    assert.equal(await page.locator("input[name=birthGender]").count(),0);
     await page.getByLabel("Date of birth", { exact: true }).fill("2000-01-01");
     await page
       .getByRole("button", { name: "Select birth time", exact: true })
       .click();
+    const modal = page.getByRole("dialog",{name:"Select birth time",exact:true});
+    for (const viewport of [...[320,360,375,430,768,1024,1440].map(width=>({width,height:950})),{width:768,height:360}]) {
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(({width,height}:any)=> {
+        const r=document.querySelector(".birth-clock-modal")?.getBoundingClientRect();
+        return innerWidth===width && innerHeight===height && r && r.x>=0 && r.y>=0 && r.right<=width && r.bottom<=height;
+      }, viewport);
+      const rect = await modal.boundingBox();
+      assert.ok(rect && rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= viewport.width && rect.y + rect.height <= viewport.height);
+      for (const name of ["Cancel","Set time"]) {
+        const action = await modal.getByRole("button",{name,exact:true}).boundingBox();
+        assert.ok(action.y>=0 && action.y+action.height<=viewport.height, `${name} must fit the viewport`);
+      }
+      assert.equal(await page.evaluate(()=>document.body.style.position),"fixed");
+      await modal.getByRole("button",{name:"Set time",exact:true}).focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await modal.evaluate((e:Element)=>e.contains(document.activeElement)),true);
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await modal.getByRole("button",{name:"Set time",exact:true}).evaluate((e:Element)=>e===document.activeElement),true);
+      const before = await page.evaluate(()=>document.body.style.top);
+      const backgroundY = (await page.locator("#birthDate").boundingBox()).y;
+      await page.mouse.move(2,2); await page.mouse.wheel(0,800);
+      assert.equal(await page.evaluate(()=>document.body.style.top),before);
+      assert.ok(Math.abs((await page.locator("#birthDate").boundingBox()).y-backgroundY)<1, "background must remain stationary");
+      await page.screenshot({path:`/tmp/booking-wizard-browser/${viewport.width}x${viewport.height}-clock.png`});
+    }
+    await page.setViewportSize({width:1440,height:950});
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const hours = modal.getByRole("group",{name:"Hours",exact:true});
+    const wheelBox = await hours.boundingBox();
+    await page.mouse.move(wheelBox.x+wheelBox.width/2,wheelBox.y+wheelBox.height/2);
+    await page.mouse.wheel(0,500);
+    await page.getByRole("button",{name:"Edit hours: 01",exact:true}).waitFor();
+    assert.equal(await hours.evaluate((e:Element)=>e.firstElementChild!.getAnimations().length>0),true);
+    await page.waitForTimeout(180);
+    await page.getByRole("button",{name:"Edit hours: 01",exact:true}).focus();
+    await page.keyboard.press("ArrowUp");
+    await page.getByRole("button",{name:"Edit hours: 12",exact:true}).waitFor();
+    assert.equal(await modal.evaluate((e:Element)=>e.contains(document.activeElement)),true);
+    const cdp = await page.context().newCDPSession(page);
+    const touchBox = await hours.boundingBox();
+    const tx=touchBox.x+touchBox.width/2, ty=touchBox.y+touchBox.height/2;
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:tx,y:ty}]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:tx,y:ty-60}]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await page.getByRole("button",{name:"Edit hours: 01",exact:true}).waitFor();
+    await cdp.detach();
+    await page.keyboard.press("Escape");
+    await modal.waitFor({state:"hidden"});
+    assert.equal(await page.evaluate(()=>document.body.style.position),"");
+    assert.equal(await page.locator("#birthTime").evaluate((e:Element)=>e===document.activeElement),true);
+    assert.equal(await page.locator("#birthTime").textContent(),"Select birth time");
+    await page.locator("#birthTime").click();
+    await page.emulateMedia({reducedMotion:"reduce"});
+    console.log("PASS modal visibility across 7 widths + landscape, focus containment/restoration, background wheel isolation, directional animation, bounded wheel and keyboard, Escape/cancel");
     await page
       .getByRole("button", { name: "Edit minutes: 00", exact: true })
       .click();
     await page.getByLabel("Enter minutes", { exact: true }).fill("30");
     await page.getByRole("button", { name: "PM", exact: true }).click();
     await page.getByRole("button", { name: "Set time", exact: true }).click();
+    const savedBirthTime = await page.locator("#birthTime").textContent();
+    assert.equal(savedBirthTime,"12:30 PM");
+    await page.locator("#birthTime").click();
+    await page.getByRole("button",{name:"Select minutes 31",exact:true}).click();
+    assert.equal(await modal.getByRole("group",{name:"Minutes",exact:true}).evaluate((e:Element)=>e.firstElementChild!.getAnimations().length),0);
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.equal(await page.locator("#birthTime").textContent(),savedBirthTime);
     await page
       .getByRole("combobox", { name: "Birth Location", exact: true })
       .fill("Pune");
@@ -463,6 +553,11 @@ try {
     await page
       .getByLabel("Question or intention (optional)")
       .fill("Private browser QA intention. " + "A".repeat(180));
+    const intention = page.getByLabel("Question or intention (optional)");
+    await intention.focus();
+    const editingScroll = await page.evaluate(()=>window.scrollY);
+    await intention.press("End"); await intention.press("Space");
+    assert.ok(Math.abs(await page.evaluate(()=>window.scrollY) - editingScroll) < 2, "ordinary editing must not reset the stage scroll");
     await captureResponsive(page, "details");
     await captureResponsive(page, "review");
     const submit = page.getByRole("button", {
@@ -494,6 +589,27 @@ try {
       .getByRole("button", { name: "I've verified my email", exact: true })
       .click();
     await page.getByText(`Email verified: ${email}`, { exact: true }).waitFor();
+    for (const [value,message] of [["","Enter your date of birth."],["2099-11-19","Date of birth cannot be in the future."]]) {
+      await page.locator("#birthDate").fill(value);
+      await submit.click();
+      await page.locator("#birthDate-error").getByText(message,{exact:true}).waitFor();
+      assert.equal(await page.locator("#birthDate").evaluate((e:Element)=>e===document.activeElement),true);
+      assert.equal(await page.locator("#birthDate").getAttribute("aria-invalid"),"true");
+      if (value) await page.screenshot({path:"/tmp/booking-wizard-browser/future-birth-date-error.png"});
+    }
+    await page.locator("#birthDate").fill("2000-01-01");
+    assert.equal(await page.getByRole("alert").count(),0);
+    const location = page.getByRole("combobox", {name:"Birth Location",exact:true});
+    await location.fill("Jaunapur");
+    await location.press("Escape");
+    await submit.click();
+    await page.locator("#birthCity-error").waitFor();
+    assert.equal(await location.evaluate((e:Element)=>e===document.activeElement),true);
+    await location.fill("Jaunapur");
+    await page.getByRole("option").filter({hasText:"Delhi"}).click();
+    await page.getByText(/Exact coordinates need practitioner review/).waitFor();
+    await captureResponsive(page,"details-valid");
+    console.log("PASS precise birth errors/focus, stale edited location rejected, explicit Delhi Jaunapur selection with unresolved coordinates");
     const response = page.waitForResponse(
       (r: any) =>
         new URL(r.url()).pathname === "/api/bookings" &&
@@ -508,6 +624,7 @@ try {
       .doc("bookings/" + result.id)
       .get();
     assert.equal(booking.get("requestedStartAt"), "2099-01-01T08:30:00.000Z");
+    assert.equal(booking.get("birthDetailsSnapshot.time"),"12:30");
     assert.equal(booking.get("clientId"), account.uid);
     assert.equal(
       await page
@@ -789,6 +906,24 @@ try {
         exact: true,
       })
       .waitFor();
+    await assertStageVisible(login);
+    await login.locator("#birthDate").fill("2000-01-01");
+    await login.locator("#birthTime").click();
+    await login.getByRole("button",{name:"Set time",exact:true}).click();
+    await login.getByRole("combobox",{name:"Birth Location",exact:true}).fill("Jaunapur");
+    await login.getByRole("option").filter({hasText:"Delhi"}).click();
+    await login.getByRole("checkbox",{name:/I understand this reading/}).check();
+    await login.getByRole("checkbox",{name:/I consent to storing and using/}).check();
+    await login.getByRole("button",{name:"Save Booking & Continue to Payment",exact:true}).click();
+    await login.getByRole("heading",{name:"Payment",exact:true}).waitFor();
+    await assertStageVisible(login);
+    await captureResponsive(login,"free-payment");
+    assert.equal(await login.getByRole("link",{name:"Pay with UPI App"}).count(),0);
+    assert.equal(await login.getByRole("button",{name:/Download PDF/}).count(),0);
+    await login.getByRole("button",{name:/View.*acknowledg/i}).click();
+    await captureResponsive(login,"free-confirmation");
+    assert.equal(await login.locator("form,input,textarea").count(),0);
+    console.log("PASS free service end-to-end: no UPI checkout, no paid receipt, read-only zero-value acknowledgement");
     await login.close();
     console.log("PASS existing verified account login on mobile viewport");
     console.log(

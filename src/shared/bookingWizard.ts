@@ -1,3 +1,4 @@
+import { birthIssue, calendarDateValid } from "./birthValidation";
 import type { ServicePlan } from "../types/practice";
 export const BOOKING_STEPS = [
   "Service",
@@ -28,15 +29,15 @@ export interface WizardFields {
   birthDate: string;
   birthTime: string;
   birthCity: string;
+  birthLocationSelected?: boolean;
+  latitude?: number;
+  longitude?: number;
   intention: string;
   consent: boolean;
   nonMedical: boolean;
   whatsappConsent: boolean;
 }
-const dateValid = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  Number.isFinite(Date.parse(value)) &&
-  new Date(value).toISOString().slice(0, 10) === value;
+const dateValid = calendarDateValid;
 const timeValid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export function wizardStepError(
   step: number,
@@ -64,15 +65,10 @@ export function wizardStepError(
     )
       return "Enter a phone number with + and its country code, or turn off optional WhatsApp contact.";
   }
-  if (
-    step === 4 &&
-    (!dateValid(f.birthDate) ||
-      f.birthDate > new Date(now).toISOString().slice(0, 10) ||
-      !timeValid(f.birthTime) ||
-      !f.birthCity.trim() ||
-      f.birthCity.length > 120)
-  )
-    return "Complete your birth date, time and birth location.";
+  if (step === 4) {
+    const issue = birthIssue({date:f.birthDate, time:f.birthTime, city:f.birthCity, latitude:f.latitude, longitude:f.longitude, selected:f.birthLocationSelected}, now);
+    if (issue) return issue.message;
+  }
   if (step === 4 && f.intention.length > 1000)
     return "Keep the optional intention to 1,000 characters.";
   if (step === 4 && (!f.consent || !f.nonMedical))

@@ -70,9 +70,9 @@ function MainSanctuaryLayout() {
   } = usePractice();
 
   // Public sections share the same route. Reset the retained homepage scroll position
-  // when entering a different full-page view (especially booking from Sixfold Journey).
+  // Services reset here; the booking wizard owns heading focus/scroll after lazy loading.
   useLayoutEffect(() => {
-    if (currentRoute === '/' && (publicTab === 'booking' || publicTab === 'services')) {
+    if (currentRoute === '/' && publicTab === 'services') {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   }, [currentRoute, publicTab]);

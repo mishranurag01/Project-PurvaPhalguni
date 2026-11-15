@@ -154,3 +154,30 @@ test('replayed booking receipts accept persisted statuses and display actual sta
   }
   for(const data of [null,{}, {id:'x',status:'unknown',paymentStatus:'pending'}, {id:'x',status:'confirmed',paymentStatus:'unknown'}, {id:'',status:'confirmed',paymentStatus:'paid'}]) assert.throws(()=>parseRequestReceipt(data),/Unexpected request response/);
 });
+
+test('birth validation reports individual missing, invalid and future values consistently', async () => {
+  const {birthIssue, calendarToday, calendarDateValid, birthTime24} = await import('../shared/birthValidation');
+  const now = Date.parse('2026-11-16T00:00:00+05:30');
+  const good = {date:'2000-02-29',time:'00:00',city:'Jaunapur, South Delhi, Delhi, India',selected:true};
+  for (const [change, field, message] of [
+    [{date:''},'birthDate','Enter your date of birth.'],
+    [{date:'2026-02-30'},'birthDate','Enter a valid calendar date of birth.'],
+    [{date:'2026-11-19'},'birthDate','Date of birth cannot be in the future.'],
+    [{time:''},'birthTime','Select your birth time.'],
+    [{time:'24:00'},'birthTime','Select a valid birth time, including AM or PM.'],
+    [{city:''},'birthCity','Select your birth location from the suggestions.'],
+    [{selected:false},'birthCity','Choose a birth location again after editing it.'],
+    [{latitude:NaN,longitude:77},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
+    [{latitude:28},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
+  ] as const) assert.deepEqual(birthIssue({...good,...change},now), {field,message});
+  assert.equal(birthIssue(good,now),null);
+  assert.equal(birthIssue({...good,date:'2026-11-16'},now),null);
+  assert.equal(calendarToday(Date.parse('2026-11-15T20:00:00Z')),'2026-11-16');
+  for (const date of ['2025-02-29','1900-02-29','2000-04-31','0000-01-01','19/11/2026']) assert.equal(calendarDateValid(date),false);
+  assert.equal(calendarDateValid('2000-02-29'),true);
+  assert.equal(birthTime24(12,0,'AM'),'00:00');
+  assert.equal(birthTime24(12,0,'PM'),'12:00');
+  assert.equal(birthTime24(5,34,'AM'),'05:34');
+  assert.equal(birthTime24(11,59,'PM'),'23:59');
+  assert.throws(()=>birthTime24(0,60,'AM'));
+});

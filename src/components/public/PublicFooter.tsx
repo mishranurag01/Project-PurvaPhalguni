@@ -69,7 +69,6 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                 <button
                   onClick={() => {
                     onNavigate('services');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="hover:text-white hover:translate-x-1 transition-all duration-200"
                 >
