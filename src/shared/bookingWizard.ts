@@ -55,7 +55,7 @@ export function wizardStepError(step: number, f: WizardFields, now = Date.now())
       return 'Sign in to your client account before continuing. This form does not create an account.';
     if (!f.name.trim() || f.name.length > 120) return 'Enter your name (up to 120 characters).';
     const phone = f.phone.trim().replace(/[\s().-]/g, '');
-    if ((phone && !/^\+[1-9]\d{7,14}$/.test(phone)) || (f.whatsappConsent && !phone))
+    if ((phone && !/^\+[1-9]\d{7,12}$/.test(phone)) || (f.whatsappConsent && !phone))
       return 'Enter a phone number with + and its country code, or turn off optional WhatsApp contact.';
   }
   if (
