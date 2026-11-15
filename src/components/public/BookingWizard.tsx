@@ -1,5 +1,6 @@
 import { PUBLISHED_CONSENT_VERSION } from '../../shared/consentPolicy';
-import { appHref } from '../../shared/appNavigation';
+import { sendEmailVerification } from 'firebase/auth';
+import { authService } from '../../services/api/authService';
 import React, { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck, User } from 'lucide-react';
@@ -53,6 +54,13 @@ export function BookingWizard({
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
   const [name, setName] = useState(auth.currentUser?.displayName || '');
   const [phone, setPhone] = useState('');
+  const [authMode, setAuthMode] = useState<'register' | 'signin'>('register');
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [accountConsent, setAccountConsent] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -105,6 +113,7 @@ export function BookingWizard({
     requestAnimationFrame(() => errorRef.current?.focus());
   };
   const advance = () => {
+    if (step === 4 && !user?.email) { showError('Create an account or sign in to continue.'); return; }
     if (busy || uncertain) return;
     const message = wizardStepError(step, fields);
     if (message) {
@@ -130,6 +139,11 @@ export function BookingWizard({
     }
     if (submission.current && submission.current.uid !== auth.currentUser.uid) {
       showError('Sign back into the account used for this request before retrying.');
+      return;
+    }
+    await auth.currentUser.reload();
+    if (!auth.currentUser.emailVerified) {
+      showError('Verify your email before submitting your request.');
       return;
     }
     const payload = {
@@ -353,21 +367,47 @@ export function BookingWizard({
               {step === 4 && (
                 <>
                   {!user?.email && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-                      <p>
-                        Sign in before entering personal details. This form does not create an
-                        account. Leaving to sign in clears this unsent form.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={onSignIn || (() => window.location.assign(appHref('/login')))}
-                        className="mt-2 min-h-11 underline"
-                      >
-                        Sign in or create a client account
-                      </button>
+                    <div className="space-y-4 rounded-2xl border border-[#6B5133] bg-[#171410] p-5 text-[#F5E7D2]">
+                      <h3 className="font-serif text-xl text-[#D9A87B]">Your journey begins here</h3>
+                      <div className="flex gap-3">
+                        <button type="button" aria-pressed={authMode === 'register'} onClick={() => setAuthMode('register')} className="min-h-11 underline">Create account</button>
+                        <button type="button" aria-pressed={authMode === 'signin'} onClick={() => setAuthMode('signin')} className="min-h-11 underline">Already have an account? Sign in</button>
+                      </div>
+                      {authMode === 'register' && <label className="block text-sm">Full name
+                        <input className={inputClass} value={name} onChange={e => setName(e.target.value)} autoComplete="name" maxLength={120} />
+                      </label>}
+                      <label className="block text-sm">Email address
+                        <input className={inputClass} type="email" autoComplete="email" value={accountEmail} onChange={e => setAccountEmail(e.target.value)} />
+                      </label>
+                      <label className="block text-sm">Password
+                        <input className={inputClass} type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={accountPassword} onChange={e => setAccountPassword(e.target.value)} />
+                      </label>
+                      {authMode === 'register' && <>
+                        <label className="block text-sm">Confirm password
+                          <input className={inputClass} type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                        </label>
+                        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accountConsent} onChange={e => setAccountConsent(e.target.checked)} />I accept the required privacy and account consent.</label>
+                      </>}
+                      <button type="button" disabled={authBusy} className="min-h-11 w-full rounded-xl bg-[#D9A87B] p-3 font-semibold text-[#171410]" onClick={async () => {
+                        if (authMode === 'register' && accountPassword !== confirmPassword) { showError('Passwords do not match.'); return; }
+                        setAuthBusy(true); setError('');
+                        try {
+                          if (authMode === 'register') await authService.registerClient({ name, email: accountEmail, password: accountPassword, consentAccepted: accountConsent });
+                          else await authService.signInWithCredentials(accountEmail, accountPassword, 'client');
+                          setAccountPassword(''); setConfirmPassword('');
+                        } catch (e) { showError(e instanceof Error ? e.message : 'Authentication failed.'); }
+                        finally { setAuthBusy(false); }
+                      }}>{authBusy ? 'Please wait…' : authMode === 'register' ? 'Create account & continue' : 'Sign in & continue'}</button>
+                      <button type="button" disabled={authBusy} className="min-h-11 w-full rounded-xl border border-[#D9A87B] p-3 text-[#F5E7D2]" onClick={async () => {
+                        setAuthBusy(true); setError('');
+                        try { await authService.signInWithGoogle(accountConsent); }
+                        catch (e) { showError(e instanceof Error ? e.message : 'Google sign-in failed.'); }
+                        finally { setAuthBusy(false); }
+                      }}>Continue with Google</button>
+                      <p className="text-xs text-[#D9A87B]">For Google sign-in, accept the consent checkbox above before continuing.</p>
                     </div>
                   )}
-                  <label className="block text-sm">
+                  {user?.email && <label className="block text-sm">
                     Full name
                     <input
                       autoComplete="name"
@@ -376,7 +416,7 @@ export function BookingWizard({
                       onChange={(event) => setName(event.target.value)}
                       className={inputClass}
                     />
-                  </label>
+                  </label>}
                   <label className="block text-sm">
                     Signed-in email (linked to your account)
                     <input type="email" readOnly aria-readonly="true" value={user?.email || ''} placeholder="Sign in to display your email" className={inputClass} />
@@ -537,6 +577,21 @@ export function BookingWizard({
                       </div>
                     ))}
                   </dl>
+                  {user && !user.emailVerified && (
+                    <div className="space-y-3 rounded-xl border border-[#D9A87B] bg-[#FAF3E3] p-4 text-sm text-[#4B371F]">
+                      <strong>Verify your email before submitting</strong>
+                      <p>You can review your booking now, but submission requires a verified email.</p>
+                      <button type="button" className="min-h-11 underline" onClick={async () => {
+                        try { await sendEmailVerification(user); setVerificationSent(true); setError(''); }
+                        catch (e) { showError(e instanceof Error ? e.message : 'Could not send verification email.'); }
+                      }}>Send verification email</button>
+                      {verificationSent && <p role="status">Verification email sent. Check your inbox.</p>}
+                      <button type="button" className="ml-4 min-h-11 underline" onClick={async () => {
+                        try { await user.reload(); setUser(auth.currentUser ? Object.assign(Object.create(Object.getPrototypeOf(auth.currentUser)), auth.currentUser) : null); setError(''); }
+                        catch (e) { showError(e instanceof Error ? e.message : 'Could not refresh verification.'); }
+                      }}>I've verified my email</button>
+                    </div>
+                  )}
                   <label className="flex min-h-11 items-start gap-3 text-sm">
                     <input
                       type="checkbox"
