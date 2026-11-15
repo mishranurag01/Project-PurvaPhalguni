@@ -27,8 +27,6 @@ export interface WizardFields {
   birthDate: string;
   birthTime: string;
   birthCity: string;
-  latitude: number | "";
-  longitude: number | "";
   intention: string;
   consent: boolean;
   nonMedical: boolean;
@@ -72,14 +70,9 @@ export function wizardStepError(
       !timeValid(f.birthTime) ||
       !f.birthCity.trim() ||
       f.birthCity.length > 120 ||
-      f.latitude === "" ||
-      f.longitude === "" ||
-      !Number.isFinite(f.latitude) ||
-      !Number.isFinite(f.longitude) ||
-      Math.abs(f.latitude) > 90 ||
-      Math.abs(f.longitude) > 180)
+      false)
   )
-    return "Complete your birth date, 24-hour time, city and known latitude/longitude. Coordinates are not looked up automatically.";
+    return "Complete your birth date, time and birth location.";
   if (step === 4 && f.intention.length > 1000)
     return "Keep the optional intention to 1,000 characters.";
   if (step === 5 && (!f.consent || !f.nonMedical))
