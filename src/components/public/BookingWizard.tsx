@@ -385,11 +385,12 @@ export function BookingWizard({
                     Phone (optional; include + and country code)
                     <input
                       type="tel"
+                      inputMode="tel"
                       autoComplete="tel"
                       maxLength={40}
                       placeholder="+91…"
                       value={phone}
-                      onChange={(event) => setPhone(event.target.value)}
+                      onChange={(event) => setPhone(event.target.value.replace(/[^+\d]/g, '').replace(/(?!^)\+/g, ''))}
                       className={inputClass}
                     />
                   </label>
