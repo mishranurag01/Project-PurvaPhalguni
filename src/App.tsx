@@ -196,7 +196,7 @@ function MainSanctuaryLayout() {
 
       {/* 2. PUBLIC WEBSITE EXPERIENCE (/) */}
       {currentRoute === '/' && (
-        <div className="relative z-10 flex flex-col min-h-screen">
+        <div className={`relative z-10 flex flex-col min-h-screen ${publicTab === 'booking' ? 'booking-shell' : ''}`}>
           <PublicHeader
             settings={settings}
             activeTab={publicTab}

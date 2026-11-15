@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./components/public/booking.css";
 
 @theme inline {
   --font-sans: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
