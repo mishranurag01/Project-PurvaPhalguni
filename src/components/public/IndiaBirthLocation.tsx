@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 export type IndiaBirthPlace = {
   name: string;
@@ -62,6 +63,7 @@ export function IndiaBirthLocation({ value, onChange }: {
   return (
     <div className="relative">
       <label htmlFor="india-birth-location" className="block text-sm">Birth Location</label>
+      <div className="relative mt-2">
       <input id="india-birth-location" type="text" autoComplete="off"
         role="combobox" aria-expanded={open && term.length >= 2}
         aria-controls="india-birth-suggestions"
@@ -71,7 +73,15 @@ export function IndiaBirthLocation({ value, onChange }: {
         onFocus={() => { setQuery(value ? value.name : query); setOpen(true); }}
         onChange={event => { setQuery(event.target.value); onChange(null); setOpen(true); }}
         onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
-        className="booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]" />
+        className="booking-input block min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white py-3 pl-3 pr-12 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]" />
+      <button type="button" aria-label={open ? "Close birth location suggestions" : "Open birth location suggestions"}
+        aria-controls="india-birth-suggestions" aria-expanded={open}
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => { setQuery(value ? value.name : query); setOpen(previous => !previous); }}
+        className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-[#A77E4B] hover:bg-[#FFF7EC] focus-visible:outline-2 focus-visible:outline-[#C9A47C]">
+        <ChevronDown size={20} aria-hidden="true" className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+      </button>
+      </div>
       {open && term.length >= 2 && (
         <div id="india-birth-suggestions" role="listbox" aria-label="Birth location suggestions"
           className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[#D9A87B] bg-white shadow-lg">
