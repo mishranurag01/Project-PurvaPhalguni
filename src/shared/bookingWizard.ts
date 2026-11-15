@@ -69,8 +69,7 @@ export function wizardStepError(
       f.birthDate > new Date(now).toISOString().slice(0, 10) ||
       !timeValid(f.birthTime) ||
       !f.birthCity.trim() ||
-      f.birthCity.length > 120 ||
-      false)
+      f.birthCity.length > 120)
   )
     return "Complete your birth date, time and birth location.";
   if (step === 4 && f.intention.length > 1000)
