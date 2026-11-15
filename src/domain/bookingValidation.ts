@@ -42,7 +42,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
     date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
-    birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), ...(b.latitude !== undefined ? { latitude: b.latitude } : {}), ...(b.longitude !== undefined ? { longitude: b.longitude } : {}) },
+    birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), ...(b.latitude !== undefined ? { latitude: b.latitude as number } : {}), ...(b.longitude !== undefined ? { longitude: b.longitude as number } : {}) },
   };
 }
 export function requestPrice(id: string, records: unknown): { amount: number; code: BookingSession['serviceCode']; name: string; activeTier: string } {
