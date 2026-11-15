@@ -378,8 +378,9 @@ export function BookingWizard({
                     />
                   </label>
                   <label className="block text-sm">
-                    Signed-in email
-                    <input type="email" readOnly value={user?.email || ''} className={inputClass} />
+                    Signed-in email (linked to your account)
+                    <input type="email" readOnly aria-readonly="true" value={user?.email || ''} placeholder="Sign in to display your email" className={inputClass} />
+                    <span className="mt-1 block text-xs text-[#526071]">This email is verified through your account and cannot be typed here. Sign in above if it is blank.</span>
                   </label>
                   <label className="block text-sm">
                     Phone (optional; include + and country code)
@@ -387,10 +388,14 @@ export function BookingWizard({
                       type="tel"
                       inputMode="tel"
                       autoComplete="tel"
-                      maxLength={40}
+                      maxLength={14}
                       placeholder="+91…"
                       value={phone}
-                      onChange={(event) => setPhone(event.target.value.replace(/[^+\d]/g, '').replace(/(?!^)\+/g, ''))}
+                      onChange={(event) => {
+                        const cleaned = event.target.value.replace(/[^+\d]/g, '').replace(/(?!^)\+/g, '');
+                        const prefix = cleaned.startsWith('+') ? '+' : '';
+                        setPhone(prefix + cleaned.replace(/\D/g, '').slice(0, 13));
+                      }}
                       className={inputClass}
                     />
                   </label>
