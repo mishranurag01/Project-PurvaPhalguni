@@ -1165,10 +1165,11 @@ export function BookingWizard({
                       ["Duration", service?.duration],
                       ["Price", service ? formatVisionINR(service.price) : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
-                      ["Preferred date", date],
                       [
-                        "Preferred time",
-                        time ? `${time} IST (UTC +05:30)` : "",
+                        "Preferred date and time",
+                        [date, time ? `${time} IST` : ""]
+                          .filter(Boolean)
+                          .join(" · "),
                       ],
                       ["Customer", user ? name : ""],
                       ["Email", user?.email],
