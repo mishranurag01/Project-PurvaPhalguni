@@ -57,24 +57,31 @@ const formatBirthTime = (value: string) => {
 
 type WheelColumnProps = {
   label: string;
-  options: readonly (string | number)[];
-  value: string | number;
-  onChange: (value: never) => void;
+  options: number[];
+  value: number;
+  onChange: (value: number) => void;
 };
 function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
   const startY = useRef<number | null>(null);
   const wheelRemainder = useRef(0);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
   const index = Math.max(0, options.indexOf(value));
   const wrap = (offset: number) => {
     const next = (index + offset % options.length + options.length) % options.length;
-    onChange(options[next] as never);
+    onChange(options[next]);
+  };
+  const finishEdit = () => {
+    const next = Number(draft);
+    if (draft.trim() !== "" && Number.isInteger(next) && options.includes(next)) onChange(next);
+    setEditing(false);
   };
   return (
-    <div className="min-w-0 text-center" aria-label={label}>
+    <div className="min-w-0 text-center">
       <div className="mb-3 text-xs font-medium text-[#73736C]">{label}</div>
-      <div role="spinbutton" tabIndex={0} aria-label={label}
-        aria-valuetext={String(value)} aria-valuenow={index + 1} aria-valuemin={1} aria-valuemax={options.length}
+      <div role="group" aria-label={label}
         onWheel={(event) => {
+          if (editing) return;
           wheelRemainder.current += event.deltaY;
           if (Math.abs(wheelRemainder.current) >= 35) {
             const steps = Math.trunc(wheelRemainder.current / 35);
@@ -84,24 +91,38 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
         }}
         onTouchStart={(event) => { startY.current = event.touches[0]?.clientY ?? null; }}
         onTouchEnd={(event) => {
-          if (startY.current === null) return;
+          if (editing || startY.current === null) return;
           const distance = startY.current - (event.changedTouches[0]?.clientY ?? startY.current);
           if (Math.abs(distance) > 14) wrap(Math.sign(distance) * Math.max(1, Math.round(Math.abs(distance) / 42)));
           startY.current = null;
         }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") { event.preventDefault(); wrap(1); }
-          if (event.key === "ArrowUp") { event.preventDefault(); wrap(-1); }
-        }}
-        className="select-none touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#D9A87B]">
+        className="select-none touch-pan-y rounded-lg">
         {[-1, 0, 1].map((offset) => {
           const option = options[(index + offset + options.length) % options.length];
-          return (
-            <button key={offset} type="button" tabIndex={-1}
-              aria-hidden={offset !== 0}
-              onClick={() => { if (offset) wrap(offset); }}
+          return offset === 0 && editing ? (
+            <input key={offset} autoFocus inputMode="numeric" type="number"
+              min={options[0]} max={options[options.length - 1]}
+              aria-label={`Enter ${label.toLowerCase()}`}
+              value={draft} onChange={(event) => setDraft(event.target.value)}
+              onBlur={finishEdit}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") finishEdit();
+                if (event.key === "Escape") setEditing(false);
+              }}
+              className="h-14 w-full border-y-2 border-[#D9A87B] bg-[#FFF9F1] text-center text-xl font-semibold text-[#30302C] outline-none" />
+          ) : (
+            <button key={offset} type="button"
+              aria-label={offset === 0 ? `Edit ${label.toLowerCase()}: ${String(value).padStart(2, "0")}` : `Select ${label.toLowerCase()} ${String(option).padStart(2, "0")}`}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown") { event.preventDefault(); wrap(1); }
+                if (event.key === "ArrowUp") { event.preventDefault(); wrap(-1); }
+              }}
+              onClick={() => {
+                if (offset) wrap(offset);
+                else { setDraft(String(value)); setEditing(true); }
+              }}
               className={`flex h-14 w-full items-center justify-center text-xl ${offset === 0 ? "border-y-2 border-[#D9A87B] bg-[#FFF9F1] font-semibold text-[#30302C]" : "text-[#9B9993]"}`}>
-              {typeof option === "number" ? String(option).padStart(2, "0") : option}
+              {String(option).padStart(2, "0")}
             </button>
           );
         })}
@@ -435,14 +456,23 @@ export function BookingWizard({
                 <p className="text-sm text-[#73736C]">{String(birthClockHour).padStart(2, "0")}:{String(birthClockMinute).padStart(2, "0")} {birthClockPeriod}</p>
               </div>
             </div>
-            <p className="mt-4 text-center text-xs text-[#73736C]">Swipe up or down to select the time</p>
             <div className="mt-4 grid grid-cols-3 gap-3">
               <WheelColumn label="Hours" options={Array.from({ length: 12 }, (_, i) => i + 1)}
                 value={birthClockHour} onChange={setBirthClockHour} />
               <WheelColumn label="Minutes" options={Array.from({ length: 60 }, (_, i) => i)}
                 value={birthClockMinute} onChange={setBirthClockMinute} />
-              <WheelColumn label="AM / PM" options={["AM", "PM"]}
-                value={birthClockPeriod} onChange={setBirthClockPeriod} />
+              <div className="min-w-0 text-center">
+                <div className="mb-3 text-xs font-medium text-[#73736C]">AM / PM</div>
+                <div className="flex h-[168px] flex-col justify-center gap-2">
+                  {(["AM", "PM"] as const).map((period) => (
+                    <button key={period} type="button" aria-pressed={birthClockPeriod === period}
+                      onClick={() => setBirthClockPeriod(period)}
+                      className={`rounded-lg border px-3 py-3 text-lg ${birthClockPeriod === period ? "border-[#D9A87B] bg-[#FFF9F1] font-semibold text-[#30302C]" : "border-[#E6E0D6] text-[#73736C]"}`}>
+                      {period}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setBirthClockOpen(false)} className="rounded-lg px-4 py-2 text-sm">Cancel</button>
