@@ -386,8 +386,8 @@ export function BookingWizard({
                         <label className="block text-sm">Confirm password
                           <input className={inputClass} type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
                         </label>
-                        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accountConsent} onChange={e => setAccountConsent(e.target.checked)} />I accept the required privacy and account consent.</label>
                       </>}
+                      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accountConsent} onChange={e => setAccountConsent(e.target.checked)} />I accept the required privacy and account consent for account creation or Google sign-in.</label>
                       <button type="button" disabled={authBusy} className="min-h-11 w-full rounded-xl bg-[#D9A87B] p-3 font-semibold text-[#171410]" onClick={async () => {
                         if (authMode === 'register' && accountPassword !== confirmPassword) { showError('Passwords do not match.'); return; }
                         setAuthBusy(true); setError('');
@@ -420,7 +420,7 @@ export function BookingWizard({
                   <label className="block text-sm">
                     Signed-in email (linked to your account)
                     <input type="email" readOnly aria-readonly="true" value={user?.email || ''} placeholder="Sign in to display your email" className={inputClass} />
-                    <span className="mt-1 block text-xs text-[#526071]">This email is verified through your account and cannot be typed here. Sign in above if it is blank.</span>
+                    <span className="mt-1 block text-xs text-[#526071]">This email belongs to your account and cannot be edited here. If it is blank, sign in above.</span>
                   </label>
                   <label className="block text-sm">
                     Phone (optional; include + and country code)
@@ -587,7 +587,7 @@ export function BookingWizard({
                       }}>Send verification email</button>
                       {verificationSent && <p role="status">Verification email sent. Check your inbox.</p>}
                       <button type="button" className="ml-4 min-h-11 underline" onClick={async () => {
-                        try { await user.reload(); setUser(auth.currentUser ? Object.assign(Object.create(Object.getPrototypeOf(auth.currentUser)), auth.currentUser) : null); setError(''); }
+                        try { await user.reload(); setUser(auth.currentUser ? { ...auth.currentUser, emailVerified: auth.currentUser.emailVerified } as FirebaseUser : null); setError(''); }
                         catch (e) { showError(e instanceof Error ? e.message : 'Could not refresh verification.'); }
                       }}>I've verified my email</button>
                     </div>
