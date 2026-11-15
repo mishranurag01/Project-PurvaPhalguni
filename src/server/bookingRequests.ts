@@ -26,6 +26,18 @@ bookingRequestsRouter.post('/', async (req, res, next) => {
     uid = identity.uid;
     email = identity.email || '';
   } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); return; }
+  // Re-check authoritative Firebase account state; never trust client-side verification.
+  try {
+    const account = await getFirebaseAdminServices().auth.getUser(uid);
+    if (!account.emailVerified) {
+      res.status(403).json({ error: 'Verify your account email before submitting a booking request.' });
+      return;
+    }
+  } catch (error) {
+    if (res.headersSent) return;
+    res.status(503).json({ error: 'Could not verify account email status. Please retry.' });
+    return;
+  }
   if (!authenticatedApiBudget(req, res, uid)) return;
   try {
     const input = normalizeRequest(req.body);
