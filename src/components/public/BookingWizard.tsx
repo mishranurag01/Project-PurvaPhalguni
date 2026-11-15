@@ -172,13 +172,8 @@ export function BookingWizard({
     setBirthClockOpen(false);
   };
 
-  const [birthCity, setBirthCity] = useState("");
-  const [birthCountry, setBirthCountry] = useState("");
-  const birthplace = [birthCity.trim(), birthCountry.trim()]
-    .filter(Boolean)
-    .join(", ");
-  const [latitude, setLatitude] = useState<number | "">("");
-  const [longitude, setLongitude] = useState<number | "">("");
+  const [birthLocation, setBirthLocation] = useState("");
+  const birthplace = birthLocation.trim();
   const [intention, setIntention] = useState("");
   const [consent, setConsent] = useState(false);
   const [nonMedical, setNonMedical] = useState(false);
@@ -221,8 +216,6 @@ export function BookingWizard({
     birthDate,
     birthTime,
     birthCity: birthplace,
-    latitude,
-    longitude,
     intention,
     consent,
     nonMedical,
@@ -238,10 +231,7 @@ export function BookingWizard({
       return;
     }
     if (busy || uncertain) return;
-    const message =
-      step === 4 && !birthCountry.trim()
-        ? "Enter your birth country."
-        : wizardStepError(step, fields);
+    const message = wizardStepError(step, fields);
     if (message) {
       showError(message);
       return;
@@ -304,8 +294,6 @@ export function BookingWizard({
         date: birthDate,
         time: birthTime,
         city: birthplace,
-        latitude,
-        longitude,
       },
     };
     if (!submission.current)
@@ -838,8 +826,7 @@ export function BookingWizard({
                 {step === 4 && (
                   <>
                     <p className="text-sm text-[#73736C]">
-                      Enter known birth details. Coordinates and birth timezone
-                      are not resolved automatically.
+                      Enter your birth details and birth location. Location coordinates will be resolved separately when available.
                     </p>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="block text-sm">
@@ -885,67 +872,17 @@ export function BookingWizard({
                         ))}
                       </div>
                     </fieldset>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block text-sm">
-                        Birth city
-                        <input
-                          maxLength={120}
-                          value={birthCity}
-                          onChange={(event) => setBirthCity(event.target.value)}
-                          className={inputClass}
-                        />
-                      </label>
-                      <label className="block text-sm">
-                        Birth country
-                        <input
-                          autoComplete="country-name"
-                          maxLength={60}
-                          value={birthCountry}
-                          onChange={(event) =>
-                            setBirthCountry(event.target.value)
-                          }
-                          className={inputClass}
-                        />
-                      </label>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block text-sm">
-                        Latitude (−90 to 90)
-                        <input
-                          type="number"
-                          step="any"
-                          min={-90}
-                          max={90}
-                          value={latitude}
-                          onChange={(event) =>
-                            setLatitude(
-                              event.target.value === ""
-                                ? ""
-                                : Number(event.target.value),
-                            )
-                          }
-                          className={inputClass}
-                        />
-                      </label>
-                      <label className="block text-sm">
-                        Longitude (−180 to 180)
-                        <input
-                          type="number"
-                          step="any"
-                          min={-180}
-                          max={180}
-                          value={longitude}
-                          onChange={(event) =>
-                            setLongitude(
-                              event.target.value === ""
-                                ? ""
-                                : Number(event.target.value),
-                            )
-                          }
-                          className={inputClass}
-                        />
-                      </label>
-                    </div>
+                    <label className="block text-sm">
+                      Birth Location
+                      <input
+                        maxLength={120}
+                        value={birthLocation}
+                        onChange={(event) => setBirthLocation(event.target.value)}
+                        placeholder="City, state, country"
+                        autoComplete="off"
+                        className={inputClass}
+                      />
+                    </label>
                   </>
                 )}
                 {step === 4 && (
@@ -1024,9 +961,8 @@ export function BookingWizard({
                           "Birth date & time",
                           `${birthDate} ${birthTime} (local birth time)`,
                         ],
-                        ["Birthplace", birthplace],
+                        ["Birth Location", birthplace],
                         ["Gender", birthGender || "Not selected"],
-                        ["Coordinates", `${latitude}, ${longitude}`],
                         ["Consultation intention", intention || "Not supplied"],
                       ].map(([label, value]) => (
                         <div
@@ -1311,9 +1247,7 @@ export function BookingWizard({
                       ["Phone", user ? phone : ""],
                       ["Birth date", birthDate],
                       ["Birth time", birthTime],
-                      ["Birthplace", birthplace],
-                      ["Latitude", latitude === "" ? "" : String(latitude)],
-                      ["Longitude", longitude === "" ? "" : String(longitude)],
+                      ["Birth Location", birthplace],
                       ["Intention", intention],
                       [
                         "Consultation consent",
