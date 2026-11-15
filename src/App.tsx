@@ -1,7 +1,7 @@
 import { bookingReferenceQuery } from "./shared/bookingPayment";
 import { wakeRender } from './services/renderWake';
 import { stripAppBase } from './shared/appNavigation';
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DevRolePreview } from './components/common/DevRolePreview';
@@ -68,6 +68,14 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  // Public sections share the same route. Reset the retained homepage scroll position
+  // when entering a different full-page view (especially booking from Sixfold Journey).
+  useLayoutEffect(() => {
+    if (currentRoute === '/' && (publicTab === 'booking' || publicTab === 'services')) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [currentRoute, publicTab]);
 
   const paymentLinkHandled = useRef(false);
   useEffect(() => {
