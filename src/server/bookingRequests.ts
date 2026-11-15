@@ -1,3 +1,4 @@
+import { customerPaymentsRouter } from "./payments/manual/routes";
 import {
   loadPaymentReceipt,
   paymentReceiptHtml,
@@ -19,6 +20,7 @@ import {
 } from "./bookingValidation";
 
 export const bookingRequestsRouter = Router();
+bookingRequestsRouter.use(customerPaymentsRouter);
 bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
@@ -237,6 +239,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         serviceId: input.serviceId,
         serviceCode: service.code,
         serviceName: service.name,
+        serviceDescription: String(catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.fullDesc || catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.shortDesc || "").slice(0, 1000),
         date: input.date,
         timeSlot: input.time,
         requestedStartAt: input.requestedStartAt,

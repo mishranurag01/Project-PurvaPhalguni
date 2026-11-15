@@ -191,6 +191,7 @@ export interface BookingSession {
   affiliateName: string;
   serviceId: string;
   serviceCode: ServicePlan['code'];
+  serviceDescription?: string;
   serviceName: string;
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "14:00 GMT"

@@ -24,16 +24,14 @@ const fields: WizardFields = {
   birthDate: '2000-01-01',
   birthTime: '12:00',
   birthCity: 'City',
-  latitude: 0,
-  longitude: 0,
   intention: '',
   consent: true,
   nonMedical: true,
   whatsappConsent: false,
 };
-test('five stages end in consent and review', () => {
-  assert.equal(BOOKING_STEPS.length, 5);
-  assert.equal(BOOKING_STEPS.at(-1), 'Consent & Final Review');
+test('six stages end in payment and read-only receipt', () => {
+  assert.equal(BOOKING_STEPS.length, 6);
+  assert.equal(BOOKING_STEPS.at(-1), 'Receipt / Confirmation');
   assert.equal(firstWizardError(fields), null);
 });
 test('requestable services preserve medical locks, including enabled-looking spoofed IDs', () => {
@@ -53,14 +51,12 @@ test('contact, schedule, birth, consent and optional fields validate before prog
     [3, { name: ' ' }],
     [3, { phone: '9876543210' }],
     [3, { whatsappConsent: true }],
-    [4, { latitude: '' }],
-    [4, { longitude: 181 }],
     [4, { birthDate: '2099-01-01' }],
     [4, { birthTime: '99:00' }],
     [4, { birthCity: '' }],
     [4, { intention: 'x'.repeat(1001) }],
-    [5, { consent: false }],
-    [5, { nonMedical: false }],
+    [4, { consent: false }],
+    [4, { nonMedical: false }],
   ] as const)
     assert.notEqual(wizardStepError(step, { ...fields, ...change }), '');
   assert.equal(
@@ -112,7 +108,7 @@ test('withdrawal invalidates old per-request consent after account regrant', () 
   );
 });
 
-test('wizard renders six service choices with locks and a consistent five-stage progress indicator', () => {
+test('wizard renders six service choices with locks and a consistent six-stage progress indicator', () => {
   const html = renderToStaticMarkup(
     React.createElement(BookingWizard, {
       services: DEMO_SERVICES,
@@ -123,7 +119,7 @@ test('wizard renders six service choices with locks and a consistent five-stage 
       reducedMotion: true,
     })
   );
-  assert.match(html, /Step 1 of 5/);
+  assert.match(html, /Step 1 of 6/);
   assert.match(html, /Request progress/);
   assert.equal((html.match(/Coming soon · unavailable/g) || []).length, 4);
   assert.match(html, /Submitting a request does not confirm an appointment/);

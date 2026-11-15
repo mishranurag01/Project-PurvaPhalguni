@@ -1,0 +1,400 @@
+import React, { useEffect, useRef, useState } from "react";
+import { paymentBankToday } from "../../../shared/bookingPayment";
+import type { BookingPaymentView } from "../../../shared/bookingPayment";
+import {
+  CustomerPaymentError,
+  initiateCustomerPayment,
+  loadCustomerPayment,
+  paymentRequest,
+} from "../../../services/studio/customerPayments";
+import { PaymentReceiptActions } from "../PaymentReceiptActions";
+export function BookingPaymentFlow({
+  bookingId,
+  stage,
+  onStageChange,
+  onMissingBooking,
+  onBookingResolved,
+}: {
+  bookingId: string;
+  stage: number;
+  onStageChange: (stage: number) => void;
+  onMissingBooking: () => void;
+  onBookingResolved: (id: string) => void;
+}) {
+  const [view, setView] = useState<BookingPaymentView | null>(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width:1024px)");
+    const update = () => setSummaryOpen(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const [reference, setReference] = useState(""),
+    [paymentDate, setPaymentDate] = useState("");
+  const claimOperation = useRef<{
+    reference: string;
+    paymentDate: string;
+    version: number;
+    operationId: string;
+  } | null>(null);
+  const running = useRef(false);
+  const refresh = async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await loadCustomerPayment(bookingId);
+      setView(result);
+      if (result.bookingId !== bookingId) onBookingResolved(result.bookingId);
+      if (result.status === "verified") onStageChange(6);
+    } catch (e) {
+      setMissing(e instanceof CustomerPaymentError && e.status === 404);
+      setError(e instanceof Error ? e.message : "Could not check payment.");
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    setView(null);
+    claimOperation.current = null;
+    void refresh();
+  }, [bookingId]);
+  // No visibility-change/UPI callback can grant success. Status always comes from the backend.
+  const initialize = async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setView(await initiateCustomerPayment(bookingId));
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not initialize payment. Retry safely.",
+      );
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  const submitClaim = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!view || running.current) return;
+    const operation = claimOperation.current || {
+      reference,
+      paymentDate,
+      version: view.version,
+      operationId: crypto.randomUUID(),
+    };
+    claimOperation.current = operation;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setView(
+        await paymentRequest<BookingPaymentView>(
+          encodeURIComponent(bookingId) + "/payment/claim",
+          operation,
+        ),
+      );
+      claimOperation.current = null;
+      setNotice(
+        "Reference submitted for independent bank verification. This is not a paid receipt.",
+      );
+    } catch (e) {
+      setError(
+        (e instanceof Error ? e.message : "Submission unavailable.") +
+          " Refresh status before changing details. Retrying sends the same saved claim.",
+      );
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="booking-payment-flow">
+      <div className="booking-payment-main">
+        <p className="payment-reference">
+          Booking reference <strong>{bookingId}</strong>
+        </p>
+        <p>
+          Your booking is saved. Sign in again to resume payment or check
+          status. Keep this reference; do not create another booking after an
+          interrupted payment.
+        </p>
+        {error && (
+          <p role="alert" className="payment-error">
+            {error}
+          </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {busy && (
+          <p role="status">Checking the secure booking payment service…</p>
+        )}
+        <button type="button" disabled={busy} onClick={() => void refresh()}>
+          Refresh payment status
+        </button>
+        {missing && (
+          <button type="button" onClick={onMissingBooking}>
+            Return to booking details — keep the original submission key
+          </button>
+        )}
+        {!view && !busy && (
+          <p>
+            Payment status is unavailable. Retry the status check; do not pay
+            again until the amount and destination can be verified.
+          </p>
+        )}
+        {view && (
+          <>
+            <h3>{view.serviceName}</h3>
+            <p>{view.description}</p>
+            <p className="payment-amount">
+              {new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
+              }).format(view.amountPaise / 100)}
+            </p>
+            <p className="payment-status" role="status">
+              {view.status.replaceAll("_", " ").toUpperCase()}
+            </p>
+            <p>{view.message}</p>
+            {stage === 5 && ["ready", "rejected"].includes(view.status) && (
+              <>
+                {!view.attemptId && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void initialize()}
+                  >
+                    Get secure UPI payment instructions
+                  </button>
+                )}
+                {view.upiUri && view.merchant && (
+                  <section
+                    aria-label="Manual UPI payment instructions"
+                    className="payment-instructions"
+                  >
+                    {view.qrAsset && (
+                      <figure>
+                        <img
+                          src={`${import.meta.env.BASE_URL}${view.qrAsset}`}
+                          width="224"
+                          height="224"
+                          alt="Google Pay UPI QR for exactly nine rupees to the displayed merchant"
+                        />
+                        <figcaption>
+                          Scan with a UPI app. Check the merchant and exact
+                          amount before approving.
+                        </figcaption>
+                      </figure>
+                    )}
+                    {!view.qrAsset && (
+                      <p>
+                        The existing ₹9 QR does not match this payment. Use the
+                        exact-amount UPI link or enter the displayed merchant
+                        and amount in your UPI app.
+                      </p>
+                    )}
+                    <p>
+                      Merchant: <strong>{view.merchant.name}</strong>
+                    </p>
+                    <p>
+                      UPI ID:{" "}
+                      <strong className="payment-reference">
+                        {view.merchant.upiId}
+                      </strong>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            view.merchant!.upiId,
+                          );
+                          setNotice(
+                            "UPI ID copied. Verify the merchant and amount in your app.",
+                          );
+                        } catch {
+                          setNotice(
+                            "Copy is unavailable. Select and copy the displayed UPI ID manually.",
+                          );
+                        }
+                      }}
+                    >
+                      Copy UPI ID
+                    </button>
+                    <a
+                      className="payment-upi-link"
+                      href={view.upiUri}
+                      onClick={() =>
+                        setNotice(
+                          "If no UPI app opens, copy the UPI ID and pay in your app, or scan a matching QR from another device. Cancelling or returning here does not confirm payment. Check your bank before retrying.",
+                        )
+                      }
+                    >
+                      Pay with UPI App
+                    </a>
+                    <p>
+                      UPI links depend on your device and installed apps. If
+                      nothing opens, use your app manually. If you cancel or
+                      return, check your bank before retrying. We cannot detect
+                      payment completion from an app launch or return.
+                    </p>
+                    <p>
+                      Include UPI booking reference{" "}
+                      <span className="payment-reference">
+                        {view.paymentReference}
+                      </span>{" "}
+                      in the note. Never pay a different amount. A QR scan is
+                      not payment proof.
+                    </p>
+                  </section>
+                )}
+              </>
+            )}
+            {stage === 5 &&
+              view.attemptId &&
+              ["ready", "rejected", "expired"].includes(view.status) && (
+                <form onSubmit={submitClaim} className="payment-claim">
+                  <h3>Already paid? Submit your payment reference</h3>
+                  <p>
+                    Use the bank/UPI transaction reference (UTR), not your UPI
+                    ID. This creates an unverified claim for admin review.
+                  </p>
+                  <label>
+                    Payment reference / UTR
+                    <input
+                      required
+                      maxLength={64}
+                      value={reference}
+                      readOnly={!!claimOperation.current}
+                      onChange={(e) => setReference(e.target.value)}
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label>
+                    Payment date shown by your bank
+                    <input
+                      required
+                      type="date"
+                      max={paymentBankToday()}
+                      value={paymentDate}
+                      readOnly={!!claimOperation.current}
+                      onChange={(e) => setPaymentDate(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={busy || !reference.trim() || !paymentDate}
+                  >
+                    {claimOperation.current
+                      ? "Retry same payment claim"
+                      : "Submit reference for verification"}
+                  </button>
+                  {claimOperation.current && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        claimOperation.current = null;
+                        setNotice(
+                          "Check refreshed status before correcting your reference.",
+                        );
+                      }}
+                    >
+                      Correct reference after checking status
+                    </button>
+                  )}
+                </form>
+              )}
+            {view.claim && (
+              <dl className="payment-claim-summary">
+                <dt>
+                  {view.status === "verified"
+                    ? "Verified transaction reference"
+                    : "Submitted reference (unverified until reconciled)"}
+                </dt>
+                <dd>{view.claim.reference}</dd>
+                <dt>Bank date</dt>
+                <dd>{view.claim.paymentDate}</dd>
+                <dt>Claim status</dt>
+                <dd>{view.claim.status}</dd>
+              </dl>
+            )}
+            {stage === 5 && (
+              <button type="button" onClick={() => onStageChange(6)}>
+                View{" "}
+                {view.status === "verified" ? "receipt" : "acknowledgement"}
+              </button>
+            )}
+            {stage === 6 && (
+              <section aria-label="Receipt and confirmation">
+                <h3>
+                  {view.status === "verified"
+                    ? "Payment verified"
+                    : "Booking / payment-submission acknowledgement"}
+                </h3>
+                <p>
+                  {view.status === "verified"
+                    ? "Your payment was independently verified. Your consultation appointment is not automatically confirmed."
+                    : "This acknowledges your saved booking or submitted payment claim. It is not an official paid receipt."}
+                </p>
+                {view.status === "verified" && view.receiptReady && (
+                  <PaymentReceiptActions bookingId={bookingId} />
+                )}
+                {view.status !== "verified" && (
+                  <button type="button" onClick={() => onStageChange(5)}>
+                    Return to payment and recovery options
+                  </button>
+                )}
+              </section>
+            )}
+            <p>
+              Appointment status:{" "}
+              <strong>{view.appointmentStatus.replaceAll("_", " ")}</strong>.
+              Preferred time: {view.preferredDate} {view.preferredTime}{" "}
+              {view.timezone}. Final appointment allocation is communicated
+              separately.
+            </p>
+          </>
+        )}
+      </div>
+      {view && (
+        <aside className="payment-summary">
+          <details
+            open={summaryOpen}
+            onToggle={(event) => setSummaryOpen(event.currentTarget.open)}
+          >
+            <summary>Booking Summary</summary>
+            <dl>
+              <dt>Service</dt>
+              <dd>{view.serviceName}</dd>
+              <dt>
+                {view.status === "verified" ? "Amount paid" : "Amount payable"}
+              </dt>
+              <dd>₹{(view.amountPaise / 100).toFixed(2)}</dd>
+              <dt>Payment</dt>
+              <dd>{view.status.replaceAll("_", " ")}</dd>
+              <dt>Appointment</dt>
+              <dd>{view.appointmentStatus.replaceAll("_", " ")}</dd>
+            </dl>
+            <p>
+              Keep your booking reference. Do not send passwords, OTPs, PINs or
+              bank credentials.
+            </p>
+          </details>
+        </aside>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,52 @@
+import { auth } from "../firebase";
+import type { BookingPaymentView } from "../../shared/bookingPayment";
+export const paymentRecoveryKey = (uid: string) =>
+  "purva-booking-reference:" + uid;
+export class CustomerPaymentError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+export async function paymentRequest<T>(
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  if (!auth.currentUser) throw new Error("Sign in to resume this booking.");
+  const token = await auth.currentUser.getIdToken();
+  const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+  const result = await fetch(base + "/api/bookings/" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+  const data = await result.json().catch(() => null);
+  if (!result.ok)
+    throw new CustomerPaymentError(
+      data?.error ||
+        "Payment request could not be checked. Keep your booking reference and retry.",
+      result.status,
+    );
+  return data;
+}
+export const loadCustomerPayment = (id: string) =>
+  paymentRequest<BookingPaymentView>(encodeURIComponent(id) + "/payment");
+export const initiateCustomerPayment = (id: string) =>
+  paymentRequest<BookingPaymentView>(
+    encodeURIComponent(id) + "/payment/initiate",
+    {},
+  );
+export interface ResumableBooking {
+  id: string;
+  serviceName: string;
+  status: string;
+  paymentStatus: string;
+  createdAt: string;
+}

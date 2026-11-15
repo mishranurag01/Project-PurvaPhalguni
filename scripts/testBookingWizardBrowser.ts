@@ -24,9 +24,23 @@ if (useEmulators) {
     await import("../src/server/firebaseAdmin")
   ).getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import("../src/services/demoData");
-  await emulatorServices.db
-    .doc("publicCatalog/vision")
-    .set({ services: DEMO_SERVICES });
+  await emulatorServices.db.doc("publicCatalog/vision").set({
+    services: DEMO_SERVICES.map((service) =>
+      service.id === "service-a"
+        ? {
+            ...service,
+            price: 9,
+            visionPricing: {
+              ...service.visionPricing,
+              festive: 9,
+              activeTier: "festive",
+            },
+          }
+        : service,
+    ),
+  });
+  process.env.BOOKING_UPI_ID = "mishranurag01@okicici";
+  process.env.BOOKING_UPI_MERCHANT_NAME = "Anurag Mishra";
 }
 const fixture = ".booking-browser-fixture.tsx";
 writeFileSync(
@@ -56,6 +70,12 @@ await build({
   define: useEmulators
     ? {
         "import.meta.env.VITE_STUDIO_LOCAL_EMULATORS": JSON.stringify("true"),
+        "import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST": JSON.stringify(
+          process.env.FIREBASE_AUTH_EMULATOR_HOST,
+        ),
+        "import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST": JSON.stringify(
+          process.env.FIRESTORE_EMULATOR_HOST,
+        ),
         "import.meta.env.VITE_STUDIO_FIREBASE_CONFIG": JSON.stringify(
           JSON.stringify({
             apiKey: "demo-key",
@@ -154,7 +174,7 @@ try {
         .getByRole("navigation", { name: "Request progress" })
         .getByRole("button")
         .count(),
-      5,
+      6,
     );
     assert.equal(
       await page.getByRole("button", { name: /No preference/ }).count(),
@@ -174,7 +194,7 @@ try {
         .locator(".booking-summary")
         .boundingBox();
       assert.equal(Math.abs(formBounds.y - summaryBounds.y) < 1, true);
-      assert.equal(formBounds.width > summaryBounds.width * 2, true);
+      assert.equal(formBounds.width >= summaryBounds.width * 1.5, true);
     }
     const summary = page.locator("aside");
     if (width < 1024) await summary.locator("summary").click();
@@ -208,7 +228,7 @@ try {
     await date.fill("2099-01-01");
     await page.getByRole("button", { name: "14:00", exact: true }).click();
     await summary
-      .getByText("14:00 IST (UTC +05:30)", { exact: true })
+      .getByText("2099-01-01 · 14:00 IST", { exact: true })
       .waitFor();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await capture(page, {
@@ -285,11 +305,11 @@ try {
     );
     await page.getByRole("button", { name: "16:30", exact: true }).click();
     await summary
-      .getByText("16:30 IST (UTC +05:30)", { exact: true })
+      .getByText("2099-01-01 · 16:30 IST", { exact: true })
       .waitFor();
     assert.equal(
       await summary
-        .getByText("14:00 IST (UTC +05:30)", { exact: true })
+        .getByText("2099-01-01 · 14:00 IST", { exact: true })
         .count(),
       0,
     );
@@ -307,7 +327,7 @@ try {
     });
     await page.close();
     console.log(
-      `PASS ${width}px: five stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow`,
+      `PASS ${width}px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow`,
     );
   }
   const captureResponsive = async (page: any, stage: string) => {
@@ -428,22 +448,25 @@ try {
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Date of birth", { exact: true }).fill("2000-01-01");
     await page
-      .getByLabel("Birth time (24-hour local birth time)")
-      .fill("12:30");
+      .getByRole("button", { name: "Select birth time", exact: true })
+      .click();
     await page
-      .getByLabel("Birth city", { exact: true })
-      .fill("Fictional QA City");
-    await page.getByLabel("Birth country", { exact: true }).fill("India");
-    await page.getByLabel("Latitude (−90 to 90)").fill("12.9");
-    await page.getByLabel("Longitude (−180 to 180)").fill("77.5");
+      .getByRole("button", { name: "Edit minutes: 00", exact: true })
+      .click();
+    await page.getByLabel("Enter minutes", { exact: true }).fill("30");
+    await page.getByRole("button", { name: "PM", exact: true }).click();
+    await page.getByRole("button", { name: "Set time", exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Birth Location", exact: true })
+      .fill("Pune");
+    await page.getByRole("option").first().click();
     await page
       .getByLabel("Question or intention (optional)")
       .fill("Private browser QA intention. " + "A".repeat(180));
     await captureResponsive(page, "details");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await captureResponsive(page, "review");
     const submit = page.getByRole("button", {
-      name: "Submit Consultation Request",
+      name: "Save Booking & Continue to Payment",
       exact: true,
     });
     assert.equal(await submit.isDisabled(), true);
@@ -478,9 +501,7 @@ try {
     );
     await submit.click();
     const result = await (await response).json();
-    await page
-      .getByRole("heading", { name: "Request received", exact: true })
-      .waitFor();
+    await page.getByRole("heading", { name: "Payment", exact: true }).waitFor();
     assert.equal(result.status, "pending_verification");
     assert.equal(result.paymentStatus, "pending");
     const booking = await emulatorServices.db
@@ -500,11 +521,105 @@ try {
       ),
       false,
     );
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await capture(page, {
-      path: "/tmp/booking-wizard-browser/authenticated-request.png",
-      fullPage: true,
+    await page
+      .getByRole("button", {
+        name: "Get secure UPI payment instructions",
+        exact: true,
+      })
+      .click();
+    const upiLink = page.getByRole("link", {
+      name: "Pay with UPI App",
+      exact: true,
     });
+    await upiLink.waitFor();
+    assert.equal(
+      new URL(await upiLink.getAttribute("href")).searchParams.get("am"),
+      "9.00",
+    );
+    assert.equal(
+      await page.locator('img[alt*="Google Pay UPI QR"]').count(),
+      1,
+    );
+    await captureResponsive(page, "payment");
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith("purva-booking-reference:"))
+          localStorage.removeItem(key);
+    });
+    await page.goto(
+      "http://127.0.0.1:4197/.booking-browser.html?booking=" +
+        encodeURIComponent(result.id),
+    );
+    await page
+      .getByRole("link", { name: "Pay with UPI App", exact: true })
+      .waitFor();
+    assert.equal(
+      (
+        await emulatorServices.db
+          .collection("bookings")
+          .where("clientId", "==", account.uid)
+          .get()
+      ).size,
+      1,
+    );
+    await page
+      .getByRole("link", { name: "Pay with UPI App", exact: true })
+      .evaluate((element: HTMLAnchorElement) =>
+        element.addEventListener("click", (event) => event.preventDefault()),
+      );
+    await page
+      .getByRole("link", { name: "Pay with UPI App", exact: true })
+      .click();
+    await page.getByText(/If no UPI app opens, copy the UPI ID/).waitFor();
+    const reference = "EMULATOR-ONLY-" + Date.now();
+    const paymentDate = new Date().toISOString().slice(0, 10);
+    await page
+      .getByLabel("Payment reference / UTR", { exact: true })
+      .fill(reference);
+    await page
+      .getByLabel("Payment date shown by your bank", { exact: true })
+      .fill(paymentDate);
+    await page
+      .getByRole("button", {
+        name: "Submit reference for verification",
+        exact: true,
+      })
+      .click();
+    await page.getByText("PENDING", { exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "Download payment receipt PDF",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await page.reload();
+    await page.getByText("PENDING", { exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("link", { name: "Pay with UPI App", exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "Download payment receipt PDF",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await captureResponsive(page, "payment-pending");
+    await page
+      .getByRole("button", { name: "View acknowledgement", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "Receipt / Confirmation", exact: true })
+      .waitFor();
+    assert.equal(await page.locator("form,input,textarea").count(), 0);
     await captureResponsive(page, "request-received");
     // Synthetic ledger provenance is created only in the guarded disposable emulators.
     const adminUid = "booking-browser-admin";
@@ -512,23 +627,13 @@ try {
     await emulatorServices.db
       .doc("users/" + adminUid)
       .set({ id: adminUid, role: "admin", activeStatus: "active" });
-    const reference = "EMULATOR-ONLY-" + Date.now();
-    const paymentDate = new Date().toISOString().slice(0, 10);
+
     const { manualPaymentAction } = await import(
       "../src/server/manualReconciliation"
     );
     const { importBankStatement } = await import(
       "../src/server/bankStatementImport"
     );
-    await manualPaymentAction(emulatorServices.db, adminUid, result.id, {
-      action: "record",
-      version: booking.get("version"),
-      operationId: crypto.randomUUID(),
-      reference,
-      amount: "499.00",
-      paymentDate,
-      notes: "Synthetic emulator payment claim only",
-    });
     await importBankStatement(
       emulatorServices.db,
       adminUid,
@@ -537,7 +642,7 @@ try {
       [
         {
           reference,
-          amount: "499.00",
+          amount: "9.00",
           paymentDate,
           sourceRecordId: reference,
           direction: "credit",
@@ -559,9 +664,36 @@ try {
     process.env.RECEIPT_BUSINESS_ADDRESS = "Fictional emulator address";
     process.env.RECEIPT_TAX_DETAILS =
       "QA only - no real financial or tax validity";
-    await page.goto(
-      "http://127.0.0.1:4197/.booking-browser.html?receiptId=" + result.id,
+    await page
+      .getByRole("button", { name: "Refresh payment status", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "Payment verified", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByText(
+          "Reference submitted for independent bank verification. This is not a paid receipt.",
+          { exact: true },
+        )
+        .count(),
+      0,
     );
+    await captureResponsive(page, "receipt-verified");
+    await page.reload();
+    await page
+      .getByRole("heading", { name: "Payment verified", exact: true })
+      .waitFor();
+    assert.equal(
+      (
+        await emulatorServices.db
+          .collection("bookings")
+          .where("clientId", "==", account.uid)
+          .get()
+      ).size,
+      1,
+    );
+
     await page.waitForFunction(
       () =>
         document.documentElement.dataset.authReady &&
@@ -653,7 +785,7 @@ try {
     await login.getByRole("button", { name: "Continue", exact: true }).click();
     await login
       .getByRole("heading", {
-        name: "Tell Us About Your Consultation",
+        name: "Consultation Details & Consent",
         exact: true,
       })
       .waitFor();

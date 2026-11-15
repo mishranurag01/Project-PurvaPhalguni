@@ -1,3 +1,4 @@
+import { bookingReferenceQuery } from "./shared/bookingPayment";
 import { wakeRender } from './services/renderWake';
 import { stripAppBase } from './shared/appNavigation';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
@@ -67,6 +68,13 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  const paymentLinkHandled = useRef(false);
+  useEffect(() => {
+    if(!paymentLinkHandled.current && currentRoute==='/' && bookingReferenceQuery(window.location.search)) {
+      paymentLinkHandled.current=true;setShowIntro(false);setPublicTab('booking');
+    }
+  },[currentRoute,setPublicTab]);
 
   const completeIntro = useCallback(() => setShowIntro(false), []);
   useEffect(() => {

@@ -1,5 +1,8 @@
 # Manual UPI reconciliation and guarded appointment confirmation
 
+> Current payment extension: see [Booking Payment Parts A/B](BOOKING_PAYMENT_PARTS_A_B.md). It supersedes the earlier five-stage/no-customer-payment description below; historical validation results remain unchanged.
+
+
 Implemented locally on feature/practitioner-studio, 2026-10-30. This increment
 supersedes the initial Phase 2 prohibition on manual verification/confirmation
 only for the explicitly approved bank-backed workflow described here. Checkout,

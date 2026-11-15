@@ -89,6 +89,7 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
       <label className="block">Recording / verification notes<textarea maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className="block w-full border rounded p-2" /></label>
       <button type="button" disabled={!reference || !paymentDate || !notes.trim()} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'record',version:booking.version,reference,amount,paymentDate,notes})}>Save details — keep payment pending</button>
       <button type="button" disabled={!claim || claim.status !== 'pending' || !notes.trim()} className="border rounded px-3 py-2 ml-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'reconcile',version:booking.version,notes})}>Reconcile saved details against bank ledger</button>
+      <button type="button" disabled={!claim || claim.status !== 'pending' || !notes.trim()} className="border rounded px-3 py-2" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'reject',version:booking.version,notes})}>Reject reference — keep payment unverified</button>
     </fieldset>}
     <details className="border rounded p-3">
       <summary className="font-semibold cursor-pointer">Publish practitioner availability (UTC)</summary>

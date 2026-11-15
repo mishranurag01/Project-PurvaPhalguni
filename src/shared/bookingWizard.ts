@@ -3,8 +3,9 @@ export const BOOKING_STEPS = [
   "Service",
   "Preferred Date & Time",
   "Account & Contact",
-  "Consultation Details",
-  "Consent & Final Review",
+  "Consultation Details & Consent",
+  "Payment",
+  "Receipt / Confirmation",
 ] as const;
 export function requestableService(service: ServicePlan | undefined): boolean {
   return (
@@ -74,8 +75,8 @@ export function wizardStepError(
     return "Complete your birth date, time and birth location.";
   if (step === 4 && f.intention.length > 1000)
     return "Keep the optional intention to 1,000 characters.";
-  if (step === 5 && (!f.consent || !f.nonMedical))
-    return "Read and accept both consent statements before reviewing your request.";
+  if (step === 4 && (!f.consent || !f.nonMedical))
+    return "Read and accept both consent statements before continuing to payment.";
   return "";
 }
 export function firstWizardError(

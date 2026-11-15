@@ -1,5 +1,8 @@
 # Booking wizard implementation and remaining release work
 
+> Current payment extension: see [Booking Payment Parts A/B](BOOKING_PAYMENT_PARTS_A_B.md). It supersedes the earlier five-stage/no-customer-payment description below; historical validation results remain unchanged.
+
+
 This branch implements the five-stage public request interface. It is not a production release approval.
 
 ## Implemented
