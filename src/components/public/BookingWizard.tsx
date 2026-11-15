@@ -1,3 +1,4 @@
+import { IndiaBirthLocation, type IndiaBirthPlace } from "./IndiaBirthLocation";
 import { PaymentReceiptActions } from "./PaymentReceiptActions";
 import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
 import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
@@ -193,8 +194,8 @@ export function BookingWizard({
     setBirthClockOpen(false);
   };
 
-  const [birthLocation, setBirthLocation] = useState("");
-  const birthplace = birthLocation.trim();
+  const [birthLocation, setBirthLocation] = useState<IndiaBirthPlace | null>(null);
+  const birthplace = birthLocation ? [birthLocation.name, birthLocation.district, birthLocation.state, "India"].filter(Boolean).join(", ") : "";
   const [intention, setIntention] = useState("");
   const [consent, setConsent] = useState(false);
   const [nonMedical, setNonMedical] = useState(false);
@@ -315,6 +316,7 @@ export function BookingWizard({
         date: birthDate,
         time: birthTime,
         city: birthplace,
+        ...(birthLocation ? { latitude: birthLocation.latitude, longitude: birthLocation.longitude } : {}),
       },
     };
     if (!submission.current)
@@ -902,17 +904,7 @@ export function BookingWizard({
                         ))}
                       </div>
                     </fieldset>
-                    <label className="block text-sm">
-                      Birth Location
-                      <input
-                        maxLength={120}
-                        value={birthLocation}
-                        onChange={(event) => setBirthLocation(event.target.value)}
-                        placeholder="City, state, country"
-                        autoComplete="off"
-                        className={inputClass}
-                      />
-                    </label>
+                    <IndiaBirthLocation value={birthLocation} onChange={setBirthLocation} />
                   </>
                 )}
                 {step === 4 && (
