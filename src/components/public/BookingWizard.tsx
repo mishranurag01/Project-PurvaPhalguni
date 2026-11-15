@@ -9,7 +9,7 @@ import { IndiaBirthLocation, type IndiaBirthPlace } from "./IndiaBirthLocation";
 import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
 import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
 import { authService } from "../../services/api/authService";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
 import {
@@ -73,10 +73,14 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
   const wheelRemainder = useRef(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [motion, setMotion] = useState<"up" | "down">("up");
+  const [motionKey, setMotionKey] = useState(0);
   const index = Math.max(0, options.indexOf(value));
   const wrap = (offset: number) => {
     const next =
       (index + (offset % options.length) + options.length) % options.length;
+    setMotion(offset > 0 ? "up" : "down");
+    setMotionKey((previous) => previous + 1);
     onChange(options[next]);
   };
   const finishEdit = () => {
@@ -92,6 +96,7 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
         role="group"
         aria-label={label}
         onWheel={(event) => {
+          event.stopPropagation();
           if (editing) return;
           wheelRemainder.current += event.deltaY;
           if (Math.abs(wheelRemainder.current) >= 35) {
@@ -101,9 +106,12 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
           }
         }}
         onTouchStart={(event) => {
+          event.stopPropagation();
           startY.current = event.touches[0]?.clientY ?? null;
         }}
+        onTouchMove={(event) => event.stopPropagation()}
         onTouchEnd={(event) => {
+          event.stopPropagation();
           if (editing || startY.current === null) return;
           const distance =
             startY.current -
@@ -115,8 +123,12 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
             );
           startY.current = null;
         }}
-        className="select-none touch-pan-y rounded-lg"
+        className="select-none touch-none overflow-hidden rounded-lg overscroll-contain"
       >
+        <div
+          key={motionKey}
+          className={motionKey ? (motion === "up" ? "birth-clock-wheel-up" : "birth-clock-wheel-down") : undefined}
+        >
         {[-1, 0, 1].map((offset) => {
           const option =
             options[(index + offset + options.length) % options.length];
@@ -170,6 +182,7 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
             </button>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -241,6 +254,19 @@ export function BookingWizard({
     }
     setBirthClockOpen(true);
   };
+  // A modal clock must isolate page scrolling, including mobile touch scrolling.
+  useEffect(() => {
+    if (!birthClockOpen) return;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [birthClockOpen]);
+
   const saveBirthClock = () => {
     const hour24 = (birthClockHour % 12) + (birthClockPeriod === "PM" ? 12 : 0);
     setBirthTime(
@@ -332,7 +358,9 @@ export function BookingWizard({
       }),
     [],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Steps replace content in place; the previous step's scroll offset is invalid.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     headingRef.current?.focus({ preventScroll: true });
   }, [step, paymentBookingId]);
   const fields = {
@@ -649,6 +677,7 @@ export function BookingWizard({
           Start a new consultation
         </button>
       )}
+      <style>{`\n        @keyframes birth-clock-up { from { transform: translateY(22px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }\n        @keyframes birth-clock-down { from { transform: translateY(-22px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }\n        .birth-clock-wheel-up { animation: birth-clock-up 180ms ease-out both; }\n        .birth-clock-wheel-down { animation: birth-clock-down 180ms ease-out both; }\n        @media (prefers-reduced-motion: reduce) { .birth-clock-wheel-up, .birth-clock-wheel-down { animation: none; } }\n      `}</style>
       {birthClockOpen && createPortal(
         <div
           className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/40 p-3 sm:p-4"
