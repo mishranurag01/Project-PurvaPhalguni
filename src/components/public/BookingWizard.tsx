@@ -49,7 +49,7 @@ const inputClass =
   "booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]";
 const times = ["09:30", "11:00", "14:00", "16:30", "19:00"];
 const formatBirthTime = (value: string) => {
-  const match = /^(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return "Select birth time";
   const hour = Number(match[1]);
   return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
@@ -178,7 +178,7 @@ export function BookingWizard({
   const [birthClockPeriod, setBirthClockPeriod] = useState<"AM" | "PM">("AM");
   const [birthGender, setBirthGender] = useState<"Male" | "Female" | "">("");
   const openBirthClock = () => {
-    const match = /^(\\d{2}):(\\d{2})$/.exec(birthTime);
+    const match = /^(\d{2}):(\d{2})$/.exec(birthTime);
     if (match) {
       const hour = Number(match[1]);
       setBirthClockHour(hour % 12 || 12);
