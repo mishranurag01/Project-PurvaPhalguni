@@ -37,12 +37,12 @@ export function normalizeRequest(raw: unknown): RequestInput {
   const birthDate = text(b.date, 10, 'birth date');
   const birthTime = text(b.time, 5, 'birth time');
   if (!validDate(birthDate) || birthDate > new Date().toISOString().slice(0, 10) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(birthTime)) fail('Invalid birth date/time.');
-  if (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90 || typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180) fail('Invalid birth coordinates.');
+  if ((b.latitude !== undefined && (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90)) || (b.longitude !== undefined && (typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180))) fail('Invalid birth coordinates.');
   return { workflow: 'unpaid_request', idempotencyKey, serviceId: text(data.serviceId, 64, 'service'),
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
     date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
-    birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), latitude: b.latitude, longitude: b.longitude },
+    birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), ...(b.latitude !== undefined ? { latitude: b.latitude } : {}), ...(b.longitude !== undefined ? { longitude: b.longitude } : {}) },
   };
 }
 export function requestPrice(id: string, records: unknown): { amount: number; code: BookingSession['serviceCode']; name: string; activeTier: string } {
