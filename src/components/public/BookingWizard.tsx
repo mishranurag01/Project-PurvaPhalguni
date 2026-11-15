@@ -736,15 +736,30 @@ export function BookingWizard({
                         <input
                           type="date"
                           max={new Date().toISOString().slice(0, 10)}
+                          onClick={(event) => {
+                            try {
+                              event.currentTarget.showPicker?.();
+                            } catch {
+                              /* Keyboard entry remains available. */
+                            }
+                          }}
                           value={birthDate}
                           onChange={(event) => setBirthDate(event.target.value)}
                           className={inputClass}
                         />
                       </label>
                       <label className="block text-sm">
-                        Birth time (24-hour local birth time)
+                        Birth time (12-hour clock, AM/PM)
                         <input
                           type="time"
+                          lang="en-US"
+                          onClick={(event) => {
+                            try {
+                              event.currentTarget.showPicker?.();
+                            } catch {
+                              /* Keyboard entry remains available. */
+                            }
+                          }}
                           value={birthTime}
                           onChange={(event) => setBirthTime(event.target.value)}
                           className={inputClass}
