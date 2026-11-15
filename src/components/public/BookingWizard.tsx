@@ -54,7 +54,6 @@ const formatBirthTime = (value: string) => {
   const hour = Number(match[1]);
   return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
 };
-const clockNumbers = Array.from({ length: 12 }, (_, index) => index + 1);
 
 export function BookingWizard({
   services,
@@ -99,10 +98,10 @@ export function BookingWizard({
   const [birthDate, setBirthDate] = useState("");
   const [birthTime, setBirthTime] = useState("");
   const [birthClockOpen, setBirthClockOpen] = useState(false);
-  const [birthClockFace, setBirthClockFace] = useState<"hour" | "minute">("hour");
   const [birthClockHour, setBirthClockHour] = useState(12);
   const [birthClockMinute, setBirthClockMinute] = useState(0);
   const [birthClockPeriod, setBirthClockPeriod] = useState<"AM" | "PM">("AM");
+  const [birthGender, setBirthGender] = useState<"Male" | "Female" | "">("");
   const openBirthClock = () => {
     const match = /^(\\d{2}):(\\d{2})$/.exec(birthTime);
     if (match) {
@@ -111,7 +110,6 @@ export function BookingWizard({
       setBirthClockMinute(Number(match[2]));
       setBirthClockPeriod(hour >= 12 ? "PM" : "AM");
     }
-    setBirthClockFace("hour");
     setBirthClockOpen(true);
   };
   const saveBirthClock = () => {
@@ -383,80 +381,51 @@ export function BookingWizard({
         )}
       </header>
       {birthClockOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setBirthClockOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Select birth time"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setBirthClockOpen(false);
-            }}
-            className="w-full max-w-sm rounded-2xl border border-[#E6E0D6] bg-white p-5 shadow-xl"
-          >
-            <h3 className="text-lg font-semibold text-[#30302C]">Select birth time</h3>
-            <p className="mt-1 text-xs text-[#73736C]">Choose hour, minute and AM or PM.</p>
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <button type="button" onClick={() => setBirthClockFace("hour")}
-                aria-label="Select hour"
-                className={`rounded-lg px-3 py-2 text-3xl font-semibold ${birthClockFace === "hour" ? "bg-[#F4E7D8] text-[#30302C]" : "bg-[#FAF9F6] text-[#73736C]"}`}>
-                {String(birthClockHour).padStart(2, "0")}
-              </button>
-              <span className="text-2xl">:</span>
-              <button type="button" onClick={() => setBirthClockFace("minute")}
-                aria-label="Select minute"
-                className={`rounded-lg px-3 py-2 text-3xl font-semibold ${birthClockFace === "minute" ? "bg-[#F4E7D8] text-[#30302C]" : "bg-[#FAF9F6] text-[#73736C]"}`}>
-                {String(birthClockMinute).padStart(2, "0")}
-              </button>
-              <div className="ml-2 flex flex-col gap-1">
-                {(["AM", "PM"] as const).map((period) => (
-                  <button key={period} type="button" onClick={() => setBirthClockPeriod(period)}
-                    aria-pressed={birthClockPeriod === period}
-                    className={`rounded-md border px-3 py-1 text-sm ${birthClockPeriod === period ? "border-[#D9A87B] bg-[#F4E7D8] font-semibold" : "border-[#E6E0D6]"}`}>
-                    {period}
-                  </button>
-                ))}
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setBirthClockOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Select birth time"
+            onKeyDown={(event) => { if (event.key === "Escape") setBirthClockOpen(false); }}
+            className="w-full max-w-md rounded-xl border border-[#E6E0D6] bg-white p-5 shadow-xl">
+            <div className="flex items-center gap-3">
+              <Clock className="h-6 w-6 text-[#B98A55]" aria-hidden="true" />
+              <div>
+                <h3 className="text-lg font-semibold text-[#30302C]">Select birth time</h3>
+                <p className="text-sm text-[#73736C]">{String(birthClockHour).padStart(2, "0")}:{String(birthClockMinute).padStart(2, "0")} {birthClockPeriod}</p>
               </div>
             </div>
-            <div aria-label={birthClockFace === "hour" ? "Clock hour dial" : "Clock minute dial"}
-              className="relative mx-auto mt-5 h-64 w-64 rounded-full border border-[#E6E0D6] bg-[#FAF9F6]">
-              {clockNumbers.map((number, index) => {
-                const angle = (index * 30 - 60) * Math.PI / 180;
-                const value = birthClockFace === "hour" ? number : index * 5;
-                const selected = birthClockFace === "hour" ? birthClockHour === value : birthClockMinute === value;
-                return (
-                  <button key={number} type="button"
-                    aria-label={birthClockFace === "hour" ? `${value} o'clock` : `${value} minutes`}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      if (birthClockFace === "hour") {
-                        setBirthClockHour(value);
-                        setBirthClockFace("minute");
-                      } else setBirthClockMinute(value);
-                    }}
-                    style={{ left: `calc(50% + ${Math.cos(angle) * 98}px)`, top: `calc(50% + ${Math.sin(angle) * 98}px)`, transform: "translate(-50%, -50%)" }}
-                    className={`absolute flex h-10 w-10 items-center justify-center rounded-full text-sm focus-visible:outline-2 focus-visible:outline-[#C9A47C] ${selected ? "bg-[#D9A87B] font-semibold text-[#292620]" : "text-[#30302C] hover:bg-[#F4E7D8]"}`}>
-                    {birthClockFace === "hour" ? number : String(value).padStart(2, "0")}
+            <div className="mt-6 grid grid-cols-3 gap-3">
+              {([
+                { label: "Hours", value: birthClockHour, set: setBirthClockHour, max: 12, min: 1 },
+                { label: "Minutes", value: birthClockMinute, set: setBirthClockMinute, max: 59, min: 0 },
+              ] as const).map((unit) => (
+                <div key={unit.label} className="text-center">
+                  <div className="mb-3 text-xs font-medium text-[#73736C]">{unit.label}</div>
+                  <button type="button" aria-label={`Increase ${unit.label}`}
+                    onClick={() => unit.set(unit.value === unit.max ? unit.min : unit.value + 1)}
+                    className="w-full rounded-lg py-3 text-xl text-[#8D8B85] hover:bg-[#F4E7D8]">
+                    {String(unit.value === unit.max ? unit.min : unit.value + 1).padStart(2, "0")}
                   </button>
-                );
-              })}
-              <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#D9A87B]" />
+                  <input type="number" aria-label={unit.label} min={unit.min} max={unit.max}
+                    value={String(unit.value).padStart(2, "0")}
+                    onChange={(event) => { const n = Number(event.target.value); if (event.target.value !== "" && Number.isInteger(n) && n >= unit.min && n <= unit.max) unit.set(n); }}
+                    className="w-full border-y-2 border-[#D9A87B] bg-white py-3 text-center text-2xl font-semibold text-[#30302C] outline-none" />
+                  <button type="button" aria-label={`Decrease ${unit.label}`}
+                    onClick={() => unit.set(unit.value === unit.min ? unit.max : unit.value - 1)}
+                    className="w-full rounded-lg py-3 text-xl text-[#8D8B85] hover:bg-[#F4E7D8]">
+                    {String(unit.value === unit.min ? unit.max : unit.value - 1).padStart(2, "0")}
+                  </button>
+                </div>
+              ))}
+              <div className="text-center">
+                <div className="mb-3 text-xs font-medium text-[#73736C]">AM / PM</div>
+                <button type="button" onClick={() => setBirthClockPeriod("AM")}
+                  className={`w-full rounded-lg py-3 text-xl ${birthClockPeriod === "AM" ? "font-semibold text-[#30302C]" : "text-[#8D8B85]"}`}>AM</button>
+                <div className="border-y-2 border-[#D9A87B] py-3 text-2xl font-semibold text-[#30302C]">{birthClockPeriod}</div>
+                <button type="button" onClick={() => setBirthClockPeriod("PM")}
+                  className={`w-full rounded-lg py-3 text-xl ${birthClockPeriod === "PM" ? "font-semibold text-[#30302C]" : "text-[#8D8B85]"}`}>PM</button>
+              </div>
             </div>
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <label htmlFor="birth-minute-exact" className="text-xs text-[#73736C]">Exact minute</label>
-              <input id="birth-minute-exact" type="number" min={0} max={59}
-                value={birthClockMinute}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  if (Number.isInteger(value) && value >= 0 && value <= 59) setBirthClockMinute(value);
-                }}
-                className="w-16 rounded-md border border-[#E6E0D6] p-2 text-center text-sm" />
-            </div>
-            <div className="mt-5 flex justify-end gap-3">
+            <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setBirthClockOpen(false)} className="rounded-lg px-4 py-2 text-sm">Cancel</button>
               <button type="button" onClick={saveBirthClock} className="rounded-lg bg-[#D9A87B] px-5 py-2 text-sm font-semibold text-[#292620]">Set time</button>
             </div>
@@ -873,6 +842,18 @@ export function BookingWizard({
                         </button>
                       </div>
                     </div>
+                    <fieldset className="mt-4">
+                      <legend className="text-sm">Gender</legend>
+                      <div className="mt-2 flex gap-3">
+                        {(["Male", "Female"] as const).map((option) => (
+                          <label key={option} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-3 text-sm ${birthGender === option ? "border-[#D9A87B] bg-[#F4E7D8]" : "border-[#E6E5E1] bg-white"}`}>
+                            <input type="radio" name="birthGender" value={option} checked={birthGender === option}
+                              onChange={() => setBirthGender(option)} />
+                            {option}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="block text-sm">
                         Birth city
@@ -1013,6 +994,7 @@ export function BookingWizard({
                           `${birthDate} ${birthTime} (local birth time)`,
                         ],
                         ["Birthplace", birthplace],
+                        ["Gender", birthGender || "Not selected"],
                         ["Coordinates", `${latitude}, ${longitude}`],
                         ["Consultation intention", intention || "Not supplied"],
                       ].map(([label, value]) => (
