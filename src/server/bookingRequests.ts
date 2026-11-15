@@ -1,113 +1,315 @@
-import { authenticatedApiBudget } from './apiRateLimit';
-import { checkBookingRequestPolicy } from './bookingRequestPolicy';
-import { isActiveStatus } from '../shared/accountStatus';
-import { nodeFirebaseIdentity } from './firebaseIdentity';
+import {
+  loadPaymentReceipt,
+  paymentReceiptHtml,
+  paymentReceiptPdf,
+} from "./paymentReceipt";
+import { authenticatedApiBudget } from "./apiRateLimit";
+import { checkBookingRequestPolicy } from "./bookingRequestPolicy";
+import { isActiveStatus } from "../shared/accountStatus";
+import { nodeFirebaseIdentity } from "./firebaseIdentity";
 /** Unpaid request intake only. Never establishes payment or availability. */
-import { Router } from 'express';
-import { createHash } from 'node:crypto';
-import { getFirebaseAdminServices } from './firebaseAdmin';
-import type { BookingSession } from '../types/practice';
-import { normalizeRequest, requestPrice, RequestError } from './bookingValidation';
+import { Router } from "express";
+import { createHash } from "node:crypto";
+import { getFirebaseAdminServices } from "./firebaseAdmin";
+import type { BookingSession } from "../types/practice";
+import {
+  normalizeRequest,
+  requestPrice,
+  RequestError,
+} from "./bookingValidation";
 
 export const bookingRequestsRouter = Router();
-bookingRequestsRouter.post('/', async (req, res, next) => {
-  // All checkout and legacy semantics retain their original gate.
-  if (req.body?.workflow !== 'unpaid_request') { next(); return; }
-  res.setHeader('Cache-Control', 'no-store');
-  if (process.env.STUDIO_BACKEND_ENABLED !== 'true') {
-    res.status(503).json({ error: 'Consultation requests are not enabled.' }); return;
+bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
+    res.status(503).json({ error: "Receipts are unavailable." });
+    return;
   }
-  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || '')?.[1];
-  if (!token) { res.status(401).json({ error: 'Sign in to submit a request.' }); return; }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) {
+    res.status(401).json({ error: "Client sign-in required." });
+    return;
+  }
+  let uid: string;
+  try {
+    uid = (
+      await nodeFirebaseIdentity(
+        getFirebaseAdminServices().auth,
+      ).verifyFreshIdentity(token)
+    ).uid;
+  } catch {
+    res.status(401).json({ error: "Client sign-in could not be verified." });
+    return;
+  }
+  if (!authenticatedApiBudget(req, res, uid)) return;
+  try {
+    if (!["pdf", "html"].includes(String(req.query.format || "pdf")))
+      throw new RequestError(400, "Unsupported receipt format.");
+    const receipt = await loadPaymentReceipt(
+      getFirebaseAdminServices().db,
+      uid,
+      req.params.id,
+    );
+    res.setHeader("X-Purva-Receipt", "verified-v1");
+    if (req.query.format === "html") {
+      res.type("html").send(paymentReceiptHtml(receipt));
+      return;
+    }
+    const pdf = await paymentReceiptPdf(receipt);
+    res
+      .type("application/pdf")
+      .setHeader(
+        "Content-Disposition",
+        `attachment; filename="${receipt.number}.pdf"`,
+      );
+    res.send(pdf);
+  } catch (error) {
+    res.removeHeader("X-Purva-Receipt");
+    res.status(error instanceof RequestError ? error.status : 503).json({
+      error:
+        error instanceof RequestError
+          ? error.message
+          : "Receipt generation is unavailable.",
+    });
+  }
+});
+
+bookingRequestsRouter.post("/", async (req, res, next) => {
+  // All checkout and legacy semantics retain their original gate.
+  if (req.body?.workflow !== "unpaid_request") {
+    next();
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
+    res.status(503).json({ error: "Consultation requests are not enabled." });
+    return;
+  }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) {
+    res.status(401).json({ error: "Sign in to submit a request." });
+    return;
+  }
   let uid: string;
   let email: string;
   try {
-    const identity = await nodeFirebaseIdentity(getFirebaseAdminServices().auth).verifyFreshIdentity(token);
+    const identity = await nodeFirebaseIdentity(
+      getFirebaseAdminServices().auth,
+    ).verifyFreshIdentity(token);
     uid = identity.uid;
-    email = identity.email || '';
-  } catch { res.status(401).json({ error: 'Sign-in could not be verified.' }); return; }
+    email = identity.email || "";
+  } catch {
+    res.status(401).json({ error: "Sign-in could not be verified." });
+    return;
+  }
   // Re-check authoritative Firebase account state; never trust client-side verification.
   try {
     const account = await getFirebaseAdminServices().auth.getUser(uid);
     if (!account.emailVerified) {
-      res.status(403).json({ error: 'Verify your account email before submitting a booking request.' });
+      res.status(403).json({
+        error: "Verify your account email before submitting a booking request.",
+      });
       return;
     }
   } catch (error) {
     if (res.headersSent) return;
-    res.status(503).json({ error: 'Could not verify account email status. Please retry.' });
+    res
+      .status(503)
+      .json({ error: "Could not verify account email status. Please retry." });
     return;
   }
   if (!authenticatedApiBudget(req, res, uid)) return;
   try {
     const input = normalizeRequest(req.body);
     const { db } = getFirebaseAdminServices();
-    const digest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
-    const id = 'request-' + createHash('sha256').update(uid + ':' + input.idempotencyKey).digest('hex');
-    const bookingRef = db.collection('bookings').doc(id);
-    const keyRef = db.doc('bookingRequestKeys/' + id);
-    const result = await db.runTransaction(async tx => {
-      const [profile, previous, catalog, key] = await Promise.all([
-        tx.get(db.collection('users').doc(uid)), tx.get(bookingRef), tx.get(db.doc('publicCatalog/vision')), tx.get(keyRef),
-      ]);
-      if (!profile.exists || profile.get('id') !== uid || profile.get('role') !== 'client' ||
-          profile.get('consentGiven') !== true || profile.get('consentWithdrawn') === true || !isActiveStatus(profile.get('activeStatus'))) {
-        throw new RequestError(403, 'An active client account is required.');
+    // Optional trusted sole-practitioner configuration; never accept an identity from this client.
+    const solePractitionerId = process.env.BOOKING_SOLE_PRACTITIONER_ID || "";
+    if (
+      solePractitionerId &&
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(solePractitionerId)
+    ) {
+      throw new RequestError(
+        503,
+        "Practitioner configuration requires administrator review.",
+      );
+    }
+    const digest = createHash("sha256")
+      .update(JSON.stringify(input))
+      .digest("hex");
+    const id =
+      "request-" +
+      createHash("sha256")
+        .update(uid + ":" + input.idempotencyKey)
+        .digest("hex");
+    const bookingRef = db.collection("bookings").doc(id);
+    const keyRef = db.doc("bookingRequestKeys/" + id);
+    const result = await db.runTransaction(async (tx) => {
+      const [profile, previous, catalog, key, solePractitioner] =
+        await Promise.all([
+          tx.get(db.collection("users").doc(uid)),
+          tx.get(bookingRef),
+          tx.get(db.doc("publicCatalog/vision")),
+          tx.get(keyRef),
+          solePractitionerId
+            ? tx.get(db.doc("users/" + solePractitionerId))
+            : Promise.resolve(null),
+        ]);
+      if (
+        !profile.exists ||
+        profile.get("id") !== uid ||
+        profile.get("role") !== "client" ||
+        profile.get("consentGiven") !== true ||
+        profile.get("consentWithdrawn") === true ||
+        !isActiveStatus(profile.get("activeStatus"))
+      ) {
+        throw new RequestError(403, "An active client account is required.");
       }
       if (key.exists) {
-        if (key.get('digest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
-        const original = await tx.get(db.doc('bookings/' + key.get('bookingId')));
-        if (!original.exists || original.get('clientId') !== uid) throw new RequestError(409, 'Original booking unavailable.');
-        return { booking: { ...original.data(), id: original.id } as BookingSession, replay: true };
+        if (key.get("digest") !== digest)
+          throw new RequestError(
+            409,
+            "This submission key was already used for different details.",
+          );
+        const original = await tx.get(
+          db.doc("bookings/" + key.get("bookingId")),
+        );
+        if (!original.exists || original.get("clientId") !== uid)
+          throw new RequestError(409, "Original booking unavailable.");
+        return {
+          booking: { ...original.data(), id: original.id } as BookingSession,
+          replay: true,
+        };
       }
       if (previous.exists) {
-        if (previous.get('clientId') !== uid || previous.get('requestDigest') !== digest) throw new RequestError(409, 'This submission key was already used for different details.');
-        return { booking: { ...previous.data(), id } as BookingSession, replay: true };
+        if (
+          previous.get("clientId") !== uid ||
+          previous.get("requestDigest") !== digest
+        )
+          throw new RequestError(
+            409,
+            "This submission key was already used for different details.",
+          );
+        return {
+          booking: { ...previous.data(), id } as BookingSession,
+          replay: true,
+        };
       }
-      const policy = await checkBookingRequestPolicy(db, tx, uid, input, Date.now());
+      const policy = await checkBookingRequestPolicy(
+        db,
+        tx,
+        uid,
+        input,
+        Date.now(),
+      );
       if (policy.replay) {
         tx.create(keyRef, { digest, bookingId: policy.replay.id });
         return { booking: policy.replay as BookingSession, replay: true };
       }
-      if (Date.parse(input.requestedStartAt) <= Date.now()) throw new RequestError(400, 'Choose a future date/time preference.');
+      if (Date.parse(input.requestedStartAt) <= Date.now())
+        throw new RequestError(400, "Choose a future date/time preference.");
       const service = requestPrice(input.serviceId, catalog.data()?.services);
+      if (
+        solePractitionerId &&
+        (!solePractitioner?.exists ||
+          solePractitioner.get("role") !== "affiliate" ||
+          solePractitioner.get("name") !== "Anurag Mishra" ||
+          !isActiveStatus(solePractitioner.get("activeStatus")))
+      ) {
+        throw new RequestError(
+          503,
+          "Practitioner configuration requires administrator review.",
+        );
+      }
       const now = new Date().toISOString();
       const booking: BookingSession = {
-        id, clientId: uid, clientName: input.clientName, clientEmail: email,
+        id,
+        clientId: uid,
+        clientName: input.clientName,
+        clientEmail: email,
         practitionerPreference: input.practitionerPreference,
-        clientPhone: input.clientPhone, whatsappConsent: input.whatsappConsent,
+        clientPhone: input.clientPhone,
+        whatsappConsent: input.whatsappConsent,
         whatsappConsentAt: input.whatsappConsent ? now : null,
-        affiliateId: 'unassigned', affiliateName: 'Pending assignment',
-        serviceId: input.serviceId, serviceCode: service.code, serviceName: service.name,
-        date: input.date, timeSlot: input.time, requestedStartAt: input.requestedStartAt,
-        appointmentTimezone: input.timezone, status: 'pending_verification', paymentStatus: 'pending',
-        amount: service.amount, currency: 'INR', version: 1,
-        pricingSnapshot: { amount: service.amount, currency: 'INR', activeTier: service.activeTier, source: 'publicCatalog/vision', recordedAt: now },
-        clientIntention: input.clientIntention, birthDetailsSnapshot: input.birthDetails,
-        consentSnapshot: { agreedAt: now, version: input.consentVersion, disclaimerAcknowledged: true },
+        affiliateId: solePractitionerId || "unassigned",
+        affiliateName: solePractitionerId
+          ? "Anurag Mishra"
+          : "Pending assignment",
+        serviceId: input.serviceId,
+        serviceCode: service.code,
+        serviceName: service.name,
+        date: input.date,
+        timeSlot: input.time,
+        requestedStartAt: input.requestedStartAt,
+        appointmentTimezone: input.timezone,
+        status: "pending_verification",
+        paymentStatus: "pending",
+        amount: service.amount,
+        currency: "INR",
+        version: 1,
+        pricingSnapshot: {
+          amount: service.amount,
+          currency: "INR",
+          activeTier: service.activeTier,
+          source: "publicCatalog/vision",
+          recordedAt: now,
+        },
+        clientIntention: input.clientIntention,
+        birthDetailsSnapshot: input.birthDetails,
+        consentSnapshot: {
+          agreedAt: now,
+          version: input.consentVersion,
+          disclaimerAcknowledged: true,
+        },
         createdAt: now,
       };
       tx.create(keyRef, { digest, bookingId: id });
       tx.set(policy.budget, { lastCreatedAt: now });
-      tx.create(bookingRef, { ...booking, requestDigest: digest, requestEquivalentDigest: policy.digest, requestSlotDigest: policy.slotDigest });
-      tx.create(db.collection('bookingEvents').doc(id + '-created'), {
-        bookingId: id, actorUid: uid, source: 'unpaid_request', createdAt: now,
-        previousStatus: null, newStatus: 'pending_verification',
+      tx.create(bookingRef, {
+        ...booking,
+        requestDigest: digest,
+        requestEquivalentDigest: policy.digest,
+        requestSlotDigest: policy.slotDigest,
       });
-      tx.create(db.collection('adminNotifications').doc(id + '-created'), {
-        bookingId: id, kind: 'booking_requested', title: 'Consultation request received',
-        body: 'Review the request in Studio. Appointment and payment are pending.',
-        createdAt: now, readBy: [],
+      tx.create(db.collection("bookingEvents").doc(id + "-created"), {
+        bookingId: id,
+        actorUid: uid,
+        source: "unpaid_request",
+        createdAt: now,
+        previousStatus: null,
+        newStatus: "pending_verification",
+      });
+      tx.create(db.collection("adminNotifications").doc(id + "-created"), {
+        bookingId: id,
+        kind: "booking_requested",
+        title: "Consultation request received",
+        body: "Review the request in Studio. Appointment and payment are pending.",
+        createdAt: now,
+        readBy: [],
       });
       return { booking, replay: false };
     });
     // Never return internal request digest, birth details or consultation intentions.
     const b = result.booking;
-    res.status(result.replay ? 200 : 201).json({ id: b.id, status: b.status, paymentStatus: b.paymentStatus,
-      amount: b.amount, currency: b.currency, serviceName: b.serviceName,
-      date: b.date, timeSlot: b.timeSlot, appointmentTimezone: b.appointmentTimezone, createdAt: b.createdAt,
-      message: 'Request received. No appointment is confirmed and no payment was collected.' });
+    res.status(result.replay ? 200 : 201).json({
+      id: b.id,
+      status: b.status,
+      paymentStatus: b.paymentStatus,
+      amount: b.amount,
+      currency: b.currency,
+      serviceName: b.serviceName,
+      date: b.date,
+      timeSlot: b.timeSlot,
+      appointmentTimezone: b.appointmentTimezone,
+      createdAt: b.createdAt,
+      message:
+        "Request received. No appointment is confirmed and no payment was collected.",
+    });
   } catch (error) {
-    res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Request could not be recorded. Retry with the same submission key.' });
+    res.status(error instanceof RequestError ? error.status : 503).json({
+      error:
+        error instanceof RequestError
+          ? error.message
+          : "Request could not be recorded. Retry with the same submission key.",
+    });
   }
 });

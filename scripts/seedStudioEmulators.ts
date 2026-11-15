@@ -29,6 +29,15 @@ await db
     name: "Demo administrator",
     role: "admin",
   });
+// Guard above refuses production projects and requires both local emulators.
+for (const verified of [true, false]) {
+  const clientUid = verified ? 'studio-demo-client' : 'studio-demo-unverified';
+  const email = verified ? 'client@example.test' : 'unverified@example.test';
+  try { await auth.createUser({ uid: clientUid, email, password: 'LocalClient2026!', emailVerified: verified, displayName: 'Emulator client' }); }
+  catch (error) { if (!['auth/uid-already-exists', 'auth/email-already-exists'].includes((error as {code:string}).code)) throw error; }
+  await auth.updateUser(clientUid, { emailVerified: verified });
+  await db.doc('users/' + clientUid).set({ id: clientUid, role: 'client', email, name: 'Emulator client', consentGiven: true, consentWithdrawn: false, status: 'active' });
+}
 const booking = {
   id: "studio-demo-request",
   clientId: "studio-demo-client",

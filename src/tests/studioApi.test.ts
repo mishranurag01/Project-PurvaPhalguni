@@ -21,7 +21,7 @@ before(async () => {
   process.env.STUDIO_BACKEND_ENABLED = 'true';
   const { auth, db } = getFirebaseAdminServices();
   async function token(uid: string) {
-    await auth.createUser({ uid, email: uid + '@example.test' });
+    await auth.createUser({ uid, email: uid + '@example.test', emailVerified: true });
     const customToken = await auth.createCustomToken(uid);
     const response = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -104,6 +104,10 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {}) }, body: JSON.stringify(body),
   });
   assert.equal((await intake()).status, 401);
+  // Account lookup must defeat an older token that still claims verified email.
+  await getFirebaseAdminServices().auth.updateUser('studio-client', { emailVerified: false });
+  assert.equal((await intake(clientToken)).status, 403);
+  await getFirebaseAdminServices().auth.updateUser('studio-client', { emailVerified: true });
   assert.equal((await intake(affiliateToken)).status, 403);
   for (const forged of [{paymentStatus:'paid'}, {status:'confirmed'}, {amount:1}, {clientId:'victim'}]) {
     assert.equal((await intake(clientToken, {...input, ...forged})).status, 400);
@@ -185,6 +189,21 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   const paid = await db.doc('bookings/recon-book-1').get();
   assert.equal(paid.get('paymentStatus'),'paid'); assert.equal(paid.get('status'),'pending_verification');
   assert.equal(paid.get('paymentVerification.method'),'manual_upi_reconciled');
+  process.env.RECEIPT_BUSINESS_NAME='Fictional QA Business';
+  process.env.RECEIPT_BUSINESS_ADDRESS='Test address';
+  process.env.RECEIPT_TAX_DETAILS='QA only';
+  const receiptUrl=base.replace('/studio','')+'/bookings/recon-book-1/payment-receipt';
+  assert.equal((await fetch(receiptUrl)).status,401);
+  assert.equal((await fetch(receiptUrl,{headers:{Authorization:`Bearer ${affiliateToken}`}})).status,404);
+  const receiptResponse=await fetch(receiptUrl+'?format=pdf',{headers:{Authorization:`Bearer ${clientToken}`}});
+  assert.equal(receiptResponse.status,200);
+  assert.equal(receiptResponse.headers.get('content-type'),'application/pdf');
+  assert.equal(Buffer.from(await receiptResponse.arrayBuffer()).subarray(0,4).toString(),'%PDF');
+  const receiptHtml=await fetch(receiptUrl+'?format=html',{headers:{Authorization:`Bearer ${clientToken}`}});
+  assert.match(await receiptHtml.text(),/UPI-REFERENCE-001/);
+  const unpaidUrl=base.replace('/studio','')+'/bookings/recon-book-2/payment-receipt';
+  assert.equal((await fetch(unpaidUrl,{headers:{Authorization:`Bearer ${clientToken}`}})).status,409);
+
   assert.equal((await bankRef.get()).get('matchedBookingId'),'recon-book-1');
   assert.equal((await payment('recon-book-2',{...record,operationId:'record-operation-0002'})).status,200);
   assert.equal((await payment('recon-book-2',{...reconcile,operationId:'reconcile-operation-002'})).status,409); // no reuse

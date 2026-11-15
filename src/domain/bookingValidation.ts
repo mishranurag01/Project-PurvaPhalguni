@@ -4,7 +4,7 @@ import { visionPriceDisplay, type VisionPriceConfig } from '../utils/visionPrici
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
   workflow: 'unpaid_request'; idempotencyKey: string; serviceId: string; clientName: string;
-  clientPhone: string; practitionerPreference: string; whatsappConsent: boolean; date: string; time: string; timezone: 'Etc/UTC';
+  clientPhone: string; practitionerPreference: string; whatsappConsent: boolean; date: string; time: string; timezone: 'Etc/UTC' | 'Asia/Kolkata';
   consentVersion: typeof PUBLISHED_CONSENT_VERSION; consentAccepted: true; nonMedicalConfirmed: true; clientIntention: string;
   birthDetails: BookingSession['birthDetailsSnapshot']; requestedStartAt: string;
 }
@@ -26,11 +26,11 @@ export function normalizeRequest(raw: unknown): RequestInput {
   if (!/^[a-zA-Z0-9_-]{16,80}$/.test(idempotencyKey)) fail('Invalid submission key.');
   const date = text(data.date, 10, 'requested date');
   const time = text(data.time, 5, 'requested time');
-  // Existing wizard explicitly offers GMT preferences. Store that intent separately.
-  if (!validDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || data.timezone !== 'Etc/UTC') fail('Provide a valid date and GMT time preference.');
-  const requestedStartAt = date + 'T' + time + ':00.000Z';
+  // Preserve legacy UTC requests and convert new IST preferences to authoritative UTC instants.
+  if (!validDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !['Etc/UTC', 'Asia/Kolkata'].includes(String(data.timezone))) fail('Provide a valid date, time and supported timezone.');
+  const requestedStartAt = new Date(date + 'T' + time + (data.timezone === 'Asia/Kolkata' ? ':00+05:30' : ':00.000Z')).toISOString();
   const phone = text(data.clientPhone ?? '', 40, 'phone', true).replace(/[\s().-]/g, '');
-  if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) fail('Phone must include + and an explicit country code.');
+  if (phone && !/^\+[1-9]\d{7,12}$/.test(phone)) fail('Phone must include + and an explicit country code.');
   if (typeof data.whatsappConsent !== 'boolean' || (data.whatsappConsent && !phone)) fail('WhatsApp contact consent requires a valid phone.');
   const b = data.birthDetails as Record<string, unknown> | undefined;
   if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some(k => !['date','time','city','latitude','longitude'].includes(k))) fail('Invalid birth details.');
@@ -40,7 +40,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   if (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90 || typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180) fail('Invalid birth coordinates.');
   return { workflow: 'unpaid_request', idempotencyKey, serviceId: text(data.serviceId, 64, 'service'),
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
-    date, time, timezone: 'Etc/UTC', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
+    date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
     birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), latitude: b.latitude, longitude: b.longitude },
   };

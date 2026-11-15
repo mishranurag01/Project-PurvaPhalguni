@@ -1,3 +1,4 @@
+import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
@@ -569,7 +570,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="space-y-3">
+                        {b.paymentStatus === 'paid' && b.paymentVerification?.method === 'manual_upi_reconciled' && <PaymentReceiptActions bookingId={b.id} />}
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>

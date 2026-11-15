@@ -31,9 +31,9 @@ const fields: WizardFields = {
   nonMedical: true,
   whatsappConsent: false,
 };
-test('eight input steps end in Review; receipt is not an editable ninth step', () => {
-  assert.equal(BOOKING_STEPS.length, 8);
-  assert.equal(BOOKING_STEPS.at(-1), 'Review');
+test('five stages end in consent and review', () => {
+  assert.equal(BOOKING_STEPS.length, 5);
+  assert.equal(BOOKING_STEPS.at(-1), 'Consent & Final Review');
   assert.equal(firstWizardError(fields), null);
 });
 test('requestable services preserve medical locks, including enabled-looking spoofed IDs', () => {
@@ -46,30 +46,30 @@ test('requestable services preserve medical locks, including enabled-looking spo
 });
 test('contact, schedule, birth, consent and optional fields validate before progression', () => {
   for (const [step, change] of [
-    [3, { date: '2099-02-30' }],
-    [3, { date: '2000-01-01' }],
-    [3, { time: '25:00' }],
-    [4, { signedIn: false }],
-    [4, { name: ' ' }],
-    [4, { phone: '9876543210' }],
-    [4, { whatsappConsent: true }],
-    [5, { latitude: '' }],
-    [5, { longitude: 181 }],
-    [5, { birthDate: '2099-01-01' }],
-    [5, { birthTime: '99:00' }],
-    [5, { birthCity: '' }],
-    [6, { intention: 'x'.repeat(1001) }],
-    [7, { consent: false }],
-    [7, { nonMedical: false }],
+    [2, { date: '2099-02-30' }],
+    [2, { date: '2000-01-01' }],
+    [2, { time: '25:00' }],
+    [3, { signedIn: false }],
+    [3, { name: ' ' }],
+    [3, { phone: '9876543210' }],
+    [3, { whatsappConsent: true }],
+    [4, { latitude: '' }],
+    [4, { longitude: 181 }],
+    [4, { birthDate: '2099-01-01' }],
+    [4, { birthTime: '99:00' }],
+    [4, { birthCity: '' }],
+    [4, { intention: 'x'.repeat(1001) }],
+    [5, { consent: false }],
+    [5, { nonMedical: false }],
   ] as const)
     assert.notEqual(wizardStepError(step, { ...fields, ...change }), '');
   assert.equal(
-    wizardStepError(4, { ...fields, phone: '+91 98765 43210', whatsappConsent: true }),
+    wizardStepError(3, { ...fields, phone: '+91 98765 43210', whatsappConsent: true }),
     ''
   );
   assert.equal(wizardStepError(2, fields), '');
-  assert.equal(wizardStepError(6, fields), '');
-  assert.equal(firstWizardError({ ...fields, name: '', consent: false })?.step, 4);
+  assert.equal(wizardStepError(4, fields), '');
+  assert.equal(firstWizardError({ ...fields, name: '', consent: false })?.step, 3);
 });
 test('withdrawal invalidates old per-request consent after account regrant', () => {
   const snapshot = {
@@ -112,7 +112,7 @@ test('withdrawal invalidates old per-request consent after account regrant', () 
   );
 });
 
-test('wizard renders six service choices with locks and a consistent eight-step progress indicator', () => {
+test('wizard renders six service choices with locks and a consistent five-stage progress indicator', () => {
   const html = renderToStaticMarkup(
     React.createElement(BookingWizard, {
       services: DEMO_SERVICES,
@@ -123,7 +123,7 @@ test('wizard renders six service choices with locks and a consistent eight-step 
       reducedMotion: true,
     })
   );
-  assert.match(html, /Step 1 of 8/);
+  assert.match(html, /Step 1 of 5/);
   assert.match(html, /Request progress/);
   assert.equal((html.match(/Coming soon · unavailable/g) || []).length, 4);
   assert.match(html, /Submitting a request does not confirm an appointment/);

@@ -671,7 +671,7 @@ test('Studio notifications are admin-only and no browser can forge events or rec
 });
 
 test('Bank evidence, claims, import provenance and scheduling are private server-only records', async () => {
-  const paths=['bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
+  const paths=['paymentReceipts/receipt1','bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
   await testEnv.withSecurityRulesDisabled(async context=>{
     await Promise.all(paths.map(path=>setDoc(doc(context.firestore(),path),{status:'settled',amountPaise:49900})));
   });

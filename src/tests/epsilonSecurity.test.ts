@@ -18,7 +18,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
   const tokens:Record<string,string>={};
   for(const [uid,role] of Object.entries(users)){
     try{await auth.deleteUser(uid);}catch{}
-    await auth.createUser({uid,email:`${uid}@example.test`,password:'SyntheticEpsilon2026!'});
+    await auth.createUser({uid,email:`${uid}@example.test`,password:'SyntheticEpsilon2026!',emailVerified:true});
     await db.doc('users/'+uid).set({id:uid,name:uid,email:`${uid}@example.test`,role,activeStatus:'active',assignedAffiliateId:'user-affiliate-1',consentGiven:true,consentWithdrawn:false});
     const response:Response=await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:`${uid}@example.test`,password:'SyntheticEpsilon2026!',returnSecureToken:true})});
     assert.equal(response.status,200);tokens[uid]=(await response.json()).idToken;
