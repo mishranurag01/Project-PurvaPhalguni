@@ -10,6 +10,7 @@ import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
 import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
 import { authService } from "../../services/api/authService";
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
 import {
   ArrowLeft,
@@ -648,9 +649,9 @@ export function BookingWizard({
           Start a new consultation
         </button>
       )}
-      {birthClockOpen && (
+      {birthClockOpen && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-black/40 p-3 sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setBirthClockOpen(false);
           }}
@@ -662,7 +663,7 @@ export function BookingWizard({
             onKeyDown={(event) => {
               if (event.key === "Escape") setBirthClockOpen(false);
             }}
-            className="w-full max-w-md rounded-xl border border-[#E6E0D6] bg-white p-5 shadow-xl"
+            className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-xl border border-[#E6E0D6] bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-5"
           >
             <div className="flex items-center gap-3">
               <Clock className="h-6 w-6 text-[#B98A55]" aria-hidden="true" />
@@ -725,7 +726,8 @@ export function BookingWizard({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       <div className="booking-columns">
         <section className="booking-stage">
