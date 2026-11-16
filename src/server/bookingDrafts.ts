@@ -28,7 +28,7 @@ const handler = (fn: (req:any)=>Promise<unknown>) => async (req:any,res:any) => 
 };
 bookingDraftRouter.get("/",handler(async req => {
   const {db}=getFirebaseAdminServices();
-  const ref=db.doc("bookingDrafts/"+req.locals.uid);
+  const ref=db.doc("bookingDrafts/"+req.res.locals.uid);
   const snap=await ref.get();
   if (!snap.exists) return {draft:null};
   const data=snap.data()!;
@@ -36,7 +36,7 @@ bookingDraftRouter.get("/",handler(async req => {
   return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:data.expiresAt,fields:data.fields}};
 }));
 bookingDraftRouter.put("/",handler(async req => {
-  const uid=req.locals.uid;
+  const uid=req.res.locals.uid;
   const body=req.body;
   if (!body || typeof body !== "object" || Array.isArray(body) || !validReference(body.publicReference) || !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields) || Object.keys(body).some(k=>!["publicReference","fields"].includes(k)) || Object.keys(body.fields).some(k=>!allowed.includes(k)) || JSON.stringify(body).length>6000) fail(400,"Invalid draft.");
   const {db}=getFirebaseAdminServices();
@@ -54,7 +54,7 @@ bookingDraftRouter.put("/",handler(async req => {
   });
 }));
 bookingDraftRouter.delete("/",handler(async req=>{
-  const ref=getFirebaseAdminServices().db.doc("bookingDrafts/"+req.locals.uid);
+  const ref=getFirebaseAdminServices().db.doc("bookingDrafts/"+req.res.locals.uid);
   await ref.delete();
   return {deleted:true};
 }));
