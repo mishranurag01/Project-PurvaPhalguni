@@ -103,7 +103,7 @@ export async function customerPayment(
         : null;
     const merchant = merchantConfiguration();
     const expiresAt = new Date(
-      Date.parse(b.createdAt) + 7 * 86400000,
+      Date.parse(b.createdAt) + 30 * 86400000,
     ).toISOString();
     const expired = Date.parse(expiresAt) <= Date.now();
     const view: BookingPaymentView = {
