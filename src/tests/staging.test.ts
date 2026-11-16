@@ -289,3 +289,22 @@ test('receipt ingress permits bounded verified PDF/print responses only on the o
   const foreign=await stagingProxy(new Request(origin+'/api/client-profile'),proxyEnv,async()=>new Response('%PDF-synthetic',{headers:{'Content-Type':'application/pdf','X-Purva-Receipt':'verified-v1'}}));
   assert.equal(foreign.status,502);
 });
+
+ test("draft ingress forwards only exact GET/PUT with owner authentication and no cookies",async()=>{
+  for(const method of ["GET","PUT"]) {
+    assert.equal(stagingRoute("/api/bookings/draft",method),true);
+    let calls=0;
+    const result=await stagingProxy(new Request(origin+"/api/bookings/draft",{method,headers:{Authorization:"Bearer synthetic-owner",Cookie:"untrusted=cookie","Content-Type":"application/json"},...(method==="PUT"?{body:JSON.stringify({revision:0})}:{})}),proxyEnv,async(input,init)=>{
+      calls++;
+      assert.equal(String(input),example.apiOrigin+"/api/bookings/draft");
+      assert.equal(new Headers(init?.headers).get("authorization"),"Bearer synthetic-owner");
+      assert.equal(new Headers(init?.headers).get("cookie"),null);
+      return new Response('{}',{headers:{"Content-Type":"application/json"}});
+    });
+    assert.equal(result.status,200);assert.equal(calls,1);
+    assert.equal(result.headers.get("Cache-Control"),"no-store");
+  }
+  for(const path of ["/api/bookings/draft/other","/api/bookings/draft/","/api/bookings/%64raft"])
+    assert.equal(stagingRoute(path,"PUT"),false);
+  for(const method of ["POST","PATCH","DELETE"])assert.equal(stagingRoute("/api/bookings/draft",method),false);
+});

@@ -1,7 +1,7 @@
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
-import { loadBookingDraft, saveBookingDraft, deleteBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
+import { loadBookingDraft, saveBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
 import {
   paymentRecoveryKey,
   paymentRequest,
@@ -321,11 +321,23 @@ export function BookingWizard({
   const [draftReference, setDraftReference] = useState("");
   const [draftReady, setDraftReady] = useState(false);
   const [draftExpiry, setDraftExpiry] = useState("");
+  const draftRevision = useRef(0);
+  const draftQueue = useRef<Promise<void>>(Promise.resolve());
+  const draftBlocked = useRef(false);
+  const draftSavedFields = useRef("");
+  const latestDraft = useRef("");
+  const draftGeneration = useRef(0);
+  const [draftSaving, setDraftSaving] = useState(false);
   const [draftSaveError, setDraftSaveError] = useState("");
   const [recoverableBookings, setRecoverableBookings] = useState<
     ResumableBooking[]
   >([]);
-  const resumeBooking = (id: string) => {
+  const resumeBooking = (id: string, resolvedReference?: string) => {
+    const publicRef = resolvedReference || recoverableBookings.find(b=>b.id===id)?.publicReference;
+    if (publicRef) setIssuedPublicReference(publicRef);
+    else {
+      try { setIssuedPublicReference(localStorage.getItem("purva-public-reference:" + user?.uid + ":" + id) || ""); } catch {}
+    }
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return;
     setPaymentBookingId(id);
     try {
@@ -339,6 +351,7 @@ export function BookingWizard({
     if (auth.currentUser) {
       try {
         localStorage.setItem(paymentRecoveryKey(auth.currentUser.uid), id);
+        if (publicRef) localStorage.setItem("purva-public-reference:"+auth.currentUser.uid+":"+id,publicRef);
       } catch {}
     }
   };
@@ -348,6 +361,7 @@ export function BookingWizard({
       setRecoverableBookings([]);
       return;
     }
+    if (authBusy) return;
     let active = true;
     try {
       const id =
@@ -363,10 +377,19 @@ export function BookingWizard({
     return () => {
       active = false;
     };
-  }, [user?.uid]);
+  }, [user?.uid,authBusy]);
+  useEffect(()=>{
+    const reference=recoverableBookings.find(b=>b.id===paymentBookingId)?.publicReference;
+    if (reference) setIssuedPublicReference(reference);
+  },[recoverableBookings,paymentBookingId]);
   // Restore before autosaving; expiry is fixed at first server registration.
   useEffect(() => {
-    if (!user?.uid || paymentBookingId) return;
+    setDraftReady(false);
+    setDraftReference(""); setDraftExpiry("");
+    draftGeneration.current++;
+    draftRevision.current=0; draftBlocked.current=false; draftSavedFields.current="";
+    draftQueue.current=Promise.resolve();
+    if (!user?.uid || paymentBookingId || authBusy) return;
     let active=true;
     setDraftReady(false);
     void loadBookingDraft().then(saved=>{
@@ -374,6 +397,8 @@ export function BookingWizard({
       if (saved) {
         const f=saved.fields;
         setDraftReference(saved.publicReference); setDraftExpiry(saved.expiresAt);
+        draftRevision.current=saved.revision;
+        draftSavedFields.current=JSON.stringify(saved.fields);
         setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
         setDate(f.date || ""); setTime(f.time || "");
         setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
@@ -387,18 +412,50 @@ export function BookingWizard({
       setDraftReady(true);
     }).catch(()=>{if(active){setDraftSaveError("Draft recovery is unavailable. Progress is not saved on the server.");setDraftReady(false);}});
     return ()=>{active=false;};
-  },[user?.uid,paymentBookingId]);
+  },[user?.uid,paymentBookingId,authBusy]);
 
+  const draftFields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
+    birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+    intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
+  const serializedDraft=JSON.stringify(draftFields);
+  latestDraft.current=serializedDraft;
+  const persistDraft = (serialized:string, reference:string, uid:string) => {
+    const generation=draftGeneration.current;
+    const save=draftQueue.current.then(async()=>{
+      if (generation!==draftGeneration.current || auth.currentUser?.uid!==uid) throw new Error("Account changed. Reload before continuing.");
+      if (draftBlocked.current) throw new Error("Draft save needs recovery. Reload before continuing.");
+      if (serialized!==latestDraft.current) return; // Discard a timer/visibility callback from an older render.
+      if (draftSavedFields.current===serialized) {setDraftSaving(serialized!==latestDraft.current); return;}
+      try {
+        const saved=await saveBookingDraft(reference,JSON.parse(serialized),draftRevision.current,uid);
+        if (generation!==draftGeneration.current) return;
+        draftRevision.current=saved.revision;
+        draftSavedFields.current=serialized;
+        setDraftExpiry(saved.expiresAt); setDraftSaveError(""); setDraftSaving(serialized!==latestDraft.current);
+      } catch(e) {
+        if (generation===draftGeneration.current) {
+          draftBlocked.current=true; setDraftSaving(false);
+          setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+        }
+        throw e;
+      }
+    });
+    draftQueue.current=save.catch(()=>{});
+    return save;
+  };
   useEffect(()=>{
-    if (!user?.uid || !draftReady || !draftReference || paymentBookingId) return;
-    const fields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
-      birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
-      intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
-    const timer=window.setTimeout(()=>{
-      void saveBookingDraft(draftReference,fields).then(()=>setDraftSaveError("")).catch(e=>setDraftSaveError(e instanceof Error?e.message:"Draft save failed."));
-    },800);
-    return ()=>window.clearTimeout(timer);
-  },[user?.uid,draftReady,draftReference,paymentBookingId,serviceId,name,phone,date,time,birthDate,birthTime,birthplace,birthLocation,intention,whatsappConsent,consent,nonMedical,step]);
+    if (!user?.uid || !draftReady || !draftReference || paymentBookingId || busy || uncertain) return;
+    setDraftSaving(draftSavedFields.current!==serializedDraft);
+    const save=()=>{void persistDraft(serializedDraft,draftReference,user.uid).catch(()=>{});};
+    const timer=window.setTimeout(save,1000);
+    const hide=()=>{if(document.visibilityState==="hidden") save();};
+    const unload=(event:BeforeUnloadEvent)=>{
+      if(draftSavedFields.current!==serializedDraft) {event.preventDefault(); event.returnValue="";}
+    };
+    document.addEventListener("visibilitychange",hide);
+    window.addEventListener("beforeunload",unload);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",hide);window.removeEventListener("beforeunload",unload);};
+  },[user?.uid,draftReady,draftReference,paymentBookingId,serializedDraft,busy,uncertain]);
 
   const submission = useRef<{
     payload: string;
@@ -412,8 +469,18 @@ export function BookingWizard({
   useEffect(
     () =>
       onAuthStateChanged(auth, (current) => {
-        if (paymentOwnerUid.current !== (current?.uid || ""))
-          setPaymentBookingId("");
+        if (paymentOwnerUid.current !== (current?.uid || "")) {
+          setPaymentBookingId(""); setIssuedPublicReference("");
+          setDraftReady(false); draftGeneration.current++;
+          submission.current=null;
+          setUncertain(false);
+          // Clear private fields on sign-out/account switch; keep anonymous inputs on first sign-in.
+          if (paymentOwnerUid.current) {
+            setName(""); setPhone(""); setDate(""); setTime(""); setAccountEmail("");
+            setBirthDate(""); setBirthTime(""); setBirthLocation(null); setIntention("");
+            setConsent(false); setNonMedical(false); setWhatsappConsent(false); setStep(1);
+          }
+        }
         paymentOwnerUid.current = current?.uid || "";
         setUser(current);
         if (current) {
@@ -496,9 +563,15 @@ export function BookingWizard({
       );
       return;
     }
+    if (!uncertain && (!draftReady || !draftReference || draftBlocked.current)) {
+      showError("Your draft is not saved. Reload to recover it before continuing to payment."); return;
+    }
+    const submittingUid=auth.currentUser.uid;
     submitting.current = true;
     setBusy(true);
     try {
+      if (!uncertain) await persistDraft(serializedDraft,draftReference,submittingUid);
+      if (auth.currentUser?.uid!==submittingUid) throw new Error("Account changed.");
       await auth.currentUser.reload();
       await auth.currentUser.getIdToken(true);
     } catch {
@@ -507,7 +580,7 @@ export function BookingWizard({
       showError("Could not refresh your account. Try again before submitting.");
       return;
     }
-    if (!auth.currentUser?.emailVerified) {
+    if (auth.currentUser?.uid!==submittingUid || !auth.currentUser?.emailVerified) {
       submitting.current = false;
       setBusy(false);
       showError("Verify your email before submitting your request.");
@@ -540,9 +613,9 @@ export function BookingWizard({
       },
     };
     if (!submission.current) {
-      const publicReference = draftReference || newBookingReference();
+      const publicReference = draftReference;
       submission.current = {
-        payload: JSON.stringify({ ...payload, publicReference }),
+        payload: JSON.stringify({ ...payload, publicReference, draftRevision:draftRevision.current }),
         key: (() => {
           try {
             return (
@@ -557,6 +630,7 @@ export function BookingWizard({
         uid: auth.currentUser.uid,
       };
     }
+    const attempt=submission.current;
     submitting.current = true;
     setBusy(true);
     setError("");
@@ -564,7 +638,7 @@ export function BookingWizard({
       const digest = await crypto.subtle.digest(
         "SHA-256",
         new TextEncoder().encode(
-          auth.currentUser!.uid + ":" + submission.current.key,
+          submittingUid + ":" + attempt.key,
         ),
       );
       const anticipatedId =
@@ -574,35 +648,40 @@ export function BookingWizard({
         ).join("");
       try {
         localStorage.setItem(
-          paymentRecoveryKey(auth.currentUser!.uid),
+          paymentRecoveryKey(submittingUid),
           anticipatedId,
         );
         localStorage.setItem(
-          "purva-booking-key:" + auth.currentUser!.uid,
-          submission.current.key,
+          "purva-booking-key:" + submittingUid,
+          attempt.key,
         );
       } catch {}
+      if (auth.currentUser?.uid!==submittingUid) return;
       const result = await submitConsultationRequest({
-        ...JSON.parse(submission.current.payload),
-        idempotencyKey: submission.current.key,
+        ...JSON.parse(attempt.payload),
+        idempotencyKey: attempt.key,
       });
-      setIssuedPublicReference(result.publicReference || "");
+      if (auth.currentUser?.uid!==submittingUid) return;
+      if (result.publicReference) {
+        try { localStorage.setItem("purva-public-reference:"+submittingUid+":"+result.id,result.publicReference); } catch {}
+      }
       setDraftReady(false);
-      void deleteBookingDraft().catch(() => {});
       resumeBooking(result.id);
+      setIssuedPublicReference(result.publicReference || "");
       try {
-        localStorage.removeItem("purva-booking-key:" + auth.currentUser!.uid);
+        localStorage.removeItem("purva-booking-key:" + submittingUid);
       } catch {}
       setUncertain(false);
       onBookingCompleted(result);
     } catch (error) {
+      if (auth.currentUser?.uid!==submittingUid) return;
       const canCorrect =
         error instanceof RequestSubmissionError && error.canCorrect;
       if (canCorrect) {
         submission.current = null;
         try {
-          localStorage.removeItem(paymentRecoveryKey(auth.currentUser!.uid));
-          localStorage.removeItem("purva-booking-key:" + auth.currentUser!.uid);
+          localStorage.removeItem(paymentRecoveryKey(submittingUid));
+          localStorage.removeItem("purva-booking-key:" + submittingUid);
         } catch {}
       }
       setUncertain(!canCorrect);
@@ -663,13 +742,19 @@ export function BookingWizard({
       <header className="booking-heading">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={() => {
+            if (user && draftReady && draftReference && !paymentBookingId) {
+              setBusy(true);
+              void persistDraft(serializedDraft,draftReference,user.uid).then(onCancel).catch(()=>showError("Could not save the latest changes. Reload to recover the saved draft before leaving.")).finally(()=>setBusy(false));
+            } else onCancel();
+          }}
           disabled={busy}
           className="booking-home"
         >
           <ArrowLeft className="h-4 w-4" /> Back to home
         </button>
         <h1>Your Consultation</h1>
+        <p>Submitting a request does not confirm an appointment. Payment requires independent bank verification.</p>
         {
           <nav aria-label="Request progress" className="booking-progress">
             <p className="sr-only" role="status">
@@ -678,11 +763,11 @@ export function BookingWizard({
             {BOOKING_STEPS.map((label, index) => (
               <button
                 type="button"
-                key={label}
+                key={String(label)}
                 aria-current={step === index + 1 ? "step" : undefined}
                 aria-label={`Step ${index + 1}: ${label}`}
                 disabled={
-                  busy || uncertain || !!paymentBookingId || index + 1 >= step
+                  busy || uncertain || (!!user && !draftReady && !paymentBookingId) || !!paymentBookingId || index + 1 >= step
                 }
                 onClick={() => {
                   setStep(index + 1);
@@ -721,7 +806,7 @@ export function BookingWizard({
             {recoverableBookings.map((booking) => (
               <li key={booking.id}>
                 <button type="button" onClick={() => resumeBooking(booking.id)}>
-                  {booking.serviceName} — {booking.id} — {booking.paymentStatus}
+                  {booking.serviceName} — {booking.publicReference || "Saved booking"} — {booking.paymentStatus}
                 </button>
               </li>
             ))}
@@ -840,7 +925,9 @@ export function BookingWizard({
         document.body,
       )}
       <div className="booking-columns">
-        <section className="booking-stage">
+        <section className="booking-stage" aria-busy={!!user && !draftReady && !paymentBookingId}>
+          {user && !draftReady && !paymentBookingId && <p role="status">{draftSaveError || "Restoring your saved booking draft…"}</p>}
+          <fieldset disabled={busy || (!!user && !draftReady && !paymentBookingId)} className="min-w-0 border-0 p-0 m-0 w-full">
           <h2
             ref={headingRef}
             tabIndex={-1}
@@ -1214,12 +1301,12 @@ export function BookingWizard({
                           value={birthDate}
                           onChange={(event) => {
                             const next = event.target.value;
+                            setBirthDate(next);
                             if (next && next > calendarToday()) {
                               setBirthError({ field: "birthDate", message: "Date of birth cannot be in the future." });
                               setError("Date of birth cannot be in the future.");
                               return;
                             }
-                            setBirthDate(next);
                             setBirthError(null);
                             setError("");
                           }}
@@ -1330,7 +1417,7 @@ export function BookingWizard({
                         ["Consultation intention", intention || "Not supplied"],
                       ].map(([label, value]) => (
                         <div
-                          key={label}
+                          key={String(label)}
                           className="grid min-w-0 gap-1 sm:grid-cols-2"
                         >
                           <dt className="text-[#73736C]">{label}</dt>
@@ -1352,7 +1439,7 @@ export function BookingWizard({
                       ].map((label, index) => (
                         <button
                           type="button"
-                          key={label}
+                          key={String(label)}
                           onClick={() => {
                             setStep(index + 1);
                             setError("");
@@ -1552,16 +1639,20 @@ export function BookingWizard({
               }}
             />
           )}
-        </section>
+          </fieldset>
         {!paymentBookingId && user?.uid && (
           <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-[#D9A87B] bg-[#171512] p-3 text-sm text-[#E9D8C4]" role="status">
             <strong>24-hour booking draft</strong>
-            <p>Your unfinished booking is saved for 24 hours from its creation, not from the last edit. Return signed in to resume. After expiry, start a new booking.</p>
-            {draftReference && <p>Draft reference: <strong>{draftReference}</strong></p>}
+            <p>Once the server confirms saving, your unfinished booking is kept for 24 hours from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
+            <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
+            {draftReference && draftExpiry && <p>Draft reference: <strong>{draftReference}</strong></p>}
             {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+            {!draftExpiry && !draftSaveError && <p>Waiting for server registration. Keep this page open.</p>}
+            {draftSaving && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
             {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
           </div>
         )}
+        </section>
         {!paymentBookingId && (
           <aside className="booking-summary">
             <details
@@ -1619,7 +1710,7 @@ export function BookingWizard({
                       .filter(([, value]) => value)
                       .map(([label, value]) => (
                         <div
-                          key={label}
+                          key={String(label)}
                           className={
                             label === "Price"
                               ? "booking-summary-price min-w-0"

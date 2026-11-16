@@ -4,21 +4,38 @@ import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget, apiBudget } from "./apiRateLimit";
 import { RequestError } from "./bookingValidation";
+import { isActiveStatus } from "../shared/accountStatus";
 
 export const bookingDraftRouter = Router();
 const DAY = 86_400_000;
 const referencePattern = /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/;
-const allowed = ["serviceId","name","phone","date","time","birthDate","birthTime","birthplace","birthLocation","intention","whatsappConsent","consent","nonMedical","step"];
-const validReference = (value: unknown): value is string => typeof value === "string" && referencePattern.test(value);
+const strings: Record<string, number> = { serviceId:64, name:120, phone:40, date:10, time:5, birthDate:10, birthTime:5, birthplace:300, intention:1000 };
+const flags = ["whatsappConsent", "consent", "nonMedical"];
 const fail = (status: number, message: string): never => { throw new RequestError(status, message); };
+function validate(body: any) {
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      typeof body.publicReference !== "string" || !referencePattern.test(body.publicReference) ||
+      !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+      Object.keys(body).some(k => !["publicReference","fields","revision"].includes(k)) ||
+      !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields) || JSON.stringify(body).length > 6000) fail(400,"Invalid draft.");
+  const f = body.fields;
+  if (Object.keys(f).some(k => ![...Object.keys(strings),...flags,"step","birthLocation"].includes(k)) ||
+      Object.entries(strings).some(([k,max]) => typeof f[k] !== "string" || f[k].length > max) ||
+      flags.some(k => typeof f[k] !== "boolean") || !Number.isInteger(f.step) || f.step < 1 || f.step > 4) fail(400,"Invalid draft fields.");
+  const b = f.birthLocation;
+  if (b !== null && (!b || typeof b !== "object" || Array.isArray(b) ||
+      Object.keys(b).some(k=>!["name","district","state","postalCode","accuracy","latitude","longitude"].includes(k)) ||
+      ["name","district","state","postalCode","accuracy"].some(k=>typeof b[k]!=="string" || b[k].length>150) ||
+      ((b.latitude !== undefined || b.longitude !== undefined) &&
+        (!Number.isFinite(b.latitude) || Math.abs(b.latitude)>90 || !Number.isFinite(b.longitude) || Math.abs(b.longitude)>180)))) fail(400,"Invalid birth location.");
+}
 bookingDraftRouter.use(apiBudget("ip", req => req.ip || "unknown"), async (req,res,next) => {
   res.setHeader("Cache-Control","private, no-store");
   if (process.env.STUDIO_BACKEND_ENABLED !== "true") return res.status(503).json({error:"Booking drafts unavailable."});
   const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
   if (!token) return res.status(401).json({error:"Sign in to save your draft."});
-  try {
-    res.locals.uid = (await nodeFirebaseIdentity(getFirebaseAdminServices().auth).verifyFreshIdentity(token)).uid;
-  } catch { return res.status(401).json({error:"Sign-in expired."}); }
+  try { res.locals.uid = (await nodeFirebaseIdentity(getFirebaseAdminServices().auth).verifyFreshIdentity(token)).uid; }
+  catch { return res.status(401).json({error:"Sign-in expired."}); }
   if (!authenticatedApiBudget(req,res,res.locals.uid)) return;
   next();
 });
@@ -29,32 +46,45 @@ const handler = (fn: (req:any)=>Promise<unknown>) => async (req:any,res:any) => 
 bookingDraftRouter.get("/",handler(async req => {
   const {db}=getFirebaseAdminServices();
   const ref=db.doc("bookingDrafts/"+req.res.locals.uid);
-  const snap=await ref.get();
-  if (!snap.exists) return {draft:null};
-  const data=snap.data()!;
-  if (Date.parse(data.expiresAt) <= Date.now()) { await ref.delete(); return {draft:null}; }
-  return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:data.expiresAt,fields:data.fields}};
-}));
-bookingDraftRouter.put("/",handler(async req => {
-  const uid=req.res.locals.uid;
-  const body=req.body;
-  if (!body || typeof body !== "object" || Array.isArray(body) || !validReference(body.publicReference) || !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields) || Object.keys(body).some(k=>!["publicReference","fields"].includes(k)) || Object.keys(body.fields).some(k=>!allowed.includes(k)) || JSON.stringify(body).length>6000) fail(400,"Invalid draft.");
-  const {db}=getFirebaseAdminServices();
-  const ref=db.doc("bookingDrafts/"+uid);
-  return db.runTransaction(async tx=>{
+  return db.runTransaction(async tx => {
     const snap=await tx.get(ref);
-    const old=snap.data();
-    const now=Date.now();
-    if (old && Date.parse(old.expiresAt)>now && old.publicReference!==body.publicReference) fail(409,"An active draft already exists. Resume it instead.");
-    const createdAt=old && Date.parse(old.expiresAt)>now ? old.createdAt : new Date(now).toISOString();
-    const expiresAt=new Date(Date.parse(createdAt)+DAY).toISOString();
-    const fields=JSON.parse(JSON.stringify(body.fields));
-    tx.set(ref,{ownerUid:uid,publicReference:body.publicReference,createdAt,expiresAt,expireAt:Timestamp.fromMillis(Date.parse(expiresAt)),fields,updatedAt:new Date(now).toISOString()});
-    return {publicReference:body.publicReference,createdAt,expiresAt};
+    if (!snap.exists) return {draft:null};
+    const profile=await tx.get(db.doc("users/"+req.res.locals.uid));
+    if (profile.get("id")!==req.res.locals.uid || profile.get("role")!=="client" || !isActiveStatus(profile.get("activeStatus")) || profile.get("consentGiven")!==true || profile.get("consentWithdrawn")===true) fail(403,"An active client account is required.");
+    const data=snap.data()!;
+    const reservation=db.doc("bookingPublicReferences/"+data.publicReference);
+    const index=await tx.get(reservation);
+    if (!index.exists) tx.create(reservation,{createdAt:data.createdAt,expiresAt:data.expiresAt});
+    if (index.get("bookingId")) {tx.delete(ref); return {draft:null};}
+    if (!Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= Date.now()) {
+      tx.delete(ref); return {draft:null};
+    }
+    return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:data.expiresAt,revision:data.revision || 0,fields:data.fields}};
   });
 }));
-bookingDraftRouter.delete("/",handler(async req=>{
-  const ref=getFirebaseAdminServices().db.doc("bookingDrafts/"+req.res.locals.uid);
-  await ref.delete();
-  return {deleted:true};
+bookingDraftRouter.put("/",handler(async req => {
+  validate(req.body);
+  const uid=req.res.locals.uid, body=req.body;
+  const {db}=getFirebaseAdminServices();
+  const ref=db.doc("bookingDrafts/"+uid);
+  const reservation=db.doc("bookingPublicReferences/"+body.publicReference);
+  return db.runTransaction(async tx=>{
+    const [snap,index,profile]=await Promise.all([tx.get(ref),tx.get(reservation),tx.get(db.doc("users/"+uid))]);
+    if (!profile.exists || profile.get("id")!==uid || profile.get("role")!=="client" ||
+        !isActiveStatus(profile.get("activeStatus")) || profile.get("consentGiven")!==true || profile.get("consentWithdrawn")===true) fail(403,"An active client account is required.");
+    const old=snap.data(), now=Date.now();
+    if (index.get("bookingId")) fail(409,"This draft has already continued to payment. Resume the booking.");
+    if (old && old.publicReference===body.publicReference && (!Number.isFinite(Date.parse(old.expiresAt)) || Date.parse(old.expiresAt)<=now)) fail(410,"Draft expired. Start a fresh booking with a new reference.");
+    if (old && Date.parse(old.expiresAt)>now && old.publicReference!==body.publicReference) fail(409,"An active draft already exists. Reload to resume it.");
+    const same=old?.publicReference===body.publicReference;
+    if (index.exists && !same) fail(409,"Reference unavailable. Reload to register a new reference.");
+    if ((same ? old!.revision || 0 : 0)!==body.revision) fail(409,"Draft changed in another tab. Reload before editing.");
+    const createdAt=same ? old!.createdAt : new Date(now).toISOString();
+    const expiresAt=new Date(Date.parse(createdAt)+DAY).toISOString(), revision=body.revision+1;
+    if (!index.exists) tx.create(reservation,{createdAt,expiresAt});
+    tx.set(ref,{ownerUid:uid,publicReference:body.publicReference,createdAt,expiresAt,expireAt:Timestamp.fromMillis(Date.parse(expiresAt)),fields:body.fields,revision,updatedAt:new Date(now).toISOString()});
+    return {publicReference:body.publicReference,createdAt,expiresAt,revision};
+  });
 }));
+// Payment conversion deletes the matching draft atomically. There is deliberately no
+// unconditional DELETE endpoint that could erase a newer draft from another tab.

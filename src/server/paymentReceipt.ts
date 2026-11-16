@@ -10,6 +10,7 @@ export const PAYMENT_RECEIPT_DISCLAIMER =
 export interface PaymentReceipt {
   number: string;
   bookingReference: string;
+  publicReference?: string;
   transactionReference: string;
   customer: string;
   service: string;
@@ -86,6 +87,7 @@ export function receiptFromEvidence(
         .digest("hex")
         .toUpperCase(),
     bookingReference: id,
+    ...(typeof booking.publicReference === "string" && /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(booking.publicReference) ? {publicReference:booking.publicReference} : {}),
     transactionReference: claim.reference,
     customer: booking.clientName,
     service: booking.serviceName,
@@ -151,7 +153,7 @@ export async function loadPaymentReceipt(
           "Receipt evidence changed. Contact the administrator.",
         );
       // Payment/business snapshots are immutable. Show the current appointment status separately.
-      return { ...saved, bookingStatus: result.bookingStatus };
+      return { ...saved, publicReference: result.publicReference, bookingStatus: result.bookingStatus };
     }
     tx.create(ref, { ...result, clientId: uid });
     return result;
@@ -160,7 +162,7 @@ export async function loadPaymentReceipt(
 export function paymentReceiptRows(r: PaymentReceipt): [string, string][] {
   return [
     ["Official receipt", r.number],
-    ["Booking reference", r.bookingReference],
+    ["Booking reference", r.publicReference || (/^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(r.bookingReference) ? r.bookingReference : "Contact support for your public reference")],
     ["Payment reference", r.transactionReference],
     ["Customer", r.customer],
     ["Service", r.service],

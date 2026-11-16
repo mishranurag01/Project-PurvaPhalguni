@@ -135,3 +135,10 @@ test("PDF fails clearly rather than corrupting customer names without a configur
     /अनुराग/,
   );
 });
+
+ test("receipt rows never label an internal document ID as a public booking reference", async () => {
+  const {paymentReceiptRows}=await import("../server/paymentReceipt");
+  const base={number:"receipt",bookingReference:"request-"+"a".repeat(64),transactionReference:"UTR",customer:"Client",service:"Service",practitioner:"Practitioner",amount:9,currency:"INR" as const,method:"UPI",paymentDate:"2026-11-16",verifiedAt:"2026-11-16T00:00:00Z",bookingStatus:"pending_verification",businessName:"Business",businessAddress:"Address",taxDetails:"Tax"};
+  assert.equal(paymentReceiptRows(base).find(([k])=>k==="Booking reference")?.[1],"Contact support for your public reference");
+  assert.equal(paymentReceiptRows({...base,publicReference:"PF26-ABCDEFGH"}).find(([k])=>k==="Booking reference")?.[1],"PF26-ABCDEFGH");
+});

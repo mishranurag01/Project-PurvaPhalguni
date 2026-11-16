@@ -126,7 +126,7 @@ test('V002 booking replays cannot bypass UID budgets or open another transaction
     db.collection = ((name: string) => name === 'bookings' ? { doc: (id: string) => ({ id }) } : collection.call(db, name)) as typeof db.collection;
     db.runTransaction = (async () => {
       transactions++;
-      return { replay: true, booking: { id: 'synthetic-replay', status: 'pending_verification', paymentStatus: 'pending' } };
+      return { replay: true, booking: { id: 'synthetic-replay', publicReference: 'PF26-ABCDEFGH', status: 'pending_verification', paymentStatus: 'pending' } };
     }) as typeof db.runTransaction;
     const body = { workflow: 'unpaid_request', idempotencyKey: 'synthetic-replay-key', serviceId: 'service-a', clientName: 'Synthetic', whatsappConsent: false,
       date: '2099-01-01', time: '12:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,

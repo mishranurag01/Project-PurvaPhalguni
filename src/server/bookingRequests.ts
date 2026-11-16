@@ -1,3 +1,4 @@
+import { ensurePublicReference } from "./payments/manual/customerPayments";
 import { customerPaymentsRouter } from "./payments/manual/routes";
 import { bookingDraftRouter } from "./bookingDrafts";
 import {
@@ -154,7 +155,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
     const bookingRef = db.collection("bookings").doc(id);
     const keyRef = db.doc("bookingRequestKeys/" + id);
     const result = await db.runTransaction(async (tx) => {
-      const [profile, previous, catalog, key, solePractitioner, reservedReference] =
+      const [profile, previous, catalog, key, solePractitioner, reservedReference, draft] =
         await Promise.all([
           tx.get(db.collection("users").doc(uid)),
           tx.get(bookingRef),
@@ -164,6 +165,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
             ? tx.get(db.doc("users/" + solePractitionerId))
             : Promise.resolve(null),
           tx.get(publicReferenceRef),
+          tx.get(db.doc("bookingDrafts/" + uid)),
         ]);
       if (
         !profile.exists ||
@@ -205,6 +207,20 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
           replay: true,
         };
       }
+      // A reference is also the conversion key: concurrent tabs cannot create
+      // two bookings from one registered draft, even with different request keys.
+      if (reservedReference.get("bookingId")) {
+        const original = await tx.get(db.doc("bookings/" + reservedReference.get("bookingId")));
+        if (!original.exists || original.get("clientId") !== uid)
+          throw new RequestError(409, "Booking reference unavailable.");
+        tx.create(keyRef, { digest, bookingId: original.id });
+        return { booking: { ...original.data(), id: original.id } as BookingSession, replay: true };
+      }
+      if (input.publicReference && (!draft.exists || draft.get("publicReference") !== publicReference ||
+          !Number.isFinite(Date.parse(draft.get("expiresAt"))) || Date.parse(draft.get("expiresAt")) <= Date.now()))
+        throw new RequestError(410, "Draft expired or unavailable. Reload and start a fresh booking.");
+      if (input.publicReference && (draft.get("revision") || 0) !== input.draftRevision)
+        throw new RequestError(409,"Draft changed in another tab. Reload before continuing to payment.");
       const policy = await checkBookingRequestPolicy(
         db,
         tx,
@@ -213,6 +229,8 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         Date.now(),
       );
       if (policy.replay) {
+        if (input.publicReference && (policy.replay as BookingSession & {publicReference?: string}).publicReference !== input.publicReference)
+          throw new RequestError(409,"An equivalent booking already exists. Resume it from your saved bookings.");
         tx.create(keyRef, { digest, bookingId: policy.replay.id });
         return { booking: policy.replay as BookingSession, replay: true };
       }
@@ -231,7 +249,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
           "Practitioner configuration requires administrator review.",
         );
       }
-      if (reservedReference.exists) throw new RequestError(409, "Booking reference collision. Retry with the same submission key.");
+      if (reservedReference.exists && !input.publicReference) throw new RequestError(409, "Booking reference collision. Retry with the same submission key.");
       const now = new Date().toISOString();
       const booking: BookingSession & { publicReference: string } = {
         id,
@@ -276,11 +294,14 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         },
         createdAt: now,
       };
-      tx.create(publicReferenceRef, { bookingId: id, createdAt: now });
+      tx.set(publicReferenceRef, { bookingId: id, createdAt: now });
+      if (draft.get("publicReference") === publicReference) tx.delete(draft.ref);
       tx.create(keyRef, { digest, bookingId: id });
       tx.set(policy.budget, { lastCreatedAt: now });
       tx.create(bookingRef, {
         ...booking,
+        paymentInitiatedAt: now,
+        paymentExpiresAt: new Date(Date.parse(now) + 30 * 86400000).toISOString(),
         requestDigest: digest,
         requestEquivalentDigest: policy.digest,
         requestSlotDigest: policy.slotDigest,
@@ -304,10 +325,14 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       return { booking, replay: false };
     });
     // Never return internal request digest, birth details or consultation intentions.
-    const b = result.booking;
+    const b = result.booking as BookingSession & { publicReference?: string };
+    if (!b.publicReference) {
+      await ensurePublicReference(db, uid, b.id);
+      b.publicReference = (await db.doc("bookings/" + b.id).get()).get("publicReference");
+    }
     res.status(result.replay ? 200 : 201).json({
       id: b.id,
-      publicReference: (b as BookingSession & { publicReference?: string }).publicReference || b.id,
+      publicReference: (b as BookingSession & { publicReference?: string }).publicReference || undefined,
       status: b.status,
       paymentStatus: b.paymentStatus,
       amount: b.amount,

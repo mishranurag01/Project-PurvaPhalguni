@@ -100,9 +100,17 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
     clientName: 'Private Client', clientPhone: '+919876543210', whatsappConsent: true,
     date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,
     clientIntention: 'Private intention', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Private City', latitude: 0, longitude: 0 } };
-  const intake = (token?: string, body: unknown = input) => fetch(base.replace('/studio', '') + '/bookings', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {}) }, body: JSON.stringify(body),
-  });
+  const intake = async (token?: string, body: unknown = input) => {
+    for(let attempt=0;;attempt++) {
+      const response=await fetch(base.replace('/studio', '') + '/bookings', {
+        method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body),
+      });
+      // An uncertain transaction must be retried with the exact original key/body.
+      if(response.status!==503 || attempt>=2) return response;
+      await response.arrayBuffer();
+      await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
+    }
+  };
   assert.equal((await intake()).status, 401);
   // Account lookup must defeat an older token that still claims verified email.
   await getFirebaseAdminServices().auth.updateUser('studio-client', { emailVerified: false });

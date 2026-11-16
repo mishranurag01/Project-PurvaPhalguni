@@ -21,12 +21,29 @@ export function BookingPaymentFlow({
   stage: number;
   onStageChange: (stage: number) => void;
   onMissingBooking: () => void;
-  onBookingResolved: (id: string) => void;
+  onBookingResolved: (id: string, publicReference?: string) => void;
 }) {
   const [view, setView] = useState<BookingPaymentView | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
+  const [lastPublicReference, setLastPublicReference] = useState(issuedPublicReference || "");
+  const applyView = (result: BookingPaymentView) => {
+    setView(result);
+    if (result.publicReference) setLastPublicReference(result.publicReference);
+  };
+  // Long-lived tabs must stop exposing payment instructions at the server deadline.
+  useEffect(() => {
+    if (!view?.expiresAt || !["ready","rejected","unconfigured"].includes(view.status)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const remaining=Date.parse(view.expiresAt!)-Date.now();
+      if (remaining>0) {timer=setTimeout(check,Math.min(remaining,2_147_483_647));return;}
+      setView(current=>current && current.expiresAt===view.expiresAt && ["ready","rejected","unconfigured"].includes(current.status) ? {...current,status:"expired",upiUri:null,merchant:null,qrAsset:null,message:"The payment window has expired. Do not pay. If already paid, submit your UTR for independent review."} : current);
+    };
+    check();
+    return ()=>clearTimeout(timer);
+  },[view?.expiresAt,view?.status]);
   const [missing, setMissing] = useState(false);
   const [paymentRevealed, setPaymentRevealed] = useState(false);
   const [completedAction, setCompletedAction] = useState(false);
@@ -80,11 +97,12 @@ export function BookingPaymentFlow({
     setNotice("");
     try {
       const result = await loadCustomerPayment(bookingId);
-      setView(result);
-      if (result.claim) setPaymentRevealed(true);
-      if (result.bookingId !== bookingId) onBookingResolved(result.bookingId);
+      applyView(result);
+      if (result.claim || (result.status === "expired" && result.attemptId)) setPaymentRevealed(true);
+      if (result.bookingId !== bookingId) onBookingResolved(result.bookingId,result.publicReference);
       if (result.status === "verified") onStageChange(6);
     } catch (e) {
+      setView(null);
       setMissing(e instanceof CustomerPaymentError && e.status === 404);
       setError(e instanceof Error ? e.message : "Could not check payment.");
     } finally {
@@ -108,9 +126,10 @@ export function BookingPaymentFlow({
     setError("");
     try {
       const result = await initiateCustomerPayment(bookingId);
-      setView(result);
+      applyView(result);
       if (result.upiUri && result.merchant) setPaymentRevealed(true);
     } catch (e) {
+      setView(null);
       setError(
         e instanceof Error
           ? e.message
@@ -135,7 +154,7 @@ export function BookingPaymentFlow({
     setBusy(true);
     setError("");
     try {
-      setView(
+      applyView(
         await paymentRequest<BookingPaymentView>(
           encodeURIComponent(bookingId) + "/payment/claim",
           operation,
@@ -148,6 +167,7 @@ export function BookingPaymentFlow({
         "Reference submitted for independent bank verification. This is not a paid receipt.",
       );
     } catch (e) {
+      setView(null);
       setError(
         (e instanceof Error ? e.message : "Submission unavailable.") +
           " Refresh status before changing details. Retrying sends the same saved claim.",
@@ -162,8 +182,12 @@ export function BookingPaymentFlow({
       <div className="booking-payment-main">
         <p className="payment-reference">
           Booking reference{" "}
-          <strong>{view?.publicReference || issuedPublicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
+          <strong>{view?.publicReference || lastPublicReference || issuedPublicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
         </p>
+        {(view?.publicReference || lastPublicReference || issuedPublicReference) && <button type="button" onClick={()=>{
+          void navigator.clipboard.writeText(view?.publicReference || lastPublicReference || issuedPublicReference || "").then(()=>setNotice("Booking reference copied for support.")).catch(()=>setError("Could not copy. Select and copy your reference above."));
+        }}>Copy booking reference</button>}
+        <p>Continue to Payment preserves this booking for up to 30 days from that action. Refreshing does not extend the payment deadline. A submitted UTR awaits independent bank verification.</p>
         {error && (
           <p role="alert" className="payment-error">
             {error}
@@ -200,6 +224,8 @@ export function BookingPaymentFlow({
             <p className="payment-status" role="status">
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
+            <p>{view.message}</p>
+            {view.expiresAt && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}
             {stage === 5 && (
               <div className="my-5">
                 <button

@@ -360,6 +360,7 @@ test("independent matching bank evidence unlocks one stable owner receipt, never
 test("free, expired, rejected and missing merchant states remain recoverable without fabricated success", async () => {
   const { db } = authServices();
   const original = (await db.doc("bookings/" + otherId).get()).data()!;
+  delete original.publicReference; // Each independently seeded booking needs its own reference.
   for (const [suffix, changes, expected] of [
     [
       "free",

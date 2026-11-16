@@ -45,6 +45,7 @@ export const initiateCustomerPayment = (id: string) =>
   );
 export interface ResumableBooking {
   id: string;
+  publicReference?: string;
   serviceName: string;
   status: string;
   paymentStatus: string;

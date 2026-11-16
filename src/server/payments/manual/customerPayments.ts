@@ -63,7 +63,7 @@ export async function canonicalPaymentBooking(
   return canonical; // Owner authorization is always rechecked on the canonical record before returning data.
 }
 /** Assign a stable short reference to legacy bookings on first authenticated payment access. */
-async function ensurePublicReference(db: Firestore, uid: string, id: string) {
+export async function ensurePublicReference(db: Firestore, uid: string, id: string) {
   const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   for (let attempt = 0; attempt < 5; attempt++) {
     const suffix = Array.from(randomBytes(8), byte => alphabet[byte & 31]).join("");
@@ -72,7 +72,14 @@ async function ensurePublicReference(db: Firestore, uid: string, id: string) {
     const indexRef = db.doc("bookingPublicReferences/" + reference);
     const outcome = await db.runTransaction(async tx => {
       const { b } = await owner(db, tx, uid, id);
-      if (typeof b.publicReference === "string" && /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(b.publicReference)) return "existing";
+      if (typeof b.publicReference === "string" && /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(b.publicReference)) {
+        const existingRef=db.doc("bookingPublicReferences/"+b.publicReference);
+        const existing=await tx.get(existingRef);
+        if (existing.exists && existing.get("bookingId")!==id)
+          throw new RequestError(409,"Booking reference needs administrator review.");
+        if (!existing.exists) tx.create(existingRef,{bookingId:id,createdAt:new Date().toISOString()});
+        return "existing";
+      }
       const index = await tx.get(indexRef);
       if (index.exists) return "collision";
       tx.create(indexRef, { bookingId: id, createdAt: new Date().toISOString() });
@@ -102,13 +109,15 @@ export async function customerPayment(
         ? await tx.get(db.doc("bankTransactions/" + bankId))
         : null;
     const merchant = merchantConfiguration();
-    const expiresAt = new Date(
+    // Existing attempts retain their original deadline; refresh never renews it.
+    const expiresAt = b.paymentExpiresAt || attempt.get("expiresAt") || new Date(
       Date.parse(b.createdAt) + 30 * 86400000,
     ).toISOString();
+    if (!Number.isFinite(Date.parse(expiresAt))) throw new RequestError(409,"Payment deadline requires administrator review.");
     const expired = Date.parse(expiresAt) <= Date.now();
     const view: BookingPaymentView = {
       bookingId: id,
-      publicReference: typeof b.publicReference === "string" ? b.publicReference : id,
+      publicReference: typeof b.publicReference === "string" ? b.publicReference : undefined,
       paymentReference:
         "PP" +
         evidenceId("upi:" + id)
@@ -368,6 +377,8 @@ export async function submitCustomerClaim(
         409,
         "An administrator is reviewing the payment. Contact them to correct it.",
       );
+    if (previous.get("status") === "pending")
+      throw new RequestError(409, "A payment reference is already awaiting review. Contact the administrator to correct it.");
     if (referenceUse.exists && referenceUse.get("bookingId") !== id)
       throw new RequestError(
         409,
@@ -429,12 +440,14 @@ export async function listCustomerPaymentBookings(db: Firestore, uid: string) {
   const records = await db
     .collection("bookings")
     .where("clientId", "==", uid)
+    .orderBy("createdAt", "desc")
     .limit(100)
     .get();
   return records.docs
     .filter((d) => typeof d.get("requestDigest") === "string")
     .map((d) => ({
       id: d.id,
+      publicReference: d.get("publicReference") || null,
       serviceName: d.get("serviceName"),
       status: d.get("status"),
       paymentStatus: d.get("paymentStatus"),

@@ -6,6 +6,7 @@ const rules: [RegExp, string[]][] = [
   [/^\/api\/client-profile$/, ["GET", "PATCH"]],
   [/^\/api\/(administration-public|settings|services)$/, ["GET", "HEAD"]],
   [/^\/api\/bookings$/, ["POST"]],
+  [/^\/api\/bookings\/draft$/, ["GET", "PUT"]],
   [/^\/api\/bookings\/payment-requests$/, ["GET"]],
   [/^\/api\/bookings\/[a-zA-Z0-9_-]{1,128}\/payment$/, ["GET"]],
   [/^\/api\/bookings\/[a-zA-Z0-9_-]{1,128}\/payment\/(initiate|claim)$/, ["POST"]],
