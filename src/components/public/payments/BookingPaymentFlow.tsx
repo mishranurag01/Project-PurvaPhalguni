@@ -10,12 +10,14 @@ import {
 import { PaymentReceiptActions } from "../PaymentReceiptActions";
 export function BookingPaymentFlow({
   bookingId,
+  issuedPublicReference,
   stage,
   onStageChange,
   onMissingBooking,
   onBookingResolved,
 }: {
   bookingId: string;
+  issuedPublicReference?: string;
   stage: number;
   onStageChange: (stage: number) => void;
   onMissingBooking: () => void;
@@ -160,7 +162,7 @@ export function BookingPaymentFlow({
       <div className="booking-payment-main">
         <p className="payment-reference">
           Booking reference{" "}
-          <strong>{view?.publicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
+          <strong>{view?.publicReference || issuedPublicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
         </p>
         {error && (
           <p role="alert" className="payment-error">
