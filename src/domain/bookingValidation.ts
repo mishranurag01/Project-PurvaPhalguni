@@ -4,7 +4,7 @@ import type { BookingSession } from '../types/practice';
 import { visionPriceDisplay, type VisionPriceConfig } from '../utils/visionPricing';
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
-  workflow: 'unpaid_request'; idempotencyKey: string; serviceId: string; clientName: string;
+  workflow: 'unpaid_request'; idempotencyKey: string; publicReference?: string; serviceId: string; clientName: string;
   clientPhone: string; practitionerPreference: string; whatsappConsent: boolean; date: string; time: string; timezone: 'Etc/UTC' | 'Asia/Kolkata';
   consentVersion: typeof PUBLISHED_CONSENT_VERSION; consentAccepted: true; nonMedicalConfirmed: true; clientIntention: string;
   birthDetails: BookingSession['birthDetailsSnapshot']; requestedStartAt: string;
@@ -18,11 +18,13 @@ const validDate = calendarDateValid;
 export function normalizeRequest(raw: unknown): RequestInput {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Invalid request.');
   const data = raw as Record<string, unknown>;
-  const allowed = ['workflow','idempotencyKey','serviceId','clientName','clientPhone','whatsappConsent','date','time','timezone','consentVersion','consentAccepted','nonMedicalConfirmed','clientIntention','birthDetails','practitionerPreference'];
+  const allowed = ['workflow','idempotencyKey','publicReference','serviceId','clientName','clientPhone','whatsappConsent','date','time','timezone','consentVersion','consentAccepted','nonMedicalConfirmed','clientIntention','birthDetails','practitionerPreference'];
   if (Object.keys(data).some(key => !allowed.includes(key))) fail('Unexpected request field. Payment, price, identity and status cannot be supplied.');
   if (data.workflow !== 'unpaid_request' || data.consentAccepted !== true || data.nonMedicalConfirmed !== true || data.consentVersion !== PUBLISHED_CONSENT_VERSION) fail('Current informed consent and non-medical acknowledgment are required.');
   const idempotencyKey = text(data.idempotencyKey, 80, 'submission key');
   if (!/^[a-zA-Z0-9_-]{16,80}$/.test(idempotencyKey)) fail('Invalid submission key.');
+  const publicReference = data.publicReference === undefined ? undefined : text(data.publicReference, 13, 'booking reference');
+  if (publicReference && !/^PF\d{2}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(publicReference)) fail('Invalid booking reference.');
   const date = text(data.date, 10, 'requested date');
   const time = text(data.time, 5, 'requested time');
   // Preserve legacy UTC requests and convert new IST preferences to authoritative UTC instants.
@@ -38,7 +40,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   const birthCity = typeof b.city === 'string' ? b.city : '';
   const issue = birthIssue({ date: birthDate, time: birthTime, city: birthCity, latitude:b.latitude as number | undefined, longitude:b.longitude as number | undefined });
   if (issue) fail(issue.message);
-  return { workflow: 'unpaid_request', idempotencyKey, serviceId: text(data.serviceId, 64, 'service'),
+  return { workflow: 'unpaid_request', idempotencyKey, publicReference, serviceId: text(data.serviceId, 64, 'service'),
     clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), clientPhone: phone, whatsappConsent: data.whatsappConsent,
     date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
