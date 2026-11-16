@@ -1,6 +1,7 @@
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
+import { loadBookingDraft, saveBookingDraft, deleteBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
 import {
   paymentRecoveryKey,
   paymentRequest,
@@ -317,6 +318,10 @@ export function BookingWizard({
   const [birthError, setBirthError] = useState<{field:BirthField;message:string}|null>(null);
   const [paymentBookingId, setPaymentBookingId] = useState("");
   const [issuedPublicReference, setIssuedPublicReference] = useState("");
+  const [draftReference, setDraftReference] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftExpiry, setDraftExpiry] = useState("");
+  const [draftSaveError, setDraftSaveError] = useState("");
   const [recoverableBookings, setRecoverableBookings] = useState<
     ResumableBooking[]
   >([]);
@@ -359,6 +364,42 @@ export function BookingWizard({
       active = false;
     };
   }, [user?.uid]);
+  // Restore before autosaving; expiry is fixed at first server registration.
+  useEffect(() => {
+    if (!user?.uid || paymentBookingId) return;
+    let active=true;
+    setDraftReady(false);
+    void loadBookingDraft().then(saved=>{
+      if (!active) return;
+      if (saved) {
+        const f=saved.fields;
+        setDraftReference(saved.publicReference); setDraftExpiry(saved.expiresAt);
+        setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
+        setDate(f.date || ""); setTime(f.time || "");
+        setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
+        setBirthLocation(f.birthLocation as IndiaBirthPlace | null);
+        setIntention(f.intention || ""); setWhatsappConsent(!!f.whatsappConsent);
+        setConsent(!!f.consent); setNonMedical(!!f.nonMedical);
+        setStep(Math.max(1,Math.min(4,Number(f.step)||1)));
+      } else {
+        setDraftReference(newBookingReference()); setDraftExpiry("");
+      }
+      setDraftReady(true);
+    }).catch(()=>{if(active){setDraftSaveError("Draft recovery is unavailable. Progress is not saved on the server.");setDraftReady(false);}});
+    return ()=>{active=false;};
+  },[user?.uid,paymentBookingId]);
+
+  useEffect(()=>{
+    if (!user?.uid || !draftReady || !draftReference || paymentBookingId) return;
+    const fields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
+      birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+      intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
+    const timer=window.setTimeout(()=>{
+      void saveBookingDraft(draftReference,fields).then(()=>setDraftSaveError("")).catch(e=>setDraftSaveError(e instanceof Error?e.message:"Draft save failed."));
+    },800);
+    return ()=>window.clearTimeout(timer);
+  },[user?.uid,draftReady,draftReference,paymentBookingId,serviceId,name,phone,date,time,birthDate,birthTime,birthplace,birthLocation,intention,whatsappConsent,consent,nonMedical,step]);
+
   const submission = useRef<{
     payload: string;
     key: string;
@@ -499,9 +540,7 @@ export function BookingWizard({
       },
     };
     if (!submission.current) {
-      const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-      const bytes = crypto.getRandomValues(new Uint8Array(8));
-      const publicReference = `PF${new Date().getFullYear().toString().slice(-2)}-${Array.from(bytes, byte => alphabet[byte & 31]).join("")}`;
+      const publicReference = draftReference || newBookingReference();
       submission.current = {
         payload: JSON.stringify({ ...payload, publicReference }),
         key: (() => {
@@ -548,6 +587,7 @@ export function BookingWizard({
         idempotencyKey: submission.current.key,
       });
       setIssuedPublicReference(result.publicReference || "");
+      void deleteBookingDraft().catch(() => {});
       resumeBooking(result.id);
       try {
         localStorage.removeItem("purva-booking-key:" + auth.currentUser!.uid);
