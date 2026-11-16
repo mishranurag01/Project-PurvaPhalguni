@@ -72,7 +72,7 @@ async function ensurePublicReference(db: Firestore, uid: string, id: string) {
     const indexRef = db.doc("bookingPublicReferences/" + reference);
     const outcome = await db.runTransaction(async tx => {
       const { b } = await owner(db, tx, uid, id);
-      if (typeof b.publicReference === "string" && /^PF\\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(b.publicReference)) return "existing";
+      if (typeof b.publicReference === "string" && /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(b.publicReference)) return "existing";
       const index = await tx.get(indexRef);
       if (index.exists) return "collision";
       tx.create(indexRef, { bookingId: id, createdAt: new Date().toISOString() });
