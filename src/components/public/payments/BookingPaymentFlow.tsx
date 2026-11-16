@@ -28,6 +28,21 @@ export function BookingPaymentFlow({
   const [missing, setMissing] = useState(false);
   const [paymentRevealed, setPaymentRevealed] = useState(false);
   const [completedAction, setCompletedAction] = useState(false);
+  const [fillProgress, setFillProgress] = useState(0);
+  const [fillAnimating, setFillAnimating] = useState(false);
+  const fillLock = useRef(false);
+  const animatePaymentButton = async () => {
+    if (fillLock.current) return false;
+    fillLock.current = true;
+    setFillAnimating(true);
+    setFillProgress(0);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => { setFillProgress(100); resolve(); })));
+    if (!reduced) await new Promise<void>(resolve => setTimeout(resolve, 1600));
+    setFillAnimating(false);
+    fillLock.current = false;
+    return true;
+  };
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width:1024px)");
@@ -79,6 +94,7 @@ export function BookingPaymentFlow({
     setView(null);
     setPaymentRevealed(false);
     setCompletedAction(false);
+    setFillProgress(0);
     claimOperation.current = null;
     void refresh();
   }, [bookingId]);
@@ -192,9 +208,11 @@ export function BookingPaymentFlow({
               <div className="my-5">
                 <button
                   type="button"
-                  disabled={busy || view.status === "unconfigured" || view.status === "pending" || view.status === "expired" || view.status === "cancelled" || view.status === "refunded" || view.status === "review_required"}
-                  onClick={() => {
+                  disabled={busy || fillAnimating || view.status === "unconfigured" || view.status === "pending" || view.status === "expired" || view.status === "cancelled" || view.status === "refunded" || view.status === "review_required"}
+                  onClick={async () => {
+                    if (fillLock.current) return;
                     setError("");
+                    if (!(await animatePaymentButton())) return;
                     if (view.amountPaise === 0 && view.status === "not_required") {
                       setCompletedAction(true);
                       onStageChange(6);
@@ -216,10 +234,10 @@ export function BookingPaymentFlow({
                     setError("Payment cannot be started in its current state. Refresh the status or contact support.");
                   }}
                   className="relative w-full min-h-14 overflow-hidden rounded-xl border border-[#9d793b] px-5 py-4 font-semibold text-[#231a0d] transition-colors duration-500 disabled:opacity-60"
-                  style={{ background: completedAction ? "#98702d" : "linear-gradient(90deg,#e9d4a6,#c49a52)" }}
+                  style={{ background: completedAction ? "#98702d" : "#e9d4a6" }}
                 >
-                  <span className="relative z-10">{completedAction ? "✓ Completed" : busy ? "Preparing payment…" : view.amountPaise === 0 ? "Continue — Free Booking" : "Continue to Payment"}</span>
-                  {busy && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#98702d]/40 motion-safe:animate-pulse" style={{ width: "100%" }} />}
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#a67c36] motion-reduce:transition-none" style={{ width: `${fillProgress}%`, transition: fillAnimating ? "width 1600ms ease-in-out" : "none" }} />
+                  <span className="relative z-10">{completedAction ? "✓ Completed" : fillAnimating || busy ? "Preparing payment…" : view.amountPaise === 0 ? "Continue — Free Booking" : "Continue to Payment"}</span>
                 </button>
                 {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured on this server. Your booking is saved; contact support before attempting payment.</p>}
                 {view.status === "pending" && <p role="status" className="mt-2 text-sm">Your payment reference is awaiting review. You can view the acknowledgement below.</p>}
