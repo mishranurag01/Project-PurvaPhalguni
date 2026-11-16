@@ -1,4 +1,5 @@
 import { auth } from "../firebase";
+import { isPublicBookingReference } from "../../shared/bookingPayment";
 import type { BookingPaymentView } from "../../shared/bookingPayment";
 export const paymentRecoveryKey = (uid: string) =>
   "purva-booking-reference:" + uid;
@@ -34,6 +35,8 @@ export async function paymentRequest<T>(
         "Payment request could not be checked. Keep your booking reference and retry.",
       result.status,
     );
+  if (/^[a-zA-Z0-9_-]{1,128}\/payment(?:\/(?:initiate|claim))?$/.test(path) && !isPublicBookingReference(data?.publicReference))
+    throw new CustomerPaymentError('Your public booking reference could not be recovered. Refresh payment status or contact support. Do not pay again while status is unavailable.',503);
   return data;
 }
 export const loadCustomerPayment = (id: string) =>

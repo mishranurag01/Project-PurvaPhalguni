@@ -12,5 +12,7 @@ process.env.VITE_STUDIO_FIREBASE_CONFIG = JSON.stringify({
   projectId: "demo-purvaphalguni",
   appId: "demo-booking-ui",
 });
-await import("./seedStudioEmulators");
+// Watch restarts must never reset existing emulator records. The npm launcher
+// seeds once before starting the watcher; restored sessions pass --no-seed too.
+if (!process.argv.includes("--no-seed")) await import("./seedStudioEmulators");
 await import("../server");

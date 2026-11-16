@@ -182,7 +182,7 @@ export function BookingPaymentFlow({
       <div className="booking-payment-main">
         <p className="payment-reference">
           Booking reference{" "}
-          <strong>{view?.publicReference || lastPublicReference || issuedPublicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
+          <strong>{view?.publicReference || lastPublicReference || issuedPublicReference || (busy ? "Retrieving…" : "Reference not yet recovered")}</strong>
         </p>
         {(view?.publicReference || lastPublicReference || issuedPublicReference) && <button type="button" onClick={()=>{
           void navigator.clipboard.writeText(view?.publicReference || lastPublicReference || issuedPublicReference || "").then(()=>setNotice("Booking reference copied for support.")).catch(()=>setError("Could not copy. Select and copy your reference above."));

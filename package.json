@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx watch server.ts",
     "start": "node --import tsx scripts/startServer.ts",
     "build": "vite build",
     "preview": "vite preview",
@@ -59,8 +59,9 @@
     "scan:security": "python3 scripts/securityScan.py",
     "test:scanner-policy": "python3 scripts/securityScan.test.py",
     "test:scanner-native": "python3 scripts/gitleaksSuppression.test.py",
-    "booking:local": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/bookingLocalStack.ts\"",
+    "booking:local": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/seedStudioEmulators.ts && tsx watch scripts/bookingLocalStack.ts --no-seed\"",
     "test:booking:browser": "tsx scripts/testBookingWizardBrowser.ts",
+    "test:booking:runtime:browser": "tsx scripts/testBookingRuntimeBrowser.ts",
     "test:booking:navigation:browser": "tsx scripts/testBookingNavigationBrowser.ts"
   },
   "dependencies": {

@@ -91,3 +91,8 @@ export function bookingReferenceQuery(search: string): string {
   const id = new URLSearchParams(search).get("booking") || "";
   return /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? id : "";
 }
+
+/** Public references are display identifiers; internal IDs are never a fallback. */
+export function isPublicBookingReference(value: unknown): value is string {
+  return typeof value === "string" && /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(value);
+}

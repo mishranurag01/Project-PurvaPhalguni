@@ -141,7 +141,7 @@ test('empty service catalog renders a safe empty state instead of crashing', () 
 
 test('replayed booking receipts accept persisted statuses and display actual status without pending claims',()=>{
   for(const status of ['pending_verification','confirmed','rescheduled','completed','cancelled'])for(const paymentStatus of ['pending','paid','refunded','not_required']) {
-    const receipt=parseRequestReceipt({id:'replay-booking',status,paymentStatus,amount:499});
+    const receipt=parseRequestReceipt({id:'replay-booking',publicReference:'PF26-ABCDEFGH',status,paymentStatus,amount:499});
     const text=requestReceiptText(receipt);
     if(status==='pending_verification'&&paymentStatus==='pending') {
       assert.match(text.heading,/awaiting administrator review/);assert.match(text.description,/no payment was collected/);
@@ -180,4 +180,11 @@ test('birth validation reports individual missing, invalid and future values con
   assert.equal(birthTime24(5,34,'AM'),'05:34');
   assert.equal(birthTime24(11,59,'PM'),'23:59');
   assert.throws(()=>birthTime24(0,60,'AM'));
+});
+
+test('a successful but outdated intake response never claims a reference was registered',()=>{
+  const valid={id:'internal-request-id',publicReference:'PF26-ABCDEFGH',status:'pending_verification',paymentStatus:'pending',amount:499};
+  assert.equal(parseRequestReceipt(valid).publicReference,'PF26-ABCDEFGH');
+  for(const publicReference of [undefined,null,'',valid.id,'PF26-INVALID0'])
+    assert.throws(()=>parseRequestReceipt({...valid,publicReference}),/may already be saved.*public reference/);
 });

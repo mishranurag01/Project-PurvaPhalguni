@@ -1,7 +1,8 @@
 import type { BookingSession } from '../../types/practice';
 import { auth } from '../firebase';
+import { isPublicBookingReference } from '../../shared/bookingPayment';
 export interface RequestReceipt {
-  id: string; publicReference?: string; status: BookingSession['status']; paymentStatus: BookingSession['paymentStatus']; amount: number;
+  id: string; publicReference: string; status: BookingSession['status']; paymentStatus: BookingSession['paymentStatus']; amount: number;
   currency: 'INR'; appointmentTimezone: string; serviceName: string; date: string; timeSlot: string; createdAt: string; message: string;
 }
 export function parseRequestReceipt(data: any): RequestReceipt {
@@ -9,6 +10,8 @@ export function parseRequestReceipt(data: any): RequestReceipt {
       !['pending_verification','confirmed','rescheduled','completed','cancelled'].includes(data.status) ||
       !['pending','paid','refunded','not_required'].includes(data.paymentStatus))
     throw new Error('Unexpected request response. Contact the administrator before submitting again.');
+  if (!isPublicBookingReference(data.publicReference))
+    throw new Error('Your request may already be saved, but the booking service did not return its public reference. Refresh booking status or contact support before submitting again.');
   return data;
 }
 export function requestReceiptText(receipt: RequestReceipt) {
