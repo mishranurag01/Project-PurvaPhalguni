@@ -587,6 +587,7 @@ export function BookingWizard({
         idempotencyKey: submission.current.key,
       });
       setIssuedPublicReference(result.publicReference || "");
+      setDraftReady(false);
       void deleteBookingDraft().catch(() => {});
       resumeBooking(result.id);
       try {
@@ -1552,6 +1553,15 @@ export function BookingWizard({
             />
           )}
         </section>
+        {!paymentBookingId && user?.uid && (
+          <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-[#D9A87B] bg-[#171512] p-3 text-sm text-[#E9D8C4]" role="status">
+            <strong>24-hour booking draft</strong>
+            <p>Your unfinished booking is saved for 24 hours from its creation, not from the last edit. Return signed in to resume. After expiry, start a new booking.</p>
+            {draftReference && <p>Draft reference: <strong>{draftReference}</strong></p>}
+            {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+            {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
+          </div>
+        )}
         {!paymentBookingId && (
           <aside className="booking-summary">
             <details
