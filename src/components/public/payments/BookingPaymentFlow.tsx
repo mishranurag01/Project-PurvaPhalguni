@@ -161,11 +161,6 @@ export function BookingPaymentFlow({
         <p className="payment-reference">
           Booking reference <strong>{view?.publicReference || bookingId}</strong>
         </p>
-        <p>
-          Your booking is saved. Sign in again to resume payment or check
-          status. Keep this reference; do not create another booking after an
-          interrupted payment.
-        </p>
         {error && (
           <p role="alert" className="payment-error">
             {error}
@@ -193,7 +188,6 @@ export function BookingPaymentFlow({
         {view && (
           <>
             <h3>{view.serviceName}</h3>
-            <p>{view.description}</p>
             <p className="payment-amount">
               {new Intl.NumberFormat("en-IN", {
                 style: "currency",
@@ -203,7 +197,6 @@ export function BookingPaymentFlow({
             <p className="payment-status" role="status">
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
-            <p>{view.message}</p>
             {stage === 5 && (
               <div className="my-5">
                 <button
@@ -322,20 +315,6 @@ export function BookingPaymentFlow({
                     >
                       Continue with UPI App
                     </a>}
-                    <p>
-                      UPI app launch is offered on mobile devices; browsers cannot reliably detect which payment apps are installed. If
-                      nothing opens, use your app manually. If you cancel or
-                      return, check your bank before retrying. We cannot detect
-                      payment completion from an app launch or return.
-                    </p>
-                    <p>
-                      Include UPI booking reference{" "}
-                      <span className="payment-reference">
-                        {view.paymentReference}
-                      </span>{" "}
-                      in the note. Never pay a different amount. A QR scan is
-                      not payment proof.
-                    </p>
                   </section>
                 )}
               </>
@@ -345,10 +324,7 @@ export function BookingPaymentFlow({
               ["ready", "rejected", "expired"].includes(view.status) && (
                 <form onSubmit={submitClaim} className="payment-claim">
                   <h3>Already paid? Submit your payment reference</h3>
-                  <p>
-                    Use the bank/UPI transaction reference (UTR), not your UPI
-                    ID. This creates an unverified claim for admin review.
-                  </p>
+                  <p>Enter the transaction reference (UTR), not your UPI ID.</p>
                   <label>
                     Payment reference / UTR
                     <input
@@ -433,13 +409,6 @@ export function BookingPaymentFlow({
                 )}
               </section>
             )}
-            <p>
-              Appointment status:{" "}
-              <strong>{view.appointmentStatus.replaceAll("_", " ")}</strong>.
-              Preferred time: {view.preferredDate} {view.preferredTime}{" "}
-              {view.timezone}. Final appointment allocation is communicated
-              separately.
-            </p>
           </>
         )}
       </div>
