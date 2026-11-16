@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { randomBytes } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget, apiBudget } from "./apiRateLimit";
@@ -7,7 +6,6 @@ import { RequestError } from "./bookingValidation";
 
 export const bookingDraftRouter = Router();
 const DAY = 86_400_000;
-const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const referencePattern = /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/;
 const allowed = ["serviceId","name","phone","date","time","birthDate","birthTime","birthplace","birthLocation","intention","whatsappConsent","consent","nonMedical","step"];
 const validReference = (value: unknown): value is string => typeof value === "string" && referencePattern.test(value);
