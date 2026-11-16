@@ -1,7 +1,7 @@
 import type { BookingSession } from '../../types/practice';
 import { auth } from '../firebase';
 export interface RequestReceipt {
-  id: string; status: BookingSession['status']; paymentStatus: BookingSession['paymentStatus']; amount: number;
+  id: string; publicReference?: string; status: BookingSession['status']; paymentStatus: BookingSession['paymentStatus']; amount: number;
   currency: 'INR'; appointmentTimezone: string; serviceName: string; date: string; timeSlot: string; createdAt: string; message: string;
 }
 export function parseRequestReceipt(data: any): RequestReceipt {
