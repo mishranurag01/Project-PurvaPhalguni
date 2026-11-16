@@ -392,7 +392,7 @@ export function BookingWizard({
   useEffect(()=>{
     if (!user?.uid || !draftReady || !draftReference || paymentBookingId) return;
     const fields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
-      birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+      birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
       intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
     const timer=window.setTimeout(()=>{
       void saveBookingDraft(draftReference,fields).then(()=>setDraftSaveError("")).catch(e=>setDraftSaveError(e instanceof Error?e.message:"Draft save failed."));
