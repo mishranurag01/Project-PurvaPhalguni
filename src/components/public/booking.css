@@ -681,12 +681,6 @@
 .booking-field-error { color: #943b30; font-size: 13px; margin-top: 6px; }
 .booking-input[aria-invalid="true"] { border-color: #943b30; }
 
-/* The shared footer keeps its site theme everywhere except the light booking page. */
-.booking-shell > footer { background: #faf9f6; color: #514b40; border-color: #e6e5e1; }
-.booking-shell > footer :is(.text-white, [class*="text-[#CBD5E1]"]) { color: #30302c; }
-.booking-shell > footer [class*="text-[#94A3B8]"] { color: #73736c; }
-.booking-shell > footer [class*="text-[#C59B4B]"] { color: #8f6439; }
-.booking-shell > footer [class*="border-[#"] { border-color: #e6e5e1; }
 
 .birth-clock-modal h3 { font-family: var(--font-sans); }
 
