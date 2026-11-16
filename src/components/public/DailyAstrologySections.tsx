@@ -153,7 +153,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
     ...(localTime(rahu?.start, timezone) && localTime(rahu?.end, timezone) ? [{ label: 'Rahu Kaal', value: `${localTime(rahu?.start, timezone)} – ${localTime(rahu?.end, timezone)}` }] : []),
   ];
 
-  return <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-12 space-y-8" aria-label="Daily astrology">
+  return <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 xl:px-12 space-y-8" aria-label="Daily astrology">
     <section aria-labelledby="daily-horoscope-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Daily celestial reflection</p>
       <h2 id="daily-horoscope-title" className="mt-2 font-serif text-3xl text-slate-900">Your Daily Horoscope</h2>

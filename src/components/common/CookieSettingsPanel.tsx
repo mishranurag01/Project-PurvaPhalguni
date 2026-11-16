@@ -29,6 +29,10 @@ export const CookieSettingsPanel: React.FC<{
     getConsentPreferences()
   );
   const [consentTimestamp, setConsentTimestamp] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  // Always start with compact preferences; details are opt-in.
+  useEffect(() => { if (isOpen) setExpanded(false); }, [isOpen]);
 
   // Load saved preferences on mount
   useEffect(() => {
@@ -82,14 +86,14 @@ export const CookieSettingsPanel: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-70 flex items-start justify-center z-50 overflow-y-auto"
+      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 overflow-y-auto p-4"
       ref={dialogRef}
       tabIndex={-1}
       role="dialog"
       aria-labelledby="cookie-settings-title"
       aria-modal="true"
     >
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl mx-4 my-8 w-full">
+      <div className="bg-white rounded-2xl shadow-xl max-w-md my-auto w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="p-6 sm:p-8">
           {/* Header */}
           <div className="flex justify-between items-start mb-6">
@@ -97,7 +101,7 @@ export const CookieSettingsPanel: React.FC<{
               id="cookie-settings-title"
               className="text-2xl font-bold text-[#0F172A]"
             >
-              Cookie Settings
+              Customise your preferences
             </h2>
             <button
               onClick={onClose}
@@ -109,127 +113,56 @@ export const CookieSettingsPanel: React.FC<{
           </div>
 
           {/* Consent timestamp */}
-          {consentTimestamp && (
+          {expanded && consentTimestamp && (
             <p className="text-sm text-[#526071] mb-6">
               Last updated: {formatConsentDate(consentTimestamp)}
             </p>
           )}
 
-          {/* Category Controls */}
-          <div className="space-y-6">
-            {/* Strictly Necessary - Always Active */}
-            <div className="border border-[#E8E2D8] rounded-lg p-4 bg-[#FAF8F5]">
-              <div className="flex items-start gap-3 mb-2">
-                <input
-                  type="checkbox"
-                  checked={true}
-                  disabled
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B]"
-                  aria-label="Strictly necessary cookies (always active)"
-                />
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.necessary.title}
-                  </h3>
-                  <p className="text-sm text-[#526071] mb-2">
-                    {CATEGORY_INFO.necessary.description}
-                  </p>
-                  <div className="text-xs text-[#526071]">
-                    <p className="font-medium mb-1">Technologies:</p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {ACTIVE_TECHNOLOGIES.necessary.map((tech, idx) => (
-                        <li key={idx}>{tech}</li>
-                      ))}
-                    </ul>
+          {/* Accessible right-aligned switches; necessary remains permanently enabled. */}
+          <div className={expanded ? "space-y-4" : "space-y-2"}>
+            {(['necessary', 'functional', 'analytics', 'marketing'] as const).map((category) => {
+              const required = category === 'necessary';
+              const enabled = required || preferences[category];
+              return (
+                <div key={category} className={expanded ? "rounded-lg border border-[#E8E2D8] p-4" : "py-2"}>
+                  <div className="flex items-center justify-between gap-4">
+                    <h3 id={`cookie-category-${category}`} className="min-w-0 flex-1 text-base font-semibold leading-6 text-[#0F172A]">
+                      {CATEGORY_INFO[category].title}
+                    </h3>
+                    <button type="button" role="switch" aria-checked={enabled}
+                      aria-labelledby={`cookie-category-${category}`}
+                      aria-disabled={required ? true : undefined}
+                      disabled={required}
+                      onClick={() => handleToggle(category, !enabled)}
+                      className={`relative inline-flex h-[42px] w-[58px] shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20] ${enabled ? 'border-[#7A5B20] bg-[#7A5B20]' : 'border-[#526071] bg-[#526071]'} ${required ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}>
+                      <span aria-hidden="true" className={`absolute h-6 w-6 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                    </button>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Functional Preferences */}
-            <div className="border border-[#E8E2D8] rounded-lg p-4">
-              <div className="flex items-start gap-3 mb-2">
-                <input
-                  type="checkbox"
-                  checked={preferences.functional}
-                  onChange={(e) => handleToggle('functional', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Functional cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.functional.title}
-                  </h3>
-                  <p className="text-sm text-[#526071] mb-2">
-                    {CATEGORY_INFO.functional.description}
-                  </p>
-                  <div className="text-xs text-[#526071]">
-                    <p className="font-medium mb-1">Technologies:</p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {ACTIVE_TECHNOLOGIES.functional.map((tech, idx) => (
-                        <li key={idx}>{tech}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Analytics */}
-            <div className="border border-[#E8E2D8] rounded-lg p-4">
-              <div className="flex items-start gap-3 mb-2">
-                <input
-                  type="checkbox"
-                  checked={preferences.analytics}
-                  onChange={(e) => handleToggle('analytics', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Analytics cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.analytics.title}
-                  </h3>
-                  <p className="text-sm text-[#526071]">
-                    {CATEGORY_INFO.analytics.description}
-                  </p>
-                  {ACTIVE_TECHNOLOGIES.analytics.length === 0 && (
-                    <p className="text-xs text-[#526071] mt-2 italic">
-                      No analytics services are currently active.
-                    </p>
+                  {expanded && (
+                    <div className="mt-3 text-sm leading-6 text-[#526071]">
+                      <p>{CATEGORY_INFO[category].description}</p>
+                      {ACTIVE_TECHNOLOGIES[category].length > 0 && (
+                        <div className="mt-2 text-xs">
+                          <p className="font-medium">Technologies:</p>
+                          <ul className="list-disc pl-5">
+                            {ACTIVE_TECHNOLOGIES[category].map((tech) => <li key={tech}>{tech}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {category === 'analytics' && ACTIVE_TECHNOLOGIES.analytics.length === 0 && <p className="mt-2 text-xs italic">No analytics services are currently active.</p>}
+                      {category === 'marketing' && ACTIVE_TECHNOLOGIES.marketing.length === 0 && <p className="mt-2 text-xs italic">No advertising services are currently active.</p>}
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
-
-            {/* Advertising and Marketing */}
-            <div className="border border-[#E8E2D8] rounded-lg p-4">
-              <div className="flex items-start gap-3 mb-2">
-                <input
-                  type="checkbox"
-                  checked={preferences.marketing}
-                  onChange={(e) => handleToggle('marketing', e.target.checked)}
-                  className="mt-1 h-5 w-5 text-[#7A5B20] rounded focus:ring-[#C59B4B] cursor-pointer"
-                  aria-label="Marketing cookies"
-                />
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-[#0F172A] mb-1">
-                    {CATEGORY_INFO.marketing.title}
-                  </h3>
-                  <p className="text-sm text-[#526071]">
-                    {CATEGORY_INFO.marketing.description}
-                  </p>
-                  {ACTIVE_TECHNOLOGIES.marketing.length === 0 && (
-                    <p className="text-xs text-[#526071] mt-2 italic">
-                      No advertising services are currently active.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
 
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="mt-5 w-full min-h-11 text-sm font-semibold text-[#7A5B20] hover:underline">{expanded ? "Hide details ↑" : "Expand details ↓"}</button>
+
           {/* Policy Information */}
-          <div className="bg-[#FAF8F5] rounded-lg p-6 border border-[#E8E2D8] mt-6">
+          {expanded && <div className="bg-[#FAF8F5] rounded-lg p-6 border border-[#E8E2D8] mt-6">
             <h4 className="text-lg font-semibold text-[#0F172A] mb-3">
               Privacy &amp; Data
             </h4>
@@ -237,7 +170,7 @@ export const CookieSettingsPanel: React.FC<{
               Your choices are saved locally and will persist across visits. You can
               change your preferences at any time through this settings panel.
             </p>
-            <p className="text-sm text-[#526071]">
+            {expanded && <p className="text-sm text-[#526071]">
               For more information, see our{' '}
               <a
                 href={appHref('/policy/privacy')}
@@ -257,18 +190,18 @@ export const CookieSettingsPanel: React.FC<{
                 Cookie Policy
               </a>
               .
-            </p>
-          </div>
+            </p>}
+          </div>}
 
           {/* Action Buttons */}
-          <div className="mt-8 flex flex-col sm:flex-row justify-between gap-3">
-            <button
+          <div className="mt-5 flex flex-col gap-3">
+            {expanded && <button
               onClick={handleWithdraw}
               className="px-6 py-2 text-red-600 hover:text-red-700 transition-colors"
             >
               Withdraw Consent
-            </button>
-            <div className="flex flex-col sm:flex-row gap-3">
+            </button>}
+            <div className="flex flex-col gap-3">
               <button
                 onClick={onClose}
                 className="px-6 py-2 border border-[#E8E2D8] text-[#526071] rounded hover:bg-[#FAF8F5] transition-colors"
@@ -277,7 +210,7 @@ export const CookieSettingsPanel: React.FC<{
               </button>
               <button
                 onClick={handleSave}
-                className="px-6 py-2 bg-[#7A5B20] text-white rounded hover:bg-[#634919] transition-colors"
+                className="min-h-11 px-6 py-2 bg-[#7A5B20] text-white rounded-full hover:bg-[#634919] transition-colors"
               >
                 Save Preferences
               </button>

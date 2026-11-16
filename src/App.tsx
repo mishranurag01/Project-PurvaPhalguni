@@ -3,7 +3,7 @@ import { stripAppBase } from './shared/appNavigation';
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { DevRolePreview } from './components/common/DevRolePreview';
+import { appHref } from './shared/appNavigation';
 const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
@@ -24,7 +24,6 @@ import CosmicErrorPage from './components/public/CosmicErrorPage';
 const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
-const AdminPortal = lazy(() => import('./components/admin/WebsiteAdmin').then(module => ({ default: module.WebsiteAdmin })));
 import { CosmicNotFound } from './components/common/CosmicNotFound';
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
@@ -33,6 +32,7 @@ import { IntroSequence } from './components/intro/IntroSequence';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
 import { ServicePlan } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
+import { FloatingSocialConstellation } from './components/public/FloatingSocialConstellation';
 
 function MainSanctuaryLayout() {
   const [showIntro, setShowIntro] = useState(() => {
@@ -61,7 +61,6 @@ function MainSanctuaryLayout() {
     preselectedService,
     reducedMotion,
     navigateTo,
-    setRole,
     signOut,
     setPublicTab,
     selectServiceForBooking,
@@ -86,14 +85,12 @@ function MainSanctuaryLayout() {
     return () => window.clearTimeout(timer);
   }, [currentRoute, publicTab]);
 
-  // If authenticated user visits /login, redirect automatically to their portal
+  // Retire the public administration URL without adding a history-loop entry.
   useEffect(() => {
-    if (currentRoute === '/login' && currentUser && currentRole !== 'public') {
-      if (currentRole === 'client') navigateTo('/client');
-      else if (currentRole === 'affiliate') navigateTo('/affiliate');
-      else if (currentRole === 'admin') navigateTo('/admin');
-    }
-  }, [currentRoute, currentUser, currentRole, navigateTo]);
+    if (currentRoute !== '/admin') return;
+    window.history.replaceState(null, '', appHref('/'));
+    navigateTo('/');
+  }, [currentRoute, navigateTo]);
 
   const openSignIn = () => {
     void wakeRender();
@@ -116,7 +113,8 @@ function MainSanctuaryLayout() {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind={preview} /></Suspense>;
   }
 
-  if (isOffline) {
+  // Feedback owns its offline state so the form and durable queue stay mounted.
+  if (isOffline && currentRoute !== '/feedback') {
     return <Suspense fallback={<div className="min-h-screen bg-[#03050c]" />}><CosmicErrorPage kind="offline" onRetry={() => { if (navigator.onLine) { setIsOffline(false); } else { window.alert('Still offline. Please reconnect and try again.'); } }} /></Suspense>;
   }
 
@@ -138,22 +136,18 @@ function MainSanctuaryLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] relative selection:bg-[#EBDAB5] selection:text-[#0F172A]">
+    <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
-      <CelestialBackdrop reducedMotion={reducedMotion} />
+      {currentRoute !== '/login' && <CelestialBackdrop reducedMotion={reducedMotion} />}
+      {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
 
       {/* 1. UNIFIED LOGIN ROUTE (/login) — distraction-free authentication */}
       {currentRoute === '/login' && (
-        <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
+        <main className="relative z-10 flex w-full items-start justify-center p-0 lg:min-h-screen lg:items-center lg:p-0">
           <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
               <UnifiedLoginPage
-            onSuccessRedirect={(role) => {
-              if (role === 'admin') navigateTo('/admin');
-              else if (role === 'affiliate') navigateTo('/affiliate');
-              else navigateTo('/client');
-            }}
             onCancel={returnFromSignIn}
           />
               </Suspense>
@@ -365,21 +359,6 @@ function MainSanctuaryLayout() {
           )}
         </div>
       )}
-
-      {/* Administrator authorization belongs to the same trusted gate as Studio. */}
-      {currentRoute === '/admin' && (
-        <div className="relative z-10">
-          <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
-            <AdminPortal onExit={() => signOut()} />
-          </Suspense>
-        </div>
-      )}
-
-      {/* Fixed bottom-corner development-only role preview switcher */}
-      <DevRolePreview
-        currentRole={currentRole}
-        onRoleChange={setRole}
-      />
 
       {/* Cinematic Celestial Ignition Opening Sequence */}
       {showIntro && currentRoute === '/' && (

@@ -102,8 +102,27 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
 
   const [showLocationSelector, setShowLocationSelector] = useState(false);
 
-  // Medical Astrology Active Humor
-  const [activeHumor, setActiveHumor] = useState<'pitta' | 'vata' | 'kapha'>('pitta');
+  // Traditional four-hour dosha windows, interpreted in the visitor's local time.
+  // The classical source establishes the sequence; clock boundaries are conventional.
+  const currentDosha = (): 'kapha' | 'pitta' | 'vata' => {
+    const hour = new Date().getHours();
+    if ((hour >= 6 && hour < 10) || (hour >= 18 && hour < 22)) return 'kapha';
+    if ((hour >= 10 && hour < 14) || hour >= 22 || hour < 2) return 'pitta';
+    return 'vata';
+  };
+  const [activeHumor, setActiveHumor] = useState<'kapha' | 'pitta' | 'vata' | null>(null);
+  useEffect(() => {
+    const refresh = () => setActiveHumor(currentDosha());
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   // Shared daily card: deterministic by India calendar day beginning at 04:00 IST.
   const dailyCardIndex = () => {
@@ -205,7 +224,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   };
 
   return (
-    <div className="space-y-24 py-12">
+    <div className="space-y-6 py-12">
       {/*
         SECTION 1: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
@@ -235,12 +254,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('kapha')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("kapha"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'kapha'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'kapha' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'kapha' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">KAPHA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
                 Element: Water · Moon &amp; Venus
@@ -250,25 +273,29 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Kapha Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Kapha Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
-              <span>Circadian Haven: 06:00 – 10:00 (Awakening Surge)</span>
+              <span>Traditional Dosha Periods: 6–10 AM · 6–10 PM</span>
             </div>
           </div>
           {/* Pitta (Fire & Transformation) */}
           <div
             onClick={() => onOpenDosha?.('pitta')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("pitta"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'pitta'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'pitta' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'pitta' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">PITTA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#B45309] font-semibold">
                 Element: Fire · Sun &amp; Mars
@@ -278,13 +305,13 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Pitta Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Pitta Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs metabolic heat, enzyme conversion, sharp intellectual discernment, and liver vitality. High solar and martial aspects amplify internal fire, necessitating cooling routines and release of perfectionism.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#7A5B20] font-medium flex items-center gap-1.5">
-              <span>Circadian Zenith: 10:00 – 14:00 (Solar Peak)</span>
+              <span>Traditional Dosha Periods: 10 AM–2 PM · 10 PM–2 AM</span>
             </div>
           </div>
 
@@ -292,12 +319,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div
             onClick={() => onOpenDosha?.('vata')}
             role="link" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenDosha?.("vata"); } }}
-            className={`p-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
+            className={`relative isolate pt-10 px-7 pb-7 rounded-3xl border transition-all duration-300 transform cursor-pointer active:scale-95 ${
               activeHumor === 'vata'
                 ? 'bg-[#FAF3E3] border-[#C59B4B] ring-2 ring-[#C59B4B]/30 scale-[1.02] shadow-md'
                 : 'bg-white border-[#E8E2D8] hover:border-[#C59B4B]/50 hover:scale-[1.01]'
             }`}
           >
+            {activeHumor === 'vata' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
+            <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
+              {activeHumor === 'vata' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">VATA KAAL</span>}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
                 Element: Air · Mercury &amp; Saturn
@@ -307,17 +338,18 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               </div>
             </div>
             <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
-              Vata Constitution
+              <span className="decoration-dotted underline underline-offset-4 decoration-current">Vata Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
             <p className="text-xs text-[#526071] mt-2 leading-relaxed">
               Governs sensory communication, rapid nervous firing, respiration, and cellular movement. Variable planetary transits induce dry fatigue and restless sleep, resolved through rhythmic warmth and oiling.
             </p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#6D58A0] font-medium flex items-center gap-1.5">
-              <span>Circadian Vulnerability: 02:00 – 06:00 (Nocturnal Shift)</span>
+              <span>Traditional Dosha Periods: 2–6 AM · 2–6 PM</span>
             </div>
           </div>
 
         </div>
+        <p className="-mt-8 mb-12 text-center text-xs leading-relaxed text-[#64748B]">Traditional sequence: अष्टाङ्गहृदय, सूत्रस्थान १/७ · Fixed four-hour periods are conventional approximations based on local clock time.</p>
 
         {/* The 12 Bhavas of Vitality Overview */}
         <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
@@ -466,7 +498,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       )}
 
       {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
-      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-4 sm:pt-5 pb-4 sm:pb-5">
+      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-0! pt-3 pb-3">
         <button
           type="button"
           onClick={onOpenRamShalaka}
@@ -490,7 +522,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       */}
       <section
         id="cartomancy"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-24"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-0! pt-4 sm:pt-5"
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
