@@ -41,6 +41,7 @@ import {
   wizardStepError,
 } from "../../shared/bookingWizard";
 import { formatVisionINR } from "../../utils/visionPricing";
+import { ServicePrice } from "./ServicePrice";
 import { MagneticButton } from "../MagneticButton";
 
 interface BookingWizardProps {
@@ -866,7 +867,7 @@ export function BookingWizard({
                             {serviceId === item.id && <Check size={12} />}
                           </span>
                           <span className="booking-service-price">
-                            {formatVisionINR(item.price)}
+                            <ServicePrice service={item} />
                           </span>
                           <span className="booking-service-duration">
                             {item.duration}
@@ -1558,7 +1559,7 @@ export function BookingWizard({
                     {[
                       ["Service", service?.name],
                       ["Duration", service?.duration],
-                      ["Price", service ? formatVisionINR(service.price) : ""],
+                      ["Price", service ? <ServicePrice service={service} /> : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
                       [
                         "Preferred date and time",
