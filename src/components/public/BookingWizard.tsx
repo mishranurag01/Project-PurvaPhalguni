@@ -623,7 +623,6 @@ export function BookingWizard({
           <ArrowLeft className="h-4 w-4" /> Back to home
         </button>
         <h1>Your Consultation</h1>
-        <p>A thoughtful beginning to your personal consultation.</p>
         {
           <nav aria-label="Request progress" className="booking-progress">
             <p className="sr-only" role="status">
@@ -828,9 +827,6 @@ export function BookingWizard({
               >
                 {step === 1 && (
                   <>
-                    <p className="text-sm text-[#73736C]">
-                      Select the service that best suits your needs.
-                    </p>
                     <div className="booking-practitioner">
                       <span className="booking-monogram" aria-hidden="true">
                         AM
@@ -839,7 +835,6 @@ export function BookingWizard({
                         <p>
                           Your Practitioner: <strong>Anurag Mishra</strong>
                         </p>
-                        <p>Currently the sole practitioner on PurvaPhalguni.</p>
                       </div>
                     </div>
                     {services.length === 0 && (
@@ -884,11 +879,6 @@ export function BookingWizard({
                 )}
                 {step === 2 && (
                   <>
-                    <p className="text-sm text-[#73736C]">
-                      Choose your preferred consultation date and time. We will
-                      try to accommodate your preference, subject to
-                      availability.
-                    </p>
                     <label className="block text-sm">
                       Preferred date (IST)
                       <input
@@ -908,15 +898,6 @@ export function BookingWizard({
                         className={inputClass}
                       />
                     </label>
-                    <p className="text-sm text-[#73736C]">
-                      If your preferred time is unavailable, an alternative
-                      approximately 30 minutes earlier or later may be offered,
-                      subject to availability and your acceptance.
-                    </p>
-                    <p className="text-xs text-[#73736C]">
-                      Your selected time is a preference, not a confirmed
-                      appointment.
-                    </p>
                     <fieldset>
                       <legend className="mb-2 text-sm">
                         Preferred time (IST · UTC +05:30)
@@ -1167,10 +1148,6 @@ export function BookingWizard({
                 )}
                 {step === 4 && (
                   <>
-                    <p className="text-sm text-[#73736C]">
-                      Enter your birth details and birth location. Location
-                      coordinates will be resolved separately when available.
-                    </p>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="block text-sm">
                         Date of birth
@@ -1251,11 +1228,6 @@ export function BookingWizard({
                   <>
                     <p className="rounded-lg border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
                       {settings.requiredDisclaimer}
-                    </p>
-                    <p className="text-xs text-[#73736C]">
-                      Consent version {PUBLISHED_CONSENT_VERSION}. You can
-                      withdraw consent in your client portal; withdrawn requests
-                      cannot be confirmed using older consent.
                     </p>
                     <label className="flex min-h-11 items-start gap-3 text-sm">
                       <input
@@ -1487,10 +1459,6 @@ export function BookingWizard({
                   )}
                 </div>
               </fieldset>
-              <p className="mt-4 text-xs text-[#73736C]">
-                Submitting a request does not confirm an appointment, reserve a
-                time or collect payment.
-              </p>
               {busy && (
                 <p role="status" className="mt-3 text-sm">
                   Submitting your request…
