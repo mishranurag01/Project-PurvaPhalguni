@@ -24,16 +24,14 @@ const fields: WizardFields = {
   birthDate: '2000-01-01',
   birthTime: '12:00',
   birthCity: 'City',
-  latitude: 0,
-  longitude: 0,
   intention: '',
   consent: true,
   nonMedical: true,
   whatsappConsent: false,
 };
-test('eight input steps end in Review; receipt is not an editable ninth step', () => {
-  assert.equal(BOOKING_STEPS.length, 8);
-  assert.equal(BOOKING_STEPS.at(-1), 'Review');
+test('six stages end in payment and read-only receipt', () => {
+  assert.equal(BOOKING_STEPS.length, 6);
+  assert.equal(BOOKING_STEPS.at(-1), 'Receipt / Confirmation');
   assert.equal(firstWizardError(fields), null);
 });
 test('requestable services preserve medical locks, including enabled-looking spoofed IDs', () => {
@@ -46,30 +44,28 @@ test('requestable services preserve medical locks, including enabled-looking spo
 });
 test('contact, schedule, birth, consent and optional fields validate before progression', () => {
   for (const [step, change] of [
-    [3, { date: '2099-02-30' }],
-    [3, { date: '2000-01-01' }],
-    [3, { time: '25:00' }],
-    [4, { signedIn: false }],
-    [4, { name: ' ' }],
-    [4, { phone: '9876543210' }],
-    [4, { whatsappConsent: true }],
-    [5, { latitude: '' }],
-    [5, { longitude: 181 }],
-    [5, { birthDate: '2099-01-01' }],
-    [5, { birthTime: '99:00' }],
-    [5, { birthCity: '' }],
-    [6, { intention: 'x'.repeat(1001) }],
-    [7, { consent: false }],
-    [7, { nonMedical: false }],
+    [2, { date: '2099-02-30' }],
+    [2, { date: '2000-01-01' }],
+    [2, { time: '25:00' }],
+    [3, { signedIn: false }],
+    [3, { name: ' ' }],
+    [3, { phone: '9876543210' }],
+    [3, { whatsappConsent: true }],
+    [4, { birthDate: '2099-01-01' }],
+    [4, { birthTime: '99:00' }],
+    [4, { birthCity: '' }],
+    [4, { intention: 'x'.repeat(1001) }],
+    [4, { consent: false }],
+    [4, { nonMedical: false }],
   ] as const)
     assert.notEqual(wizardStepError(step, { ...fields, ...change }), '');
   assert.equal(
-    wizardStepError(4, { ...fields, phone: '+91 98765 43210', whatsappConsent: true }),
+    wizardStepError(3, { ...fields, phone: '+91 98765 43210', whatsappConsent: true }),
     ''
   );
   assert.equal(wizardStepError(2, fields), '');
-  assert.equal(wizardStepError(6, fields), '');
-  assert.equal(firstWizardError({ ...fields, name: '', consent: false })?.step, 4);
+  assert.equal(wizardStepError(4, fields), '');
+  assert.equal(firstWizardError({ ...fields, name: '', consent: false })?.step, 3);
 });
 test('withdrawal invalidates old per-request consent after account regrant', () => {
   const snapshot = {
@@ -112,7 +108,7 @@ test('withdrawal invalidates old per-request consent after account regrant', () 
   );
 });
 
-test('wizard renders six service choices with locks and a consistent eight-step progress indicator', () => {
+test('wizard renders six service choices with locks and a consistent six-stage progress indicator', () => {
   const html = renderToStaticMarkup(
     React.createElement(BookingWizard, {
       services: DEMO_SERVICES,
@@ -123,7 +119,7 @@ test('wizard renders six service choices with locks and a consistent eight-step 
       reducedMotion: true,
     })
   );
-  assert.match(html, /Step 1 of 8/);
+  assert.match(html, /Step 1 of 6/);
   assert.match(html, /Request progress/);
   assert.equal((html.match(/Coming soon · unavailable/g) || []).length, 4);
   assert.match(html, /Submitting a request does not confirm an appointment/);
@@ -145,7 +141,7 @@ test('empty service catalog renders a safe empty state instead of crashing', () 
 
 test('replayed booking receipts accept persisted statuses and display actual status without pending claims',()=>{
   for(const status of ['pending_verification','confirmed','rescheduled','completed','cancelled'])for(const paymentStatus of ['pending','paid','refunded','not_required']) {
-    const receipt=parseRequestReceipt({id:'replay-booking',status,paymentStatus,amount:499});
+    const receipt=parseRequestReceipt({id:'replay-booking',publicReference:'PF26-ABCDEFGH',status,paymentStatus,amount:499});
     const text=requestReceiptText(receipt);
     if(status==='pending_verification'&&paymentStatus==='pending') {
       assert.match(text.heading,/awaiting administrator review/);assert.match(text.description,/no payment was collected/);
@@ -157,4 +153,38 @@ test('replayed booking receipts accept persisted statuses and display actual sta
     }
   }
   for(const data of [null,{}, {id:'x',status:'unknown',paymentStatus:'pending'}, {id:'x',status:'confirmed',paymentStatus:'unknown'}, {id:'',status:'confirmed',paymentStatus:'paid'}]) assert.throws(()=>parseRequestReceipt(data),/Unexpected request response/);
+});
+
+test('birth validation reports individual missing, invalid and future values consistently', async () => {
+  const {birthIssue, calendarToday, calendarDateValid, birthTime24} = await import('../shared/birthValidation');
+  const now = Date.parse('2026-11-16T00:00:00+05:30');
+  const good = {date:'2000-02-29',time:'00:00',city:'Jaunapur, South Delhi, Delhi, India',selected:true};
+  for (const [change, field, message] of [
+    [{date:''},'birthDate','Enter your date of birth.'],
+    [{date:'2026-02-30'},'birthDate','Enter a valid calendar date of birth.'],
+    [{date:'2026-11-19'},'birthDate','Date of birth cannot be in the future.'],
+    [{time:''},'birthTime','Select your birth time.'],
+    [{time:'24:00'},'birthTime','Select a valid birth time, including AM or PM.'],
+    [{city:''},'birthCity','Select your birth location from the suggestions.'],
+    [{selected:false},'birthCity','Choose a birth location again after editing it.'],
+    [{latitude:NaN,longitude:77},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
+    [{latitude:28},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
+  ] as const) assert.deepEqual(birthIssue({...good,...change},now), {field,message});
+  assert.equal(birthIssue(good,now),null);
+  assert.equal(birthIssue({...good,date:'2026-11-16'},now),null);
+  assert.equal(calendarToday(Date.parse('2026-11-15T20:00:00Z')),'2026-11-16');
+  for (const date of ['2025-02-29','1900-02-29','2000-04-31','0000-01-01','19/11/2026']) assert.equal(calendarDateValid(date),false);
+  assert.equal(calendarDateValid('2000-02-29'),true);
+  assert.equal(birthTime24(12,0,'AM'),'00:00');
+  assert.equal(birthTime24(12,0,'PM'),'12:00');
+  assert.equal(birthTime24(5,34,'AM'),'05:34');
+  assert.equal(birthTime24(11,59,'PM'),'23:59');
+  assert.throws(()=>birthTime24(0,60,'AM'));
+});
+
+test('a successful but outdated intake response never claims a reference was registered',()=>{
+  const valid={id:'internal-request-id',publicReference:'PF26-ABCDEFGH',status:'pending_verification',paymentStatus:'pending',amount:499};
+  assert.equal(parseRequestReceipt(valid).publicReference,'PF26-ABCDEFGH');
+  for(const publicReference of [undefined,null,'',valid.id,'PF26-INVALID0'])
+    assert.throws(()=>parseRequestReceipt({...valid,publicReference}),/may already be saved.*public reference/);
 });

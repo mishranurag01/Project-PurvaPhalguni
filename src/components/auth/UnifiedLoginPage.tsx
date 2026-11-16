@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { usePractice } from '../../context/PracticeContext';
 import { soundSynth } from '../../utils/soundAmbience';
+import { wakeRender } from '../../services/renderWake';
 import {
   Lock,
   Mail,
@@ -432,7 +433,12 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </div>
             <div className="mt-4 text-center text-sm">
               {authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
-              <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setErrorMessage(null); setSuccessNotice(null); }}>{authMode === 'login' ? 'Sign Up' : 'Sign In'}</button>
+              <button type="button" className="font-semibold text-[#805627] underline underline-offset-4" onClick={() => { if (authMode === 'login') {
+                void wakeRender();
+                setAuthMode('register');
+              } else {
+                setAuthMode('login');
+              } setErrorMessage(null); setSuccessNotice(null); }}>{authMode === 'login' ? 'Sign Up' : 'Sign In'}</button>
             </div>
             <button type="button" onClick={() => navigateTo('/policy')} className="mt-2 block w-full text-center text-sm text-[#725B40] underline underline-offset-2">Privacy Policy</button>
           </div>

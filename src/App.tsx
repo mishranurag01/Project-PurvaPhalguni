@@ -1,6 +1,7 @@
+import { bookingReferenceQuery } from "./shared/bookingPayment";
 import { wakeRender } from './services/renderWake';
 import { stripAppBase } from './shared/appNavigation';
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { appHref } from './shared/appNavigation';
@@ -66,6 +67,21 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  // Public sections share the same route. Reset the retained homepage scroll position
+  // Services reset here; the booking wizard owns heading focus/scroll after lazy loading.
+  useLayoutEffect(() => {
+    if (currentRoute === '/' && publicTab === 'services') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [currentRoute, publicTab]);
+
+  const paymentLinkHandled = useRef(false);
+  useEffect(() => {
+    if(!paymentLinkHandled.current && currentRoute==='/' && bookingReferenceQuery(window.location.search)) {
+      paymentLinkHandled.current=true;setShowIntro(false);setPublicTab('booking');
+    }
+  },[currentRoute,setPublicTab]);
 
   const completeIntro = useCallback(() => setShowIntro(false), []);
   useEffect(() => {
@@ -190,7 +206,7 @@ function MainSanctuaryLayout() {
 
       {/* 2. PUBLIC WEBSITE EXPERIENCE (/) */}
       {currentRoute === '/' && (
-        <div className="relative z-10 flex flex-col min-h-screen">
+        <div className={`relative z-10 flex flex-col min-h-screen ${publicTab === 'booking' ? 'booking-shell' : ''}`}>
           <PublicHeader
             settings={settings}
             activeTab={publicTab}

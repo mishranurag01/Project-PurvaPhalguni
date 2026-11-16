@@ -1,3 +1,4 @@
+import { paymentBankToday } from "../shared/bookingPayment";
 import { assertTransactionAdmin } from './adminAuthorization';
 /** Manual UPI reconciliation compares claims with a server-only bank ledger. */
 import { createHash } from 'node:crypto';
@@ -19,7 +20,7 @@ export function rupeesToPaise(value: unknown): number {
   return paise;
 }
 export function validPaymentDate(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= new Date().toISOString().slice(0, 10);
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= paymentBankToday();
 }
 export function assertBankEvidence(record: Record<string, any> | undefined, claim: Record<string, any>, bookingId: string) {
   const accounts = (process.env.STUDIO_UPI_ACCOUNT_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -36,7 +37,7 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
   const body = raw as Record<string, unknown>;
   const action = body.action;
   const fields = action === 'record' ? ['action','version','operationId','reference','amount','paymentDate','notes'] : ['action','version','operationId','notes'];
-  if (typeof action !== 'string' || !['record','reconcile'].includes(action) || Object.keys(body).some(k => !fields.includes(k)) ||
+  if (typeof action !== 'string' || !['record','reconcile','reject'].includes(action) || Object.keys(body).some(k => !fields.includes(k)) ||
       !Number.isSafeInteger(body.version) || Number(body.version) < 1 || typeof body.operationId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(body.operationId) ||
       typeof body.notes !== 'string' || !body.notes.trim() || body.notes.length > 1500) throw new RequestError(400, 'Provide a payment action, version, operation ID and verification notes.');
   const notes = body.notes.trim();
@@ -65,6 +66,10 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
       tx.set(claimRef, { ...candidate, status: 'pending', bookingId: id, recordedBy: uid, recordedAt: now, bookingVersion: version });
       tx.update(ref, { version, updatedAt: now, paymentMethod: 'manual_upi', paymentReconciliationStatus: 'pending' });
       tx.create(db.doc('adminNotifications/' + eventId), {bookingId:id, kind:'payment_review', title:'Payment review required', body:'Open Studio to review recorded payment evidence.', createdAt:now, readBy:[]});
+    } else if (action === 'reject') {
+      if (!previous.exists || previous.get('status') !== 'pending') throw new RequestError(409, 'Only an unverified pending claim can be rejected.');
+      tx.update(claimRef, { status:'rejected', rejectedBy:uid, rejectedAt:now, verificationNotes:notes });
+      tx.update(ref, {version, updatedAt:now, paymentReconciliationStatus:'rejected'});
     } else {
       const claim = previous.data();
       if (!claim || claim.status !== 'pending' || claim.amountPaise !== amountPaise) throw new RequestError(409, 'Record payment details before reconciliation.');
@@ -79,7 +84,7 @@ export async function manualPaymentAction(db: Firestore, uid: string, id: string
     }
     // Full candidate snapshots preserve corrections without erasing prior references/notes.
     tx.create(eventRef, { bookingId: id, actorUid: uid, source: 'studio_manual_upi', action, createdAt: now, digest, version,
-      previousPaymentStatus: 'pending', newPaymentStatus: candidate ? 'pending' : 'paid', notes: notes,
+      previousPaymentStatus: 'pending', newPaymentStatus: action === 'reconcile' ? 'paid' : 'pending', notes: notes,
       candidate: candidate || previous.data(), previousCandidate: previous.data() || null });
     return { success: true, version };
   });

@@ -1,0 +1,51 @@
+{
+  "project": "demo-purvaphalguni",
+  "emulatorHosts": [
+    "127.0.0.1:18080",
+    "127.0.0.1:19099"
+  ],
+  "testRuns": [
+    {
+      "tests": 384,
+      "suites": 27,
+      "pass": 384,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "tests": 53,
+      "suites": 0,
+      "pass": 53,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "tests": 121,
+      "suites": 0,
+      "pass": 121,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  ],
+  "totalTests": 558,
+  "wizardBrowserGroups": 14,
+  "appNavigationGroups": 4,
+  "portraitWidths": [
+    320,
+    360,
+    375,
+    430,
+    768,
+    1024,
+    1440
+  ],
+  "landscapeClock": [
+    768,
+    360
+  ],
+  "externalProviders": "not exercised",
+  "screenshots": 104
+}

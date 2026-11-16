@@ -8,12 +8,13 @@ import { createStagingApp } from '../server/stagingApp';
 
 const firebase = initializeApp({ projectId: 'demo-v002-budgets' }, 'purvaphalguni-server');
 const { auth, db } = getFirebaseAdminServices();
-const original = { verify: auth.verifyIdToken, collection: db.collection, doc: db.doc, transaction: db.runTransaction };
+const original = { getUser: auth.getUser, verify: auth.verifyIdToken, collection: db.collection, doc: db.doc, transaction: db.runTransaction };
 const priorStudio = process.env.STUDIO_BACKEND_ENABLED;
 let verifies = 0, reads = 0, transactions = 0;
 const profile = (uid: string) => ({ id: uid, role: uid === 'admin' ? 'admin' : 'client', activeStatus: 'active', consentGiven: true });
 before(() => {
   process.env.STUDIO_BACKEND_ENABLED = 'true';
+  auth.getUser = (async (uid: string) => ({ uid, emailVerified: true })) as typeof auth.getUser;
   auth.verifyIdToken = (async (token: string, revoked: boolean) => {
     verifies++;
     assert.equal(revoked, true, 'revocation must remain checked');
@@ -31,6 +32,7 @@ before(() => {
 });
 after(async () => {
   auth.verifyIdToken = original.verify;
+  auth.getUser = original.getUser;
   db.collection = original.collection;
   db.doc = original.doc;
   db.runTransaction = original.transaction;
@@ -124,7 +126,7 @@ test('V002 booking replays cannot bypass UID budgets or open another transaction
     db.collection = ((name: string) => name === 'bookings' ? { doc: (id: string) => ({ id }) } : collection.call(db, name)) as typeof db.collection;
     db.runTransaction = (async () => {
       transactions++;
-      return { replay: true, booking: { id: 'synthetic-replay', status: 'pending_verification', paymentStatus: 'pending' } };
+      return { replay: true, booking: { id: 'synthetic-replay', publicReference: 'PF26-ABCDEFGH', status: 'pending_verification', paymentStatus: 'pending' } };
     }) as typeof db.runTransaction;
     const body = { workflow: 'unpaid_request', idempotencyKey: 'synthetic-replay-key', serviceId: 'service-a', clientName: 'Synthetic', whatsappConsent: false,
       date: '2099-01-01', time: '12:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,
