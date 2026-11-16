@@ -1295,7 +1295,7 @@ export function BookingWizard({
                         [
                           "Service price",
                           service
-                            ? formatVisionINR(service.price)
+                            ? <ServicePrice service={service} />
                             : "Unavailable",
                         ],
                         ["Practitioner", "Anurag Mishra"],
