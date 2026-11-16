@@ -498,9 +498,12 @@ export function BookingWizard({
           : {}),
       },
     };
-    if (!submission.current)
+    if (!submission.current) {
+      const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const bytes = crypto.getRandomValues(new Uint8Array(8));
+      const publicReference = `PF${new Date().getFullYear().toString().slice(-2)}-${Array.from(bytes, byte => alphabet[byte & 31]).join("")}`;
       submission.current = {
-        payload: JSON.stringify(payload),
+        payload: JSON.stringify({ ...payload, publicReference }),
         key: (() => {
           try {
             return (
@@ -514,6 +517,7 @@ export function BookingWizard({
         })(),
         uid: auth.currentUser.uid,
       };
+    }
     submitting.current = true;
     setBusy(true);
     setError("");
