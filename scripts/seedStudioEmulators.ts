@@ -116,6 +116,19 @@ await db
           serviceEnabled: true,
         },
       },
+      {
+        id: "service-a",
+        currency: "INR",
+        price: 499,
+        isActive: true,
+        visionPricing: {
+          original: 799,
+          discounted: 499,
+          festive: 499,
+          activeTier: "discounted",
+          serviceEnabled: true,
+        },
+      },
     ],
   });
 // Create-only fixtures: restarting tools never rewinds management decisions.
