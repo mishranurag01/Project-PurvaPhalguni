@@ -11,6 +11,7 @@ export type BookingPaymentStatus =
   | "review_required";
 export interface BookingPaymentView {
   bookingId: string;
+  publicReference?: string;
   paymentReference: string;
   serviceName: string;
   description: string;
