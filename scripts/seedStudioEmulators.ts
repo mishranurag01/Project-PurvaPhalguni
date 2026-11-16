@@ -99,9 +99,8 @@ await db
     name: "Fictional practitioner",
     email: "practitioner@example.test",
   });
-await db
-  .doc("publicCatalog/vision")
-  .set({
+const catalogRef = db.doc("publicCatalog/vision");
+if (!(await catalogRef.get()).exists) await catalogRef.set({
     services: [
       {
         id: "service-c",
@@ -113,19 +112,23 @@ await db
           discounted: 399,
           festive: 0,
           activeTier: "festive",
+          showOriginal: true,
+          showDiscounted: false,
           serviceEnabled: true,
         },
       },
       {
         id: "service-a",
         currency: "INR",
-        price: 499,
+        price: 9,
         isActive: true,
         visionPricing: {
           original: 799,
           discounted: 499,
-          festive: 499,
-          activeTier: "discounted",
+          festive: 9,
+          activeTier: "festive",
+          showOriginal: true,
+          showDiscounted: false,
           serviceEnabled: true,
         },
       },
