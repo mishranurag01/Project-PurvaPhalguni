@@ -147,7 +147,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
     const year = new Date().getUTCFullYear().toString().slice(-2);
     const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     const randomPart = Array.from(randomBytes(8), byte => alphabet[byte & 31]).join("");
-    const publicReference = `PF${year}-${randomPart}`;
+    const publicReference = input.publicReference || `PF${year}-${randomPart}`;
     const publicReferenceRef = db.doc("bookingPublicReferences/" + publicReference);
     const bookingRef = db.collection("bookings").doc(id);
     const keyRef = db.doc("bookingRequestKeys/" + id);
