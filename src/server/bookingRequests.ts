@@ -10,7 +10,7 @@ import { isActiveStatus } from "../shared/accountStatus";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 /** Unpaid request intake only. Never establishes payment or availability. */
 import { Router } from "express";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import type { BookingSession } from "../types/practice";
 import {
@@ -143,10 +143,16 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       createHash("sha256")
         .update(uid + ":" + input.idempotencyKey)
         .digest("hex");
+    // Customer-facing identifier; internal SHA-256 document ID remains unchanged.
+    const year = new Date().getUTCFullYear().toString().slice(-2);
+    const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const randomPart = Array.from(randomBytes(8), byte => alphabet[byte & 31]).join("");
+    const publicReference = `PF${year}-${randomPart}`;
+    const publicReferenceRef = db.doc("bookingPublicReferences/" + publicReference);
     const bookingRef = db.collection("bookings").doc(id);
     const keyRef = db.doc("bookingRequestKeys/" + id);
     const result = await db.runTransaction(async (tx) => {
-      const [profile, previous, catalog, key, solePractitioner] =
+      const [profile, previous, catalog, key, solePractitioner, reservedReference] =
         await Promise.all([
           tx.get(db.collection("users").doc(uid)),
           tx.get(bookingRef),
@@ -155,6 +161,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
           solePractitionerId
             ? tx.get(db.doc("users/" + solePractitionerId))
             : Promise.resolve(null),
+          tx.get(publicReferenceRef),
         ]);
       if (
         !profile.exists ||
@@ -222,9 +229,11 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
           "Practitioner configuration requires administrator review.",
         );
       }
+      if (reservedReference.exists) throw new RequestError(409, "Booking reference collision. Retry with the same submission key.");
       const now = new Date().toISOString();
-      const booking: BookingSession = {
+      const booking: BookingSession & { publicReference: string } = {
         id,
+        publicReference,
         clientId: uid,
         clientName: input.clientName,
         clientEmail: email,
@@ -265,6 +274,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         },
         createdAt: now,
       };
+      tx.create(publicReferenceRef, { bookingId: id, createdAt: now });
       tx.create(keyRef, { digest, bookingId: id });
       tx.set(policy.budget, { lastCreatedAt: now });
       tx.create(bookingRef, {
@@ -295,6 +305,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
     const b = result.booking;
     res.status(result.replay ? 200 : 201).json({
       id: b.id,
+      publicReference: (b as BookingSession & { publicReference?: string }).publicReference || b.id,
       status: b.status,
       paymentStatus: b.paymentStatus,
       amount: b.amount,
