@@ -192,16 +192,28 @@ export function BookingPaymentFlow({
               <div className="my-5">
                 <button
                   type="button"
-                  disabled={busy || view.status === "unconfigured" || view.status === "pending"}
+                  disabled={busy || view.status === "unconfigured" || view.status === "pending" || view.status === "expired" || view.status === "cancelled" || view.status === "refunded" || view.status === "review_required"}
                   onClick={() => {
+                    setError("");
                     if (view.amountPaise === 0 && view.status === "not_required") {
                       setCompletedAction(true);
                       onStageChange(6);
-                    } else if (view.attemptId && view.upiUri) {
-                      setPaymentRevealed(true);
-                    } else if (view.status === "ready" || view.status === "rejected") {
-                      void initialize();
+                      return;
                     }
+                    if (view.status === "verified" || view.claim) {
+                      onStageChange(6);
+                      return;
+                    }
+                    if (view.upiUri && view.merchant) {
+                      setPaymentRevealed(true);
+                      requestAnimationFrame(() => paymentInstructionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                      return;
+                    }
+                    if (view.status === "ready" || view.status === "rejected") {
+                      void initialize();
+                      return;
+                    }
+                    setError("Payment cannot be started in its current state. Refresh the status or contact support.");
                   }}
                   className="relative w-full min-h-14 overflow-hidden rounded-xl border border-[#9d793b] px-5 py-4 font-semibold text-[#231a0d] transition-colors duration-500 disabled:opacity-60"
                   style={{ background: completedAction ? "#98702d" : "linear-gradient(90deg,#e9d4a6,#c49a52)" }}
@@ -209,12 +221,13 @@ export function BookingPaymentFlow({
                   <span className="relative z-10">{completedAction ? "✓ Completed" : busy ? "Preparing payment…" : view.amountPaise === 0 ? "Continue — Free Booking" : "Continue to Payment"}</span>
                   {busy && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#98702d]/40 motion-safe:animate-pulse" style={{ width: "100%" }} />}
                 </button>
-                {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured. Your booking is saved; contact support before attempting payment.</p>}
+                {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured on this server. Your booking is saved; contact support before attempting payment.</p>}
+                {view.status === "pending" && <p role="status" className="mt-2 text-sm">Your payment reference is awaiting review. You can view the acknowledgement below.</p>}
               </div>
             )}
             {stage === 5 && paymentRevealed && ["ready", "rejected"].includes(view.status) && (
               <>
-                {!view.attemptId && !paymentRevealed && (
+                {!view.attemptId && (
                   <button
                     type="button"
                     disabled={busy}
