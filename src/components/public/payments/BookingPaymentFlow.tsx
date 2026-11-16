@@ -26,6 +26,8 @@ export function BookingPaymentFlow({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [missing, setMissing] = useState(false);
+  const [paymentRevealed, setPaymentRevealed] = useState(false);
+  const [completedAction, setCompletedAction] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width:1024px)");
@@ -52,6 +54,7 @@ export function BookingPaymentFlow({
     try {
       const result = await loadCustomerPayment(bookingId);
       setView(result);
+      if (result.claim) setPaymentRevealed(true);
       if (result.bookingId !== bookingId) onBookingResolved(result.bookingId);
       if (result.status === "verified") onStageChange(6);
     } catch (e) {
@@ -64,6 +67,8 @@ export function BookingPaymentFlow({
   };
   useEffect(() => {
     setView(null);
+    setPaymentRevealed(false);
+    setCompletedAction(false);
     claimOperation.current = null;
     void refresh();
   }, [bookingId]);
@@ -74,7 +79,9 @@ export function BookingPaymentFlow({
     setBusy(true);
     setError("");
     try {
-      setView(await initiateCustomerPayment(bookingId));
+      const result = await initiateCustomerPayment(bookingId);
+      setView(result);
+      if (result.upiUri && result.merchant) setPaymentRevealed(true);
     } catch (e) {
       setError(
         e instanceof Error
@@ -107,6 +114,8 @@ export function BookingPaymentFlow({
         ),
       );
       claimOperation.current = null;
+      setCompletedAction(true);
+      onStageChange(6);
       setNotice(
         "Reference submitted for independent bank verification. This is not a paid receipt.",
       );
@@ -143,6 +152,7 @@ export function BookingPaymentFlow({
         <button type="button" disabled={busy} onClick={() => void refresh()}>
           Refresh payment status
         </button>
+
         {missing && (
           <button type="button" onClick={onMissingBooking}>
             Return to booking details — keep the original submission key
@@ -168,9 +178,33 @@ export function BookingPaymentFlow({
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
             <p>{view.message}</p>
-            {stage === 5 && ["ready", "rejected"].includes(view.status) && (
+            {stage === 5 && (
+              <div className="my-5">
+                <button
+                  type="button"
+                  disabled={busy || view.status === "unconfigured" || view.status === "pending"}
+                  onClick={() => {
+                    if (view.amountPaise === 0 && view.status === "not_required") {
+                      setCompletedAction(true);
+                      onStageChange(6);
+                    } else if (view.attemptId && view.upiUri) {
+                      setPaymentRevealed(true);
+                    } else if (view.status === "ready" || view.status === "rejected") {
+                      void initialize();
+                    }
+                  }}
+                  className="relative w-full min-h-14 overflow-hidden rounded-xl border border-[#9d793b] px-5 py-4 font-semibold text-[#231a0d] transition-colors duration-500 disabled:opacity-60"
+                  style={{ background: completedAction ? "#98702d" : "linear-gradient(90deg,#e9d4a6,#c49a52)" }}
+                >
+                  <span className="relative z-10">{completedAction ? "✓ Completed" : busy ? "Preparing payment…" : view.amountPaise === 0 ? "Continue — Free Booking" : "Continue to Payment"}</span>
+                  {busy && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#98702d]/40 motion-safe:animate-pulse" style={{ width: "100%" }} />}
+                </button>
+                {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured. Your booking is saved; contact support before attempting payment.</p>}
+              </div>
+            )}
+            {stage === 5 && paymentRevealed && ["ready", "rejected"].includes(view.status) && (
               <>
-                {!view.attemptId && (
+                {!view.attemptId && !paymentRevealed && (
                   <button
                     type="button"
                     disabled={busy}
@@ -263,7 +297,7 @@ export function BookingPaymentFlow({
               </>
             )}
             {stage === 5 &&
-              view.attemptId &&
+              paymentRevealed && view.attemptId &&
               ["ready", "rejected", "expired"].includes(view.status) && (
                 <form onSubmit={submitClaim} className="payment-claim">
                   <h3>Already paid? Submit your payment reference</h3>
@@ -331,7 +365,7 @@ export function BookingPaymentFlow({
                 <dd>{view.claim.status}</dd>
               </dl>
             )}
-            {stage === 5 && (
+            {stage === 5 && (view.status === "verified" || view.status === "not_required" || !!view.claim) && (
               <button type="button" onClick={() => onStageChange(6)}>
                 View{" "}
                 {view.status === "verified" ? "receipt" : "acknowledgement"}
