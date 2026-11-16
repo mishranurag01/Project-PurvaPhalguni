@@ -3,7 +3,7 @@ import { auth } from "../firebase";
 export interface BookingDraftFields {
   serviceId: string; name: string; phone: string; date: string; time: string;
   birthDate: string; birthTime: string; birthplace: string;
-  birthLocation: {name:string;district:string;state:string;latitude:number;longitude:number}|null;
+  birthLocation: {name:string;district:string;state:string;postalCode:string;accuracy:string;latitude?:number;longitude?:number}|null;
   intention: string; whatsappConsent: boolean; consent: boolean; nonMedical: boolean; step: number;
 }
 export interface SavedBookingDraft {
