@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 /** Part A: owner claims are unverified. Only existing admin bank reconciliation grants paid. */
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { isActiveStatus } from "../../../shared/accountStatus";
@@ -61,12 +62,34 @@ export async function canonicalPaymentBooking(
     throw new RequestError(404, "Booking unavailable.");
   return canonical; // Owner authorization is always rechecked on the canonical record before returning data.
 }
+/** Assign a stable short reference to legacy bookings on first authenticated payment access. */
+async function ensurePublicReference(db: Firestore, uid: string, id: string) {
+  const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const suffix = Array.from(randomBytes(8), byte => alphabet[byte & 31]).join("");
+    const bookingRef = db.doc("bookings/" + id);
+    const reference = "PF" + new Date().getUTCFullYear().toString().slice(-2) + "-" + suffix;
+    const indexRef = db.doc("bookingPublicReferences/" + reference);
+    const outcome = await db.runTransaction(async tx => {
+      const { b } = await owner(db, tx, uid, id);
+      if (typeof b.publicReference === "string" && /^PF\\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(b.publicReference)) return "existing";
+      const index = await tx.get(indexRef);
+      if (index.exists) return "collision";
+      tx.create(indexRef, { bookingId: id, createdAt: new Date().toISOString() });
+      tx.update(bookingRef, { publicReference: reference });
+      return "created";
+    });
+    if (outcome !== "collision") return;
+  }
+  throw new RequestError(503, "Booking reference temporarily unavailable. Please retry.");
+}
 export async function customerPayment(
   db: Firestore,
   uid: string,
   id: string,
   initiate = false,
 ): Promise<BookingPaymentView> {
+  await ensurePublicReference(db, uid, id);
   return db.runTransaction(async (tx) => {
     const { b, profile } = await owner(db, tx, uid, id);
     const [attempt, claim] = await Promise.all([
