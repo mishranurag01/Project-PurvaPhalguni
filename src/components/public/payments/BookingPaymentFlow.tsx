@@ -36,8 +36,18 @@ export function BookingPaymentFlow({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  const [reference, setReference] = useState(""),
-    [paymentDate, setPaymentDate] = useState("");
+  const [reference, setReference] = useState("");
+  const [paymentDate, setPaymentDate] = useState(paymentBankToday());
+  const paymentInstructionsRef = useRef<HTMLElement | null>(null);
+  const isMobileDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  useEffect(() => {
+    if (stage !== 5 || !paymentRevealed || !view?.upiUri) return;
+    const frame = requestAnimationFrame(() => {
+      paymentInstructionsRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+      paymentInstructionsRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [stage, paymentRevealed, view?.upiUri]);
   const claimOperation = useRef<{
     reference: string;
     paymentDate: string;
@@ -98,7 +108,7 @@ export function BookingPaymentFlow({
     if (!view || running.current) return;
     const operation = claimOperation.current || {
       reference,
-      paymentDate,
+      paymentDate: paymentDate === paymentBankToday() ? paymentBankToday() : paymentDate,
       version: view.version,
       operationId: crypto.randomUUID(),
     };
@@ -217,6 +227,9 @@ export function BookingPaymentFlow({
                   <section
                     aria-label="Manual UPI payment instructions"
                     className="payment-instructions"
+                    ref={paymentInstructionsRef}
+                    tabIndex={-1}
+                    style={{ scrollMarginTop: "5rem" }}
                   >
                     {view.qrAsset && (
                       <figure>
@@ -267,7 +280,7 @@ export function BookingPaymentFlow({
                     >
                       Copy UPI ID
                     </button>
-                    <a
+                    {isMobileDevice && <a
                       className="payment-upi-link"
                       href={view.upiUri}
                       onClick={() =>
@@ -276,10 +289,10 @@ export function BookingPaymentFlow({
                         )
                       }
                     >
-                      Pay with UPI App
-                    </a>
+                      Continue with UPI App
+                    </a>}
                     <p>
-                      UPI links depend on your device and installed apps. If
+                      UPI app launch is offered on mobile devices; browsers cannot reliably detect which payment apps are installed. If
                       nothing opens, use your app manually. If you cancel or
                       return, check your bank before retrying. We cannot detect
                       payment completion from an app launch or return.
@@ -316,17 +329,13 @@ export function BookingPaymentFlow({
                       autoComplete="off"
                     />
                   </label>
-                  <label>
-                    Payment date shown by your bank
-                    <input
-                      required
-                      type="date"
-                      max={paymentBankToday()}
-                      value={paymentDate}
-                      readOnly={!!claimOperation.current}
-                      onChange={(e) => setPaymentDate(e.target.value)}
-                    />
-                  </label>
+                  <p>Payment date: <strong>{paymentDate}</strong> (India time). If you paid on a different date, use the correction option below before submitting.</p>
+                  <details>
+                    <summary>Paid on a different date?</summary>
+                    <label>Actual bank payment date
+                      <input type="date" required max={paymentBankToday()} value={paymentDate} readOnly={!!claimOperation.current} onChange={(e) => setPaymentDate(e.target.value)} />
+                    </label>
+                  </details>
                   <button
                     type="submit"
                     disabled={busy || !reference.trim() || !paymentDate}
