@@ -85,6 +85,7 @@ export async function customerPayment(
     const expired = Date.parse(expiresAt) <= Date.now();
     const view: BookingPaymentView = {
       bookingId: id,
+      publicReference: typeof b.publicReference === "string" ? b.publicReference : id,
       paymentReference:
         "PP" +
         evidenceId("upi:" + id)
