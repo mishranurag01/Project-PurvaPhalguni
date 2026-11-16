@@ -1187,7 +1187,17 @@ export function BookingWizard({
                             }
                           }}
                           value={birthDate}
-                          onChange={(event) => {setBirthDate(event.target.value); setBirthError(null); setError("");}}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            if (next && next > calendarToday()) {
+                              setBirthError({ field: "birthDate", message: "Date of birth cannot be in the future." });
+                              setError("Date of birth cannot be in the future.");
+                              return;
+                            }
+                            setBirthDate(next);
+                            setBirthError(null);
+                            setError("");
+                          }}
                           className={inputClass}
                         />
                         {birthError?.field === "birthDate" && <p id="birthDate-error" className="booking-field-error">{birthError.message}</p>}
