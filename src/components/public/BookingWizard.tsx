@@ -316,6 +316,7 @@ export function BookingWizard({
   const [errorFocusRequest, setErrorFocusRequest] = useState(0);
   const [birthError, setBirthError] = useState<{field:BirthField;message:string}|null>(null);
   const [paymentBookingId, setPaymentBookingId] = useState("");
+  const [issuedPublicReference, setIssuedPublicReference] = useState("");
   const [recoverableBookings, setRecoverableBookings] = useState<
     ResumableBooking[]
   >([]);
@@ -542,6 +543,7 @@ export function BookingWizard({
         ...JSON.parse(submission.current.payload),
         idempotencyKey: submission.current.key,
       });
+      setIssuedPublicReference(result.publicReference || "");
       resumeBooking(result.id);
       try {
         localStorage.removeItem("purva-booking-key:" + auth.currentUser!.uid);
@@ -1490,6 +1492,7 @@ export function BookingWizard({
             <BookingPaymentFlow
               key={paymentBookingId}
               bookingId={paymentBookingId}
+              issuedPublicReference={issuedPublicReference}
               stage={step}
               onStageChange={setStep}
               onBookingResolved={resumeBooking}
