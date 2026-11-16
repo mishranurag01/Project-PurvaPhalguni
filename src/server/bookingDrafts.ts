@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { Timestamp } from "firebase-admin/firestore";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget, apiBudget } from "./apiRateLimit";
@@ -48,7 +49,7 @@ bookingDraftRouter.put("/",handler(async req => {
     const createdAt=old && Date.parse(old.expiresAt)>now ? old.createdAt : new Date(now).toISOString();
     const expiresAt=new Date(Date.parse(createdAt)+DAY).toISOString();
     const fields=JSON.parse(JSON.stringify(body.fields));
-    tx.set(ref,{ownerUid:uid,publicReference:body.publicReference,createdAt,expiresAt,fields,updatedAt:new Date(now).toISOString()});
+    tx.set(ref,{ownerUid:uid,publicReference:body.publicReference,createdAt,expiresAt,expireAt:Timestamp.fromMillis(Date.parse(expiresAt)),fields,updatedAt:new Date(now).toISOString()});
     return {publicReference:body.publicReference,createdAt,expiresAt};
   });
 }));
