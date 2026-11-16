@@ -828,3 +828,31 @@
 .pp-admin-console button { min-width: 44px; }
 .pp-admin-console .flex > *, .pp-admin-console .grid > * { min-width: 0; }
 .pp-admin-console { overflow-wrap: anywhere; }
+
+/* Desktop typography rhythm: prevent oversized tracking and leading from
+   stretching ordinary copy across wide monitors. Mobile styling is unchanged. */
+@media (min-width: 1024px) {
+  :where(main, section, article, footer, header, nav) :is(p, li, label, input, textarea, select, button, dd, dt) {
+    line-height: 1.5;
+    overflow-wrap: break-word;
+  }
+  :where(main, section, article, footer, header, nav) :is(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+  :where(main, section, article, footer, header, nav) .tracking-widest {
+    letter-spacing: 0.09em;
+  }
+  :where(main, section, article, footer, header, nav) .tracking-wider {
+    letter-spacing: 0.055em;
+  }
+  :where(main, section, article, footer, header, nav) .tracking-wide {
+    letter-spacing: 0.025em;
+  }
+  #name { letter-spacing: 0.16em; margin-right: -0.16em; }
+  #sub { letter-spacing: 0.12em; margin-right: -0.12em; }
+  .booking-page { line-height: 1.5; }
+  .booking-page :is(p, label, input, textarea, button, dd, dt) { letter-spacing: normal; }
+  .booking-page .booking-step-label { letter-spacing: 0.035em; }
+  .booking-page :is(h1, h2, h3) { line-height: 1.2; }
+}
