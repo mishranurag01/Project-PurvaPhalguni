@@ -1,4 +1,5 @@
 import { customerPaymentsRouter } from "./payments/manual/routes";
+import { bookingDraftRouter } from "./bookingDrafts";
 import {
   loadPaymentReceipt,
   paymentReceiptHtml,
@@ -20,6 +21,7 @@ import {
 } from "./bookingValidation";
 
 export const bookingRequestsRouter = Router();
+bookingRequestsRouter.use("/draft", bookingDraftRouter);
 bookingRequestsRouter.use(customerPaymentsRouter);
 bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
