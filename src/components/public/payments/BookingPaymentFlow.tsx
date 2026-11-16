@@ -159,7 +159,8 @@ export function BookingPaymentFlow({
     <div className="booking-payment-flow">
       <div className="booking-payment-main">
         <p className="payment-reference">
-          Booking reference <strong>{view?.publicReference || "Loading…"}</strong>
+          Booking reference{" "}
+          <strong>{view?.publicReference || (busy ? "Retrieving…" : "Temporarily unavailable")}</strong>
         </p>
         {error && (
           <p role="alert" className="payment-error">
