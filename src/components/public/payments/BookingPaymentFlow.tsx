@@ -159,7 +159,7 @@ export function BookingPaymentFlow({
     <div className="booking-payment-flow">
       <div className="booking-payment-main">
         <p className="payment-reference">
-          Booking reference <strong>{bookingId}</strong>
+          Booking reference <strong>{view?.publicReference || bookingId}</strong>
         </p>
         <p>
           Your booking is saved. Sign in again to resume payment or check
