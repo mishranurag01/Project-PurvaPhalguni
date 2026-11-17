@@ -35,7 +35,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const [aboutTarget, setAboutTarget] = useState<{ x: number; y: number } | null>(null);
+  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number };
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
 
@@ -97,41 +98,100 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return () => observer.disconnect();
   }, [currentSelection]);
 
-  // Anchor the invitation to the real About button, never to an estimated viewport ratio.
+  // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
-    if (activeTab !== 'home') return;
+    if (activeTab !== 'home') {
+      setInvitation(null);
+      return;
+    }
     const header = headerRef.current;
     if (!header) return;
+    let frame = 0;
     const measure = () => {
       const about = Array.from(header.querySelectorAll<HTMLButtonElement>('button[data-about-target]'))
         .find(button => button.getBoundingClientRect().width > 0);
-      if (!about) {
-        setAboutTarget(null);
+      if (!about || window.innerWidth < 600 || window.innerHeight < 500) {
+        setInvitation(null);
         return;
       }
       const headerBox = header.getBoundingClientRect();
       const aboutBox = about.getBoundingClientRect();
-      if (!aboutBox.width || !aboutBox.height) {
-        setAboutTarget(null);
-        return;
+      const targetX = aboutBox.left + aboutBox.width / 2 - headerBox.left;
+      const targetY = aboutBox.bottom - headerBox.top - 5;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const fontSize = width < 900 ? 35 : width < 1200 ? 42 : 50;
+      // Allow room for the real font's width, rotation and a little breathing space.
+      const textWidth = fontSize * 2.65;
+      const textHeight = fontSize * 1.3;
+      const padding = 16;
+      const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
+        'main h1, main h2, main h3, main p, main button, main a, main input, main img, main video, main [role="button"], section h1, section h2, section p, section button, section a'
+      )).filter(element => {
+        const rect = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
+          && rect.top < height && rect.bottom > headerBox.bottom;
+      }).map(element => element.getBoundingClientRect());
+      const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
+      const topLimit = Math.max(headerBox.bottom + 28, 110);
+      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + 340);
+      for (let y = topLimit; y <= bottomLimit; y += 24) {
+        for (let x = padding; x <= width - textWidth - padding; x += 28) {
+          const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
+          if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
+            && rect.top < o.bottom + 8 && rect.bottom > o.top - 8)) continue;
+          // Select the closest suitable edge of the lettering, including the R, centre or E.
+          const anchors = [0.06, 0.5, 0.94].map(fraction => ({
+            x: x + textWidth * fraction, y: y + (fraction === 0.5 ? 2 : 6)
+          }));
+          const anchor = anchors.reduce((best, point) =>
+            Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
+          const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
+          if (distance < 90 || distance > 430) continue;
+          // Keep the arrow's path out of important text and controls, not only its label.
+          let blocked = false;
+          for (let t = 0.15; t < 0.9; t += 0.15) {
+            const px = anchor.x + (targetX - anchor.x) * t;
+            const py = anchor.y + (targetY - anchor.y) * t;
+            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)) {
+              blocked = true; break;
+            }
+          }
+          if (blocked) continue;
+          const score = distance + Math.abs(y - (headerBox.bottom + 155)) * 0.3;
+          candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
+        }
       }
-      setAboutTarget({
-        x: aboutBox.left + aboutBox.width / 2 - headerBox.left,
-        y: aboutBox.bottom - headerBox.top - 5
-      });
+      candidates.sort((a, b) => a.score - b.score);
+      const best = candidates[0];
+      setInvitation(best ? {
+        targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
+        fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top
+      } : null);
     };
-    measure();
-    window.addEventListener('resize', measure);
-    if (typeof ResizeObserver === 'undefined') {
-      return () => window.removeEventListener('resize', measure);
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(measure);
+    };
+    schedule();
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('load', schedule);
+    document.fonts?.ready.then(schedule).catch(() => {});
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+    if (observer) {
+      observer.observe(header);
+      header.querySelectorAll('button[data-about-target]').forEach(button => observer.observe(button));
+      const hero = document.querySelector('main section, main h1');
+      if (hero) observer.observe(hero);
     }
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    header.querySelectorAll('button[data-about-target]').forEach(button => observer.observe(button));
-    if (navRef.current) observer.observe(navRef.current);
     return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('load', schedule);
     };
   }, [activeTab]);
 
@@ -179,59 +239,42 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: 104; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: -10; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      {activeTab === 'home' && aboutTarget && (
+      {activeTab === 'home' && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
-          <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
-            {/* A gently wavering pen stroke. Every coordinate is relative to the measured About button. */}
-            {/* Permanent hand-drawn line; a small luminous ink highlight moves along it. */}
-            <path
-              d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158}
-                C ${aboutTarget.x - 120} ${aboutTarget.y + 140}, ${aboutTarget.x - 128} ${aboutTarget.y + 119}, ${aboutTarget.x - 113} ${aboutTarget.y + 102}
-                C ${aboutTarget.x - 96} ${aboutTarget.y + 84}, ${aboutTarget.x - 70} ${aboutTarget.y + 99}, ${aboutTarget.x - 51} ${aboutTarget.y + 77}
-                S ${aboutTarget.x - 22} ${aboutTarget.y + 30}, ${aboutTarget.x} ${aboutTarget.y}`}
-              fill="none"
-              stroke="#D9A87B"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {!reducedMotion && (
-              <path
-                d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158}
-                C ${aboutTarget.x - 120} ${aboutTarget.y + 140}, ${aboutTarget.x - 128} ${aboutTarget.y + 119}, ${aboutTarget.x - 113} ${aboutTarget.y + 102}
-                C ${aboutTarget.x - 96} ${aboutTarget.y + 84}, ${aboutTarget.x - 70} ${aboutTarget.y + 99}, ${aboutTarget.x - 51} ${aboutTarget.y + 77}
-                S ${aboutTarget.x - 22} ${aboutTarget.y + 30}, ${aboutTarget.x} ${aboutTarget.y}`}
-                fill="none"
-                stroke="#FFF0C8"
-                strokeWidth="3.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                pathLength={100}
-                strokeDasharray="13 100"
-                style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }}
-              />
-            )}
-
-            {/* Unequal, softly curved feather strokes form a hand-drawn arrowhead, not a rigid triangle. */}
-            <path
-              d={`M ${aboutTarget.x - 19} ${aboutTarget.y + 9}
-                Q ${aboutTarget.x - 10} ${aboutTarget.y + 8}, ${aboutTarget.x} ${aboutTarget.y}
-                Q ${aboutTarget.x - 1} ${aboutTarget.y + 11}, ${aboutTarget.x + 2} ${aboutTarget.y + 19}`}
-              fill="none"
-              stroke="#D9A87B"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
-            />
-            {!reducedMotion && (
-              <g transform={`translate(${aboutTarget.x} ${aboutTarget.y})`}>
-                <circle r="8" fill="none" stroke="#F4D6A7" strokeWidth="1.1" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle-ring 7s ease-out infinite' }} />
-                <path d="M0 -10 Q1 -2 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10 Z" fill="#FFE4A4" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle 7s ease-in-out infinite' }} />
-              </g>
-            )}
+          <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
+            {(() => {
+              const { startX, startY, targetX, targetY } = invitation;
+              const dx = targetX - startX;
+              const dy = targetY - startY;
+              const curve = `M ${startX} ${startY} C ${startX + dx * .12 - 12} ${startY + dy * .35}, ${startX + dx * .45 + 15} ${startY + dy * .6}, ${startX + dx * .66} ${startY + dy * .68} S ${targetX - dx * .1} ${targetY + 15}, ${targetX} ${targetY}`;
+              const angle = Math.atan2(dy, dx);
+              const wing = (offset: number) => ({
+                x: targetX - Math.cos(angle + offset) * 20,
+                y: targetY - Math.sin(angle + offset) * 20
+              });
+              const left = wing(.52);
+              const right = wing(-.48);
+              return (
+                <>
+                  <path d={curve} fill="none" stroke="#D9A87B" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  {!reducedMotion && (
+                    <path d={curve} fill="none" stroke="#FFF0C8" strokeWidth="3.8" strokeLinecap="round" pathLength={100} strokeDasharray="13 100"
+                      style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }} />
+                  )}
+                  <path d={`M ${left.x} ${left.y} Q ${targetX - Math.cos(angle) * 7} ${targetY - Math.sin(angle) * 7}, ${targetX} ${targetY} Q ${targetX - Math.cos(angle) * 8} ${targetY - Math.sin(angle) * 8}, ${right.x} ${right.y}`}
+                    fill="none" stroke="#D9A87B" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                  {!reducedMotion && (
+                    <g transform={`translate(${targetX} ${targetY})`}>
+                      <circle r="8" fill="none" stroke="#F4D6A7" strokeWidth="1.1" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle-ring 7s ease-out infinite' }} />
+                      <path d="M0 -10 Q1 -2 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10 Z" fill="#FFE4A4" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle 7s ease-in-out infinite' }} />
+                    </g>
+                  )}
+                </>
+              );
+            })()}
           </svg>
-          <span className="absolute whitespace-nowrap -rotate-6 text-[44px] sm:text-[50px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: Math.max(12, aboutTarget.x - 205), top: aboutTarget.y + 166, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
+          <span className="absolute whitespace-nowrap -rotate-6 font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]"
+            style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
         </div>
       )}
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
