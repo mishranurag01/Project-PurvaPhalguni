@@ -181,23 +181,31 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       {activeTab === 'home' && aboutTarget && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
-          <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }}>
+          <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
+            {/* A gently wavering pen stroke. Every coordinate is relative to the measured About button. */}
             <path
-              d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158} C ${aboutTarget.x - 135} ${aboutTarget.y + 92}, ${aboutTarget.x - 16} ${aboutTarget.y + 112}, ${aboutTarget.x} ${aboutTarget.y}`}
+              d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158}
+                C ${aboutTarget.x - 120} ${aboutTarget.y + 140}, ${aboutTarget.x - 128} ${aboutTarget.y + 119}, ${aboutTarget.x - 113} ${aboutTarget.y + 102}
+                C ${aboutTarget.x - 96} ${aboutTarget.y + 84}, ${aboutTarget.x - 70} ${aboutTarget.y + 99}, ${aboutTarget.x - 51} ${aboutTarget.y + 77}
+                S ${aboutTarget.x - 22} ${aboutTarget.y + 30}, ${aboutTarget.x} ${aboutTarget.y}`}
               fill="none"
               stroke="#D9A87B"
-              strokeWidth="3.2"
+              strokeWidth="3"
               strokeLinecap="round"
+              strokeLinejoin="round"
               pathLength={1}
               strokeDasharray="1"
               strokeDashoffset={reducedMotion ? 0 : undefined}
               style={reducedMotion ? undefined : { animation: 'pf-readme-trace 4.2s ease-in-out infinite' }}
             />
+            {/* Unequal, softly curved feather strokes form a hand-drawn arrowhead, not a rigid triangle. */}
             <path
-              d={`M ${aboutTarget.x - 13} ${aboutTarget.y + 17} L ${aboutTarget.x} ${aboutTarget.y} L ${aboutTarget.x + 17} ${aboutTarget.y + 13}`}
+              d={`M ${aboutTarget.x - 19} ${aboutTarget.y + 9}
+                Q ${aboutTarget.x - 10} ${aboutTarget.y + 8}, ${aboutTarget.x} ${aboutTarget.y}
+                Q ${aboutTarget.x - 1} ${aboutTarget.y + 11}, ${aboutTarget.x + 2} ${aboutTarget.y + 19}`}
               fill="none"
-              stroke="#7A5B20"
-              strokeWidth="3.2"
+              stroke="#D9A87B"
+              strokeWidth="2.8"
               strokeLinecap="round"
               strokeLinejoin="round"
               style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
