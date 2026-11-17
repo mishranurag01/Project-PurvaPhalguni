@@ -22,30 +22,43 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<string>('');
+  const [observatoryLink, setObservatoryLink] = useState<'observatory' | 'astrology'>('observatory');
 
   useEffect(() => {
     const handleScroll = () => {
-      const sections = ['observatory', 'medical-astrology', 'cartomancy', 'about-section'];
+      // These IDs occur in document order: Ayurveda, Observatory, Cartomancy.
+      const sections = ['medical-astrology', 'observatory', 'cartomancy'];
       const scrollPos = window.scrollY + 140;
-
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sections[i]);
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveNav(sections[i]);
-          return;
-        }
+      let current = '';
+      for (const id of sections) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top + window.scrollY <= scrollPos) current = id;
       }
-      if (window.scrollY < 200) {
-        setActiveNav('');
-      }
+      setActiveNav(current);
     };
-
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('resize', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    const handleFooterNavigation = (event: Event) => {
+      const detail = (event as CustomEvent<{ sectionId: string; link: 'observatory' | 'astrology' }>).detail;
+      if (!detail) return;
+      setObservatoryLink(detail.link);
+      setActiveNav(detail.sectionId);
+    };
+    window.addEventListener('pf-section-navigation', handleFooterNavigation);
+    return () => window.removeEventListener('pf-section-navigation', handleFooterNavigation);
   }, []);
 
   const handleNavClick = (sectionId?: string, tabFallback: 'home' | 'services' | 'about' | 'booking' = 'home') => {
     if (sectionId) {
+      if (sectionId === 'observatory') setObservatoryLink('observatory');
       setActiveNav(sectionId);
       if (activeTab !== 'home') {
         onNavigate('home');
@@ -122,7 +135,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           <button
             onClick={() => handleNavClick('observatory')}
             className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
-              activeNav === 'observatory'
+              activeNav === 'observatory' && observatoryLink === 'observatory'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
             }`}
@@ -142,9 +155,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </button>
 
           <button
-            onClick={() => handleNavClick('observatory')}
+            onClick={() => { handleNavClick('observatory'); setObservatoryLink('astrology'); }}
             className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
-              activeNav === 'observatory'
+              activeNav === 'observatory' && observatoryLink === 'astrology'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
             }`}
@@ -239,7 +252,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             Ayurveda
           </button>
           <button
-            onClick={() => handleNavClick('observatory')}
+            onClick={() => { handleNavClick('observatory'); setObservatoryLink('astrology'); }}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Astrology
