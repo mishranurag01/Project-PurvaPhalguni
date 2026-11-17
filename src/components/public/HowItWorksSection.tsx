@@ -24,7 +24,16 @@ export const HowItWorksSection: React.FC = () => {
       <ol className="relative mx-auto max-w-[940px] lg:max-w-none lg:grid lg:grid-cols-5 lg:gap-4 xl:gap-7">
         {/* Mobile/tablet: vertical timeline. Desktop: horizontal timeline. */}
         <div aria-hidden="true" className="absolute bottom-12 left-[31px] top-12 w-px bg-gradient-to-b from-[#C59B4B]/20 via-[#C59B4B]/80 to-[#C59B4B]/20 sm:left-1/2 sm:-translate-x-1/2 lg:hidden" />
-        <div aria-hidden="true" className="absolute hidden lg:block left-[10%] right-[10%] top-[46px] h-px bg-gradient-to-r from-[#C59B4B]/20 via-[#C59B4B]/80 to-[#C59B4B]/20" />
+        <svg aria-hidden="true" className="pointer-events-none absolute hidden lg:block left-[10%] top-[10px] h-[72px] w-[80%] overflow-visible" viewBox="0 0 800 72" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="how-it-works-flow" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#C59B4B" stopOpacity=".25" />
+              <stop offset="50%" stopColor="#C59B4B" stopOpacity=".9" />
+              <stop offset="100%" stopColor="#C59B4B" stopOpacity=".25" />
+            </linearGradient>
+          </defs>
+          <path d="M 0 36 C 50 36, 50 5, 100 5 S 150 36, 200 36 S 250 67, 300 67 S 350 36, 400 36 S 450 5, 500 5 S 550 36, 600 36 S 650 67, 700 67 S 750 36, 800 36" fill="none" stroke="url(#how-it-works-flow)" strokeWidth="2" strokeLinecap="round" />
+        </svg>
         {steps.map((step, index) => {
           const Icon = step.icon;
           const left = index % 2 === 0;
