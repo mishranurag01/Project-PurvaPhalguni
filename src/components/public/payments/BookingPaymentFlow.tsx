@@ -432,11 +432,6 @@ export function BookingPaymentFlow({
                 {view.status === "verified" && view.receiptReady && (
                   <PaymentReceiptActions bookingId={bookingId} />
                 )}
-                {view.status !== "verified" && view.amountPaise > 0 && (
-                  <button type="button" onClick={() => onStageChange(5)}>
-                    Return to payment and recovery options
-                  </button>
-                )}
               </section>
             )}
           </>
