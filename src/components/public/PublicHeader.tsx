@@ -113,7 +113,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         {/* 
           Center: Minimalist Premium Navigation
           - Observatory
-          - Medical Astrology
+          - Ayurveda
+          - Astrology
           - Cartomancy
           - About
         */}
@@ -137,7 +138,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
             }`}
           >
-            Medical Astrology
+            Ayurveda
+          </button>
+
+          <button
+            onClick={() => handleNavClick('observatory')}
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+              activeNav === 'observatory'
+                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
+                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+            }`}
+          >
+            Astrology
           </button>
 
           <button
@@ -224,7 +236,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             onClick={() => handleNavClick('medical-astrology')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
-            Medical Astrology
+            Ayurveda
+          </button>
+          <button
+            onClick={() => handleNavClick('observatory')}
+            className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
+          >
+            Astrology
           </button>
           <button
             onClick={() => handleNavClick('cartomancy')}
