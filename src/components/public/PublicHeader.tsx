@@ -34,6 +34,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const selectedRef = useRef<NavKey | null>(null);
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const aboutRef = useRef<HTMLButtonElement>(null);
+  const [aboutTarget, setAboutTarget] = useState<{ x: number; y: number } | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
 
@@ -95,6 +98,39 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return () => observer.disconnect();
   }, [currentSelection]);
 
+  // Anchor the invitation to the real About button, never to an estimated viewport ratio.
+  useLayoutEffect(() => {
+    if (activeTab !== 'home') return;
+    const header = headerRef.current;
+    const about = aboutRef.current;
+    if (!header || !about) return;
+    const measure = () => {
+      const headerBox = header.getBoundingClientRect();
+      const aboutBox = about.getBoundingClientRect();
+      if (!aboutBox.width || !aboutBox.height) {
+        setAboutTarget(null);
+        return;
+      }
+      setAboutTarget({
+        x: aboutBox.left + aboutBox.width / 2 - headerBox.left,
+        y: aboutBox.bottom - headerBox.top - 5
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(about);
+    if (navRef.current) observer.observe(navRef.current);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [activeTab]);
+
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
     select(key);
@@ -137,7 +173,34 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   return (
     <>
       <style>{`@keyframes pf-readme-trace { 0%, 12% { stroke-dashoffset: 1; opacity: 0; } 16% { opacity: 1; } 57%, 74% { stroke-dashoffset: 0; opacity: 1; } 86%, 100% { stroke-dashoffset: 0; opacity: 0; } } @keyframes pf-readme-tip { 0%, 54% { opacity: 0; } 60%, 74% { opacity: 1; } 86%, 100% { opacity: 0; } }`}</style>
-    <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
+    <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
+      {activeTab === 'home' && aboutTarget && (
+        <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
+          <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }}>
+            <path
+              d={`M ${aboutTarget.x + 112} ${aboutTarget.y + 158} C ${aboutTarget.x + 135} ${aboutTarget.y + 92}, ${aboutTarget.x + 16} ${aboutTarget.y + 112}, ${aboutTarget.x} ${aboutTarget.y}`}
+              fill="none"
+              stroke="#D9A87B"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              pathLength={1}
+              strokeDasharray="1"
+              strokeDashoffset={reducedMotion ? 0 : undefined}
+              style={reducedMotion ? undefined : { animation: 'pf-readme-trace 4.2s ease-in-out infinite' }}
+            />
+            <path
+              d={`M ${aboutTarget.x - 13} ${aboutTarget.y + 17} L ${aboutTarget.x} ${aboutTarget.y} L ${aboutTarget.x + 17} ${aboutTarget.y + 13}`}
+              fill="none"
+              stroke="#7A5B20"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
+            />
+          </svg>
+          <span className="absolute whitespace-nowrap -rotate-6 text-[34px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: aboutTarget.x + 82, top: aboutTarget.y + 166, fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read me</span>
+        </div>
+      )}
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <button
@@ -250,6 +313,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </button>
 
           <button
+            ref={aboutRef}
             data-nav="about"
             onClick={openAbout}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
@@ -259,16 +323,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }`}
           >
             About
-            {activeTab === 'home' && (
-              <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-full z-50 block w-[190px] -translate-x-[38%] select-none">
-                <svg viewBox="0 0 190 116" className="absolute left-0 top-0 h-[116px] w-[190px] overflow-visible" fill="none">
-                  {/* One continuous solid stroke draws from the hero up toward About, then fades away. */}
-                  <path d="M149 108 C152 83 91 80 65 57 S36 21 24 3" stroke="#D9A87B" strokeWidth="3.2" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={reducedMotion ? 0 : undefined} style={reducedMotion ? undefined : { animation: 'pf-readme-trace 4.2s ease-in-out infinite' }} />
-                  <path d="M11 21 L24 3 L39 17" stroke="#7A5B20" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }} />
-                </svg>
-                <span className="absolute left-[75px] top-[119px] whitespace-nowrap -rotate-6 text-[34px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read me</span>
-              </span>
-            )}
           </button>
         </nav>
 
