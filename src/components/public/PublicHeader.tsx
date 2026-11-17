@@ -135,6 +135,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   };
 
   return (
+    <>
+      <style>{`@keyframes pf-readme-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }`}</style>
     <header className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
@@ -257,6 +259,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }`}
           >
             About
+            {activeTab === 'home' && (
+              <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-full z-50 block w-[190px] -translate-x-[38%] select-none">
+                <svg viewBox="0 0 190 116" className={`absolute left-0 top-0 h-[116px] w-[190px] overflow-visible ${reducedMotion ? '' : 'animate-[pf-readme-float_3s_ease-in-out_infinite]'}`} fill="none">
+                  {/* The arrow crosses the ivory header/black hero boundary and ends at About. */}
+                  <path d="M149 108 C152 83 91 80 65 57 S36 21 24 3" stroke="#D9A87B" strokeWidth="3.2" strokeLinecap="round" />
+                  <path d="M11 21 L24 3 L39 17" stroke="#7A5B20" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="absolute left-[75px] top-[119px] whitespace-nowrap -rotate-6 text-[34px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read me</span>
+              </span>
+            )}
           </button>
         </nav>
 
@@ -387,5 +399,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </div>
       )}
     </header>
+    </>
   );
 };
