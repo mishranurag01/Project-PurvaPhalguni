@@ -35,7 +35,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number };
+  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
@@ -108,9 +108,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     if (!header) return;
     let frame = 0;
     const measure = () => {
-      const about = Array.from(header.querySelectorAll<HTMLButtonElement>('button[data-about-target]'))
+      const mobile = window.innerWidth < 1536;
+      const about = Array.from(header.querySelectorAll<HTMLButtonElement>(mobile ? 'button[data-menu-target]' : 'button[data-about-target]'))
         .find(button => button.getBoundingClientRect().width > 0);
-      if (!about || window.innerWidth < 600 || window.innerHeight < 500) {
+      if (!about || window.innerWidth < 320 || window.innerHeight < 400 || (mobile && mobileOpen)) {
         setInvitation(null);
         return;
       }
@@ -120,9 +121,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const targetY = aboutBox.bottom - headerBox.top - 5;
       const width = window.innerWidth;
       const height = window.innerHeight;
-      const fontSize = width < 900 ? 35 : width < 1200 ? 42 : 50;
+      const fontSize = width < 480 ? 25 : width < 900 ? 32 : width < 1200 ? 42 : 50;
       // Allow room for the real font's width, rotation and a little breathing space.
-      const textWidth = fontSize * 2.65;
+      const textWidth = fontSize * (mobile ? 3.6 : 2.65);
       const textHeight = fontSize * 1.3;
       const padding = 16;
       const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
@@ -135,7 +136,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       }).map(element => element.getBoundingClientRect());
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
       const topLimit = Math.max(headerBox.bottom + 28, 110);
-      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + 340);
+      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 340));
       for (let y = topLimit; y <= bottomLimit; y += 24) {
         for (let x = padding; x <= width - textWidth - padding; x += 28) {
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
@@ -159,7 +160,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }
           }
           if (blocked) continue;
-          const score = distance + Math.abs(y - (headerBox.bottom + 155)) * 0.3;
+          const score = distance + Math.abs(y - (headerBox.bottom + (mobile ? 90 : 155))) * 0.3;
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
       }
@@ -167,7 +168,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const best = candidates[0];
       setInvitation(best ? {
         targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
-        fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top
+        fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top, mobile
       } : null);
     };
     const schedule = () => {
@@ -182,7 +183,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
     if (observer) {
       observer.observe(header);
-      header.querySelectorAll('button[data-about-target]').forEach(button => observer.observe(button));
+      header.querySelectorAll('button[data-about-target], button[data-menu-target]').forEach(button => observer.observe(button));
       const hero = document.querySelector('main section, main h1');
       if (hero) observer.observe(hero);
     }
@@ -193,7 +194,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('load', schedule);
     };
-  }, [activeTab]);
+  }, [activeTab, mobileOpen]);
 
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
@@ -237,7 +238,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   return (
     <>
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
-      <style>{`@keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: 104; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: -10; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
+      <style>{`@keyframes pf-mobile-about-pulse { 0%, 38%, 100% { opacity: 1; } 48%, 63% { opacity: .35; } } .pf-mobile-about-pulse { display: inline-block; animation: pf-mobile-about-pulse 3.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-mobile-about-pulse { animation: none; } } @keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: 104; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: -10; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       {activeTab === 'home' && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
@@ -274,7 +275,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             })()}
           </svg>
           <span className="absolute whitespace-nowrap -rotate-6 font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]"
-            style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
+            style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>{invitation.mobile ? "Read About" : "Read me"}</span>
         </div>
       )}
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
@@ -440,18 +441,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </MagneticButton>
         </div>
 
-        {/* Compact About target stays visible when the full navigation is collapsed. */}
-        <button
-          type="button"
-          data-about-target
-          onClick={openAbout}
-          className="2xl:hidden ml-auto shrink-0 rounded-xl px-2 py-2 text-sm font-medium text-[#7A5B20] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
-        >
-          About
-        </button>
-
         {/* Mobile menu trigger */}
         <button
+          data-menu-target
           onClick={() => setMobileOpen(!mobileOpen)}
           className="2xl:hidden p-2 rounded-xl border border-[#E8E2D8] bg-white text-[#0F172A] cursor-pointer"
           aria-label="Toggle navigation menu"
@@ -495,9 +487,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </button>
           <button
             onClick={openAbout}
-            className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
+            className="block w-full text-left py-2 text-sm font-semibold text-[#7A5B20] rounded-lg focus-visible:outline-2 focus-visible:outline-[#C59B4B]"
           >
-            About &amp; Ethics
+            <span className={reducedMotion ? '' : 'pf-mobile-about-pulse'}>Read About <span className="ml-1 text-[10px] uppercase tracking-wider">New</span></span>
           </button>
 
           <div className="pt-3 border-t border-[#E8E2D8] space-y-2">
