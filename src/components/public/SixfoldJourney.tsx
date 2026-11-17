@@ -111,7 +111,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(ellipse at 50% 35%, #fffdf8 0%, #eee5d5 85%)' }} />
       <header className="relative px-5 text-center">
         <p className="text-[11px] uppercase tracking-[.3em] text-[#9d793f]">A world of possibilities</p>
-        <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Six Paths. <em className="text-[#A66C4E]">One Sanctuary.</em></h2>
+        <h2 className="mt-3 font-serif text-3xl sm:text-5xl">Services <em className="text-[#A66C4E]">We Offer</em></h2>
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
       <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
