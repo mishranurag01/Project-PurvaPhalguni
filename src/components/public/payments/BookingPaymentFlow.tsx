@@ -185,11 +185,10 @@ export function BookingPaymentFlow({
               type="button"
               onClick={() => void copyPublicReference()}
               aria-label={referenceCopied ? "Booking reference copied" : "Copy booking reference"}
-              className="ml-3 inline-flex min-h-11 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] sm:ml-5 lg:ml-7"
+              className={`ml-3 sm:ml-5 lg:ml-7 inline-flex shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] ${referenceCopied ? "border-[#278447] bg-[#278447] text-white" : "border-[#D9A87B] bg-transparent text-[#7A5B20]"}`}
+              style={{ minHeight: 30, height: 30, paddingTop: 0, paddingBottom: 0 }}
             >
-              <span className="inline-flex h-7 min-w-[4.5rem] items-center justify-center rounded-md border border-[#D9A87B] px-3 text-xs leading-none text-[#7A5B20] sm:h-8">
-                {referenceCopied ? "Copied ✓" : "Copy"}
-              </span>
+              {referenceCopied ? "Copied ✓" : "Copy"}
             </button>
           )}
         </div>
