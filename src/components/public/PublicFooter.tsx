@@ -80,7 +80,17 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                 <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Shri Ram Shalaka Prashnavali</a>
               </li>
               <li><a href={appHref('/')} className="hover:text-white transition-colors">Daily Horoscope &amp; Panchang</a></li>
-              <li><a href={appHref('/')} className="hover:text-white transition-colors">Celestial Observatory &amp; Daily Affirmation</a></li>
+              <li>
+                <button
+                  onClick={() => {
+                    onNavigate('home');
+                    window.setTimeout(() => document.getElementById('observatory')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  Astrology · Celestial Observatory
+                </button>
+              </li>
               <li><a href={appHref('/')} className="hover:text-white transition-colors">Cartomancy &amp; Ayurveda</a></li>
               <li>
                 <button
