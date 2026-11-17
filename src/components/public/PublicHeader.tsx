@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
 import { Sparkles, Calendar, Lock, Menu, X, ArrowRight, Compass } from 'lucide-react';
@@ -23,6 +23,27 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<string>('');
   const [observatoryLink, setObservatoryLink] = useState<'observatory' | 'astrology'>('observatory');
+
+  const navRef = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const selectedNav = activeTab === 'about' ? 'about' : activeTab === 'home'
+    ? activeNav === 'observatory' ? observatoryLink : activeNav === 'medical-astrology' ? 'ayurveda' : activeNav === 'cartomancy' ? 'cartomancy' : ''
+    : '';
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const button = Array.from(nav.querySelectorAll<HTMLButtonElement>('button[data-nav]'))
+        .find(el => el.dataset.nav === selectedNav);
+      setPill(button ? { left: button.offsetLeft, width: button.offsetWidth } : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    nav.querySelectorAll('button[data-nav]').forEach(button => observer.observe(button));
+    return () => observer.disconnect();
+  }, [selectedNav]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -131,57 +152,63 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Cartomancy
           - About
         */}
-        <nav className="hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl bg-[#EEE7DC]/75 p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+          <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
+            data-nav="observatory"
             onClick={() => handleNavClick('observatory')}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
               activeNav === 'observatory' && observatoryLink === 'observatory'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
             }`}
           >
             Observatory
           </button>
 
           <button
+            data-nav="ayurveda"
             onClick={() => handleNavClick('medical-astrology')}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
               activeNav === 'medical-astrology'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
             }`}
           >
             Ayurveda
           </button>
 
           <button
+            data-nav="astrology"
             onClick={() => { handleNavClick('observatory'); setObservatoryLink('astrology'); }}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
               activeNav === 'observatory' && observatoryLink === 'astrology'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
             }`}
           >
             Astrology
           </button>
 
           <button
+            data-nav="cartomancy"
             onClick={() => handleNavClick('cartomancy')}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
               activeNav === 'cartomancy'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
             }`}
           >
             Cartomancy
           </button>
 
           <button
+            data-nav="about"
             onClick={() => onNavigate('about')}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
               activeNav === 'about-section'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
             }`}
           >
             About
