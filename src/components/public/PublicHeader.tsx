@@ -118,10 +118,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Insights
           - About
         */}
-        <nav className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav className="hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <button
             onClick={() => handleNavClick('observatory')}
-            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'observatory'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -132,7 +132,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('medical-astrology')}
-            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'medical-astrology'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -143,7 +143,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('cartomancy')}
-            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'cartomancy'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -154,7 +154,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => handleNavClick('insights')}
-            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'insights'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -165,7 +165,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             onClick={() => onNavigate('about')}
-            className={`px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
+            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
               activeNav === 'about-section'
                 ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
                 : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
@@ -216,7 +216,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         {/* Mobile menu trigger */}
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="lg:hidden p-2 rounded-xl border border-[#E8E2D8] bg-white text-[#0F172A] cursor-pointer"
+          className="2xl:hidden p-2 rounded-xl border border-[#E8E2D8] bg-white text-[#0F172A] cursor-pointer"
           aria-label="Toggle navigation menu"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -225,7 +225,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
       {/* Mobile Menu Dropdown */}
       {mobileOpen && (
-        <div className="lg:hidden bg-white border-b border-[#E8E2D8] p-5 space-y-3 animate-fade-in-up">
+        <div className="2xl:hidden bg-white border-b border-[#E8E2D8] p-5 space-y-3 animate-fade-in-up">
           <button
             onClick={() => handleNavClick('observatory')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
