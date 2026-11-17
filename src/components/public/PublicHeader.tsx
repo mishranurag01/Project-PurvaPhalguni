@@ -124,7 +124,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const targetY = aboutBox.bottom - headerBox.top - 5;
       const width = window.innerWidth;
       const height = window.innerHeight;
-      const fontSize = width < 480 ? 20 : width < 900 ? 29 : width < 1200 ? 42 : 50;
+      const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
       // Allow room for the real font's width, rotation and a little breathing space.
       const textWidth = fontSize * (width < 480 ? 3.35 : mobile ? 3.6 : 2.65);
       const textHeight = fontSize * 1.3;
@@ -339,13 +339,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               const right = wing(-.48);
               return (
                 <>
-                  <path d={curve} fill="none" stroke="#D9A87B" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={curve} fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 3} strokeLinecap="round" strokeLinejoin="round" />
                   {!reducedMotion && (
-                    <path d={curve} fill="none" stroke="#FFF0C8" strokeWidth="3.8" strokeLinecap="round" pathLength={100} strokeDasharray="13 100"
+                    <path d={curve} fill="none" stroke="#FFF0C8" strokeWidth={invitation.mobile ? 2.4 : 3.8} strokeLinecap="round" pathLength={100} strokeDasharray="13 100"
                       style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }} />
                   )}
                   <path d={`M ${left.x} ${left.y} Q ${targetX - Math.cos(angle) * 7} ${targetY - Math.sin(angle) * 7}, ${targetX} ${targetY} Q ${targetX - Math.cos(angle) * 8} ${targetY - Math.sin(angle) * 8}, ${right.x} ${right.y}`}
-                    fill="none" stroke="#D9A87B" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                    fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
                   {!reducedMotion && (
                     <g transform={`translate(${targetX} ${targetY})`}>
                       <circle r="8" fill="none" stroke="#F4D6A7" strokeWidth="1.1" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle-ring 7s ease-out infinite' }} />
