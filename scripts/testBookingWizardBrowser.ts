@@ -196,6 +196,14 @@ try {
       1,
     );
     assert.equal(await page.locator(".booking-service:disabled").count(), 4);
+    if (width === 1024) {
+      const menu = page.getByRole("button",{name:"Toggle navigation menu",exact:true});
+      assert.equal(await menu.isVisible(),true);
+      await menu.click();
+      await page.locator(".public-header-mobile-menu").waitFor();
+      await menu.click();
+      assert.equal(await page.locator(".public-header-nav").isVisible(),false);
+    }
     if (width >= 1024) {
       const formBounds = await page.locator(".booking-stage").boundingBox();
       const summaryBounds = await page
@@ -438,7 +446,7 @@ try {
       await page
         .getByLabel("Phone (optional; include + and country code)")
         .inputValue(),
-      "+919876",
+      "+91abc9876",
     );
     await page
       .getByLabel("Phone (optional; include + and country code)")
@@ -447,8 +455,12 @@ try {
       await page
         .getByLabel("Phone (optional; include + and country code)")
         .inputValue(),
-      "+9198765432109",
+      "+9198765432109876",
     );
+    await page.getByRole("button", {name:"Continue",exact:true}).click();
+    await page.locator("#booking-phone-error").waitFor();
+    assert.equal(await page.locator("#booking-phone").inputValue(), "+9198765432109876");
+    assert.equal(await page.locator("#booking-phone").evaluate((e:Element)=>e===document.activeElement), true);
     await page
       .getByLabel("Phone (optional; include + and country code)")
       .fill("+919876543210");
@@ -537,6 +549,10 @@ try {
     await page
       .getByRole("button", { name: "Edit minutes: 00", exact: true })
       .click();
+    await page.getByLabel("Enter minutes", { exact: true }).fill("99");
+    await page.getByRole("alert").filter({hasText:"Enter 0–59."}).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Set time",exact:true}).isDisabled(),true);
+    assert.equal(await page.getByLabel("Enter minutes",{exact:true}).inputValue(),"99");
     await page.getByLabel("Enter minutes", { exact: true }).fill("30");
     await page.getByRole("button", { name: "PM", exact: true }).click();
     await page.getByRole("button", { name: "Set time", exact: true }).click();
@@ -625,6 +641,32 @@ try {
     assert.equal(await page.locator("#birthDate").inputValue(),"2000-01-01");
     assert.equal((await emulatorServices.db.doc("bookingDrafts/"+account.uid).get()).get("publicReference"),draftReference);
     console.log("PASS authenticated draft refresh: reference, birth details, consent and step restored");
+    const draftTab = await browser.newPage({storageState:await page.context().storageState({indexedDB:true}), viewport:{width:1024,height:720},reducedMotion:"reduce"});
+    await draftTab.route("**/*", (route:any)=>new URL(route.request().url()).hostname==="127.0.0.1"?route.continue():route.abort());
+    await draftTab.goto("http://127.0.0.1:4197/.booking-browser.html");
+    await draftTab.getByText("All changes saved.", {exact:true}).waitFor();
+    await draftTab.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}));
+    await draftTab.getByRole("button",{name:"Copy draft reference",exact:true}).click();
+    await draftTab.getByText("Could not copy. Select and copy the draft reference above.",{exact:true}).waitFor();
+    await draftTab.route("**/api/bookings/draft", (route:any)=>route.request().method()==="PUT"?route.abort():route.continue());
+    await draftTab.getByLabel("Question or intention (optional)").fill("Unsaved network interruption test");
+    await draftTab.getByRole("alert").filter({hasText:"Save warning:"}).waitFor();
+    assert.equal(await draftTab.getByRole("button",{name:"Save Booking & Continue to Payment",exact:true}).isDisabled(),true);
+    assert.equal((await emulatorServices.db.doc("bookingDrafts/"+account.uid).get()).get("fields.intention"),savedDraft.get("fields.intention"));
+    await draftTab.unroute("**/api/bookings/draft");
+    await draftTab.route("**/api/bookings/draft", async(route:any)=>{
+      if(route.request().method()!=="GET") return route.continue();
+      const response=await route.fetch(), data=await response.json();
+      await route.fulfill({response,json:{draft:{...data.draft,expiresAt:new Date(Date.now()+1500).toISOString()}}});
+    });
+    draftTab.once("dialog",(dialog:any)=>dialog.accept());
+    await draftTab.reload();
+    await draftTab.getByRole("alert").filter({hasText:"This draft has expired."}).waitFor();
+    assert.equal(await draftTab.getByRole("button",{name:"Save Booking & Continue to Payment",exact:true}).isDisabled(),true);
+    await draftTab.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+    await draftTab.screenshot({path:"/tmp/booking-wizard-browser/draft-expired.png",fullPage:true});
+    await draftTab.close();
+    console.log("PASS draft clipboard fallback, failed-save conversion block, unchanged persisted fields and live expiry state");
     const paymentFailure="**/api/bookings/*/payment";
     await page.route(paymentFailure,(route:any)=>route.abort());
     let recordedIntake:any;
@@ -973,13 +1015,13 @@ try {
     await login.getByRole("option").filter({hasText:"Delhi"}).click();
     await login.getByRole("checkbox",{name:/I understand this reading/}).check();
     await login.getByRole("checkbox",{name:/I consent to storing and using/}).check();
-    await login.getByRole("button",{name:"Save Booking & Continue to Payment",exact:true}).click();
-    await login.getByRole("heading",{name:"Payment",exact:true}).waitFor();
+    await login.getByRole("button",{name:"Save Free Booking",exact:true}).click();
+    await login.getByRole("heading",{name:"Receipt / Confirmation",exact:true}).waitFor();
     await assertStageVisible(login);
     await captureResponsive(login,"free-payment");
     assert.equal(await login.getByRole("link",{name:"Continue with UPI App"}).count(),0);
     assert.equal(await login.getByRole("button",{name:/Download PDF/}).count(),0);
-    await login.getByRole("button",{name:/View.*acknowledg/i}).click();
+    await login.getByRole("heading",{name:"Free booking saved",exact:true}).waitFor();
     await captureResponsive(login,"free-confirmation");
     assert.equal(await login.locator("form,input,textarea").count(),0);
     console.log("PASS free service end-to-end: no UPI checkout, no paid receipt, read-only zero-value acknowledgement");

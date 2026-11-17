@@ -61,22 +61,6 @@ export function BookingPaymentFlow({
   },[view?.expiresAt,view?.status]);
   const [missing, setMissing] = useState(false);
   const [paymentRevealed, setPaymentRevealed] = useState(false);
-  const [completedAction, setCompletedAction] = useState(false);
-  const [fillProgress, setFillProgress] = useState(0);
-  const [fillAnimating, setFillAnimating] = useState(false);
-  const fillLock = useRef(false);
-  const animatePaymentButton = async () => {
-    if (fillLock.current) return false;
-    fillLock.current = true;
-    setFillAnimating(true);
-    setFillProgress(0);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => { setFillProgress(100); resolve(); })));
-    if (!reduced) await new Promise<void>(resolve => setTimeout(resolve, 1600));
-    setFillAnimating(false);
-    fillLock.current = false;
-    return true;
-  };
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width:1024px)");
@@ -112,10 +96,11 @@ export function BookingPaymentFlow({
     setNotice("");
     try {
       const result = await loadCustomerPayment(bookingId);
+      setMissing(false);
       applyView(result);
       if (result.claim || (result.status === "expired" && result.attemptId)) setPaymentRevealed(true);
       if (result.bookingId !== bookingId) onBookingResolved(result.bookingId,result.publicReference);
-      if (result.status === "verified") onStageChange(6);
+      if (result.status === "verified" || result.status === "not_required") onStageChange(6);
     } catch (e) {
       setView(null);
       setMissing(e instanceof CustomerPaymentError && e.status === 404);
@@ -128,8 +113,6 @@ export function BookingPaymentFlow({
   useEffect(() => {
     setView(null);
     setPaymentRevealed(false);
-    setCompletedAction(false);
-    setFillProgress(0);
     claimOperation.current = null;
     void refresh();
   }, [bookingId]);
@@ -176,7 +159,6 @@ export function BookingPaymentFlow({
         ),
       );
       claimOperation.current = null;
-      setCompletedAction(true);
       onStageChange(6);
       setNotice(
         "Reference submitted for independent bank verification. This is not a paid receipt.",
@@ -209,7 +191,7 @@ export function BookingPaymentFlow({
             </button>
           )}
         </div>
-        <p>Continue to Payment preserves this booking for up to 30 days from that action. Refreshing does not extend the payment deadline. A submitted UTR awaits independent bank verification.</p>
+        <p>{view?.amountPaise === 0 ? "Your free booking is saved. No payment is required; your appointment still needs confirmation." : "Your booking is saved. The 30-day payment window began when you saved it. Refreshing does not extend the deadline. A submitted UTR awaits independent bank verification."}</p>
         {error && (
           <p role="alert" className="payment-error">
             {error}
@@ -247,18 +229,15 @@ export function BookingPaymentFlow({
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
             <p>{view.message}</p>
-            {view.expiresAt && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}
-            {stage === 5 && (
+            {view.expiresAt && view.amountPaise > 0 && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}
+            {stage === 5 && !paymentRevealed && !view.claim && ["ready", "rejected", "unconfigured"].includes(view.status) && (
               <div className="my-5">
                 <button
                   type="button"
-                  disabled={busy || fillAnimating || view.status === "unconfigured" || view.status === "pending" || view.status === "expired" || view.status === "cancelled" || view.status === "refunded" || view.status === "review_required"}
+                  disabled={busy || view.status === "unconfigured" || view.status === "pending" || view.status === "expired" || view.status === "cancelled" || view.status === "refunded" || view.status === "review_required"}
                   onClick={async () => {
-                    if (fillLock.current) return;
                     setError("");
-                    if (!(await animatePaymentButton())) return;
                     if (view.amountPaise === 0 && view.status === "not_required") {
-                      setCompletedAction(true);
                       onStageChange(6);
                       return;
                     }
@@ -278,10 +257,9 @@ export function BookingPaymentFlow({
                     setError("Payment cannot be started in its current state. Refresh the status or contact support.");
                   }}
                   className="relative w-full min-h-14 overflow-hidden rounded-xl border border-[#9d793b] px-5 py-4 font-semibold text-[#231a0d] transition-colors duration-500 disabled:opacity-60"
-                  style={{ background: completedAction ? "#98702d" : "#e9d4a6" }}
+                  style={{ background: "#e9d4a6" }}
                 >
-                  <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#a67c36] motion-reduce:transition-none" style={{ width: `${fillProgress}%`, transition: fillAnimating ? "width 1600ms ease-in-out" : "none" }} />
-                  <span className="relative z-10">{completedAction ? "✓ Completed" : fillAnimating || busy ? "Preparing payment…" : view.amountPaise === 0 ? "Continue — Free Booking" : "Continue to Payment"}</span>
+                  <span>{busy ? "Preparing payment…" : view.amountPaise === 0 ? "View Free Booking" : view.status === "verified" || view.claim ? "View acknowledgement" : "Continue to Payment"}</span>
                 </button>
                 {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured on this server. Your booking is saved; contact support before attempting payment.</p>}
                 {view.status === "pending" && <p role="status" className="mt-2 text-sm">Your payment reference is awaiting review. You can view the acknowledgement below.</p>}
@@ -443,17 +421,17 @@ export function BookingPaymentFlow({
                 <h3>
                   {view.status === "verified"
                     ? "Payment verified"
-                    : "Booking / payment-submission acknowledgement"}
+                    : view.amountPaise === 0 ? "Free booking saved" : "Booking / payment-submission acknowledgement"}
                 </h3>
                 <p>
                   {view.status === "verified"
                     ? "Your payment was independently verified. Your consultation appointment is not automatically confirmed."
-                    : "This acknowledges your saved booking or submitted payment claim. It is not an official paid receipt."}
+                    : view.amountPaise === 0 ? "No payment is required. Your preferred appointment awaits administrator confirmation." : "This acknowledges your saved booking or submitted payment claim. It is not an official paid receipt."}
                 </p>
                 {view.status === "verified" && view.receiptReady && (
                   <PaymentReceiptActions bookingId={bookingId} />
                 )}
-                {view.status !== "verified" && (
+                {view.status !== "verified" && view.amountPaise > 0 && (
                   <button type="button" onClick={() => onStageChange(5)}>
                     Return to payment and recovery options
                   </button>
@@ -479,6 +457,8 @@ export function BookingPaymentFlow({
               <dd>₹{(view.amountPaise / 100).toFixed(2)}</dd>
               <dt>Payment</dt>
               <dd>{view.status.replaceAll("_", " ")}</dd>
+              <dt>Preferred appointment (subject to confirmation)</dt>
+              <dd>{view.preferredDate} · {view.preferredTime} {view.timezone}</dd>
               <dt>Appointment</dt>
               <dd>{view.appointmentStatus.replaceAll("_", " ")}</dd>
             </dl>

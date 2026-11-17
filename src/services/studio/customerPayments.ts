@@ -15,8 +15,10 @@ export async function paymentRequest<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  if (!auth.currentUser) throw new Error("Sign in to resume this booking.");
-  const token = await auth.currentUser.getIdToken();
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to resume this booking.");
+  const token = await user.getIdToken();
+  if (auth.currentUser?.uid !== user.uid) throw new CustomerPaymentError("Account changed. Sign in again to recover your booking.", 401);
   const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
   const result = await fetch(base + "/api/bookings/" + path, {
     method: body === undefined ? "GET" : "POST",
@@ -29,6 +31,7 @@ export async function paymentRequest<T>(
     signal: AbortSignal.timeout(20000),
   });
   const data = await result.json().catch(() => null);
+  if (auth.currentUser?.uid !== user.uid) throw new CustomerPaymentError("Account changed. Sign in again to recover your booking.", 401);
   if (!result.ok)
     throw new CustomerPaymentError(
       data?.error ||

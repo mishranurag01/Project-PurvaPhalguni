@@ -55,7 +55,7 @@ try {
   })());
  });
  await page.goto(origin+'/Project-PurvaPhalguni/?booking='+encodeURIComponent(id));
- await page.getByRole('button',{name:'Necessary Only',exact:true}).click();
+ await page.getByRole('button',{name:'No ×',exact:true}).click();
  await page.evaluate(async({customToken,sdkPath}:any)=>{
   const modulePath='/Project-PurvaPhalguni/src/services/firebase.ts';
   const {auth}=await import(modulePath);
@@ -74,6 +74,10 @@ try {
   assert.match(created.data.publicReference,/^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/);
   const reference=created.data.publicReference;
   await page.locator('.payment-reference strong').filter({hasText:reference}).waitFor();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.getByRole('button',{name:'Copy booking reference',exact:true}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),reference);
+  console.log('PASS actual clipboard contains the public reference, never the internal booking ID');
   console.log('CHECK live browser refresh');
   await page.reload();
   await page.locator('.payment-reference strong').filter({hasText:reference}).waitFor();

@@ -70,8 +70,9 @@ type WheelColumnProps = {
   options: number[];
   value: number;
   onChange: (value: number) => void;
+  onValidityChange: (valid: boolean) => void;
 };
-function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
+function WheelColumn({ label, options, value, onChange, onValidityChange }: WheelColumnProps) {
   const wheelElement = useRef<HTMLDivElement>(null);
   const lastWheel = useRef(0);
   const wheelAction = useRef<(delta: number) => void>(() => {});
@@ -79,9 +80,12 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
   const wheelRemainder = useRef(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const validEntry = (text: string) => text.trim() !== "" && Number.isInteger(Number(text)) && options.includes(Number(text));
   const [motionKey, setMotionKey] = useState(0);
   const index = Math.max(0, options.indexOf(value));
   const wrap = (offset: number) => {
+    setInvalid(false); setEditing(false); onValidityChange(true);
     const next =
       (index + (offset % options.length) + options.length) % options.length;
     setMotionKey((previous) => previous + 1);
@@ -113,10 +117,12 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
     return () => element?.removeEventListener("wheel", wheel);
   }, []);
   const finishEdit = () => {
-    const next = Number(draft);
-    if (draft.trim() !== "" && Number.isInteger(next) && options.includes(next))
-      onChange(next);
-    setEditing(false);
+    if (!validEntry(draft)) {
+      setInvalid(true); onValidityChange(false);
+      return;
+    }
+    onChange(Number(draft));
+    setInvalid(false); onValidityChange(true); setEditing(false);
   };
   return (
     <div className="min-w-0 text-center">
@@ -161,11 +167,17 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
               max={options[options.length - 1]}
               aria-label={`Enter ${label.toLowerCase()}`}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? `clock-${label}-error` : undefined}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                const valid = validEntry(event.target.value);
+                setInvalid(!valid); onValidityChange(valid);
+              }}
               onBlur={finishEdit}
               onKeyDown={(event) => {
                 if (event.key === "Enter") finishEdit();
-                if (event.key === "Escape") setEditing(false);
+                if (event.key === "Escape") { event.stopPropagation(); setEditing(false); setInvalid(false); onValidityChange(true); }
               }}
               className="h-14 w-full border-y-2 border-[#D9A87B] bg-[#FFF9F1] text-center text-xl font-semibold text-[#30302C] outline-none"
             />
@@ -203,6 +215,7 @@ function WheelColumn({ label, options, value, onChange }: WheelColumnProps) {
         })}
         </div>
       </div>
+      {invalid && <p id={`clock-${label}-error`} role="alert" className="booking-field-error">Enter {options[0]}–{options[options.length - 1]}.</p>}
     </div>
   );
 }
@@ -262,7 +275,10 @@ export function BookingWizard({
   const [birthClockHour, setBirthClockHour] = useState(12);
   const [birthClockMinute, setBirthClockMinute] = useState(0);
   const [birthClockPeriod, setBirthClockPeriod] = useState<"AM" | "PM">("AM");
+  const [clockHoursValid, setClockHoursValid] = useState(true);
+  const [clockMinutesValid, setClockMinutesValid] = useState(true);
   const openBirthClock = () => {
+    setClockHoursValid(true); setClockMinutesValid(true);
     const match = /^(\d{2}):(\d{2})$/.exec(birthTime);
     if (match) {
       const hour = Number(match[1]);
@@ -294,6 +310,7 @@ export function BookingWizard({
   }, [birthClockOpen]);
 
   const saveBirthClock = () => {
+    if (!clockHoursValid || !clockMinutesValid) return;
     setBirthTime(birthTime24(birthClockHour, birthClockMinute, birthClockPeriod));
     setBirthError(null); setError("");
     setBirthClockOpen(false);
@@ -321,6 +338,9 @@ export function BookingWizard({
   const [draftReference, setDraftReference] = useState("");
   const [draftReady, setDraftReady] = useState(false);
   const [draftExpiry, setDraftExpiry] = useState("");
+  const [draftCopyNotice, setDraftCopyNotice] = useState("");
+  const [draftExpired, setDraftExpired] = useState(false);
+  const [validationField, setValidationField] = useState<"name" | "phone" | "date" | null>(null);
   const draftRevision = useRef(0);
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   const draftBlocked = useRef(false);
@@ -386,6 +406,8 @@ export function BookingWizard({
   useEffect(() => {
     setDraftReady(false);
     setDraftReference(""); setDraftExpiry("");
+    setDraftCopyNotice("");
+    setDraftExpired(false); setDraftSaveError(""); setDraftSaving(false);
     draftGeneration.current++;
     draftRevision.current=0; draftBlocked.current=false; draftSavedFields.current="";
     draftQueue.current=Promise.resolve();
@@ -413,6 +435,19 @@ export function BookingWizard({
     }).catch(()=>{if(active){setDraftSaveError("Draft recovery is unavailable. Progress is not saved on the server.");setDraftReady(false);}});
     return ()=>{active=false;};
   },[user?.uid,paymentBookingId,authBusy]);
+
+  useEffect(() => {
+    if (!draftExpiry || paymentBookingId) return;
+    const remaining = Date.parse(draftExpiry) - Date.now();
+    const expire = () => {
+      draftBlocked.current = true;
+      setDraftExpired(true);
+      setDraftSaving(false);
+    };
+    if (remaining <= 0) { expire(); return; }
+    const timer = window.setTimeout(expire, remaining);
+    return () => window.clearTimeout(timer);
+  }, [draftExpiry, paymentBookingId]);
 
   const draftFields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
     birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
@@ -445,6 +480,7 @@ export function BookingWizard({
   };
   useEffect(()=>{
     if (!user?.uid || !draftReady || !draftReference || paymentBookingId || busy || uncertain) return;
+    if (draftBlocked.current || draftExpired) { setDraftSaving(false); return; }
     setDraftSaving(draftSavedFields.current!==serializedDraft);
     const save=()=>{void persistDraft(serializedDraft,draftReference,user.uid).catch(()=>{});};
     const timer=window.setTimeout(save,1000);
@@ -455,7 +491,7 @@ export function BookingWizard({
     document.addEventListener("visibilitychange",hide);
     window.addEventListener("beforeunload",unload);
     return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",hide);window.removeEventListener("beforeunload",unload);};
-  },[user?.uid,draftReady,draftReference,paymentBookingId,serializedDraft,busy,uncertain]);
+  },[user?.uid,draftReady,draftReference,paymentBookingId,serializedDraft,busy,uncertain,draftExpired]);
 
   const submission = useRef<{
     payload: string;
@@ -471,6 +507,7 @@ export function BookingWizard({
       onAuthStateChanged(auth, (current) => {
         if (paymentOwnerUid.current !== (current?.uid || "")) {
           setPaymentBookingId(""); setIssuedPublicReference("");
+          setRecoverableBookings([]); setBirthClockOpen(false);
           setDraftReady(false); draftGeneration.current++;
           submission.current=null;
           setUncertain(false);
@@ -517,6 +554,9 @@ export function BookingWizard({
   };
   const showError = (message: string) => {
     setError(message);
+    setValidationField(message === wizardStepError(2, fields) ? "date" :
+      message === wizardStepError(3, fields) && user?.email ?
+        (!name.trim() || name.length > 120 ? "name" : "phone") : null);
     const issue = birthIssue({date:birthDate,time:birthTime,city:birthplace,selected:!!birthLocation,latitude:birthLocation?.latitude,longitude:birthLocation?.longitude});
     const field = issue?.message === message ? issue.field : null;
     setBirthError(field ? issue : null);
@@ -525,10 +565,10 @@ export function BookingWizard({
   useLayoutEffect(() => {
     if (!error) return;
     const field = birthError?.field;
-    const target = field ? document.getElementById(field === "birthCity" ? "india-birth-location" : field) : errorRef.current;
+    const target = field ? document.getElementById(field === "birthCity" ? "india-birth-location" : field) : validationField ? document.getElementById("booking-" + validationField) : errorRef.current;
     target?.focus({preventScroll:true});
     target?.scrollIntoView({block:"center",behavior:"instant"});
-  }, [errorFocusRequest, error, birthError, step]);
+  }, [errorFocusRequest, error, birthError, validationField, step]);
   const advance = () => {
     if (step === 3 && !user?.email) {
       showError("Create an account or sign in to continue.");
@@ -574,10 +614,12 @@ export function BookingWizard({
       if (auth.currentUser?.uid!==submittingUid) throw new Error("Account changed.");
       await auth.currentUser.reload();
       await auth.currentUser.getIdToken(true);
-    } catch {
+    } catch (failure) {
       submitting.current = false;
       setBusy(false);
-      showError("Could not refresh your account. Try again before submitting.");
+      showError(draftBlocked.current
+        ? (failure instanceof Error ? failure.message : "Draft saving failed. Reload to recover before continuing.")
+        : "Could not refresh your account. Try again before submitting.");
       return;
     }
     if (auth.currentUser?.uid!==submittingUid || !auth.currentUser?.emailVerified) {
@@ -878,12 +920,14 @@ export function BookingWizard({
                 options={Array.from({ length: 12 }, (_, i) => i + 1)}
                 value={birthClockHour}
                 onChange={setBirthClockHour}
+                onValidityChange={setClockHoursValid}
               />
               <WheelColumn
                 label="Minutes"
                 options={Array.from({ length: 60 }, (_, i) => i)}
                 value={birthClockMinute}
                 onChange={setBirthClockMinute}
+                onValidityChange={setClockMinutesValid}
               />
               <div className="min-w-0 text-center">
                 <div className="mb-3 text-xs font-medium text-[#73736C]">
@@ -915,6 +959,7 @@ export function BookingWizard({
               <button
                 type="button"
                 onClick={saveBirthClock}
+                disabled={!clockHoursValid || !clockMinutesValid}
                 className="rounded-lg bg-[#D9A87B] px-5 py-2 text-sm font-semibold text-[#292620]"
               >
                 Set time
@@ -1017,6 +1062,9 @@ export function BookingWizard({
                       Preferred date (IST)
                       <input
                         type="date"
+                        id="booking-date"
+                        aria-invalid={validationField === "date" && !!error}
+                        aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined}
                         min={new Intl.DateTimeFormat("en-CA", {
                           timeZone: "Asia/Kolkata",
                         }).format(new Date())}
@@ -1032,6 +1080,7 @@ export function BookingWizard({
                         className={inputClass}
                       />
                     </label>
+                    {validationField === "date" && error && <p id="booking-date-error" className="booking-field-error">{error}</p>}
                     <fieldset>
                       <legend className="mb-2 text-sm">
                         Preferred time (IST · UTC +05:30)
@@ -1232,12 +1281,16 @@ export function BookingWizard({
                           Full name
                           <input
                             autoComplete="name"
+                            id="booking-name"
+                            aria-invalid={validationField === "name" && !!error}
+                            aria-describedby={validationField === "name" && error ? "booking-name-error" : undefined}
                             maxLength={120}
                             value={name}
                             onChange={(event) => setName(event.target.value)}
                             className={inputClass}
                           />
                         </label>
+                        {validationField === "name" && error && <p id="booking-name-error" className="booking-field-error">{error}</p>}
                         <label className="block text-sm">
                           Signed-in email (linked to your account)
                           <input
@@ -1260,24 +1313,19 @@ export function BookingWizard({
                             type="tel"
                             inputMode="tel"
                             autoComplete="tel"
-                            maxLength={14}
+                            id="booking-phone"
+                            aria-invalid={validationField === "phone" && !!error}
+                            aria-describedby={validationField === "phone" && error ? "booking-phone-error" : undefined}
+                            maxLength={40}
                             placeholder="+91…"
                             value={phone}
-                            onChange={(event) => {
-                              const cleaned = event.target.value
-                                .replace(/[^+\d]/g, "")
-                                .replace(/(?!^)\+/g, "");
-                              const prefix = cleaned.startsWith("+") ? "+" : "";
-                              setPhone(
-                                prefix +
-                                  cleaned.replace(/\D/g, "").slice(0, 13),
-                              );
-                            }}
+                            onChange={(event) => setPhone(event.target.value)}
                             className={inputClass}
                           />
                         </label>
                       </div>
                     )}
+                    {validationField === "phone" && error && <p id="booking-phone-error" className="booking-field-error">{error}</p>}
                   </>
                 )}
                 {step === 4 && (
@@ -1575,13 +1623,13 @@ export function BookingWizard({
                         uncertain ||
                         authBusy ||
                         (step === 4 &&
-                          (!user?.emailVerified || !consent || !nonMedical))
+                          (!user?.emailVerified || !consent || !nonMedical || !!draftSaveError || draftExpired))
                       }
                     >
                       {step === 4 ? (
                         <>
                           <Lock className="h-4 w-4" />
-                          Save Booking & Continue to Payment
+                          {service?.price === 0 ? "Save Free Booking" : "Save Booking & Continue to Payment"}
                         </>
                       ) : (
                         <>
@@ -1641,15 +1689,25 @@ export function BookingWizard({
           )}
           </fieldset>
         {!paymentBookingId && user?.uid && (
-          <div className="mx-auto mb-4 max-w-3xl rounded-xl border border-[#D9A87B] bg-[#171512] p-3 text-sm text-[#E9D8C4]" role="status">
+          <div className="booking-draft-notice" role="status">
             <strong>24-hour booking draft</strong>
             <p>Once the server confirms saving, your unfinished booking is kept for 24 hours from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
             <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
-            {draftReference && draftExpiry && <p>Draft reference: <strong>{draftReference}</strong></p>}
+            {draftReference && draftExpiry && <>
+              <p>Draft reference: <strong>{draftReference}</strong></p>
+              <button type="button" className="underline min-h-11" onClick={async () => {
+                try { await navigator.clipboard.writeText(draftReference); setDraftCopyNotice("Draft reference copied."); }
+                catch { setDraftCopyNotice("Could not copy. Select and copy the draft reference above."); }
+              }}>Copy draft reference</button>
+              {draftCopyNotice && <p>{draftCopyNotice}</p>}
+            </>}
             {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
             {!draftExpiry && !draftSaveError && <p>Waiting for server registration. Keep this page open.</p>}
-            {draftSaving && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
+            {draftExpired && <p role="alert">This draft has expired. Reload to start a new booking; unsaved details will be lost.</p>}
+            {!draftExpired && draftExpiry && !draftSaving && !draftSaveError && <p>All changes saved.</p>}
+            {draftSaving && !draftExpired && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
             {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
+            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
           </div>
         )}
         </section>

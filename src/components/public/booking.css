@@ -693,3 +693,36 @@
   .birth-clock-modal [role="group"] :is(button, input) { height: 44px; }
   .birth-clock-modal [class*="h-[168px]"] { height: 132px; }
 }
+
+/* Status belongs with the form; the desktop summary retains its grid position. */
+.booking-draft-notice {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1px solid #d8c5af;
+  border-radius: 9px;
+  background: #faf8f4;
+  color: #514b40;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.booking-draft-notice p { margin-top: 8px; }
+.booking-draft-notice strong { color: #5d4935; }
+@media (min-width: 1024px) {
+  .booking-summary, .payment-summary {
+    position: sticky;
+    top: 104px;
+    max-height: calc(100dvh - 128px);
+    overflow-y: auto;
+  }
+}
+.payment-instructions figure { text-align: center; }
+.payment-instructions img { margin-inline: auto; }
+
+/* The full navigation needs more room than a 1024px booking viewport provides. */
+.booking-shell .public-header-nav button { white-space: nowrap; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .booking-shell :is(.public-header-nav, .public-header-actions) { display: none; }
+  .booking-shell :is(.public-header-menu-toggle, .public-header-mobile-menu) { display: block; }
+}
+.booking-payment-main > button { justify-self: start; width: fit-content; max-width: 100%; }
+.booking-payment-main h3 { font-size: 18px; font-weight: 600; }
