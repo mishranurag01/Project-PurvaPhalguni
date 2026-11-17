@@ -100,10 +100,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     <button
       type="button"
       onClick={onAboutClick}
-      aria-label="Read about PurvaPhalguni"
+      aria-label="Read me PurvaPhalguni"
       className="absolute right-5 top-3 z-30 flex flex-col items-end text-[#F4D6A7] drop-shadow-[0_2px_7px_rgba(0,0,0,.9)] transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] sm:right-10 sm:top-4 xl:right-[12%] xl:top-4"
     >
-      <span className="relative block -rotate-6 text-[clamp(1.6rem,2.6vw,2.8rem)] leading-none" style={{ fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read about</span>
+      <span className="relative block -rotate-6 text-[clamp(1.6rem,2.6vw,2.8rem)] leading-none" style={{ fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read me</span>
       <svg aria-hidden="true" viewBox="0 0 210 66" className={`mt-1 h-[42px] w-[132px] sm:h-[56px] sm:w-[175px] ${reducedMotion ? '' : 'animate-[pp-about-arrow-float_2.8s_ease-in-out_infinite]'}`} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M202 55 C163 64 132 35 113 24 C89 9 56 17 23 10" className={reducedMotion ? '' : 'pp-about-arrow-draw'} />
         <path d="M41 3 L20 9 L35 24" className={reducedMotion ? '' : 'pp-about-arrow-draw'} />
