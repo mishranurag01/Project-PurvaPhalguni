@@ -209,7 +209,6 @@ function MainSanctuaryLayout() {
                   settings={settings}
                   onBookClick={() => document.getElementById('medical-astrology')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })}
                   onExploreServices={() => document.getElementById('sixfold-journey')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })}
-                  onAboutClick={() => { setPublicTab('about'); window.scrollTo({ top: 0, behavior: 'auto' }); }}
                   reducedMotion={reducedMotion}
                 />
 
