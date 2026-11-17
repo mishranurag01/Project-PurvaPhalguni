@@ -28,6 +28,21 @@ export function BookingPaymentFlow({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [lastPublicReference, setLastPublicReference] = useState(issuedPublicReference || "");
+  const [referenceCopied, setReferenceCopied] = useState(false);
+  const publicReference = view?.publicReference || lastPublicReference || issuedPublicReference || "";
+  useEffect(() => { setReferenceCopied(false); }, [publicReference]);
+  const copyPublicReference = async () => {
+    if (!publicReference) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(publicReference);
+      setReferenceCopied(true);
+      setError("");
+    } catch {
+      setReferenceCopied(false);
+      setError("Automatic copy is unavailable. Select and copy the booking reference manually.");
+    }
+  };
   const applyView = (result: BookingPaymentView) => {
     setView(result);
     if (result.publicReference) setLastPublicReference(result.publicReference);
@@ -180,13 +195,20 @@ export function BookingPaymentFlow({
   return (
     <div className="booking-payment-flow">
       <div className="booking-payment-main">
-        <p className="payment-reference">
-          Booking reference{" "}
-          <strong>{view?.publicReference || lastPublicReference || issuedPublicReference || (busy ? "Retrieving…" : "Reference not yet recovered")}</strong>
-        </p>
-        {(view?.publicReference || lastPublicReference || issuedPublicReference) && <button type="button" onClick={()=>{
-          void navigator.clipboard.writeText(view?.publicReference || lastPublicReference || issuedPublicReference || "").then(()=>setNotice("Booking reference copied for support.")).catch(()=>setError("Could not copy. Select and copy your reference above."));
-        }}>Copy booking reference</button>}
+        <div className="payment-reference flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>Booking reference</span>
+          <strong className="select-text break-all">{publicReference || (busy ? "Retrieving…" : "Reference not yet recovered")}</strong>
+          {publicReference && (
+            <button
+              type="button"
+              onClick={() => void copyPublicReference()}
+              aria-label={referenceCopied ? "Booking reference copied" : "Copy booking reference"}
+              className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-3 text-sm font-medium text-[#7A5B20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]"
+            >
+              {referenceCopied ? "Copied ✓" : "Copy"}
+            </button>
+          )}
+        </div>
         <p>Continue to Payment preserves this booking for up to 30 days from that action. Refreshing does not extend the payment deadline. A submitted UTR awaits independent bank verification.</p>
         {error && (
           <p role="alert" className="payment-error">
