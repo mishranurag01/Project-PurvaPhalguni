@@ -14,6 +14,26 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
   onOpenSignIn,
   onNavigate
 }) => {
+  const goToSection = (sectionId: 'medical-astrology' | 'observatory' | 'cartomancy', link: 'observatory' | 'astrology' = 'observatory') => {
+    if (window.location.pathname !== appHref('/')) {
+      window.location.assign(appHref('/#' + sectionId));
+      return;
+    }
+    onNavigate('home');
+    window.dispatchEvent(new CustomEvent('pf-section-navigation', { detail: { sectionId, link } }));
+    // Home content may need to mount when returning from another public tab.
+    let attempts = 0;
+    const scrollWhenReady = () => {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (++attempts < 90) {
+        window.requestAnimationFrame(scrollWhenReady);
+      }
+    };
+    window.requestAnimationFrame(scrollWhenReady);
+  };
+
   const openPolicy = (type: string) => { window.history.pushState({}, '', appHref(`/policy?document=${encodeURIComponent(type)}`)); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
 
   return (
@@ -80,18 +100,10 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                 <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Shri Ram Shalaka Prashnavali</a>
               </li>
               <li><a href={appHref('/')} className="hover:text-white transition-colors">Daily Horoscope &amp; Panchang</a></li>
-              <li>
-                <button
-                  onClick={() => {
-                    onNavigate('home');
-                    window.setTimeout(() => document.getElementById('observatory')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-                  }}
-                  className="hover:text-white transition-colors"
-                >
-                  Astrology · Celestial Observatory
-                </button>
-              </li>
-              <li><a href={appHref('/')} className="hover:text-white transition-colors">Cartomancy &amp; Ayurveda</a></li>
+              <li><button onClick={() => goToSection('observatory')} className="hover:text-white transition-colors">Celestial Observatory &amp; Daily Affirmation</button></li>
+              <li><button onClick={() => goToSection('observatory', 'astrology')} className="hover:text-white transition-colors">Astrology</button></li>
+              <li><button onClick={() => goToSection('medical-astrology')} className="hover:text-white transition-colors">Ayurveda &amp; Humoral Rhythm</button></li>
+              <li><button onClick={() => goToSection('cartomancy')} className="hover:text-white transition-colors">Cartomancy</button></li>
               <li>
                 <button
                   onClick={() => {
