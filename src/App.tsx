@@ -27,28 +27,58 @@ const loadBookingWizard = () => import('./components/public/BookingWizard').then
 const BookingWizard = lazy(loadBookingWizard);
 
 function BookingSkeleton() {
+  // Mirrors BookingWizard's initial Service step, including its real responsive grid.
+  // Use the same booking-* classes so mobile/desktop breakpoints stay aligned.
+  const shimmer = "bg-[#E8E2D8] motion-safe:animate-pulse";
   return (
-    <div className="booking-page" role="status" aria-label="Preparing booking form" aria-busy="true">
-      <span className="sr-only">Preparing your consultation form…</span>
-      <div className="booking-heading" aria-hidden="true">
-        <div className="h-4 w-28 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
-        <div className="mx-auto mt-6 h-9 w-64 max-w-full rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />
-        <div className="mx-auto mt-3 h-4 w-80 max-w-full rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-9 w-12 rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />)}
-        </div>
-      </div>
+    <div className="booking-page" role="status" aria-label="Preparing consultation booking" aria-busy="true">
+      <span className="sr-only">Preparing your consultation booking form…</span>
+      <header className="booking-heading" aria-hidden="true">
+        <div className={`booking-home h-11 w-32 rounded-lg ${shimmer}`} />
+        <div className={`mx-auto mt-4 h-10 w-64 max-w-full rounded-lg ${shimmer}`} />
+        <div className={`mx-auto mt-3 h-4 w-full max-w-xl rounded ${shimmer}`} />
+        <nav className="booking-progress">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="booking-step">
+              <span className={`booking-step-circle inline-block ${shimmer}`} />
+              <span className={`booking-step-label mt-2 block h-3 w-12 rounded ${shimmer}`} />
+            </div>
+          ))}
+        </nav>
+      </header>
       <div className="booking-columns" aria-hidden="true">
-        <section className="booking-stage space-y-5">
-          <div className="h-7 w-44 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
-          <div className="h-24 rounded-xl bg-[#F1EBE2] motion-safe:animate-pulse" />
-          <div className="h-24 rounded-xl bg-[#F1EBE2] motion-safe:animate-pulse" />
-          <div className="h-12 rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />
+        <section className="booking-stage">
+          <div className={`booking-stage-heading h-8 w-44 max-w-full rounded ${shimmer}`} />
+          <div className="mt-5 space-y-5">
+            <div className="booking-practitioner">
+              <span className={`booking-monogram inline-block ${shimmer}`} />
+              <div className={`h-4 w-48 max-w-full rounded ${shimmer}`} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="booking-service pointer-events-none" aria-hidden="true">
+                  <span className={`booking-service-name block h-4 w-4/5 rounded ${shimmer}`} />
+                  <span className={`booking-service-indicator ${shimmer}`} />
+                  <span className={`booking-service-price mt-3 block h-6 w-20 rounded ${shimmer}`} />
+                  <span className={`booking-service-duration mt-3 block h-3 w-24 rounded ${shimmer}`} />
+                  <span className={`booking-service-status mt-3 block h-3 w-32 max-w-full rounded ${shimmer}`} />
+                </div>
+              ))}
+            </div>
+            <div className="booking-actions flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end">
+              <div className={`h-11 w-full rounded-lg sm:w-32 ${shimmer}`} />
+            </div>
+          </div>
         </section>
-        <aside className="booking-summary space-y-4">
-          <div className="h-6 w-36 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
-          <div className="h-16 rounded-lg bg-[#F1EBE2] motion-safe:animate-pulse" />
-          <div className="h-16 rounded-lg bg-[#F1EBE2] motion-safe:animate-pulse" />
+        <aside className="booking-summary">
+          <div className="booking-summary-header">
+            <span className={`h-5 w-36 rounded ${shimmer}`} />
+            <span className={`h-5 w-12 rounded ${shimmer}`} />
+          </div>
+          <div className="booking-summary-empty">
+            <div className={`h-6 w-6 rounded ${shimmer}`} />
+            <div className={`mt-3 h-4 w-52 max-w-full rounded ${shimmer}`} />
+          </div>
         </aside>
       </div>
     </div>
