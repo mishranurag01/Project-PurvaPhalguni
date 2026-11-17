@@ -37,6 +37,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const headerRef = useRef<HTMLElement>(null);
   type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const invitationRef = useRef<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
 
@@ -101,6 +102,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
     if (activeTab !== 'home') {
+      invitationRef.current = null;
       setInvitation(null);
       return;
     }
@@ -112,6 +114,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const about = Array.from(header.querySelectorAll<HTMLButtonElement>(mobile ? 'button[data-menu-target]' : 'button[data-about-target]'))
         .find(button => button.getBoundingClientRect().width > 0);
       if (!about || window.innerWidth < 300 || window.innerHeight < 360 || (mobile && mobileOpen)) {
+        invitationRef.current = null;
         setInvitation(null);
         return;
       }
@@ -176,10 +179,45 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       }
       candidates.sort((a, b) => a.score - b.score);
       const best = candidates[0];
-      setInvitation(best ? {
-        targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
-        fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top, mobile
-      } : null);
+      if (best) {
+        const next: Invitation = {
+          targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
+          fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top, mobile
+        };
+        // Prefer an already-visible, valid position to avoid jumping as assets settle.
+        const previous = invitationRef.current;
+        if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
+          const oldX = previous.textX + headerBox.left;
+          const oldY = previous.textY + headerBox.top;
+          const stillClear = oldX >= padding && oldX + textWidth <= width - padding
+            && oldY >= topLimit - 12 && oldY + textHeight <= height - 12
+            && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
+              && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8);
+          if (stillClear) {
+            const stable = { ...previous, targetX, targetY };
+            invitationRef.current = stable;
+            setInvitation(current => current && Object.keys(stable).every(key =>
+              current[key as keyof Invitation] === stable[key as keyof Invitation]) ? current : stable);
+            return;
+          }
+        }
+        invitationRef.current = next;
+        setInvitation(next);
+      } else {
+        // A transient no-fit result during hydration/font loading must not flash the
+        // invitation away. Keep its last placement until a real viewport change.
+        const previous = invitationRef.current;
+        if (previous && previous.mobile === mobile && previous.fontSize === fontSize
+          && previous.textX + headerBox.left >= 0
+          && previous.textX + headerBox.left + textWidth <= width) {
+          const retained = { ...previous, targetX, targetY };
+          invitationRef.current = retained;
+          setInvitation(retained);
+        } else {
+          invitationRef.current = null;
+          setInvitation(null);
+        }
+      }
     };
     const schedule = () => {
       window.cancelAnimationFrame(frame);
