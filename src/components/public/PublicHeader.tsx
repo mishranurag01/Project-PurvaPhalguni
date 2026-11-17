@@ -109,24 +109,32 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     if (length < 1) return `M ${sx} ${sy}`;
     const nx = -dy / length;
     const ny = dx / length;
-    const bends = length < 165 ? 1 : length < 270 ? 2 : length < 390 ? 3 : 4;
-    const amplitude = Math.min(34, Math.max(8, length * .085));
-    const points = Array.from({ length: bends + 2 }, (_, i) => {
-      const t = i / (bends + 1);
-      const envelope = Math.sin(Math.PI * t);
-      const side = i % 2 === 0 ? 1 : -1;
-      const offset = i === 0 || i === bends + 1 ? 0 : side * amplitude * envelope;
+    // Long desktop strokes receive multiple visible, smooth handwritten turns.
+    // The final control point is directly below About, so the arrowhead and
+    // arriving stroke share the same upward-facing tangent.
+    const waves = length < 165 ? 0.5 : length < 270 ? 1 : length < 390 ? 1.5 : 2;
+    const amplitude = length < 165 ? Math.min(9, length * .05) : Math.min(46, length * .12);
+    const segments = Math.max(8, Math.ceil(length / 24));
+    const points = Array.from({ length: segments + 1 }, (_, i) => {
+      const t = i / segments;
+      const envelope = Math.pow(Math.sin(Math.PI * t), .75);
+      const offset = amplitude * envelope * Math.sin(2 * Math.PI * waves * t);
       return { x: sx + dx * t + nx * offset, y: sy + dy * t + ny * offset };
     });
-    // Quadratic midpoint smoothing avoids angular corners at each bend.
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < points.length - 1; i++) {
-      const midX = (points[i].x + points[i + 1].x) / 2;
-      const midY = (points[i].y + points[i + 1].y) / 2;
-      path += ` Q ${points[i].x} ${points[i].y} ${midX} ${midY}`;
+    // Cubic interpolation produces continuous smooth turns, not straight
+    // segments or sharp kinks. Keep the final tangent vertical.
+    let path = `M ${sx} ${sy}`;
+    for (let i = 0; i < segments; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(segments, i + 2)];
+      const c1x = p1.x + (p2.x - p0.x) / 6;
+      const c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = i === segments - 1 ? tx : p2.x - (p3.x - p1.x) / 6;
+      const c2y = i === segments - 1 ? ty + Math.min(24, length * .1) : p2.y - (p3.y - p1.y) / 6;
+      path += ` C ${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
     }
-    const last = points[points.length - 1];
-    path += ` Q ${points[points.length - 2].x} ${points[points.length - 2].y} ${last.x} ${last.y}`;
     return path;
   };
 
@@ -361,13 +369,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               const dx = targetX - startX;
               const dy = targetY - startY;
               const curve = buildArrowPath(startX, startY, targetX, targetY);
-              const angle = Math.atan2(dy, dx);
-              const wing = (offset: number) => ({
-                x: targetX - Math.cos(angle + offset) * 20,
-                y: targetY - Math.sin(angle + offset) * 20
-              });
-              const left = wing(.52);
-              const right = wing(-.48);
+              // The final curve enters About from directly below. Construct the
+              // two soft, unequal wings around that same upward tangent.
+              const wingSize = invitation.mobile ? 14 : 19;
+              const left = { x: targetX - wingSize * .64, y: targetY + wingSize * .84 };
+              const right = { x: targetX + wingSize * .55, y: targetY + wingSize };
               return (
                 <>
                   <path d={curve} fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 3} strokeLinecap="round" strokeLinejoin="round" />
@@ -375,7 +381,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
                     <path d={curve} fill="none" stroke="#FFF0C8" strokeWidth={invitation.mobile ? 2.4 : 3.8} strokeLinecap="round" pathLength={100} strokeDasharray="13 100"
                       style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }} />
                   )}
-                  <path d={`M ${left.x} ${left.y} Q ${targetX - Math.cos(angle) * 7} ${targetY - Math.sin(angle) * 7}, ${targetX} ${targetY} Q ${targetX - Math.cos(angle) * 8} ${targetY - Math.sin(angle) * 8}, ${right.x} ${right.y}`}
+                  <path d={`M ${left.x} ${left.y} Q ${targetX - 3} ${targetY + 7}, ${targetX} ${targetY} Q ${targetX + 3} ${targetY + 8}, ${right.x} ${right.y}`}
                     fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
                   {!reducedMotion && (
                     <g transform={`translate(${targetX} ${targetY})`}>
