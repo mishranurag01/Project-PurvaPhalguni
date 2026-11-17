@@ -20,87 +20,115 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   onReplayIntro,
   reducedMotion = false
 }) => {
+  type NavKey = 'observatory' | 'ayurveda' | 'astrology' | 'cartomancy' | 'about';
+  type SectionKey = 'medical-astrology' | 'observatory' | 'cartomancy';
+  const sectionFor: Record<Exclude<NavKey, 'about'>, SectionKey> = {
+    observatory: 'observatory',
+    ayurveda: 'medical-astrology',
+    astrology: 'observatory',
+    cartomancy: 'cartomancy'
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState<string>('');
-  const [observatoryLink, setObservatoryLink] = useState<'observatory' | 'astrology'>('observatory');
-
+  const [selected, setSelected] = useState<NavKey | null>(null);
+  const selectedRef = useRef<NavKey | null>(null);
+  const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-  const selectedNav = activeTab === 'about' ? 'about' : activeTab === 'home'
-    ? activeNav === 'observatory' ? observatoryLink : activeNav === 'medical-astrology' ? 'ayurveda' : activeNav === 'cartomancy' ? 'cartomancy' : ''
-    : '';
+  const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
+
+  const select = (key: NavKey | null) => {
+    selectedRef.current = key;
+    setSelected(key);
+  };
+
+  const visibleSection = (): SectionKey | null => {
+    const sections: SectionKey[] = ['medical-astrology', 'observatory', 'cartomancy'];
+    const cutoff = 140;
+    let visible: SectionKey | null = null;
+    for (const id of sections) {
+      const element = document.getElementById(id);
+      if (element && element.getBoundingClientRect().top <= cutoff) visible = id;
+    }
+    return visible;
+  };
+
+  useEffect(() => {
+    const syncSelection = () => {
+      if (Date.now() < navigationLock.current) return;
+      if (activeTab !== 'home') return;
+      const section = visibleSection();
+      if (section === 'observatory') {
+        select(selectedRef.current === 'astrology' ? 'astrology' : 'observatory');
+      } else if (section === 'medical-astrology') {
+        select('ayurveda');
+      } else if (section === 'cartomancy') {
+        select('cartomancy');
+      } else {
+        select(null);
+      }
+    };
+    syncSelection();
+    window.addEventListener('scroll', syncSelection, { passive: true });
+    window.addEventListener('resize', syncSelection);
+    return () => {
+      window.removeEventListener('scroll', syncSelection);
+      window.removeEventListener('resize', syncSelection);
+    };
+  }, [activeTab]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
     const measure = () => {
       const button = Array.from(nav.querySelectorAll<HTMLButtonElement>('button[data-nav]'))
-        .find(el => el.dataset.nav === selectedNav);
+        .find(element => element.dataset.nav === currentSelection);
       setPill(button ? { left: button.offsetLeft, width: button.offsetWidth } : null);
     };
     measure();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(nav);
     nav.querySelectorAll('button[data-nav]').forEach(button => observer.observe(button));
     return () => observer.disconnect();
-  }, [selectedNav]);
+  }, [currentSelection]);
 
-  useEffect(() => {
-    const handleScroll = () => {
-      // These IDs occur in document order: Ayurveda, Observatory, Cartomancy.
-      const sections = ['medical-astrology', 'observatory', 'cartomancy'];
-      const scrollPos = window.scrollY + 140;
-      let current = '';
-      for (const id of sections) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top + window.scrollY <= scrollPos) current = id;
+  const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
+    const sectionId = sectionFor[key];
+    select(key);
+    // Prevent scrollspy from treating intermediate sections as the destination.
+    navigationLock.current = Date.now() + (reducedMotion ? 300 : 1400);
+    if (activeTab !== 'home') onNavigate('home');
+    let attempts = 0;
+    const findTarget = () => {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      } else if (++attempts < 120) {
+        window.requestAnimationFrame(findTarget);
       }
-      setActiveNav(current);
     };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll);
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, [activeTab]);
+    window.requestAnimationFrame(findTarget);
+    setMobileOpen(false);
+  };
 
   useEffect(() => {
     const handleFooterNavigation = (event: Event) => {
-      const detail = (event as CustomEvent<{ sectionId: string; link: 'observatory' | 'astrology' }>).detail;
+      const detail = (event as CustomEvent<{ sectionId: SectionKey; link?: 'observatory' | 'astrology' }>).detail;
       if (!detail) return;
-      setObservatoryLink(detail.link);
-      setActiveNav(detail.sectionId);
+      const key: Exclude<NavKey, 'about'> = detail.sectionId === 'medical-astrology'
+        ? 'ayurveda' : detail.sectionId === 'cartomancy'
+          ? 'cartomancy' : detail.link === 'astrology' ? 'astrology' : 'observatory';
+      select(key);
+      navigationLock.current = Date.now() + (reducedMotion ? 300 : 1400);
     };
     window.addEventListener('pf-section-navigation', handleFooterNavigation);
     return () => window.removeEventListener('pf-section-navigation', handleFooterNavigation);
-  }, []);
+  }, [reducedMotion]);
 
-  const handleNavClick = (sectionId?: string, tabFallback: 'home' | 'services' | 'about' | 'booking' = 'home') => {
-    if (sectionId) {
-      if (sectionId === 'observatory') setObservatoryLink('observatory');
-      setActiveNav(sectionId);
-      if (activeTab !== 'home') {
-        onNavigate('home');
-        setTimeout(() => {
-          const el = document.getElementById(sectionId);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        }, 120);
-      } else {
-        const el = document.getElementById(sectionId);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }
-    } else {
-      setActiveNav('');
-      onNavigate(tabFallback);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  const openAbout = () => {
+    select('about');
     setMobileOpen(false);
+    onNavigate('about');
   };
 
   return (
@@ -110,6 +138,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         <button
           type="button"
           onClick={() => {
+            select(null);
             onNavigate('home');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -156,9 +185,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
-            onClick={() => handleNavClick('observatory')}
+            onClick={() => scrollToSection('observatory')}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
-              activeNav === 'observatory' && observatoryLink === 'observatory'
+              currentSelection === 'observatory'
                 ? 'text-[#0F172A] font-bold'
                 : 'hover:text-[#0F172A]'
             }`}
@@ -168,9 +197,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             data-nav="ayurveda"
-            onClick={() => handleNavClick('medical-astrology')}
+            onClick={() => scrollToSection('ayurveda')}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
-              activeNav === 'medical-astrology'
+              currentSelection === 'ayurveda'
                 ? 'text-[#0F172A] font-bold'
                 : 'hover:text-[#0F172A]'
             }`}
@@ -180,9 +209,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             data-nav="astrology"
-            onClick={() => { handleNavClick('observatory'); setObservatoryLink('astrology'); }}
+            onClick={() => scrollToSection('astrology')}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
-              activeNav === 'observatory' && observatoryLink === 'astrology'
+              currentSelection === 'astrology'
                 ? 'text-[#0F172A] font-bold'
                 : 'hover:text-[#0F172A]'
             }`}
@@ -192,9 +221,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             data-nav="cartomancy"
-            onClick={() => handleNavClick('cartomancy')}
+            onClick={() => scrollToSection('cartomancy')}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
-              activeNav === 'cartomancy'
+              currentSelection === 'cartomancy'
                 ? 'text-[#0F172A] font-bold'
                 : 'hover:text-[#0F172A]'
             }`}
@@ -204,9 +233,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <button
             data-nav="about"
-            onClick={() => onNavigate('about')}
+            onClick={openAbout}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
-              activeNav === 'about-section'
+              currentSelection === 'about'
                 ? 'text-[#0F172A] font-bold'
                 : 'hover:text-[#0F172A]'
             }`}
@@ -267,31 +296,31 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       {mobileOpen && (
         <div className="2xl:hidden bg-white border-b border-[#E8E2D8] p-5 space-y-3 animate-fade-in-up">
           <button
-            onClick={() => handleNavClick('observatory')}
+            onClick={() => scrollToSection('observatory')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Observatory
           </button>
           <button
-            onClick={() => handleNavClick('medical-astrology')}
+            onClick={() => scrollToSection('ayurveda')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Ayurveda
           </button>
           <button
-            onClick={() => { handleNavClick('observatory'); setObservatoryLink('astrology'); }}
+            onClick={() => scrollToSection('astrology')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Astrology
           </button>
           <button
-            onClick={() => handleNavClick('cartomancy')}
+            onClick={() => scrollToSection('cartomancy')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Cartomancy
           </button>
           <button
-            onClick={() => onNavigate('about')}
+            onClick={openAbout}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             About &amp; Ethics
