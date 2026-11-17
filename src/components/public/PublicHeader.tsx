@@ -177,12 +177,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   return (
     <>
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
-      <style>{`@keyframes pf-readme-trace { 0%, 12% { stroke-dashoffset: 1; opacity: 0; } 16% { opacity: 1; } 57%, 74% { stroke-dashoffset: 0; opacity: 1; } 86%, 100% { stroke-dashoffset: 0; opacity: 0; } } @keyframes pf-readme-tip { 0%, 54% { opacity: 0; } 60%, 74% { opacity: 1; } 86%, 100% { opacity: 0; } }`}</style>
+      <style>{`@keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: 104; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: -10; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       {activeTab === 'home' && aboutTarget && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
           <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
             {/* A gently wavering pen stroke. Every coordinate is relative to the measured About button. */}
+            {/* Permanent hand-drawn line; a small luminous ink highlight moves along it. */}
             <path
               d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158}
                 C ${aboutTarget.x - 120} ${aboutTarget.y + 140}, ${aboutTarget.x - 128} ${aboutTarget.y + 119}, ${aboutTarget.x - 113} ${aboutTarget.y + 102}
@@ -193,11 +194,24 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
-              pathLength={1}
-              strokeDasharray="1"
-              strokeDashoffset={reducedMotion ? 0 : undefined}
-              style={reducedMotion ? undefined : { animation: 'pf-readme-trace 4.2s ease-in-out infinite' }}
             />
+            {!reducedMotion && (
+              <path
+                d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158}
+                C ${aboutTarget.x - 120} ${aboutTarget.y + 140}, ${aboutTarget.x - 128} ${aboutTarget.y + 119}, ${aboutTarget.x - 113} ${aboutTarget.y + 102}
+                C ${aboutTarget.x - 96} ${aboutTarget.y + 84}, ${aboutTarget.x - 70} ${aboutTarget.y + 99}, ${aboutTarget.x - 51} ${aboutTarget.y + 77}
+                S ${aboutTarget.x - 22} ${aboutTarget.y + 30}, ${aboutTarget.x} ${aboutTarget.y}`}
+                fill="none"
+                stroke="#FFF0C8"
+                strokeWidth="3.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pathLength={100}
+                strokeDasharray="13 100"
+                style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }}
+              />
+            )}
+
             {/* Unequal, softly curved feather strokes form a hand-drawn arrowhead, not a rigid triangle. */}
             <path
               d={`M ${aboutTarget.x - 19} ${aboutTarget.y + 9}
@@ -210,6 +224,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               strokeLinejoin="round"
               style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
             />
+            {!reducedMotion && (
+              <g transform={`translate(${aboutTarget.x} ${aboutTarget.y})`}>
+                <circle r="8" fill="none" stroke="#F4D6A7" strokeWidth="1.1" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle-ring 7s ease-out infinite' }} />
+                <path d="M0 -10 Q1 -2 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10 Z" fill="#FFE4A4" style={{ transformOrigin: 'center', animation: 'pf-readme-sparkle 7s ease-in-out infinite' }} />
+              </g>
+            )}
           </svg>
           <span className="absolute whitespace-nowrap -rotate-6 text-[44px] sm:text-[50px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: Math.max(12, aboutTarget.x - 205), top: aboutTarget.y + 166, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
         </div>
