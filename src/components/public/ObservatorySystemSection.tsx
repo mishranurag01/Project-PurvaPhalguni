@@ -241,7 +241,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             className="text-3xl sm:text-4xl md:text-5xl font-serif font-light text-[#0F172A] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
           >
-            Medical Astrology &amp; <em className="text-[#A66C4E]">Humoral Rhythm</em>
+            Ayurveda &amp; <em className="text-[#A66C4E]">Humoral Rhythm</em>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#526071] leading-relaxed">
             In classical astronomical philosophy, the micro-cosmos of human vitality responds to planetary weather. We examine constitutional predispositions, circadian metabolism, and somatic equilibrium through a strictly symbolic and non-diagnostic lens.
