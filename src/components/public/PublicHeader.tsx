@@ -152,7 +152,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Cartomancy
           - About
         */}
-        <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl bg-[#EEE7DC]/75 p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
