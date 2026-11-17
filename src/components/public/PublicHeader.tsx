@@ -140,10 +140,36 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         // A multi-line heading's bounding box includes large empty areas beside its text.
         // Inspect its rendered line fragments instead of treating the whole block as occupied.
         if (/^H[1-6]$/.test(element.tagName)) {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          const fragments = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
-          if (fragments.length) return fragments;
+          // Only glyph-bearing text nodes count as obstacles. Selecting the whole
+          // heading also selects its block-level span, whose rectangle spans the
+          // full row even when the words occupy only the left half.
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          const lines: { left: number; right: number; top: number; bottom: number }[] = [];
+          while (walker.nextNode()) {
+            const node = walker.currentNode as Text;
+            const value = node.textContent ?? '';
+            if (!value.trim()) continue;
+            // Per-character ranges reveal actual wrapping inside text nodes.
+            for (let i = 0; i < value.length; i++) {
+              if (/\\s/.test(value[i])) continue;
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getBoundingClientRect();
+              if (!rect.width || !rect.height) continue;
+              const line = lines.find(item => Math.abs(item.top - rect.top) < 4);
+              if (line) {
+                line.left = Math.min(line.left, rect.left);
+                line.right = Math.max(line.right, rect.right);
+                line.bottom = Math.max(line.bottom, rect.bottom);
+              } else {
+                lines.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+              }
+            }
+          }
+          if (lines.length) return lines.map(line => ({
+            ...line, width: line.right - line.left, height: line.bottom - line.top
+          }));
         }
         return [element.getBoundingClientRect()];
       });
@@ -173,7 +199,15 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }
           }
           if (blocked) continue;
-          const score = distance + Math.abs(y - (headerBox.bottom + (width < 480 ? 55 : mobile ? 90 : 155))) * 0.3;
+          // On phones prefer the unused right-hand space beside the wrapped
+          // heading, not the thin strip between the header and the first line.
+          const heading = document.getElementById('pp-hero-heading')?.getBoundingClientRect();
+          const besideHeading = width < 480 && heading
+            && y >= heading.top && y + textHeight <= heading.bottom
+            && x > width * .47;
+          const score = distance
+            + Math.abs(y - (headerBox.bottom + (width < 480 ? 135 : mobile ? 90 : 155))) * 0.3
+            + (width < 480 && !besideHeading ? 180 : 0);
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
       }
