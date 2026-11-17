@@ -202,9 +202,11 @@ export function BookingPaymentFlow({
         {busy && (
           <p role="status">Checking the secure booking payment service…</p>
         )}
-        <button type="button" disabled={busy} onClick={() => void refresh()}>
-          Refresh payment status
-        </button>
+        {!view && (
+          <button type="button" disabled={busy} onClick={() => void refresh()}>
+            Retry payment status check
+          </button>
+        )}
 
         {missing && (
           <button type="button" onClick={onMissingBooking}>
@@ -431,7 +433,26 @@ export function BookingPaymentFlow({
                 <dt>Bank date</dt>
                 <dd>{view.claim.paymentDate}</dd>
                 <dt>Claim status</dt>
-                <dd>{view.claim.status}</dd>
+                <dd>
+                  <span className="inline-flex w-full items-center justify-between gap-3">
+                    <span>{view.claim.status}</span>
+                    {stage === 6 && view.claim.status.toLowerCase() === "pending" && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void refresh()}
+                        aria-label="Refresh pending claim status"
+                        title="Refresh claim status"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D9A87B] bg-transparent text-[#7A5B20] transition-colors hover:bg-[#D9A87B]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] disabled:opacity-50"
+                        style={{ minHeight: 36, minWidth: 36 }}
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={busy ? "animate-spin" : ""}>
+                          <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+                        </svg>
+                      </button>
+                    )}
+                  </span>
+                </dd>
               </dl>
             )}
             {stage === 5 && (view.status === "verified" || view.status === "not_required" || !!view.claim) && (
