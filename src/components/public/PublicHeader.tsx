@@ -99,6 +99,37 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return () => observer.disconnect();
   }, [currentSelection]);
 
+  // Scale the number and amplitude of handwritten bends to the actual arrow length.
+  // Short mobile arrows have one gentle bend; long desktop arrows develop
+  // alternating, organic S-curves. The last segment settles toward the target.
+  const buildArrowPath = (sx: number, sy: number, tx: number, ty: number) => {
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const length = Math.hypot(dx, dy);
+    if (length < 1) return `M ${sx} ${sy}`;
+    const nx = -dy / length;
+    const ny = dx / length;
+    const bends = length < 165 ? 1 : length < 270 ? 2 : length < 390 ? 3 : 4;
+    const amplitude = Math.min(34, Math.max(8, length * .085));
+    const points = Array.from({ length: bends + 2 }, (_, i) => {
+      const t = i / (bends + 1);
+      const envelope = Math.sin(Math.PI * t);
+      const side = i % 2 === 0 ? 1 : -1;
+      const offset = i === 0 || i === bends + 1 ? 0 : side * amplitude * envelope;
+      return { x: sx + dx * t + nx * offset, y: sy + dy * t + ny * offset };
+    });
+    // Quadratic midpoint smoothing avoids angular corners at each bend.
+    let path = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length - 1; i++) {
+      const midX = (points[i].x + points[i + 1].x) / 2;
+      const midY = (points[i].y + points[i + 1].y) / 2;
+      path += ` Q ${points[i].x} ${points[i].y} ${midX} ${midY}`;
+    }
+    const last = points[points.length - 1];
+    path += ` Q ${points[points.length - 2].x} ${points[points.length - 2].y} ${last.x} ${last.y}`;
+    return path;
+  };
+
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
     if (activeTab !== 'home') {
@@ -329,7 +360,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               const { startX, startY, targetX, targetY } = invitation;
               const dx = targetX - startX;
               const dy = targetY - startY;
-              const curve = `M ${startX} ${startY} C ${startX + dx * .12 - 12} ${startY + dy * .35}, ${startX + dx * .45 + 15} ${startY + dy * .6}, ${startX + dx * .66} ${startY + dy * .68} S ${targetX - dx * .1} ${targetY + 15}, ${targetX} ${targetY}`;
+              const curve = buildArrowPath(startX, startY, targetX, targetY);
               const angle = Math.atan2(dy, dx);
               const wing = (offset: number) => ({
                 x: targetX - Math.cos(angle + offset) * 20,
