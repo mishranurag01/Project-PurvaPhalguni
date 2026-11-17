@@ -177,17 +177,19 @@ export function BookingPaymentFlow({
   return (
     <div className="booking-payment-flow">
       <div className="booking-payment-main">
-        <div className="payment-reference flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>Booking reference</span>
+        <div className="payment-reference flex flex-wrap items-center gap-y-1">
+          <span className="mr-2 sm:mr-3">Booking reference</span>
           <strong className="select-text break-all">{publicReference || (busy ? "Retrieving…" : "Reference not yet recovered")}</strong>
           {publicReference && (
             <button
               type="button"
               onClick={() => void copyPublicReference()}
               aria-label={referenceCopied ? "Booking reference copied" : "Copy booking reference"}
-              className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-3 text-sm font-medium text-[#7A5B20] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]"
+              className="ml-3 inline-flex min-h-11 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] sm:ml-5 lg:ml-7"
             >
-              {referenceCopied ? "Copied ✓" : "Copy"}
+              <span className="inline-flex h-7 min-w-[4.5rem] items-center justify-center rounded-md border border-[#D9A87B] px-3 text-xs leading-none text-[#7A5B20] sm:h-8">
+                {referenceCopied ? "Copied ✓" : "Copy"}
+              </span>
             </button>
           )}
         </div>
