@@ -752,3 +752,32 @@
 }
 .booking-payment-main > button { justify-self: start; width: fit-content; max-width: 100%; }
 .booking-payment-main h3 { font-size: 18px; font-weight: 600; }
+
+/* Keep the claim details unboxed and the refresh SVG visible. */
+.booking-payment-flow .payment-claim-summary {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+.booking-payment-flow button.payment-claim-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #754515;
+  line-height: 1;
+  cursor: pointer;
+}
+.booking-payment-flow button.payment-claim-refresh:hover { background: rgba(117, 69, 21, 0.09); }
+.booking-payment-flow button.payment-claim-refresh:focus-visible { outline: 2px solid #754515; outline-offset: 2px; }
+.booking-payment-flow button.payment-claim-refresh svg { display: block; width: 24px; height: 24px; stroke: #754515; stroke-width: 2.5; }
