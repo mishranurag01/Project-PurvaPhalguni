@@ -172,6 +172,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <>
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap");`}</style>
       <style>{`@keyframes pf-readme-trace { 0%, 12% { stroke-dashoffset: 1; opacity: 0; } 16% { opacity: 1; } 57%, 74% { stroke-dashoffset: 0; opacity: 1; } 86%, 100% { stroke-dashoffset: 0; opacity: 0; } } @keyframes pf-readme-tip { 0%, 54% { opacity: 0; } 60%, 74% { opacity: 1; } 86%, 100% { opacity: 0; } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       {activeTab === 'home' && aboutTarget && (
@@ -198,7 +199,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
             />
           </svg>
-          <span className="absolute whitespace-nowrap -rotate-6 text-[34px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: aboutTarget.x + 82, top: aboutTarget.y + 166, fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read me</span>
+          <span className="absolute whitespace-nowrap -rotate-6 text-[44px] sm:text-[50px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: aboutTarget.x + 82, top: aboutTarget.y + 166, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
         </div>
       )}
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
