@@ -457,7 +457,7 @@ export function BookingPaymentFlow({
                     : "Submitted reference (unverified until reconciled)"}
                 </dt>
                 <dd>{view.claim.reference}</dd>
-                <dt>Bank date</dt>
+                <dt>Payment date</dt>
                 <dd>{view.claim.paymentDate}</dd>
                 <dt>Claim status</dt>
                 <dd>
