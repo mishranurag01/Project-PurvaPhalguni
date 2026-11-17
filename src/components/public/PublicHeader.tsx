@@ -20,13 +20,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   onReplayIntro,
   reducedMotion = false
 }) => {
-  type NavKey = 'observatory' | 'ayurveda' | 'astrology' | 'cartomancy' | 'about';
-  type SectionKey = 'medical-astrology' | 'observatory' | 'cartomancy';
+  type NavKey = 'observatory' | 'ayurveda' | 'astrology' | 'cartomancy' | 'services' | 'about';
+  type SectionKey = 'medical-astrology' | 'observatory' | 'cartomancy' | 'sixfold-journey';
   const sectionFor: Record<Exclude<NavKey, 'about'>, SectionKey> = {
     observatory: 'observatory',
     ayurveda: 'medical-astrology',
     astrology: 'observatory',
-    cartomancy: 'cartomancy'
+    cartomancy: 'cartomancy',
+    services: 'sixfold-journey'
   };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [selected, setSelected] = useState<NavKey | null>(null);
@@ -42,7 +43,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   };
 
   const visibleSection = (): SectionKey | null => {
-    const sections: SectionKey[] = ['medical-astrology', 'observatory', 'cartomancy'];
+    const sections: SectionKey[] = ['medical-astrology', 'observatory', 'cartomancy', 'sixfold-journey'];
     const cutoff = 140;
     let visible: SectionKey | null = null;
     for (const id of sections) {
@@ -63,6 +64,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         select('ayurveda');
       } else if (section === 'cartomancy') {
         select('cartomancy');
+      } else if (section === 'sixfold-journey') {
+        select('services');
       } else {
         select(null);
       }
@@ -116,7 +119,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const detail = (event as CustomEvent<{ sectionId: SectionKey; link?: 'observatory' | 'astrology' }>).detail;
       if (!detail) return;
       const key: Exclude<NavKey, 'about'> = detail.sectionId === 'medical-astrology'
-        ? 'ayurveda' : detail.sectionId === 'cartomancy'
+        ? 'ayurveda' : detail.sectionId === 'sixfold-journey' ? 'services' : detail.sectionId === 'cartomancy'
           ? 'cartomancy' : detail.link === 'astrology' ? 'astrology' : 'observatory';
       select(key);
       navigationLock.current = Date.now() + (reducedMotion ? 300 : 1400);
@@ -179,6 +182,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Ayurveda
           - Astrology
           - Cartomancy
+          - Services
           - About
         */}
         <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
@@ -229,6 +233,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }`}
           >
             Cartomancy
+          </button>
+
+          <button
+            data-nav="services"
+            onClick={() => scrollToSection('services')}
+            className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
+              currentSelection === 'services'
+                ? 'text-[#0F172A] font-bold'
+                : 'hover:text-[#0F172A]'
+            }`}
+          >
+            Services
           </button>
 
           <button
@@ -318,6 +334,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Cartomancy
+          </button>
+          <button
+            onClick={() => scrollToSection('services')}
+            className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
+          >
+            Services
           </button>
           <button
             onClick={openAbout}
