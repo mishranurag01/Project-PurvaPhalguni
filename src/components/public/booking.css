@@ -781,3 +781,33 @@
 .booking-payment-flow button.payment-claim-refresh:hover { background: rgba(117, 69, 21, 0.09); }
 .booking-payment-flow button.payment-claim-refresh:focus-visible { outline: 2px solid #754515; outline-offset: 2px; }
 .booking-payment-flow button.payment-claim-refresh svg { display: block; width: 24px; height: 24px; stroke: #754515; stroke-width: 2.5; }
+
+/* Stage-six acknowledgement: quiet, borderless transaction layout. */
+.booking-payment-flow .payment-receipt-heading { display: grid; gap: 8px; }
+.booking-payment-flow .payment-receipt-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.booking-payment-flow .payment-receipt-heading-row h3 { margin: 0; font-size: clamp(20px, 2.4vw, 26px); }
+.booking-payment-flow .payment-receipt-heading p { margin: 0; color: #655d53; }
+.booking-payment-flow button.payment-receipt-print {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  width: auto; min-height: 36px; padding: 6px 10px; border: 0;
+  background: transparent; color: #806d57; border-radius: 4px;
+  font-size: 12px;
+}
+.booking-payment-flow button.payment-receipt-print:disabled { opacity: .55; cursor: not-allowed; }
+.booking-payment-flow .payment-receipt-service {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+  padding: 16px 0; border-block: 1px solid #e6e5e1;
+}
+.booking-payment-flow .payment-receipt-service > div { display: grid; gap: 4px; min-width: 0; }
+.booking-payment-flow .payment-receipt-service > div:last-child { text-align: right; }
+.booking-payment-flow .payment-receipt-service strong { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.booking-payment-flow .payment-receipt-label { font-size: 12px; color: #73736c; }
+.booking-payment-flow .payment-claim-summary-compact { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr); gap: 12px 18px; align-items: center; }
+.booking-payment-flow .payment-claim-summary-compact dt { font-size: 13px; }
+.booking-payment-flow .payment-claim-summary-compact dd { margin: 0; padding: 0; border: 0; }
+.booking-payment-flow .payment-receipt-disclaimer { padding-top: 14px; border-top: 1px solid #e6e5e1; color: #73736c; font-size: 12px; }
+@media (max-width: 480px) {
+  .booking-payment-flow .payment-claim-summary-compact { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .booking-payment-flow .payment-claim-summary-compact dd { margin-bottom: 12px; }
+  .booking-payment-flow .payment-receipt-service strong { font-size: 16px; }
+}
