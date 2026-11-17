@@ -35,7 +35,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const aboutRef = useRef<HTMLButtonElement>(null);
   const [aboutTarget, setAboutTarget] = useState<{ x: number; y: number } | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
@@ -102,9 +101,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   useLayoutEffect(() => {
     if (activeTab !== 'home') return;
     const header = headerRef.current;
-    const about = aboutRef.current;
-    if (!header || !about) return;
+    if (!header) return;
     const measure = () => {
+      const about = Array.from(header.querySelectorAll<HTMLButtonElement>('button[data-about-target]'))
+        .find(button => button.getBoundingClientRect().width > 0);
+      if (!about) {
+        setAboutTarget(null);
+        return;
+      }
       const headerBox = header.getBoundingClientRect();
       const aboutBox = about.getBoundingClientRect();
       if (!aboutBox.width || !aboutBox.height) {
@@ -123,7 +127,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     }
     const observer = new ResizeObserver(measure);
     observer.observe(header);
-    observer.observe(about);
+    header.querySelectorAll('button[data-about-target]').forEach(button => observer.observe(button));
     if (navRef.current) observer.observe(navRef.current);
     return () => {
       observer.disconnect();
@@ -179,7 +183,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
           <svg className="absolute left-0 top-0 h-[220px] w-full overflow-visible" style={{ overflow: 'visible' }}>
             <path
-              d={`M ${aboutTarget.x + 112} ${aboutTarget.y + 158} C ${aboutTarget.x + 135} ${aboutTarget.y + 92}, ${aboutTarget.x + 16} ${aboutTarget.y + 112}, ${aboutTarget.x} ${aboutTarget.y}`}
+              d={`M ${aboutTarget.x - 112} ${aboutTarget.y + 158} C ${aboutTarget.x - 135} ${aboutTarget.y + 92}, ${aboutTarget.x - 16} ${aboutTarget.y + 112}, ${aboutTarget.x} ${aboutTarget.y}`}
               fill="none"
               stroke="#D9A87B"
               strokeWidth="3.2"
@@ -199,7 +203,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               style={reducedMotion ? undefined : { animation: 'pf-readme-tip 4.2s ease-in-out infinite' }}
             />
           </svg>
-          <span className="absolute whitespace-nowrap -rotate-6 text-[44px] sm:text-[50px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: aboutTarget.x + 82, top: aboutTarget.y + 166, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
+          <span className="absolute whitespace-nowrap -rotate-6 text-[44px] sm:text-[50px] font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)]" style={{ left: Math.max(12, aboutTarget.x - 205), top: aboutTarget.y + 166, fontFamily: '"Reenie Beanie", cursive' }}>Read me</span>
         </div>
       )}
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
@@ -314,7 +318,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </button>
 
           <button
-            ref={aboutRef}
+            data-about-target
             data-nav="about"
             onClick={openAbout}
             className={`relative z-10 whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-colors duration-200 cursor-pointer ${
@@ -364,6 +368,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <span>Enter Observatory</span>
           </MagneticButton>
         </div>
+
+        {/* Compact About target stays visible when the full navigation is collapsed. */}
+        <button
+          type="button"
+          data-about-target
+          onClick={openAbout}
+          className="2xl:hidden ml-auto shrink-0 rounded-xl px-2 py-2 text-sm font-medium text-[#7A5B20] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
+        >
+          About
+        </button>
 
         {/* Mobile menu trigger */}
         <button
