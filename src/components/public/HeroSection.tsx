@@ -8,6 +8,7 @@ interface HeroSectionProps {
   settings: WebsiteSettings;
   onBookClick: () => void;
   onExploreServices: () => void;
+  onAboutClick: () => void;
   reducedMotion?: boolean;
 }
 
@@ -80,6 +81,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onBookClick,
   onExploreServices,
+  onAboutClick,
   reducedMotion = false
 }) => (
   <section className="relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
@@ -92,8 +94,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         }} />
       ))}
     </div>
-    <style>{`@keyframes vision-star-twinkle { from { opacity: .18; transform: scale(.8); } to { opacity: .85; transform: scale(1.3); } }`}</style>
+    <style>{`@keyframes vision-star-twinkle { from { opacity: .18; transform: scale(.8); } to { opacity: .85; transform: scale(1.3); } } @keyframes pp-about-arrow-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(1deg); } } @keyframes pp-about-arrow-draw { 0%, 100% { stroke-dashoffset: 0; opacity: 1; } 50% { stroke-dashoffset: 12; opacity: .72; } } .pp-about-arrow-draw { stroke-dasharray: 15 5; animation: pp-about-arrow-draw 2.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pp-about-arrow-draw { animation: none; } }`}</style>
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
+    {/* Temporary launch-period invitation: floats over the hero, not inside the header. */}
+    <button
+      type="button"
+      onClick={onAboutClick}
+      aria-label="Read about PurvaPhalguni"
+      className="absolute right-5 top-3 z-30 flex flex-col items-end text-[#F4D6A7] drop-shadow-[0_2px_7px_rgba(0,0,0,.9)] transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] sm:right-10 sm:top-4 xl:right-[12%] xl:top-4"
+    >
+      <span className="relative block -rotate-6 text-[clamp(1.6rem,2.6vw,2.8rem)] leading-none" style={{ fontFamily: '"Brooke", "Segoe Print", "Bradley Hand", cursive' }}>Read about</span>
+      <svg aria-hidden="true" viewBox="0 0 210 66" className={`mt-1 h-[42px] w-[132px] sm:h-[56px] sm:w-[175px] ${reducedMotion ? '' : 'animate-[pp-about-arrow-float_2.8s_ease-in-out_infinite]'}`} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M202 55 C163 64 132 35 113 24 C89 9 56 17 23 10" className={reducedMotion ? '' : 'pp-about-arrow-draw'} />
+        <path d="M41 3 L20 9 L35 24" className={reducedMotion ? '' : 'pp-about-arrow-draw'} />
+        <path d="M175 37 C150 34 132 26 118 12" opacity=".6" />
+      </svg>
+    </button>
+
     <div className="w-full max-w-[1920px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
       <div className="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-8 xl:gap-10 2xl:gap-14 text-left">
         <div className="relative z-10 min-w-0 text-left xl:-translate-y-4">
