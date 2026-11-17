@@ -219,6 +219,29 @@ export function BookingPaymentFlow({
         )}
         {view && (
           <>
+            {stage === 6 && (
+              <section aria-label="Receipt and confirmation">
+                <h3>
+                  {view.status === "verified"
+                    ? "Payment verified"
+                    : view.amountPaise === 0
+                      ? "Booking saved"
+                      : "Booking acknowledgement"}
+                </h3>
+                <p>
+                  {view.status === "verified"
+                    ? "Your payment has been independently verified. Appointment confirmation is still pending."
+                    : view.amountPaise === 0
+                      ? "No payment is required. Your appointment is awaiting confirmation."
+                      : view.claim
+                        ? "Your payment reference has been submitted for verification. This acknowledgement is not a paid receipt."
+                        : "Your booking is saved. Payment verification is not complete; this is not a paid receipt."}
+                </p>
+                {view.status === "verified" && view.receiptReady && (
+                  <PaymentReceiptActions bookingId={bookingId} />
+                )}
+              </section>
+            )}
             <h3>{view.serviceName}</h3>
             <p className="payment-amount">
               {new Intl.NumberFormat("en-IN", {
@@ -416,23 +439,6 @@ export function BookingPaymentFlow({
                 View{" "}
                 {view.status === "verified" ? "receipt" : "acknowledgement"}
               </button>
-            )}
-            {stage === 6 && (
-              <section aria-label="Receipt and confirmation">
-                <h3>
-                  {view.status === "verified"
-                    ? "Payment verified"
-                    : view.amountPaise === 0 ? "Free booking saved" : "Booking / payment-submission acknowledgement"}
-                </h3>
-                <p>
-                  {view.status === "verified"
-                    ? "Your payment was independently verified. Your consultation appointment is not automatically confirmed."
-                    : view.amountPaise === 0 ? "No payment is required. Your preferred appointment awaits administrator confirmation." : "This acknowledges your saved booking or submitted payment claim. It is not an official paid receipt."}
-                </p>
-                {view.status === "verified" && view.receiptReady && (
-                  <PaymentReceiptActions bookingId={bookingId} />
-                )}
-              </section>
             )}
           </>
         )}
