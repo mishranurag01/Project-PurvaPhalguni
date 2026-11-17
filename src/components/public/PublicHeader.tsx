@@ -25,7 +25,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   useEffect(() => {
     const handleScroll = () => {
-      const sections = ['observatory', 'medical-astrology', 'cartomancy', 'insights', 'about-section'];
+      const sections = ['observatory', 'medical-astrology', 'cartomancy', 'about-section'];
       const scrollPos = window.scrollY + 140;
 
       for (let i = sections.length - 1; i >= 0; i--) {
@@ -115,7 +115,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           - Observatory
           - Medical Astrology
           - Cartomancy
-          - Insights
           - About
         */}
         <nav className="hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
@@ -150,17 +149,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }`}
           >
             Cartomancy
-          </button>
-
-          <button
-            onClick={() => handleNavClick('insights')}
-            className={`whitespace-nowrap px-2.5 xl:px-3.5 py-2 rounded-xl transition-all duration-300 transform cursor-pointer active:scale-95 border ${
-              activeNav === 'insights'
-                ? 'bg-[#FAF3E3] text-[#0F172A] font-bold border-[#C59B4B] scale-105 shadow-xs ring-1 ring-[#C59B4B]/30'
-                : 'border-transparent hover:border-[#E8E2D8] hover:bg-white hover:scale-105 hover:text-[#0F172A]'
-            }`}
-          >
-            Insights
           </button>
 
           <button
@@ -243,12 +231,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
           >
             Cartomancy
-          </button>
-          <button
-            onClick={() => handleNavClick('insights')}
-            className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"
-          >
-            Insights
           </button>
           <button
             onClick={() => onNavigate('about')}
