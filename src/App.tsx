@@ -22,7 +22,38 @@ const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 import CosmicErrorPage from './components/public/CosmicErrorPage';
-const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
+// Share one import promise between Services prefetch and React.lazy navigation.
+const loadBookingWizard = () => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard }));
+const BookingWizard = lazy(loadBookingWizard);
+
+function BookingSkeleton() {
+  return (
+    <div className="booking-page" role="status" aria-label="Preparing booking form" aria-busy="true">
+      <span className="sr-only">Preparing your consultation form…</span>
+      <div className="booking-heading" aria-hidden="true">
+        <div className="h-4 w-28 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
+        <div className="mx-auto mt-6 h-9 w-64 max-w-full rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />
+        <div className="mx-auto mt-3 h-4 w-80 max-w-full rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-9 w-12 rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />)}
+        </div>
+      </div>
+      <div className="booking-columns" aria-hidden="true">
+        <section className="booking-stage space-y-5">
+          <div className="h-7 w-44 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
+          <div className="h-24 rounded-xl bg-[#F1EBE2] motion-safe:animate-pulse" />
+          <div className="h-24 rounded-xl bg-[#F1EBE2] motion-safe:animate-pulse" />
+          <div className="h-12 rounded-lg bg-[#E8E2D8] motion-safe:animate-pulse" />
+        </section>
+        <aside className="booking-summary space-y-4">
+          <div className="h-6 w-36 rounded bg-[#E8E2D8] motion-safe:animate-pulse" />
+          <div className="h-16 rounded-lg bg-[#F1EBE2] motion-safe:animate-pulse" />
+          <div className="h-16 rounded-lg bg-[#F1EBE2] motion-safe:animate-pulse" />
+        </aside>
+      </div>
+    </div>
+  );
+}
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
 import { CosmicNotFound } from './components/common/CosmicNotFound';
@@ -73,6 +104,15 @@ function MainSanctuaryLayout() {
   useLayoutEffect(() => {
     if (currentRoute === '/' && publicTab === 'services') {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [currentRoute, publicTab]);
+
+  // Anticipate booking while the visitor explores Services, without loading it on Home.
+  useEffect(() => {
+    if (currentRoute === '/' && publicTab === 'services') {
+      void loadBookingWizard().catch(() => {
+        // React.lazy can still attempt its own import on navigation.
+      });
     }
   }, [currentRoute, publicTab]);
 
@@ -274,7 +314,7 @@ function MainSanctuaryLayout() {
 
             {/* BOOKING PAGE / WIZARD */}
             {publicTab === 'booking' && (
-              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+              <Suspense fallback={<BookingSkeleton />}>
               <BookingWizard
                 services={services}
                 practitioners={users.filter((u) => u.role === 'affiliate')}
