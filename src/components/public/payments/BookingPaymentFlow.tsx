@@ -87,6 +87,30 @@ export function BookingPaymentFlow({
     version: number;
     operationId: string;
   } | null>(null);
+  const paymentVerified = view?.status === "verified";
+  const appointmentConfirmed = ["confirmed", "scheduled"].includes(view?.appointmentStatus?.toLowerCase() || "");
+  const receiptHeading = appointmentConfirmed && (paymentVerified || view?.status === "not_required")
+    ? "Booking confirmed"
+    : paymentVerified
+      ? "Payment verified"
+      : view?.status === "not_required"
+        ? "Booking received"
+        : ["rejected", "review_required", "expired", "cancelled", "refunded"].includes(view?.status || "")
+          ? "Payment requires attention"
+          : "Payment under review";
+  const receiptDescription = appointmentConfirmed && (paymentVerified || view?.status === "not_required")
+    ? "Your appointment is confirmed."
+    : paymentVerified
+      ? "Your payment is verified. Appointment confirmation is pending."
+      : view?.status === "not_required"
+        ? "No payment is required. Appointment confirmation is pending."
+        : view?.status === "rejected"
+          ? "Your payment claim needs review. Please contact support before taking further action."
+          : view?.status === "review_required"
+            ? "Your payment requires additional review. Please contact support if needed."
+            : view?.claim
+              ? "Your payment reference has been received and is awaiting verification."
+              : "Your booking is saved. Payment verification is not complete.";
   const running = useRef(false);
   const refresh = async () => {
     if (running.current) return;
@@ -192,7 +216,7 @@ export function BookingPaymentFlow({
             </button>
           )}
         </div>
-        <p>{view?.amountPaise === 0 ? "Your free booking is saved. No payment is required; your appointment still needs confirmation." : "Your booking is saved. The 30-day payment window began when you saved it. Refreshing does not extend the deadline. A submitted UTR awaits independent bank verification."}</p>
+        {stage === 5 && <p>{view?.amountPaise === 0 ? "Your free booking is saved. No payment is required; your appointment still needs confirmation." : "Your booking is saved. The 30-day payment window began when you saved it. Refreshing does not extend the deadline. A submitted UTR awaits independent bank verification."}</p>}
         {error && (
           <p role="alert" className="payment-error">
             {error}
@@ -222,30 +246,31 @@ export function BookingPaymentFlow({
         {view && (
           <>
             {stage === 6 && (
-              <section aria-label="Receipt and confirmation">
-                <h3>
-                  {view.status === "verified"
-                    ? "Payment verified"
-                    : view.amountPaise === 0
-                      ? "Booking saved"
-                      : "Booking acknowledgement"}
-                </h3>
-                <p>
-                  {view.status === "verified"
-                    ? "Your payment has been independently verified. Appointment confirmation is still pending."
-                    : view.amountPaise === 0
-                      ? "No payment is required. Your appointment is awaiting confirmation."
-                      : view.claim
-                        ? "Your payment reference has been submitted for verification. This acknowledgement is not a paid receipt."
-                        : "Your booking is saved. Payment verification is not complete; this is not a paid receipt."}
-                </p>
+              <section aria-label="Receipt and confirmation" className="payment-receipt-heading">
+                <div className="payment-receipt-heading-row">
+                  <h3>{receiptHeading}</h3>
+                  <button type="button" disabled aria-label="Print receipt (coming soon)" title="Print layout coming soon" className="payment-receipt-print">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01" />
+                    </svg>
+                    <span>Print</span>
+                  </button>
+                </div>
+                <p>{receiptDescription}</p>
                 {view.status === "verified" && view.receiptReady && (
                   <PaymentReceiptActions bookingId={bookingId} />
                 )}
               </section>
             )}
-            <h3>{view.serviceName}</h3>
-            <p className="payment-amount">
+            {stage === 6 ? (
+              <div className="payment-receipt-service">
+                <div><span className="payment-receipt-label">Service</span><strong>{view.serviceName}</strong></div>
+                <div><span className="payment-receipt-label">Amount</span><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(view.amountPaise / 100)}</strong></div>
+              </div>
+            ) : (
+              <>
+              <h3>{view.serviceName}</h3>
+              <p className="payment-amount">
               {new Intl.NumberFormat("en-IN", {
                 style: "currency",
                 currency: "INR",
@@ -255,7 +280,9 @@ export function BookingPaymentFlow({
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
             <p>{view.message}</p>
-            {view.expiresAt && view.amountPaise > 0 && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}
+              </>
+            )}
+            {stage === 5 && view.expiresAt && view.amountPaise > 0 && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}
             {stage === 5 && !paymentRevealed && !view.claim && ["ready", "rejected", "unconfigured"].includes(view.status) && (
               <div className="my-5">
                 <button
@@ -423,7 +450,7 @@ export function BookingPaymentFlow({
                 </form>
               )}
             {view.claim && (
-              <dl className="payment-claim-summary">
+              <dl className={stage === 6 ? "payment-claim-summary payment-claim-summary-compact" : "payment-claim-summary"}>
                 <dt>
                   {view.status === "verified"
                     ? "Verified transaction reference"
@@ -434,7 +461,7 @@ export function BookingPaymentFlow({
                 <dd>{view.claim.paymentDate}</dd>
                 <dt>Claim status</dt>
                 <dd>
-                  <span className="inline-flex w-full items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2">
                     <span>{view.claim.status}</span>
                     {stage === 6 && view.claim.status.toLowerCase() === "pending" && (
                       <button
@@ -453,6 +480,9 @@ export function BookingPaymentFlow({
                   </span>
                 </dd>
               </dl>
+            )}
+            {stage === 6 && !paymentVerified && view.amountPaise > 0 && (
+              <p className="payment-receipt-disclaimer">This acknowledgement is not a paid receipt. Appointment confirmation is separate.</p>
             )}
             {stage === 5 && (view.status === "verified" || view.status === "not_required" || !!view.claim) && (
               <button type="button" onClick={() => onStageChange(6)}>
