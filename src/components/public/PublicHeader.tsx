@@ -175,7 +175,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       });
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
       const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
-      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 340));
+      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 460));
       for (let y = topLimit; y <= bottomLimit; y += width < 480 ? 12 : 24) {
         for (let x = padding; x <= width - textWidth - padding; x += width < 480 ? 12 : 28) {
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
@@ -188,7 +188,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
-          if (distance < (width < 480 ? 48 : 90) || distance > 430) continue;
+          if (distance < (width < 480 ? 48 : 90) || distance > (mobile ? 430 : 560)) continue;
           // Keep the arrow's path out of important text and controls, not only its label.
           let blocked = false;
           for (let t = 0.15; t < 0.9; t += 0.15) {
@@ -205,8 +205,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const besideHeading = width < 480 && heading
             && y >= heading.top && y + textHeight <= heading.bottom
             && x > width * .47;
-          const score = distance
-            + Math.abs(y - (headerBox.bottom + (width < 480 ? 135 : mobile ? 90 : 155))) * 0.3
+          const score = (mobile ? distance : Math.abs(distance - 290) * 1.25)
+            + Math.abs(y - (headerBox.bottom + (width < 480 ? 135 : mobile ? 90 : 235))) * 0.3
             + (width < 480 && !besideHeading ? 180 : 0);
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
