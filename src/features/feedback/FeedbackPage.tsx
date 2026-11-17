@@ -89,7 +89,7 @@ export default function FeedbackPage() {
   return (
     <main className="min-h-screen bg-[#070a12] px-5 py-10 text-[#f1e9d8] sm:py-16">
       <div className="mx-auto max-w-2xl">
-        <a href={appHref('/about')} className="inline-flex items-center gap-2 text-sm text-[#c6a66b] hover:text-white"><ArrowLeft size={17}/> Back to About</a>
+        <a href={appHref('/')} className="inline-flex items-center gap-2 text-sm text-[#c6a66b] hover:text-white"><ArrowLeft size={17}/> Back to Home</a>
         <div className="mt-12 text-center">
           <p className="text-xs uppercase tracking-[.3em] text-[#c6a66b]">PurvaPhalguni · Your voice matters</p>
           <h1 className="mt-5 font-serif text-5xl sm:text-6xl">Share your experience</h1>
