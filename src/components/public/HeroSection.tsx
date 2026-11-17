@@ -94,11 +94,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     </div>
     <style>{`@keyframes vision-star-twinkle { from { opacity: .18; transform: scale(.8); } to { opacity: .85; transform: scale(1.3); } }`}</style>
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
-    <div className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
-      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-6 lg:gap-10 xl:gap-14 text-left">
-        <div className="relative z-10 text-left lg:-translate-y-4">
-          <h1 id="pp-hero-heading" className="font-serif text-[#F8F1E7] text-[clamp(3.1rem,5.3vw,6.6rem)] leading-[.98] tracking-[-.035em] max-w-[850px]" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
-            The sky is a map.<br /><em className="font-light text-[#E5B78B]">Not a verdict.</em>
+    <div className="w-full max-w-[1920px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
+      <div className="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-8 xl:gap-10 2xl:gap-14 text-left">
+        <div className="relative z-10 min-w-0 text-left xl:-translate-y-4">
+          <h1 id="pp-hero-heading" className="font-serif text-[#F8F1E7] text-[clamp(3.1rem,4.7vw,5.8rem)] leading-[.98] tracking-[-.035em] max-w-[850px]" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
+            <span className="block">The sky is a map.</span><em className="font-light text-[#E5B78B]">Not a verdict.</em>
           </h1>
           <p className="mt-6 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
             Between the celestial and the human lies a timeless harmony of stars, symbols, and ancient wisdom. PurvaPhalguni invites you to explore the mysteries within, where cosmic whispers inspire self-discovery, inner harmony, and the gentle art of cosmic healing.
@@ -113,7 +113,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
           <DailyAffirmation />
         </div>
-        <div className="relative lg:-mr-6 xl:-mr-10">
+        <div className="relative min-w-0 w-full max-w-[560px] mx-auto">
           <CelestialInstrument reducedMotion={reducedMotion} />
         </div>
       </div>
