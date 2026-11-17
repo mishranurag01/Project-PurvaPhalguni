@@ -172,7 +172,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   return (
     <>
-      <style>{`@import url("https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap");`}</style>
+      <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-trace { 0%, 12% { stroke-dashoffset: 1; opacity: 0; } 16% { opacity: 1; } 57%, 74% { stroke-dashoffset: 0; opacity: 1; } 86%, 100% { stroke-dashoffset: 0; opacity: 0; } } @keyframes pf-readme-tip { 0%, 54% { opacity: 0; } 60%, 74% { opacity: 1; } 86%, 100% { opacity: 0; } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
       {activeTab === 'home' && aboutTarget && (
