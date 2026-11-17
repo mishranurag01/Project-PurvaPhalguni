@@ -111,7 +111,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const mobile = window.innerWidth < 1536;
       const about = Array.from(header.querySelectorAll<HTMLButtonElement>(mobile ? 'button[data-menu-target]' : 'button[data-about-target]'))
         .find(button => button.getBoundingClientRect().width > 0);
-      if (!about || window.innerWidth < 320 || window.innerHeight < 400 || (mobile && mobileOpen)) {
+      if (!about || window.innerWidth < 300 || window.innerHeight < 360 || (mobile && mobileOpen)) {
         setInvitation(null);
         return;
       }
@@ -121,9 +121,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const targetY = aboutBox.bottom - headerBox.top - 5;
       const width = window.innerWidth;
       const height = window.innerHeight;
-      const fontSize = width < 480 ? 25 : width < 900 ? 32 : width < 1200 ? 42 : 50;
+      const fontSize = width < 480 ? 20 : width < 900 ? 29 : width < 1200 ? 42 : 50;
       // Allow room for the real font's width, rotation and a little breathing space.
-      const textWidth = fontSize * (mobile ? 3.6 : 2.65);
+      const textWidth = fontSize * (width < 480 ? 3.35 : mobile ? 3.6 : 2.65);
       const textHeight = fontSize * 1.3;
       const padding = 16;
       const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
@@ -133,12 +133,22 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         const style = window.getComputedStyle(element);
         return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
           && rect.top < height && rect.bottom > headerBox.bottom;
-      }).map(element => element.getBoundingClientRect());
+      }).flatMap(element => {
+        // A multi-line heading's bounding box includes large empty areas beside its text.
+        // Inspect its rendered line fragments instead of treating the whole block as occupied.
+        if (/^H[1-6]$/.test(element.tagName)) {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const fragments = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+          if (fragments.length) return fragments;
+        }
+        return [element.getBoundingClientRect()];
+      });
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
-      const topLimit = Math.max(headerBox.bottom + 28, 110);
+      const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
       const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 340));
-      for (let y = topLimit; y <= bottomLimit; y += 24) {
-        for (let x = padding; x <= width - textWidth - padding; x += 28) {
+      for (let y = topLimit; y <= bottomLimit; y += width < 480 ? 12 : 24) {
+        for (let x = padding; x <= width - textWidth - padding; x += width < 480 ? 12 : 28) {
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
           if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
             && rect.top < o.bottom + 8 && rect.bottom > o.top - 8)) continue;
@@ -149,7 +159,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
-          if (distance < 90 || distance > 430) continue;
+          if (distance < (width < 480 ? 48 : 90) || distance > 430) continue;
           // Keep the arrow's path out of important text and controls, not only its label.
           let blocked = false;
           for (let t = 0.15; t < 0.9; t += 0.15) {
@@ -160,7 +170,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }
           }
           if (blocked) continue;
-          const score = distance + Math.abs(y - (headerBox.bottom + (mobile ? 90 : 155))) * 0.3;
+          const score = distance + Math.abs(y - (headerBox.bottom + (width < 480 ? 55 : mobile ? 90 : 155))) * 0.3;
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
       }
