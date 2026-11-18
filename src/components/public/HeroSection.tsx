@@ -34,7 +34,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
   });
 
   return (
-    <div className="relative mx-auto w-full max-w-[520px] aspect-square select-none" role="img" aria-label="Rotating celestial zodiac wheel with twelve signs">
+    <div data-hero-instrument className="relative mx-auto w-full max-w-[520px] aspect-square select-none" role="img" aria-label="Rotating celestial zodiac wheel with twelve signs">
       <svg
         className={`block h-full w-full ${reducedMotion ? '' : 'animate-celestial-spin'}`}
         viewBox="0 0 440 440"
