@@ -10,6 +10,7 @@ interface PublicHeaderProps {
   onOpenSignIn: () => void;
   onReplayIntro?: () => void;
   reducedMotion?: boolean;
+  showAboutInvitation?: boolean;
 }
 
 export const PublicHeader: React.FC<PublicHeaderProps> = ({
@@ -18,7 +19,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   onNavigate,
   onOpenSignIn,
   onReplayIntro,
-  reducedMotion = false
+  reducedMotion = false,
+  showAboutInvitation = false
 }) => {
   type NavKey = 'observatory' | 'ayurveda' | 'astrology' | 'cartomancy' | 'services' | 'about';
   type SectionKey = 'medical-astrology' | 'observatory' | 'cartomancy' | 'sixfold-journey';
@@ -37,6 +39,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const headerRef = useRef<HTMLElement>(null);
   type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [invitationDismissed, setInvitationDismissed] = useState(() => {
+    try { return sessionStorage.getItem('purvaphalguni:hero-invitation-dismissed') === '1'; }
+    catch { return false; }
+  });
+  const invitationEligible = showAboutInvitation && activeTab === 'home' && !invitationDismissed;
   const invitationRef = useRef<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
@@ -99,6 +106,23 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return () => observer.disconnect();
   }, [currentSelection]);
 
+  // One-way dismissal: the handwritten invitation belongs only to the first hero view.
+  // Once the visitor scrolls past the opening, do not resurrect it on other routes
+  // or when scrolling back to the top during this tab session.
+  useEffect(() => {
+    if (!showAboutInvitation || invitationDismissed) return;
+    const dismissOnExit = () => {
+      const hero = document.getElementById('pp-hero-heading')?.closest('section');
+      const heroExited = hero ? hero.getBoundingClientRect().top < -24 : false;
+      if (window.scrollY <= 32 && !heroExited) return;
+      setInvitationDismissed(true);
+      try { sessionStorage.setItem('purvaphalguni:hero-invitation-dismissed', '1'); } catch { /* private browsing */ }
+    };
+    dismissOnExit();
+    window.addEventListener('scroll', dismissOnExit, { passive: true });
+    return () => window.removeEventListener('scroll', dismissOnExit);
+  }, [showAboutInvitation, invitationDismissed]);
+
   // Scale the number and amplitude of handwritten bends to the actual arrow length.
   // Short mobile arrows have one gentle bend; long desktop arrows develop
   // alternating, organic S-curves. The last segment settles toward the target.
@@ -140,7 +164,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
-    if (activeTab !== 'home') {
+    if (!invitationEligible) {
       invitationRef.current = null;
       setInvitation(null);
       return;
@@ -361,7 +385,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-rock { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-3deg); } } .pf-readme-rock { transform-origin: center center; animation: pf-readme-rock 3.4s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-readme-rock { animation: none; transform: rotate(-6deg); } } @keyframes pf-mobile-about-pulse { 0%, 38%, 100% { opacity: 1; } 48%, 63% { opacity: .35; } } .pf-mobile-about-pulse { display: inline-block; animation: pf-mobile-about-pulse 3.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-mobile-about-pulse { animation: none; } } @keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: 104; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: -10; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
     <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
-      {activeTab === 'home' && invitation && (
+      {invitationEligible && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
           <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
             {(() => {
