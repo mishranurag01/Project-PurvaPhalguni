@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
@@ -343,6 +344,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
+    // A standalone policy/dosha route has no homepage sections to scroll to.
+    // Navigate to the homepage anchor instead of silently doing nothing.
+    if (window.location.pathname !== appHref('/')) {
+      window.location.assign(appHref('/#' + sectionId));
+      return;
+    }
     select(key);
     // Prevent scrollspy from treating intermediate sections as the destination.
     navigationLock.current = Date.now() + (reducedMotion ? 300 : 1400);
