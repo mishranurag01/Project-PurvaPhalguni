@@ -81,7 +81,7 @@ export default function RefundPolicyPage() {
         if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug text-[#D9A87B] sm:text-2xl">{inline(block.text || '')}</h2>;
         if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-sm leading-7 text-[#E6DFD7] sm:text-base">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
         if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#D9A87B]/40 bg-[#221C16] p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#D9A87B]/30 p-3 text-[#E6DFD7]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
-        return <p key={index} className={index === 0 ? 'mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl' : 'mb-5 text-sm leading-7 text-[#E6DFD7] sm:text-base'}>{inline(block.text || '')}</p>;
+        return index === 0 ? <h1 key={index} className="mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1> : <p key={index} className="mb-5 text-sm leading-7 text-[#E6DFD7] sm:text-base">{inline(block.text || '')}</p>;
       })}
     </article>
   </main>;
