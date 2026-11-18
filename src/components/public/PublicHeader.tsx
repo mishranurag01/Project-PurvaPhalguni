@@ -40,11 +40,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const headerRef = useRef<HTMLElement>(null);
   type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [invitationDismissed, setInvitationDismissed] = useState(() => {
-    try { return sessionStorage.getItem('purvaphalguni:hero-invitation-dismissed') === '1'; }
-    catch { return false; }
-  });
-  const invitationEligible = showAboutInvitation && activeTab === 'home' && !invitationDismissed;
+  const [heroVisible, setHeroVisible] = useState(false);
+  const invitationEligible = showAboutInvitation && activeTab === 'home' && heroVisible;
   const invitationRef = useRef<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
@@ -107,22 +104,30 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return () => observer.disconnect();
   }, [currentSelection]);
 
-  // One-way dismissal: the handwritten invitation belongs only to the first hero view.
-  // Once the visitor scrolls past the opening, do not resurrect it on other routes
-  // or when scrolling back to the top during this tab session.
+  // Visibility follows the opening hero, not the browser session. Scrolling back
+  // into the first screen restores the invitation; standalone routes never show it.
   useEffect(() => {
-    if (!showAboutInvitation || invitationDismissed) return;
-    const dismissOnExit = () => {
-      const hero = document.getElementById('pp-hero-heading')?.closest('section');
-      const heroExited = hero ? hero.getBoundingClientRect().top < -24 : false;
-      if (window.scrollY <= 32 && !heroExited) return;
-      setInvitationDismissed(true);
-      try { sessionStorage.setItem('purvaphalguni:hero-invitation-dismissed', '1'); } catch { /* private browsing */ }
+    if (!showAboutInvitation || activeTab !== 'home') {
+      setHeroVisible(false);
+      return;
+    }
+    const updateHeroVisibility = () => {
+      const heading = document.getElementById('pp-hero-heading');
+      const hero = heading?.closest('section');
+      if (!hero) { setHeroVisible(false); return; }
+      const bounds = hero.getBoundingClientRect();
+      const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
+      // Hide when the first screen has moved beyond the header; show again on return.
+      setHeroVisible(bounds.top < window.innerHeight && bounds.bottom > headerBottom + 24);
     };
-    dismissOnExit();
-    window.addEventListener('scroll', dismissOnExit, { passive: true });
-    return () => window.removeEventListener('scroll', dismissOnExit);
-  }, [showAboutInvitation, invitationDismissed]);
+    updateHeroVisibility();
+    window.addEventListener('scroll', updateHeroVisibility, { passive: true });
+    window.addEventListener('resize', updateHeroVisibility);
+    return () => {
+      window.removeEventListener('scroll', updateHeroVisibility);
+      window.removeEventListener('resize', updateHeroVisibility);
+    };
+  }, [showAboutInvitation, activeTab]);
 
   // Scale the number and amplitude of handwritten bends to the actual arrow length.
   // Short mobile arrows have one gentle bend; long desktop arrows develop
