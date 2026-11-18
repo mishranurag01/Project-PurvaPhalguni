@@ -228,6 +228,7 @@ function MainSanctuaryLayout() {
           <PublicHeader
             settings={settings}
             activeTab={publicTab}
+            showAboutInvitation={currentRoute === '/' && publicTab === 'home'}
             onNavigate={(tab) => setPublicTab(tab)}
             onOpenSignIn={openSignIn}
             onReplayIntro={() => setShowIntro(true)}
