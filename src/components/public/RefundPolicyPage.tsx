@@ -55,8 +55,8 @@ function parseMarkdown(source: string): Block[] {
 const blocks = parseMarkdown(policyMarkdown);
 
 export default function RefundPolicyPage() {
-  return <main id="refund-policy-content" className="refund-policy-page flex-1 bg-[#090909] px-4 py-12 text-[#FAF8F5] sm:px-8 sm:py-16">
-    <style>{`.refund-policy-page article, .refund-policy-page article h1, .refund-policy-page article h2, .refund-policy-page article p, .refund-policy-page article li, .refund-policy-page article table, .refund-policy-page article th, .refund-policy-page article td { font-family: "Liberation Serif", "Times New Roman", "Nimbus Roman", Georgia, serif; }\n      .refund-policy-page article { font-size: 17px; }\n      .refund-policy-page .refund-policy-actions, .refund-policy-page .refund-policy-actions * { font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif; }\n      @media print {
+  return <main id="refund-policy-content" className="refund-policy-page flex-1 px-5 py-10 sm:px-10 sm:py-14 lg:px-16 xl:px-20">
+    <style>{`.refund-policy-page { color-scheme: light dark; background: #fff; color: #202020; }\n      .refund-policy-page article { color: inherit; background: transparent; width: 100%; }\n      .refund-policy-page article h2 { color: #624523; }\n      .refund-policy-page article p, .refund-policy-page article li, .refund-policy-page article td { color: inherit; }\n      .refund-policy-page .refund-policy-actions { border-color: #d6d0c7; }\n      .refund-policy-page .refund-policy-actions a, .refund-policy-page .refund-policy-actions button { color: #624523; border-color: #aa9274; }\n      .refund-policy-page table th { background: #f3f1ed; }\n      .refund-policy-page table th, .refund-policy-page table td { border-color: #ccc; }\n      @media (prefers-color-scheme: dark) {\n        .refund-policy-page { background: #171717; color: #f0ede8; }\n        .refund-policy-page article h2 { color: #dfbd91; }\n        .refund-policy-page .refund-policy-actions { border-color: #555; }\n        .refund-policy-page .refund-policy-actions a, .refund-policy-page .refund-policy-actions button { color: #dfbd91; border-color: #a58a69; }\n        .refund-policy-page table th { background: #282828; }\n        .refund-policy-page table th, .refund-policy-page table td { border-color: #555; }\n      }\n      .refund-policy-page article, .refund-policy-page article h1, .refund-policy-page article h2, .refund-policy-page article p, .refund-policy-page article li, .refund-policy-page article table, .refund-policy-page article th, .refund-policy-page article td { font-family: "Liberation Serif", "Times New Roman", "Nimbus Roman", Georgia, serif; }\n      .refund-policy-page article { font-size: 17px; }\n      .refund-policy-page .refund-policy-actions, .refund-policy-page .refund-policy-actions * { font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif; }\n      @media print {
       @page { margin: 16mm; }
       body, html, #root { background: white !important; color: black !important; }
       #root > div { background: white !important; }
@@ -69,19 +69,19 @@ export default function RefundPolicyPage() {
       .refund-policy-page tr { break-inside: avoid; }
       .refund-policy-actions, header, footer, nav, .refund-policy-page + * { display: none !important; }
     }`}</style>
-    <article className="mx-auto max-w-4xl rounded-2xl border border-[#D9A87B]/30 bg-[#15120F] px-5 py-9 shadow-xl sm:px-12 sm:py-12">
-      <div className="refund-policy-actions mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#D9A87B]/30 pb-6">
-        <span className="text-xs uppercase tracking-[0.2em] text-[#D9A87B]">PurvaPhalguni · Legal</span>
+    <article className="w-full">
+      <div className="refund-policy-actions mb-10 flex flex-wrap items-center justify-between gap-4 border-b pb-6">
+        <span className="text-xs uppercase tracking-[0.2em]">PurvaPhalguni · Legal</span>
         <div className="flex flex-wrap gap-3">
-          <a href={appHref('/legal/refund-policy.pdf')} download="PurvaPhalguni_Refund_Policy.pdf" className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] hover:bg-[#D9A87B]/10">Download PDF</a>
+          <a href={appHref('/legal/refund-policy.pdf')} download="PurvaPhalguni_Refund_Policy.pdf" className="rounded-lg border px-4 py-2 text-sm">Download PDF</a>
           <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] hover:bg-[#D9A87B]/10">Print</button>
         </div>
       </div>
       {blocks.map((block, index) => {
-        if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug text-[#D9A87B] sm:text-2xl">{inline(block.text || '')}</h2>;
-        if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-base leading-8 text-[#E6DFD7] sm:text-lg">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
-        if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-base"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#D9A87B]/40 bg-[#221C16] p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#D9A87B]/30 p-3 text-[#E6DFD7]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
-        return index === 0 ? <h1 key={index} className="mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1> : <p key={index} className="mb-5 text-sm leading-7 text-[#E6DFD7] sm:text-base">{inline(block.text || '')}</p>;
+        if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 text-xl leading-snug sm:text-2xl">{inline(block.text || '')}</h2>;
+        if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-base leading-8 sm:text-lg">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
+        if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-base"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border p-3">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
+        return index === 0 ? <h1 key={index} className="mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1> : <p key={index} className="mb-5 text-base leading-8 sm:text-lg">{inline(block.text || '')}</p>;
       })}
     </article>
   </main>;
