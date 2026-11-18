@@ -56,7 +56,7 @@ const blocks = parseMarkdown(policyMarkdown);
 
 export default function RefundPolicyPage() {
   return <main id="refund-policy-content" className="refund-policy-page flex-1 bg-[#090909] px-4 py-12 text-[#FAF8F5] sm:px-8 sm:py-16">
-    <style>{`@media print {
+    <style>{`.refund-policy-page article, .refund-policy-page article h1, .refund-policy-page article h2, .refund-policy-page article p, .refund-policy-page article li, .refund-policy-page article table, .refund-policy-page article th, .refund-policy-page article td { font-family: "Liberation Serif", "Times New Roman", "Nimbus Roman", Georgia, serif; }\n      .refund-policy-page article { font-size: 17px; }\n      .refund-policy-page .refund-policy-actions, .refund-policy-page .refund-policy-actions * { font-family: Inter, "Plus Jakarta Sans", system-ui, sans-serif; }\n      @media print {
       @page { margin: 16mm; }
       body, html, #root { background: white !important; color: black !important; }
       #root > div { background: white !important; }
@@ -79,8 +79,8 @@ export default function RefundPolicyPage() {
       </div>
       {blocks.map((block, index) => {
         if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug text-[#D9A87B] sm:text-2xl">{inline(block.text || '')}</h2>;
-        if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-sm leading-7 text-[#E6DFD7] sm:text-base">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
-        if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#D9A87B]/40 bg-[#221C16] p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#D9A87B]/30 p-3 text-[#E6DFD7]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
+        if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-base leading-8 text-[#E6DFD7] sm:text-lg">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
+        if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-base"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#D9A87B]/40 bg-[#221C16] p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#D9A87B]/30 p-3 text-[#E6DFD7]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
         return index === 0 ? <h1 key={index} className="mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1> : <p key={index} className="mb-5 text-sm leading-7 text-[#E6DFD7] sm:text-base">{inline(block.text || '')}</p>;
       })}
     </article>
