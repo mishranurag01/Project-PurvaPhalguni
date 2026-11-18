@@ -1,0 +1,88 @@
+import React from 'react';
+import { appHref } from '../../shared/appNavigation';
+import policyMarkdown from '../../content/legal/refund-policy.md?raw';
+
+type Block = { kind: 'heading' | 'paragraph' | 'list' | 'table'; text?: string; level?: number; items?: string[]; rows?: string[][] };
+const safeLink = (url: string) => /^(https:\/\/|mailto:)/i.test(url) ? url : '#';
+
+function inline(text: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  const pattern = /\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*/g;
+  let index = 0, match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > index) parts.push(text.slice(index, match.index));
+    if (match[1] !== undefined) {
+      const href = safeLink(match[2]);
+      parts.push(<a key={match.index} href={href} className="underline decoration-[#D9A87B]/60 underline-offset-4 hover:text-[#D9A87B]">{match[1]}</a>);
+    } else parts.push(<strong key={match.index}>{match[3]}</strong>);
+    index = pattern.lastIndex;
+  }
+  if (index < text.length) parts.push(text.slice(index));
+  return parts;
+}
+
+function parseMarkdown(source: string): Block[] {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const blocks: Block[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line) { i++; continue; }
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (heading) { blocks.push({ kind: 'heading', level: heading[1].length, text: heading[2] }); i++; continue; }
+    if (line.startsWith('|') && i + 1 < lines.length && /^\|?\s*:?-{3,}/.test(lines[i + 1].trim())) {
+      const rows: string[][] = [];
+      const split = (value: string) => value.replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+      rows.push(split(line)); i += 2;
+      while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(split(lines[i++].trim()));
+      blocks.push({ kind: 'table', rows }); continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i++].trim().replace(/^[-*]\s+/, ''));
+        while (i < lines.length && !lines[i].trim()) i++;
+      }
+      blocks.push({ kind: 'list', items }); continue;
+    }
+    const paragraph: string[] = [line]; i++;
+    while (i < lines.length && lines[i].trim() && !/^#{1,6}\s|^[-*]\s|^\|/.test(lines[i].trim())) paragraph.push(lines[i++].trim());
+    blocks.push({ kind: 'paragraph', text: paragraph.join(' ') });
+  }
+  return blocks;
+}
+
+const blocks = parseMarkdown(policyMarkdown);
+
+export default function RefundPolicyPage() {
+  return <main id="refund-policy-content" className="refund-policy-page flex-1 bg-[#090909] px-4 py-12 text-[#FAF8F5] sm:px-8 sm:py-16">
+    <style>{`@media print {
+      @page { margin: 16mm; }
+      body, html, #root { background: white !important; color: black !important; }
+      #root > div { background: white !important; }
+      .refund-policy-page { background: white !important; color: black !important; padding: 0 !important; }
+      .refund-policy-page article { max-width: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; background: white !important; color: black !important; }
+      .refund-policy-page article * { color: black !important; }
+      .refund-policy-page table { border-collapse: collapse !important; }
+      .refund-policy-page th, .refund-policy-page td { border: 1px solid #666 !important; }
+      .refund-policy-page h2 { break-after: avoid; }
+      .refund-policy-page tr { break-inside: avoid; }
+      .refund-policy-actions, header, footer, nav, .refund-policy-page + * { display: none !important; }
+    }`}</style>
+    <article className="mx-auto max-w-4xl rounded-2xl border border-[#D9A87B]/30 bg-[#15120F] px-5 py-9 shadow-xl sm:px-12 sm:py-12">
+      <div className="refund-policy-actions mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#D9A87B]/30 pb-6">
+        <span className="text-xs uppercase tracking-[0.2em] text-[#D9A87B]">PurvaPhalguni · Legal</span>
+        <div className="flex flex-wrap gap-3">
+          <a href={appHref('/legal/refund-policy.pdf')} download="PurvaPhalguni_Refund_Policy.pdf" className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] hover:bg-[#D9A87B]/10">Download PDF</a>
+          <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] hover:bg-[#D9A87B]/10">Print</button>
+        </div>
+      </div>
+      {blocks.map((block, index) => {
+        if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug text-[#D9A87B] sm:text-2xl">{inline(block.text || '')}</h2>;
+        if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-sm leading-7 text-[#E6DFD7] sm:text-base">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
+        if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#D9A87B]/40 bg-[#221C16] p-3 font-semibold">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#D9A87B]/30 p-3 text-[#E6DFD7]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
+        return <p key={index} className={index === 0 ? 'mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl' : 'mb-5 text-sm leading-7 text-[#E6DFD7] sm:text-base'}>{inline(block.text || '')}</p>;
+      })}
+    </article>
+  </main>;
+}
