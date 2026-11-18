@@ -86,6 +86,23 @@ function MainSanctuaryLayout() {
     return () => window.clearTimeout(timer);
   }, [currentRoute, publicTab]);
 
+  // Restore section anchors after a full navigation from a standalone policy page.
+  // React mounts the hero sections after the browser's initial hash-scroll attempt.
+  useEffect(() => {
+    if (currentRoute !== '/' || publicTab !== 'home' || !window.location.hash) return;
+    const sectionId = decodeURIComponent(window.location.hash.slice(1));
+    if (!['medical-astrology', 'observatory', 'cartomancy', 'sixfold-journey'].includes(sectionId)) return;
+    let frame = 0;
+    let attempts = 0;
+    const scrollWhenReady = () => {
+      const target = document.getElementById(sectionId);
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      else if (++attempts < 120) frame = window.requestAnimationFrame(scrollWhenReady);
+    };
+    frame = window.requestAnimationFrame(scrollWhenReady);
+    return () => window.cancelAnimationFrame(frame);
+  }, [currentRoute, publicTab, loadSixfold]);
+
   // Retire the public administration URL without adding a history-loop entry.
   useEffect(() => {
     if (currentRoute !== '/admin') return;
