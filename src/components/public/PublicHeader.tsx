@@ -118,7 +118,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const bounds = hero.getBoundingClientRect();
       const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
       // Hide when the first screen has moved beyond the header; show again on return.
-      setHeroVisible(bounds.top < window.innerHeight && bounds.bottom > headerBottom + 24);
+      const heroHeading = heading.getBoundingClientRect();
+      // Keep the invitation tied to the first screen, not the entire tall hero.
+      // It returns as soon as the opening heading is back in view.
+      setHeroVisible(bounds.top < window.innerHeight && heroHeading.bottom > headerBottom + 24);
     };
     updateHeroVisibility();
     window.addEventListener('scroll', updateHeroVisibility, { passive: true });
@@ -199,7 +202,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const textHeight = fontSize * 1.3;
       const padding = 16;
       const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
-        'main h1, main h2, main h3, main p, main button, main a, main input, main img, main video, main [role="button"], section h1, section h2, section p, section button, section a'
+        'main h1, main h2, main h3, main p, main button, main a, main input, main img, main video, main [role="button"], section h1, section h2, section p, section button, section a, [data-hero-instrument]'
       )).filter(element => {
         const rect = element.getBoundingClientRect();
         const style = window.getComputedStyle(element);
@@ -243,6 +246,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         return [element.getBoundingClientRect()];
       });
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
+      const protectedInstrument = document.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
       const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
       const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 460));
       for (let y = topLimit; y <= bottomLimit; y += width < 480 ? 12 : 24) {
@@ -250,6 +254,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
           if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
             && rect.top < o.bottom + 8 && rect.bottom > o.top - 8)) continue;
+          // Explicitly protect the entire zodiac wheel, including its SVG artwork.
+          if (protectedInstrument && rect.left < protectedInstrument.right + 16
+            && rect.right > protectedInstrument.left - 16
+            && rect.top < protectedInstrument.bottom + 16
+            && rect.bottom > protectedInstrument.top - 16) continue;
           // Select the closest suitable edge of the lettering, including the R, centre or E.
           const anchors = [0.06, 0.5, 0.94].map(fraction => ({
             x: x + textWidth * fraction, y: y + (fraction === 0.5 ? 2 : 6)
@@ -263,7 +272,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           for (let t = 0.15; t < 0.9; t += 0.15) {
             const px = anchor.x + (targetX - anchor.x) * t;
             const py = anchor.y + (targetY - anchor.y) * t;
-            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)) {
+            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)
+              || (protectedInstrument && px > protectedInstrument.left - 12 && px < protectedInstrument.right + 12
+                && py > protectedInstrument.top - 12 && py < protectedInstrument.bottom + 12)) {
               blocked = true; break;
             }
           }
@@ -275,6 +286,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             && y >= heading.top && y + textHeight <= heading.bottom
             && x > width * .47;
           const score = (mobile ? distance : Math.abs(distance - 290) * 1.25)
+            + (!mobile && x > width * .55 ? 220 : 0)
             + Math.abs(y - (headerBox.bottom + (width < 480 ? 135 : mobile ? 90 : 235))) * 0.3
             + (width < 480 && !besideHeading ? 180 : 0);
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
@@ -292,7 +304,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
           const oldX = previous.textX + headerBox.left;
           const oldY = previous.textY + headerBox.top;
-          const stillClear = oldX >= padding && oldX + textWidth <= width - padding
+          const stillClear = (!protectedInstrument || oldX + textWidth + 16 < protectedInstrument.left
+            || oldX - 16 > protectedInstrument.right || oldY + textHeight + 16 < protectedInstrument.top
+            || oldY - 16 > protectedInstrument.bottom)
+            && oldX >= padding && oldX + textWidth <= width - padding
             && oldY >= topLimit - 12 && oldY + textHeight <= height - 12
             && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
               && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8);
@@ -307,19 +322,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         invitationRef.current = next;
         setInvitation(next);
       } else {
-        // A transient no-fit result during hydration/font loading must not flash the
-        // invitation away. Keep its last placement until a real viewport change.
-        const previous = invitationRef.current;
-        if (previous && previous.mobile === mobile && previous.fontSize === fontSize
-          && previous.textX + headerBox.left >= 0
-          && previous.textX + headerBox.left + textWidth <= width) {
-          const retained = { ...previous, targetX, targetY };
-          invitationRef.current = retained;
-          setInvitation(retained);
-        } else {
-          invitationRef.current = null;
-          setInvitation(null);
-        }
+        // No genuinely empty region: hide instead of painting across the zodiac SVG.
+        invitationRef.current = null;
+        setInvitation(null);
       }
     };
     const schedule = () => {
@@ -335,8 +340,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     if (observer) {
       observer.observe(header);
       header.querySelectorAll('button[data-about-target], button[data-menu-target]').forEach(button => observer.observe(button));
-      const hero = document.querySelector('main section, main h1');
+      const hero = document.getElementById('pp-hero-heading')?.closest('section');
       if (hero) observer.observe(hero);
+      const instrument = document.querySelector('[data-hero-instrument]');
+      if (instrument) observer.observe(instrument);
     }
     return () => {
       window.cancelAnimationFrame(frame);
