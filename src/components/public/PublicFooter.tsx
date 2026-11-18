@@ -171,13 +171,17 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
           <p>© {new Date().getFullYear()} PURVAPHALGUNI. All rights reserved.</p>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px]">
-            <button onClick={() => openPolicy('privacy')} className="hover:text-[#CBD5E1] transition-colors">
+            <a href={appHref('/privacy-policy')} className="hover:text-[#D9A87B] transition-colors">
               Privacy Policy
-            </button>
+            </a>
             <span>·</span>
-            <button onClick={() => openPolicy('terms')} className="hover:text-[#CBD5E1] transition-colors">
-              Terms of Service
-            </button>
+            <a href={appHref('/refund-policy')} className="hover:text-[#D9A87B] transition-colors">
+              Refund Policy
+            </a>
+            <span>·</span>
+            <a href={appHref('/terms-and-conditions')} className="hover:text-[#D9A87B] transition-colors">
+              Terms and Conditions
+            </a>
             <span>·</span>
             <button onClick={() => openPolicy('consent')} className="hover:text-[#CBD5E1] transition-colors">
               Consent Policy
