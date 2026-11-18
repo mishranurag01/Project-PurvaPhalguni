@@ -339,7 +339,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('load', schedule);
     };
-  }, [activeTab, mobileOpen]);
+  }, [invitationEligible, mobileOpen]);
 
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
