@@ -5,6 +5,9 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
   for (const route of [
     "/about",
     "/feedback",
+    "/privacy-policy",
+    "/refund-policy",
+    "/terms-and-conditions",
     "/ayurveda/kapha",
     "/ayurveda/pitta",
     "/ayurveda/vata",
@@ -96,4 +99,25 @@ test('public application cannot mount Studio administration or send administrato
   assert.match(app, /history\.replaceState\(null, '', appHref\('\/'\)\)/);
   const studio = readFileSync('studio/src/AuthGate.tsx', 'utf8');
   assert.match(studio, /AdminAccessGate/);
+});
+
+test('refund policy sources, route and download/print wiring remain connected', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const reader = readFileSync('src/components/public/RefundPolicyPage.tsx', 'utf8');
+  const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
+  const markdown = readFileSync('src/content/legal/refund-policy.md', 'utf8');
+  const pdf = readFileSync('public/legal/refund-policy.pdf');
+  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-');
+  assert.match(markdown, /# 12\. Legal rights and policy changes/);
+  assert.match(app, /<RefundPolicyPage\s*\/>/);
+  assert.match(reader, /refund-policy\.md\?raw/);
+  assert.match(reader, /appHref\('\/legal\/refund-policy\.pdf'\)/);
+  assert.match(reader, /window\.print\(\)/);
+  assert.match(reader, /@media print/);
+  assert.doesNotMatch(reader, /dangerouslySetInnerHTML/);
+  for (const route of ['/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
+    assert.ok(footer.includes("appHref('" + route + "')"));
+    assert.equal(resolveAppRoute(route), route);
+    assert.ok(PUBLIC_APP_PATHS.includes(route as typeof PUBLIC_APP_PATHS[number]));
+  }
 });
