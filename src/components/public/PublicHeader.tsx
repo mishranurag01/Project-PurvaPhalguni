@@ -132,40 +132,38 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     };
   }, [showAboutInvitation, activeTab]);
 
-  // Scale the number and amplitude of handwritten bends to the actual arrow length.
-  // Short mobile arrows have one gentle bend; long desktop arrows develop
-  // alternating, organic S-curves. The last segment settles toward the target.
-  const buildArrowPath = (sx: number, sy: number, tx: number, ty: number) => {
-    const dx = tx - sx;
-    const dy = ty - sy;
+  // Build the shaft FROM the About arrowhead TOWARD the handwritten label.
+  // A straight neck of 2.5 arrowhead lengths keeps every bend clear of the tip.
+  const buildArrowPath = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) => {
+    const neck = headLength * 2.5;
+    const neckEndY = tipY + neck;
+    const dx = labelX - tipX;
+    const dy = labelY - neckEndY;
     const length = Math.hypot(dx, dy);
-    if (length < 1) return `M ${sx} ${sy}`;
+    if (length < 1) return `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
     const nx = -dy / length;
     const ny = dx / length;
-    // Long desktop strokes receive multiple visible, smooth handwritten turns.
-    // The final control point is directly below About, so the arrowhead and
-    // arriving stroke share the same upward-facing tangent.
-    const waves = length < 165 ? 0.5 : length < 270 ? 1 : length < 390 ? 1.5 : 2;
+    const waves = length < 165 ? .5 : length < 270 ? 1 : length < 390 ? 1.5 : 2;
     const amplitude = length < 165 ? Math.min(9, length * .05) : Math.min(46, length * .12);
     const segments = Math.max(8, Math.ceil(length / 24));
     const points = Array.from({ length: segments + 1 }, (_, i) => {
       const t = i / segments;
-      const envelope = Math.pow(Math.sin(Math.PI * t), .75);
+      // No oscillation near the tip: grow bends smoothly only AFTER the neck.
+      const envelope = Math.sin(Math.PI * t) ** 2;
       const offset = amplitude * envelope * Math.sin(2 * Math.PI * waves * t);
-      return { x: sx + dx * t + nx * offset, y: sy + dy * t + ny * offset };
+      return { x: tipX + dx * t + nx * offset, y: neckEndY + dy * t + ny * offset };
     });
-    // Cubic interpolation produces continuous smooth turns, not straight
-    // segments or sharp kinks. Keep the final tangent vertical.
-    let path = `M ${sx} ${sy}`;
+    let path = `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
     for (let i = 0; i < segments; i++) {
       const p0 = points[Math.max(0, i - 1)];
       const p1 = points[i];
       const p2 = points[i + 1];
       const p3 = points[Math.min(segments, i + 2)];
-      const c1x = p1.x + (p2.x - p0.x) / 6;
-      const c1y = p1.y + (p2.y - p0.y) / 6;
-      const c2x = i === segments - 1 ? tx : p2.x - (p3.x - p1.x) / 6;
-      const c2y = i === segments - 1 ? ty + Math.min(22, length * .12) : p2.y - (p3.y - p1.y) / 6;
+      // Match the downward neck tangent exactly at the first cubic.
+      const c1x = i === 0 ? tipX : p1.x + (p2.x - p0.x) / 6;
+      const c1y = i === 0 ? neckEndY + Math.min(18, length * .12) : p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6;
+      const c2y = p2.y - (p3.y - p1.y) / 6;
       path += ` C ${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
     }
     return path;
@@ -409,14 +407,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
             {(() => {
               const { startX, startY, targetX, targetY } = invitation;
-              const dx = targetX - startX;
-              const dy = targetY - startY;
-              const headLength = invitation.mobile ? 14 : 19;
-              // The shaft and arrowhead share the exact same tip coordinate.
-              // The curve's final control point is vertically below that tip.
-              const curve = buildArrowPath(startX, startY, targetX, targetY);
-              // The final curve enters About from directly below. Construct the
-              // two soft, unequal wings around that same upward tangent.
+              const headLength = invitation.mobile ? 11 : 15;
+              const curve = buildArrowPath(targetX, targetY, startX, startY, headLength);
               const wingSize = headLength;
               const left = { x: targetX - wingSize * .62, y: targetY + wingSize };
               const right = { x: targetX + wingSize * .62, y: targetY + wingSize };
