@@ -464,7 +464,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             location={chartState.result.location}
             timestamp={chartState.result.timestamp}
             localTime={chartState.result.localTime}
-            utcTime={chartState.result.utcTime}
             onRefresh={handleRefresh}
             onChangeLocation={() => setShowLocationSelector(true)}
           />
