@@ -286,33 +286,27 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                         {signNum}
                       </text>
 
-                      {/* Resident Planets Badges */}
-                      {housePlanets.length > 0 && (
-                        <text
-                          x={house.px}
-                          y={house.py}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-serif text-[11px] font-semibold fill-[#0F172A] pointer-events-none select-none"
-                        >
-                          {housePlanets.slice(0, 3).map((p: any, idx: number) => {
-                            const code = p.shortCode || p.name.slice(0, 2);
-                            const retro = p.isRetrograde ? '℞' : '';
-                            return (
-                              <tspan
-                                key={p.name + idx}
-                                fill={p.isRetrograde ? '#DC2626' : p.name === 'Ascendant' ? '#C59B4B' : '#0F172A'}
-                                dx={idx > 0 ? 4 : 0}
-                              >
-                                {code}{retro}
-                              </tspan>
-                            );
+                      {/* Every body remains visible, including Ascendant and nodes.
+                          Rows adapt to house shape instead of collapsing into +N. */}
+                      {housePlanets.length > 0 && (() => {
+                        const isTriangle = ![1, 4, 7, 10].includes(house.h);
+                        const perRow = housePlanets.length <= 3 ? housePlanets.length : housePlanets.length <= 6 ? 3 : 4;
+                        const rows = Math.ceil(housePlanets.length / perRow);
+                        const fontSize = housePlanets.length > 8 ? 8.5 : housePlanets.length > 5 ? 9.5 : 11;
+                        const lineHeight = fontSize + 3;
+                        // Shift corner-triangle labels toward their wide interior,
+                        // away from the narrow tips and the sign number.
+                        const baseY = house.py + (isTriangle ? (house.py < 200 ? 13 : -13) : 0);
+                        return <g className="pointer-events-none select-none" aria-label={housePlanets.map((p: any) => p.name).join(', ')}>
+                          {Array.from({ length: rows }, (_, row) => {
+                            const items = housePlanets.slice(row * perRow, (row + 1) * perRow);
+                            const y = baseY + (row - (rows - 1) / 2) * lineHeight;
+                            return <text key={row} x={house.px} y={y} textAnchor="middle" dominantBaseline="central" fontSize={fontSize} fontWeight="600" fontFamily="Georgia, serif">
+                              {items.map((p: any, idx: number) => <tspan key={p.name + idx} fill={p.isRetrograde ? '#B91C1C' : p.name === 'Ascendant' ? '#A77A2C' : '#0F172A'}>{idx ? '  ' : ''}{p.shortCode || p.name.slice(0, 2)}{p.isRetrograde ? '℞' : ''}</tspan>)}
+                            </text>;
                           })}
-                          {housePlanets.length > 3 && (
-                            <tspan fill="#64748B" dx={2}>+{housePlanets.length - 3}</tspan>
-                          )}
-                        </text>
-                      )}
+                        </g>;
+                      })()}
                     </g>
                   );
                 })}
