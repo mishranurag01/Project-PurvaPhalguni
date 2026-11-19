@@ -32,44 +32,53 @@ function insidePolygon(point: ChartPoint, polygon: ChartPoint[]): boolean {
   return inside;
 }
 
-/** Stable constellation-like scattering, constrained by the actual house polygon. */
-function arrangeHouseBodies(points: string, sign: ChartPoint, bodies: any[], houseNumber: number): PlanetLabel[] {
+/** Centred, deterministic planet constellations. No labels are discarded. */
+function arrangeHouseBodies(points: string, sign: ChartPoint, bodies: any[], _houseNumber: number): PlanetLabel[] {
   const polygon = points.split(' ').map(pair => { const [x, y] = pair.split(',').map(Number); return { x, y }; });
-  const bounds = { minX: Math.min(...polygon.map(p => p.x)), maxX: Math.max(...polygon.map(p => p.x)), minY: Math.min(...polygon.map(p => p.y)), maxY: Math.max(...polygon.map(p => p.y)) };
-  const labels = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.isRetrograde ? '℞' : ''));
-  for (const fontSize of [11, 10, 9, 8, 7]) {
-    const placed: PlanetLabel[] = [];
-    const rectangles: { x: number; y: number; w: number; h: number }[] = [{ x: sign.x, y: sign.y, w: 15, h: 16 }];
-    let succeeded = true;
-    for (let index = 0; index < labels.length; index++) {
-      const label = labels[index];
-      const w = Math.max(13, label.length * fontSize * 0.68 + 5);
-      const h = fontSize + 5;
-      let best: ChartPoint | null = null;
-      let bestScore = -Infinity;
-      for (let y = bounds.minY + 8; y <= bounds.maxY - 8; y += 5) {
-        for (let x = bounds.minX + 8; x <= bounds.maxX - 8; x += 5) {
-          const corners = [{x:x-w/2,y:y-h/2},{x:x+w/2,y:y-h/2},{x:x-w/2,y:y+h/2},{x:x+w/2,y:y+h/2}];
-          if (!corners.every(c => insidePolygon(c, polygon))) continue;
-          const distances = rectangles.map(r => Math.hypot(Math.max(0, Math.abs(x-r.x)-(w+r.w)/2), Math.max(0, Math.abs(y-r.y)-(h+r.h)/2)));
-          if (distances.some(d => d < 5)) continue;
-          const separation = Math.min(...distances);
-          // A stable, subtle irregularity avoids rigid rows without flickering on re-render.
-          const scatter = Math.sin(x * 0.17 + y * 0.11 + houseNumber * 7 + index * 3) * 2.5;
-          const score = separation + scatter - Math.hypot(x - (bounds.minX+bounds.maxX)/2, y - (bounds.minY+bounds.maxY)/2) * 0.05;
-          if (score > bestScore) { bestScore = score; best = { x, y }; }
-        }
-      }
-      if (!best) { succeeded = false; break; }
-      placed.push({ ...best, text: label, fontSize });
-      rectangles.push({ ...best, w, h });
-    }
-    if (succeeded) return placed;
-  }
-  // In extremely dense cases, never omit bodies; use the smallest available text.
-  return labels.map((text, i) => ({ text, x: (bounds.minX+bounds.maxX)/2, y: (bounds.minY+bounds.maxY)/2 + (i-(labels.length-1)/2)*8, fontSize: 7 }));
-}
+  const centre = {
+    x: polygon.reduce((sum, p) => sum + p.x, 0) / polygon.length,
+    y: polygon.reduce((sum, p) => sum + p.y, 0) / polygon.length,
+  };
+  const names = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.isRetrograde ? '℞' : ''));
+  const count = names.length;
+  if (!count) return [];
 
+  // The centroid is the geometric centre of each convex house (triangles and diamonds).
+  // With two bodies, their midpoint is the centroid; three form a triangle, etc.
+  const orientations = count === 2 ? [0, Math.PI / 2] : [-Math.PI / 2, 0, Math.PI / 4, Math.PI / 2];
+  for (const fontSize of [11, 10, 9, 8, 7, 6]) {
+    const dimensions = names.map(name => ({ w: Math.max(12, name.length * fontSize * 0.7 + 4), h: fontSize + 5 }));
+    const fits = (p: ChartPoint, size: { w: number; h: number }) => {
+      const halfW = size.w / 2 + 3, halfH = size.h / 2 + 3;
+      return [
+        { x: p.x - halfW, y: p.y - halfH }, { x: p.x + halfW, y: p.y - halfH },
+        { x: p.x - halfW, y: p.y + halfH }, { x: p.x + halfW, y: p.y + halfH },
+      ].every(corner => insidePolygon(corner, polygon));
+    };
+    const noCollision = (positions: ChartPoint[]) => positions.every((p, i) => {
+      const a = dimensions[i];
+      const signClear = Math.abs(p.x - sign.x) >= (a.w + 16) / 2 + 2 || Math.abs(p.y - sign.y) >= (a.h + 16) / 2 + 2;
+      return signClear && positions.every((q, j) => j <= i || Math.abs(p.x - q.x) >= (a.w + dimensions[j].w) / 2 + 3 || Math.abs(p.y - q.y) >= (a.h + dimensions[j].h) / 2 + 3);
+    });
+    for (const orientation of orientations) {
+      // Try a compact regular n-gon first, expanding only until labels no longer overlap.
+      // Every candidate is centred on the house centroid and stays well within its edges.
+      for (let radius = count === 1 ? 0 : 13; radius <= 75; radius += 2) {
+        const positions = names.map((_, i) => count === 1 ? centre : ({
+          x: centre.x + radius * Math.cos(orientation + 2 * Math.PI * i / count),
+          y: centre.y + radius * Math.sin(orientation + 2 * Math.PI * i / count),
+        }));
+        if (positions.every((p, i) => fits(p, dimensions[i])) && noCollision(positions)) {
+          return positions.map((p, i) => ({ ...p, text: names[i], fontSize }));
+        }
+        if (count === 1) break;
+      }
+    }
+  }
+  // Extremely dense combinations are rendered at their actual house centre;
+  // the chart never substitutes a +N indicator for a celestial body.
+  return names.map((text, i) => ({ text, x: centre.x, y: centre.y + (i - (count - 1) / 2) * 7, fontSize: 6 }));
+}
 
 export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
   data,
