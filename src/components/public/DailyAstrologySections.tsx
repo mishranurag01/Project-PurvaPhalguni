@@ -182,11 +182,11 @@ export default function DailyAstrologySections({ location }: { location?: Locati
     </section>
     <section aria-labelledby="daily-panchang-title" className="rounded-3xl border border-amber-200 bg-white/95 p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-700">Vedic calendar</p>
-      <div className="mt-2 flex items-start justify-between gap-4">
-        <h2 id="daily-panchang-title" className="font-serif text-3xl text-slate-900">Today's Panchang</h2>
-        <div className="shrink-0 text-right">
+      <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <h2 id="daily-panchang-title" className="min-w-0 font-serif text-3xl text-slate-900">Today's Panchang</h2>
+        <div className="min-w-0 max-w-full text-left sm:max-w-[55%] sm:text-right">
           <p className="text-sm font-semibold text-[#7A5B20]">{date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}</p>
-          <p className="mt-1 text-xs text-[#526071]">{locationLabel}</p>
+          <p className="mt-1 break-words text-xs leading-5 text-[#526071]">{locationLabel}</p>
         </div>
       </div>
       <div className="mt-5 space-y-5" role="status" aria-live="polite">
