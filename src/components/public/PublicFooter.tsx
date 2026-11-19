@@ -122,7 +122,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
                   className="px-3 py-1.5 rounded-lg bg-[#191510] text-white hover:bg-[#33271C] text-xs transition-colors inline-flex items-center gap-1.5 border border-white/10"
                 >
                   <Lock className="w-3 h-3 text-[#D9A87B]" />
-                  <span>Portal Sign In</span>
+                  <span>Sign In</span>
                 </button>
               </div>
             </div>
