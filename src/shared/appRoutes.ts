@@ -9,7 +9,7 @@ export function resolveAppRoute(pathname: string, basePath = "/"): string {
     return path;
   if (path === "/") return "/";
   if (["/policy", "/policy/privacy", "/policy/terms"].includes(path)) return "/policy";
-  if (["/about", "/feedback", "/login", "/client", "/admin", "/affiliate", "/privacy-policy", "/refund-policy", "/terms-and-conditions"].includes(path)) return path;
+  if (["/about", "/feedback", "/login", "/client", "/admin", "/affiliate", "/privacy-policy", "/refund-policy", "/terms-and-conditions", "/audio-library", "/gallery", "/audio-library", "/gallery"].includes(path)) return path;
   if (path === "/affiliated") return "/affiliate";
   return "/404";
 }
