@@ -1,7 +1,7 @@
 import { appHref } from '../../shared/appNavigation';
 import React from 'react';
 import { WebsiteSettings } from '../../types/practice';
-import { Sparkles, HeartPulse, Lock, Mail, Phone, MapPin } from 'lucide-react';
+import { Sparkles, HeartPulse, Lock, Mail, Phone, MapPin, Gift } from 'lucide-react';
 
 interface PublicFooterProps {
   settings: WebsiteSettings;
@@ -75,7 +75,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               { title:'Our Disciplines', items:[
                 ['Astrology','/#observatory'],['Ayurveda & Humoral Rhythm','/#medical-astrology'],['Cartomancy','/#cartomancy'],['About','about']] },
               { title:'Services & Resources', items:[
-                ['Book a Consultation','booking'],['Audio Library','/audio-library'],['Gallery','/gallery'],['Cookie Settings','cookies']] },
+                ['Book a Consultation','booking'],['Audio Library','/audio-library'],['Gallery','/gallery'],["Founder's Wishlist",'/wishlist'],['Cookie Settings','cookies']] },
               { title:'Legal & Policies', items:[
                 ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent Policy','/policy?document=consent'],['Legal Disclaimer','/policy?document=disclaimer']] }
             ].map(group=><div key={group.title} className="min-w-0 self-start">
@@ -91,6 +91,12 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               </li>)}</ul>
             </div>)}
           </nav>
+
+          {/* Personal gifting is optional and separate from consultations. */}
+          <div className="lg:col-span-4 rounded-2xl border border-[#D9A87B]/30 bg-[#15120F] px-5 py-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+            <div className="flex items-start gap-3"><Gift className="mt-1 h-5 w-5 shrink-0 text-[#D9A87B]" aria-hidden="true" /><div><h5 className="font-serif text-lg text-[#F3D5AA]">A little something for the founder</h5><p className="mt-1 max-w-xl text-xs leading-relaxed text-[#B6B0A9]">Explore a personal wishlist, if you'd like. Gifts are never expected and never affect consultations or services.</p></div></div>
+            <a href={appHref('/wishlist')} className="mt-4 inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-xs font-semibold text-[#F3D5AA] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] sm:mt-0">Explore wishlist <Gift className="h-4 w-4" aria-hidden="true" /></a>
+          </div>
 
           {/* Contact & Portals */}
           <div>

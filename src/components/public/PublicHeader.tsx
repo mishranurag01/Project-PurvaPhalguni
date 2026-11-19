@@ -2,7 +2,7 @@ import { appHref } from '../../shared/appNavigation';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
-import { Sparkles, Lock, Menu, X, Compass } from 'lucide-react';
+import { Sparkles, Lock, Menu, X, Compass, Gift } from 'lucide-react';
 
 interface PublicHeaderProps {
   settings: WebsiteSettings;
@@ -569,6 +569,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             </button>
           )}
 
+          <a href={appHref('/wishlist')} className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9A87B]/70 bg-[#FAF3E3] px-3 py-2 text-xs font-semibold text-[#7A5B20] transition-colors hover:bg-[#F4E3C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20]" aria-label="Founder's Wishlist"><Gift className="h-4 w-4" aria-hidden="true" /><span>Wishlist</span></a>
+
           {/* Discreet Sign In Action */}
           <button
             onClick={onOpenSignIn}
@@ -643,6 +645,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           >
             <span className={reducedMotion ? '' : 'pf-mobile-about-pulse'}>Read About <span className="ml-1 text-[10px] uppercase tracking-wider">New</span></span>
           </button>
+
+          <a href={appHref('/wishlist')} onClick={() => setMobileOpen(false)} className="flex w-full items-center gap-2 rounded-lg border border-[#D9A87B]/50 bg-[#FAF3E3] px-3 py-3 text-sm font-semibold text-[#7A5B20] focus-visible:outline-2 focus-visible:outline-[#7A5B20]"><Gift className="h-4 w-4" aria-hidden="true" /> Founder's Wishlist</a>
 
           <div className="pt-3 border-t border-[#E8E2D8] space-y-2">
             <MagneticButton
