@@ -83,7 +83,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               <ul className="space-y-3">{group.items.map(([label,target])=><li key={label}>
                 <button type="button" className="text-left text-xs leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
                   onClick={()=>{
-                    if(target==='cookies'){window.dispatchEvent(new Event('pf-open-cookie-settings'));return;}
+                    if(target==='cookies'){window.dispatchEvent(new Event('open-cookie-settings'));return;}
                     if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
                     if(target.startsWith('/#')){window.location.assign(appHref(target));return;}
                     window.location.assign(appHref(target));
@@ -133,27 +133,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#B6B0A9] gap-4">
           <p>© {new Date().getFullYear()} PURVAPHALGUNI. All rights reserved.</p>
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px]">
-            <a href={appHref('/privacy-policy')} className="hover:text-[#D9A87B] transition-colors">
-              Privacy Policy
-            </a>
-            <span>·</span>
-            <a href={appHref('/refund-policy')} className="hover:text-[#D9A87B] transition-colors">
-              Refund Policy
-            </a>
-            <span>·</span>
-            <a href={appHref('/terms-and-conditions')} className="hover:text-[#D9A87B] transition-colors">
-              Terms and Conditions
-            </a>
-            <span>·</span>
-            <button onClick={() => openPolicy('consent')} className="hover:text-[#CBD5E1] transition-colors">
-              Consent Policy
-            </button>
-            <span>·</span>
-            <button onClick={() => openPolicy('disclaimer')} className="hover:text-[#CBD5E1] transition-colors">
-              Legal Disclaimer
-            </button>
-          </div>
+
         </div>
       </div>
 
