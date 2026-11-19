@@ -1,4 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 
 // Keep the Observatory high-priority: begin fetching both chart modules on mount.
 const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: m.InteractiveKundali }));
@@ -9,7 +10,7 @@ const DailyAstrologySections = lazy(() => import('./DailyAstrologySections'));
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
-import type { LocationResult } from '../../services/locationService';
+import { getBrowserLocation, type LocationResult } from '../../services/locationService';
 import { tarotReflection } from '../../utils/tarotReflection';
 import {
   Sparkles,
@@ -102,6 +103,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   }>({ loading: true, error: null, result: null });
 
   const [showLocationSelector, setShowLocationSelector] = useState(false);
+  const [showLocationPermission, setShowLocationPermission] = useState(false);
+  const [locationPermissionState, setLocationPermissionState] = useState<'prompt' | 'denied' | 'unavailable'>('prompt');
+  const [requestingLocation, setRequestingLocation] = useState(false);
 
   // Traditional four-hour dosha windows, interpreted in the visitor's local time.
   // The classical source establishes the sequence; clock boundaries are conventional.
@@ -222,6 +226,38 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     // Refresh the same selected location instead of silently switching back to
     // browser/IP detection after a visitor has chosen a city.
     loadCurrentSkyChart(chartState.result?.location);
+  };
+
+  // Permission APIs vary by browser. Never pretend a site dialog can bypass
+  // a browser-level block: only the browser can grant access.
+  const handleLocationRetry = async () => {
+    if (chartState.error?.type !== 'location') { handleRefresh(); return; }
+    try {
+      if (!navigator.geolocation || !window.isSecureContext) {
+        setLocationPermissionState('unavailable'); setShowLocationPermission(true); return;
+      }
+      if (navigator.permissions?.query) {
+        const status = await navigator.permissions.query({ name: 'geolocation' });
+        if (status.state === 'granted') { handleRefresh(); return; }
+        setLocationPermissionState(status.state === 'denied' ? 'denied' : 'prompt');
+      } else {
+        setLocationPermissionState('prompt');
+      }
+    } catch { setLocationPermissionState('prompt'); }
+    setShowLocationPermission(true);
+  };
+
+  const requestLocationFromDialog = async () => {
+    if (requestingLocation) return;
+    setRequestingLocation(true);
+    try {
+      // Trigger the native permission request from an explicit user action.
+      const location = await getBrowserLocation();
+      setShowLocationPermission(false);
+      await loadCurrentSkyChart(location);
+    } catch {
+      setLocationPermissionState('denied');
+    } finally { setRequestingLocation(false); }
   };
 
   return (
@@ -466,7 +502,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
               <h3 id="sky-error-title" className="mt-3 font-serif text-[clamp(25px,5vw,38px)] leading-tight text-[#F8E9D5]">{chartState.error.type === 'location' ? 'Help our astronaut find their way.' : 'Our astronaut lost the signal.'}</h3>
               <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#B8BDC9]">{chartState.error.type === 'location' ? 'We need a location to map the sky above you. Choose a city manually, or try location access again.' : chartState.error.message}</p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                {chartState.error.retryable && <button type="button" onClick={handleRefresh} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#D9A87B]/60 bg-transparent px-5 py-3 text-sm font-semibold text-[#F2D6AE] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]"><Orbit size={17} aria-hidden="true" /> Retry signal</button>}
+                {chartState.error.retryable && <button type="button" onClick={handleLocationRetry} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#D9A87B]/60 bg-transparent px-5 py-3 text-sm font-semibold text-[#F2D6AE] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]"><Orbit size={17} aria-hidden="true" /> Retry signal</button>}
                 {chartState.error.type === 'location' && <button type="button" onClick={() => setShowLocationSelector(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E7BF82] bg-[#D9A87B] px-5 py-3 text-sm font-semibold text-[#17120D] transition-colors hover:bg-[#F0C895] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0C895]"><MapPin size={17} aria-hidden="true" /> Select location</button>}
               </div>
               {chartState.error.type === 'location' && <p className="mt-4 text-xs text-[#A7A9B2]">Location permission denied? Manual selection works without GPS access.</p>}
@@ -497,6 +533,22 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
         <DailyAstrologySections location={chartState.result?.location} />
       </Suspense>
+
+      {showLocationPermission && createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#03050B]/85 p-4" onMouseDown={event => { if (event.target === event.currentTarget && !requestingLocation) setShowLocationPermission(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="location-permission-title" className="w-full max-w-md rounded-2xl border border-[#D9A87B]/50 bg-[#0C101B] p-6 text-center shadow-2xl sm:p-8" onKeyDown={event => { if (event.key === 'Escape' && !requestingLocation) setShowLocationPermission(false); }}>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#D9A87B]/40 bg-[#D9A87B]/10"><MapPin size={25} className="text-[#D9A87B]" aria-hidden="true" /></div>
+            <p className="mt-5 text-[10px] uppercase tracking-[.24em] text-[#D9A87B]">Mission control</p>
+            <h3 id="location-permission-title" className="mt-2 font-serif text-2xl text-[#F8E9D5]">Share your location?</h3>
+            <p className="mt-3 text-sm leading-6 text-[#C3C6D0]">{locationPermissionState === 'denied' ? 'Location access is blocked. To enable it, open your browser’s site settings, allow Location for this website, then retry.' : locationPermissionState === 'unavailable' ? 'Location access is unavailable in this browser or connection. You can still select a city manually.' : 'Our astronaut needs your coordinates to calculate the sky above you. Your browser will ask for permission before sharing your location.'}</p>
+            <div className="mt-6 flex flex-col gap-3">
+              {locationPermissionState === 'prompt' && <button type="button" disabled={requestingLocation} onClick={requestLocationFromDialog} className="min-h-11 rounded-xl bg-[#D9A87B] px-5 py-3 text-sm font-semibold text-[#17120D] hover:bg-[#F0C895] disabled:opacity-60">{requestingLocation ? 'Requesting location…' : 'Allow location'}</button>}
+              <button type="button" onClick={() => { setShowLocationPermission(false); setShowLocationSelector(true); }} className="min-h-11 rounded-xl border border-[#D9A87B]/60 px-5 py-3 text-sm font-semibold text-[#F3D5AA] hover:bg-[#D9A87B]/10">Select location manually</button>
+              <button type="button" onClick={() => setShowLocationPermission(false)} className="min-h-11 px-4 py-2 text-xs text-[#AEB4C0] hover:text-white">Not now</button>
+            </div>
+          </section>
+        </div>, document.body
+      )}
 
       {/* Location Selector Modal */}
       {showLocationSelector && (
