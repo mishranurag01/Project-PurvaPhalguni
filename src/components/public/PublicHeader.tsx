@@ -224,7 +224,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             if (!value.trim()) continue;
             // Per-character ranges reveal actual wrapping inside text nodes.
             for (let i = 0; i < value.length; i++) {
-              if (/\\s/.test(value[i])) continue;
+              if (/\s/.test(value[i])) continue;
               const range = document.createRange();
               range.setStart(node, i);
               range.setEnd(node, i + 1);
