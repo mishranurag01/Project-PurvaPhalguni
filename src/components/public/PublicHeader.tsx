@@ -165,7 +165,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const c1x = p1.x + (p2.x - p0.x) / 6;
       const c1y = p1.y + (p2.y - p0.y) / 6;
       const c2x = i === segments - 1 ? tx : p2.x - (p3.x - p1.x) / 6;
-      const c2y = i === segments - 1 ? ty + Math.min(24, length * .1) : p2.y - (p3.y - p1.y) / 6;
+      const c2y = i === segments - 1 ? ty + Math.min(18, length * .08) : p2.y - (p3.y - p1.y) / 6;
       path += ` C ${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
     }
     return path;
@@ -411,12 +411,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               const { startX, startY, targetX, targetY } = invitation;
               const dx = targetX - startX;
               const dy = targetY - startY;
-              const curve = buildArrowPath(startX, startY, targetX, targetY);
+              const headLength = invitation.mobile ? 14 : 19;
+              const shaftEndY = targetY + headLength * .88;
+              const curve = buildArrowPath(startX, startY, targetX, shaftEndY);
               // The final curve enters About from directly below. Construct the
               // two soft, unequal wings around that same upward tangent.
-              const wingSize = invitation.mobile ? 14 : 19;
-              const left = { x: targetX - wingSize * .64, y: targetY + wingSize * .84 };
-              const right = { x: targetX + wingSize * .55, y: targetY + wingSize };
+              const wingSize = headLength;
+              const left = { x: targetX - wingSize * .62, y: targetY + wingSize };
+              const right = { x: targetX + wingSize * .62, y: targetY + wingSize };
               return (
                 <>
                   <path d={curve} fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 3} strokeLinecap="round" strokeLinejoin="round" />
@@ -424,7 +426,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
                     <path d={curve} fill="none" stroke="#FFF0C8" strokeWidth={invitation.mobile ? 2.4 : 3.8} strokeLinecap="round" pathLength={100} strokeDasharray="13 100"
                       style={{ filter: 'drop-shadow(0 0 4px rgba(255,220,143,.75))', animation: 'pf-readme-ink 7s ease-in-out infinite' }} />
                   )}
-                  <path d={`M ${left.x} ${left.y} Q ${targetX - 3} ${targetY + 7}, ${targetX} ${targetY} Q ${targetX + 3} ${targetY + 8}, ${right.x} ${right.y}`}
+                  <path d={`M ${left.x} ${left.y} L ${targetX} ${targetY} L ${right.x} ${right.y}`}
                     fill="none" stroke="#D9A87B" strokeWidth={invitation.mobile ? 1.8 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
                   {!reducedMotion && (
                     <g transform={`translate(${targetX} ${targetY})`}>
