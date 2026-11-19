@@ -1,4 +1,7 @@
+import { subscribeVisionCatalog, getPublicCatalogState } from '../services/visionServiceCatalog';
+import type { CatalogState } from '../services/sharedCatalogSubscription';
 import { navigateAfterPublicLogin } from '../shared/publicAuthNavigation';
+import { bookingReferenceQuery } from '../shared/bookingPayment';
 import { wakeRender } from '../services/renderWake';
 import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
@@ -23,6 +26,7 @@ interface PracticeContextType {
   publicTab: 'home' | 'services' | 'about' | 'booking';
   settings: WebsiteSettings;
   services: ServicePlan[];
+  catalogStatus: CatalogState['status'];
   activeServices: ServicePlan[];
   users: UserProfile[];
   reviews: ReviewItem[];
@@ -77,15 +81,21 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
     return '/';
   });
-  const [publicTab, setPublicTabState] = useState<'home' | 'services' | 'about' | 'booking'>('home');
+  const [publicTab, setPublicTabState] = useState<'home' | 'services' | 'about' | 'booking'>(() => {
+    const tab = typeof window !== 'undefined' ? window.history.state?.publicTab : null;
+    return ['home','services','booking'].includes(tab) ? tab : 'home';
+  });
   const [settings, setSettings] = useState<WebsiteSettings>(() => PracticeStore.getSettings());
-  const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
+  const [services, setServices] = useState<ServicePlan[]>(() => getPublicCatalogState().catalog?.services ?? []);
   const [users, setUsers] = useState<UserProfile[]>(() => PracticeStore.getUsers());
   const [reviews, setReviews] = useState<ReviewItem[]>(() => PracticeStore.getReviews());
   const [bookings, setBookings] = useState<BookingSession[]>(() => PracticeStore.getBookings());
   const [preselectedService, setPreselectedService] = useState<ServicePlan | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const [catalogStatus,setCatalogStatus]=useState<CatalogState['status']>(()=>getPublicCatalogState().status);
+  useEffect(()=>subscribeVisionCatalog(error=>logError(error,'public service catalog'),state=>setCatalogStatus(state.status)),[]);
 
   useEffect(() => subscribeAdminPublic(error => logError(error, 'public administration subscription')), []);
 
@@ -110,14 +120,15 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     setCurrentRoute(resolveAppRoute(target.split(/[?#]/)[0]));
     if (typeof window !== 'undefined' && window.history?.pushState) {
-      const browserUrl = appHref(target === '' ? '/' : target);
-      if (window.location.pathname + window.location.search + window.location.hash !== browserUrl) {
+      const recovery = nextTab === 'booking' ? bookingReferenceQuery(window.location.search) : '';
+      const browserUrl = appHref(target === '' ? '/' : target) + (recovery ? '?booking=' + encodeURIComponent(recovery) : '');
+      if (window.location.pathname + window.location.search + window.location.hash !== browserUrl || (nextTab && window.history.state?.publicTab !== nextTab)) {
         window.history.pushState(nextTab ? { publicTab: nextTab } : null, '', browserUrl);
       } else if (nextTab) {
         window.history.replaceState({ ...window.history.state, publicTab: nextTab }, '', browserUrl);
       }
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: nextTab === 'booking' || nextTab === 'services' ? 'instant' : 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -138,7 +149,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // The complete public projection now owns contact fields as well; keeping
       // the previous footer fields would hide trusted cross-device updates.
       setSettings({ ...PracticeStore.getSettings() });
-      setServices(PracticeStore.getServices());
+      setServices(getPublicCatalogState().catalog || PracticeStore.hasAdministrationConnection ? PracticeStore.getServices() : []);
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
         // Keep the Firebase-resolved identity available to the UI when demo data refreshes.
@@ -356,11 +367,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
     if (!service.isActive) return;
-    void wakeRender();
     setPreselectedService(service);
-    setPublicTabState('booking');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    navigateTo('/booking');
+  }, [navigateTo]);
 
   const clearPreselectedService = useCallback(() => {
     setPreselectedService(null);
@@ -460,6 +469,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     publicTab,
     settings,
     services,
+    catalogStatus,
     activeServices,
     users,
     reviews,

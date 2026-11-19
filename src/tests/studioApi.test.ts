@@ -1,3 +1,4 @@
+import { servicePriceAcknowledgement } from '../shared/publicServiceCatalog';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
@@ -21,7 +22,7 @@ before(async () => {
   process.env.STUDIO_BACKEND_ENABLED = 'true';
   const { auth, db } = getFirebaseAdminServices();
   async function token(uid: string) {
-    await auth.createUser({ uid, email: uid + '@example.test' });
+    await auth.createUser({ uid, email: uid + '@example.test', emailVerified: true });
     const customToken = await auth.createCustomToken(uid);
     const response = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -96,14 +97,26 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
   await db.doc('users/studio-client').set({ id: 'studio-client', role: 'client', consentGiven: true });
   await db.doc('publicCatalog/vision').set({ services: [{ id: 'service-a', currency: 'INR', isActive: true, price: 499,
     visionPricing: { original: 799, discounted: 499, festive: 9, serviceEnabled: true } }] });
-  const input = { workflow: 'unpaid_request', idempotencyKey: 'test-request-000001', serviceId: 'service-a',
+  const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]), idempotencyKey: 'test-request-000001', serviceId: 'service-a',
     clientName: 'Private Client', clientPhone: '+919876543210', whatsappConsent: true,
     date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,
     clientIntention: 'Private intention', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Private City', latitude: 0, longitude: 0 } };
-  const intake = (token?: string, body: unknown = input) => fetch(base.replace('/studio', '') + '/bookings', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {}) }, body: JSON.stringify(body),
-  });
+  const intake = async (token?: string, body: unknown = input) => {
+    for(let attempt=0;;attempt++) {
+      const response=await fetch(base.replace('/studio', '') + '/bookings', {
+        method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body),
+      });
+      // An uncertain transaction must be retried with the exact original key/body.
+      if(response.status!==503 || attempt>=2) return response;
+      await response.arrayBuffer();
+      await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
+    }
+  };
   assert.equal((await intake()).status, 401);
+  // Account lookup must defeat an older token that still claims verified email.
+  await getFirebaseAdminServices().auth.updateUser('studio-client', { emailVerified: false });
+  assert.equal((await intake(clientToken)).status, 403);
+  await getFirebaseAdminServices().auth.updateUser('studio-client', { emailVerified: true });
   assert.equal((await intake(affiliateToken)).status, 403);
   for (const forged of [{paymentStatus:'paid'}, {status:'confirmed'}, {amount:1}, {clientId:'victim'}]) {
     assert.equal((await intake(clientToken, {...input, ...forged})).status, 400);
@@ -124,6 +137,21 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
   let events = await db.collection('adminNotifications').where('bookingId', '==', receipt.id).get();
   assert.equal(events.size, 1); assert.ok(!JSON.stringify(events.docs[0].data()).includes('Private'));
   assert.equal((await intake(clientToken, {...input, clientName:'Changed'})).status, 409);
+  // A changed catalog cannot silently increase a new quote, or reprice a valid replay.
+  const originalCatalog=(await db.doc('publicCatalog/vision').get()).data()!;
+  const increased=structuredClone(originalCatalog);
+  increased.services[0].price=699;increased.services[0].visionPricing.discounted=699;
+  await db.doc('publicCatalog/vision').set(increased);
+  try {
+    const changed=await intake(clientToken,{...input,idempotencyKey:'stale-price-quote-0001',date:'2099-01-18'});
+    assert.equal(changed.status,409);assert.equal((await changed.json()).code,'catalog_changed');
+    const withoutAck:any={...input,idempotencyKey:'missing-price-quote-001',date:'2099-01-19'};delete withoutAck.priceAcknowledgement;
+    assert.equal((await intake(clientToken,withoutAck)).status,409);
+    const replay=await intake(clientToken);assert.equal(replay.status,200);assert.equal((await replay.json()).amount,499);
+    const legacyReplay:any={...input};delete legacyReplay.priceAcknowledgement;
+    const legacy=await intake(clientToken,legacyReplay);assert.equal(legacy.status,200);assert.equal((await legacy.json()).amount,499);
+  } finally {await db.doc('publicCatalog/vision').set(originalCatalog);}
+
   const action = { action: 'review', version: 1, reason: 'Reviewed request', operationId: 'review-operation-001' };
   assert.equal((await request(`/bookings/${receipt.id}/actions`, clientToken, 'POST', action)).status, 403);
   assert.equal((await request(`/bookings/${receipt.id}/actions`, adminToken, 'POST', {...action, action:'confirm'})).status, 400);
@@ -185,6 +213,21 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   const paid = await db.doc('bookings/recon-book-1').get();
   assert.equal(paid.get('paymentStatus'),'paid'); assert.equal(paid.get('status'),'pending_verification');
   assert.equal(paid.get('paymentVerification.method'),'manual_upi_reconciled');
+  process.env.RECEIPT_BUSINESS_NAME='Fictional QA Business';
+  process.env.RECEIPT_BUSINESS_ADDRESS='Test address';
+  process.env.RECEIPT_TAX_DETAILS='QA only';
+  const receiptUrl=base.replace('/studio','')+'/bookings/recon-book-1/payment-receipt';
+  assert.equal((await fetch(receiptUrl)).status,401);
+  assert.equal((await fetch(receiptUrl,{headers:{Authorization:`Bearer ${affiliateToken}`}})).status,404);
+  const receiptResponse=await fetch(receiptUrl+'?format=pdf',{headers:{Authorization:`Bearer ${clientToken}`}});
+  assert.equal(receiptResponse.status,200);
+  assert.equal(receiptResponse.headers.get('content-type'),'application/pdf');
+  assert.equal(Buffer.from(await receiptResponse.arrayBuffer()).subarray(0,4).toString(),'%PDF');
+  const receiptHtml=await fetch(receiptUrl+'?format=html',{headers:{Authorization:`Bearer ${clientToken}`}});
+  assert.match(await receiptHtml.text(),/UPI-REFERENCE-001/);
+  const unpaidUrl=base.replace('/studio','')+'/bookings/recon-book-2/payment-receipt';
+  assert.equal((await fetch(unpaidUrl,{headers:{Authorization:`Bearer ${clientToken}`}})).status,409);
+
   assert.equal((await bankRef.get()).get('matchedBookingId'),'recon-book-1');
   assert.equal((await payment('recon-book-2',{...record,operationId:'record-operation-0002'})).status,200);
   assert.equal((await payment('recon-book-2',{...reconcile,operationId:'reconcile-operation-002'})).status,409); // no reuse
@@ -264,7 +307,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test practitioner'});
  const catalog={services:[{id:'service-c',currency:'INR',isActive:true,price:0,visionPricing:{original:499,discounted:399,festive:0,activeTier:'festive',serviceEnabled:true}}]};
  await db.doc('publicCatalog/vision').set(catalog);
- const body={workflow:'unpaid_request',idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
+ const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(catalog.services[0] as any),idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
  const intake=async(payload:unknown)=>fetch(base.replace('/studio','')+'/bookings',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify(payload)});
  const created=await intake(body);assert.equal(created.status,201);
  const receipt=await created.json() as any;const id=receipt.id;
@@ -464,6 +507,11 @@ test('legacy administrative APIs cannot provide a second live authority; public 
     const result = await response.json() as any;
     assert.deepEqual(result.data,central[key].value);
   }
+  const publicUrl=base.replace('/studio','/administration-public');
+  const selected=await fetch(publicUrl+'?resources=settings,reviews');
+  assert.equal(selected.status,200);assert.deepEqual(Object.keys(await selected.json()).sort(),['reviews','settings']);
+  for(const query of ['users','settings,settings','settings&resources=reviews'])
+    assert.equal((await fetch(publicUrl+'?resources='+query)).status,400);
 });
 
 test('confirmation honors the same saved service duration exposed in both administration interfaces', async () => {
@@ -480,7 +528,7 @@ test('confirmation honors the same saved service duration exposed in both admini
     if (record.get('requestDigest')) await record.ref.update({createdAt:new Date(Date.now()-86400001).toISOString()});
   }
   await db.doc('users/unified-duration-practitioner').set({id:'unified-duration-practitioner',role:'affiliate',name:'Practitioner',activeStatus:'active'});
-  const intake = await fetch(base.replace('/studio','/bookings'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify({workflow:'unpaid_request',idempotencyKey:'unified-duration-request-001',serviceId:'service-c',clientName:'Duration client',clientPhone:'',whatsappConsent:false,date:'2099-12-03',time:'10:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}})});
+  const intake = await fetch(base.replace('/studio','/bookings'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify({workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(cartomancy),idempotencyKey:'unified-duration-request-001',serviceId:'service-c',clientName:'Duration client',clientPhone:'',whatsappConsent:false,date:'2099-12-03',time:'10:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}})});
   assert.equal(intake.status,201); const booking = await intake.json() as any;
   const slot = async (minutes:number) => {
     const response = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:`2099-12-03T10:${minutes}:00.000Z`,timezone:'Etc/UTC',operationId:'unified-duration-slot-'+minutes});
@@ -550,7 +598,9 @@ test('selective administration and user deltas remain authenticated, complete an
   finally { await db.doc('users/legacy-credential-canary').delete(); }
   await publishPublicReadModels(db);
   assert.equal((await db.doc('administrationSignals/current').get()).get('profileFeedReady'), true);
-  for (const key of ['settings', 'services', 'reviews']) {
+  const catalogPublication=(await db.doc('publicCatalog/vision').get()).data()!;
+  assert.equal(catalogPublication.schemaVersion,1);assert.equal(catalogPublication.services.length,6);
+  for (const key of ['settings', 'reviews']) {
     const publication = (await db.doc('publicAdministration/' + key).get()).data()!;
     assert.deepEqual(Object.keys(publication).sort(), ['schemaVersion', 'value']);
     assert.equal(publication.schemaVersion, 1);

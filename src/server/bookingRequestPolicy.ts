@@ -8,7 +8,7 @@ export function bookingRequestLimit(raw = process.env.BOOKING_REQUESTS_PER_24H):
   return value;
 }
 export function equivalentDigest(input: RequestInput) {
-  const { idempotencyKey: _key, ...details } = input;
+  const { priceAcknowledgement: _priceAcknowledgement, idempotencyKey: _key, publicReference: _reference, draftRevision: _revision, ...details } = input;
   return createHash('sha256').update(JSON.stringify(details)).digest('hex');
 }
 /** Single-field query needs no composite index. Budget doc serializes competing creates. */

@@ -1,6 +1,7 @@
+import { bookingReferenceQuery } from "./shared/bookingPayment";
 import { wakeRender } from './services/renderWake';
 import { stripAppBase } from './shared/appNavigation';
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { appHref } from './shared/appNavigation';
@@ -24,7 +25,68 @@ const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const RefundPolicyPage = lazy(() => import('./components/public/RefundPolicyPage'));
 import CosmicErrorPage from './components/public/CosmicErrorPage';
-const BookingWizard = lazy(() => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard })));
+// Share one import promise between Services prefetch and React.lazy navigation.
+const loadBookingWizard = () => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard }));
+const BookingWizard = lazy(loadBookingWizard);
+
+function BookingSkeleton() {
+  // Mirrors BookingWizard's initial Service step, including its real responsive grid.
+  // Use the same booking-* classes so mobile/desktop breakpoints stay aligned.
+  const shimmer = "bg-[#E8E2D8] motion-safe:animate-pulse";
+  return (
+    <div className="booking-page" role="status" aria-label="Preparing consultation booking" aria-busy="true">
+      <span className="sr-only">Preparing your consultation booking form…</span>
+      <header className="booking-heading" aria-hidden="true">
+        <div className={`booking-home h-11 w-32 rounded-lg ${shimmer}`} />
+        <div className={`mx-auto mt-4 h-10 w-64 max-w-full rounded-lg ${shimmer}`} />
+        <div className={`mx-auto mt-3 h-4 w-full max-w-xl rounded ${shimmer}`} />
+        <nav className="booking-progress">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="booking-step">
+              <span className={`booking-step-circle inline-block ${shimmer}`} />
+              <span className={`booking-step-label mt-2 block h-3 w-12 rounded ${shimmer}`} />
+            </div>
+          ))}
+        </nav>
+      </header>
+      <div className="booking-columns" aria-hidden="true">
+        <section className="booking-stage">
+          <div className={`booking-stage-heading h-8 w-44 max-w-full rounded ${shimmer}`} />
+          <div className="mt-5 space-y-5">
+            <div className="booking-practitioner">
+              <span className={`booking-monogram inline-block ${shimmer}`} />
+              <div className={`h-4 w-48 max-w-full rounded ${shimmer}`} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="booking-service pointer-events-none" aria-hidden="true">
+                  <span className={`booking-service-name block h-4 w-4/5 rounded ${shimmer}`} />
+                  <span className={`booking-service-indicator ${shimmer}`} />
+                  <span className={`booking-service-price mt-3 block h-6 w-20 rounded ${shimmer}`} />
+                  <span className={`booking-service-duration mt-3 block h-3 w-24 rounded ${shimmer}`} />
+                  <span className={`booking-service-status mt-3 block h-3 w-32 max-w-full rounded ${shimmer}`} />
+                </div>
+              ))}
+            </div>
+            <div className="booking-actions flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end">
+              <div className={`h-11 w-full rounded-lg sm:w-32 ${shimmer}`} />
+            </div>
+          </div>
+        </section>
+        <aside className="booking-summary">
+          <div className="booking-summary-header">
+            <span className={`h-5 w-36 rounded ${shimmer}`} />
+            <span className={`h-5 w-12 rounded ${shimmer}`} />
+          </div>
+          <div className="booking-summary-empty">
+            <div className={`h-6 w-6 rounded ${shimmer}`} />
+            <div className={`mt-3 h-4 w-52 max-w-full rounded ${shimmer}`} />
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
 const ClientPortal = lazy(() => import('./components/client/ClientPortal').then(module => ({ default: module.ClientPortal })));
 const AffiliatePortal = lazy(() => import('./components/affiliate/AffiliatePortal').then(module => ({ default: module.AffiliatePortal })));
 import { CosmicNotFound } from './components/common/CosmicNotFound';
@@ -59,6 +121,7 @@ function MainSanctuaryLayout() {
     publicTab,
     settings,
     services,
+    catalogStatus,
     users,
     reviews,
     preselectedService,
@@ -69,6 +132,30 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+
+  // Public sections share the same route. Reset the retained homepage scroll position
+  // Services reset here; the booking wizard owns heading focus/scroll after lazy loading.
+  useLayoutEffect(() => {
+    if (currentRoute === '/' && publicTab === 'services') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [currentRoute, publicTab]);
+
+  // Anticipate booking while the visitor explores Services, without loading it on Home.
+  useEffect(() => {
+    if (currentRoute === '/' && publicTab === 'services') {
+      void loadBookingWizard().catch(() => {
+        // React.lazy can still attempt its own import on navigation.
+      });
+    }
+  }, [currentRoute, publicTab]);
+
+  const paymentLinkHandled = useRef(false);
+  useEffect(() => {
+    if(!paymentLinkHandled.current && currentRoute==='/' && bookingReferenceQuery(window.location.search)) {
+      paymentLinkHandled.current=true;setShowIntro(false);setPublicTab('booking');
+    }
+  },[currentRoute,setPublicTab]);
 
   const completeIntro = useCallback(() => setShowIntro(false), []);
   useEffect(() => {
@@ -264,7 +351,7 @@ function MainSanctuaryLayout() {
 
       {/* 2. PUBLIC WEBSITE EXPERIENCE (/) */}
       {currentRoute === '/' && (
-        <div className="relative z-10 flex flex-col min-h-screen">
+        <div className={`relative z-10 flex flex-col min-h-screen ${publicTab === 'booking' ? 'booking-shell' : ''}`}>
           <PublicHeader
             settings={settings}
             activeTab={publicTab}
@@ -276,6 +363,10 @@ function MainSanctuaryLayout() {
           />
 
           <main className="flex-1 animate-fade-in-up" key={publicTab}>
+            {(publicTab === 'services' || publicTab === 'booking') && catalogStatus !== 'ready' &&
+              <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-sm text-[#776f64]">
+                {catalogStatus === 'loading' ? 'Loading current service prices…' : 'Live pricing is temporarily unavailable. Any displayed quote will be checked again before booking.'}
+              </p>}
             {/* PUBLIC HOME PAGE SCROLL SEQUENCE */}
             {publicTab === 'home' && (
               <>
@@ -296,6 +387,7 @@ function MainSanctuaryLayout() {
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
                 <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
+                  {services.length === 0 && <p role="status" className="py-4 text-center text-sm text-[#776f64]">{catalogStatus === 'loading' ? 'Loading current service prices…' : 'Service prices are temporarily unavailable.'}</p>}
                   {loadSixfold ? (
                     <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
                       <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
@@ -333,7 +425,7 @@ function MainSanctuaryLayout() {
 
             {/* BOOKING PAGE / WIZARD */}
             {publicTab === 'booking' && (
-              <Suspense fallback={<div role="status" className="min-h-[180px] flex items-center justify-center text-sm text-[#64748B]">Loading section…</div>}>
+              <Suspense fallback={<BookingSkeleton />}>
               <BookingWizard
                 services={services}
                 practitioners={users.filter((u) => u.role === 'affiliate')}

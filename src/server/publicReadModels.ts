@@ -1,3 +1,4 @@
+import { prepareServicePublication } from './publicServiceCatalog';
 import type { Firestore } from 'firebase-admin/firestore';
 import { publicAdminProjection } from './adminPublicProjection';
 import { readAdminResource } from './adminResources';
@@ -14,9 +15,11 @@ export async function publishPublicReadModels(db: Firestore) {
   await db.runTransaction(async tx => {
     const keys = ['settings', 'services', 'reviews'] as const;
     const source = await Promise.all(keys.map(key => readAdminResource(db, key, tx)));
-    keys.forEach((key, i) => tx.set(db.doc('publicAdministration/' + key), {
+    const catalog=await prepareServicePublication(db,tx,source[1].value);
+    keys.forEach((key, i) => {if(key!=='services')tx.set(db.doc('publicAdministration/' + key), {
       schemaVersion: 1, value: publicAdminProjection(key, source[i].value),
-    }));
+    });});
+    if(catalog.publication)tx.set(catalog.ref,catalog.publication);
     tx.set(db.doc('administrationSignals/current'), { profileFeedReady: true }, { merge: true });
   });
 }

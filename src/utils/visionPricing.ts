@@ -35,18 +35,31 @@ export function visionDiscountPercent(reference: number, sale: number): number |
   return visionRoundPercent(((reference - sale) / reference) * 100);
 }
 
-/** A toggle ON marks that tier as a crossed-out reference, not the checkout price.
- * The selected active tier is charged; discounted is the default.
+/** Only earlier, enabled tiers above payable are references. Overall OFF uses
+ * the highest visible reference; amounts and Studio flags are never rewritten.
+ * Legacy consumers can use reference/referencePrice for that highest tier.
  */
 export function visionPriceDisplay(config: VisionPriceConfig) {
   const current: PriceTier = config.activeTier ?? 'discounted';
-  const sellingPrice = config[current];
-  const reference: PriceTier | null = config.showDiscounted && config.discounted > sellingPrice && current !== 'discounted'
-    ? 'discounted'
-    : config.showOriginal && config.original > sellingPrice && current !== 'original' ? 'original' : null;
-  const referencePrice = reference ? config[reference] : null;
-  return { current, amount: sellingPrice, reference, referencePrice,
-    percentOff: referencePrice === null ? null : visionDiscountPercent(referencePrice, sellingPrice) };
+  const amount = config[current];
+  const valid = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  const references: { tier: 'original' | 'discounted'; amount: number }[] = [];
+  const issues: string[] = [];
+  if (!valid(amount)) issues.push('Invalid active price.');
+  if (![config.original, config.discounted, config.festive].every(valid)) issues.push('Invalid configured price.');
+  if (config.original < config.discounted || config.discounted < config.festive) issues.push('Configured tiers are not descending.');
+  if (valid(amount) && current !== 'original') {
+    if (config.showOriginal && valid(config.original) && config.original > amount)
+      references.push({ tier: 'original', amount: config.original });
+    if (current === 'festive' && config.showDiscounted && valid(config.discounted) && config.discounted > amount &&
+        !references.some(reference => reference.amount === config.discounted))
+      references.push({ tier: 'discounted', amount: config.discounted });
+  }
+  references.sort((a, b) => b.amount - a.amount);
+  const highest = references[0];
+  return { current, amount, references, issues, reference: highest?.tier ?? null,
+    referencePrice: highest?.amount ?? null,
+    percentOff: highest ? visionDiscountPercent(highest.amount, amount) : null };
 }
 
 export function formatVisionINR(amount: number): string {

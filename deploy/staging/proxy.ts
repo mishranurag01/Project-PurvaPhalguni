@@ -1,5 +1,5 @@
-import { wakeRequest, type WakeEnvironment } from './wake';
-import { API_SECURITY_HEADERS } from '../../src/shared/browserSecurity';
+import { wakeRequest, type WakeEnvironment } from "./wake";
+import { API_SECURITY_HEADERS } from "../../src/shared/browserSecurity";
 import {
   BODY_LIMIT,
   httpsOrigin,
@@ -22,8 +22,9 @@ function response(
   status: number,
   headers = new Headers(),
 ) {
-  for (const [key,value] of Object.entries(API_SECURITY_HEADERS)) headers.set(key,value);
-  headers.set('Strict-Transport-Security','max-age=86400');
+  for (const [key, value] of Object.entries(API_SECURITY_HEADERS))
+    headers.set(key, value);
+  headers.set("Strict-Transport-Security", "max-age=86400");
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
@@ -38,17 +39,24 @@ export async function stagingProxy(
   options: { healthOnly?: boolean; testingOrigin?: string } = {},
 ): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === "/api/wake") return wakeRequest(request, env as WakeEnvironment, upstreamFetch);
+  if (url.pathname === "/api/wake")
+    return wakeRequest(request, env as WakeEnvironment, upstreamFetch);
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/"))
     return env.ASSETS.fetch(request);
   let backend: string;
   try {
     backend = httpsOrigin(env.STAGING_API_ORIGIN);
-    const origins = stagingOrigins(env.STAGING_FRONTEND_ORIGINS, options.healthOnly === true);
+    const origins = stagingOrigins(
+      env.STAGING_FRONTEND_ORIGINS,
+      options.healthOnly === true,
+    );
     if (
       origins.includes(backend) ||
       productionOrigin(backend) ||
-      !(origins.includes(url.origin) || (options.healthOnly === true && url.origin === options.testingOrigin)) ||
+      !(
+        origins.includes(url.origin) ||
+        (options.healthOnly === true && url.origin === options.testingOrigin)
+      ) ||
       !/^[a-zA-Z0-9_-]{32,256}$/.test(env.STAGING_PROXY_TOKEN || "")
     )
       throw new Error("Invalid proxy configuration");
@@ -60,15 +68,19 @@ export async function stagingProxy(
     request.headers.get("origin") !== url.origin
   )
     return response("Origin denied", 403);
-  const health = options.healthOnly === true && url.pathname === '/api/staging/health';
+  const health =
+    options.healthOnly === true && url.pathname === "/api/staging/health";
   const allowed = options.healthOnly
-    ? ['GET', 'HEAD'].includes(request.method) && (health || url.pathname === '/api/studio/session')
+    ? ["GET", "HEAD"].includes(request.method) &&
+      (health || url.pathname === "/api/studio/session")
     : stagingRoute(url.pathname, request.method);
-  if (!allowed)
-    return response("Endpoint unavailable", 404);
+  if (!allowed) return response("Endpoint unavailable", 404);
   const headers = new Headers({
     "X-Staging-Proxy-Token": env.STAGING_PROXY_TOKEN,
-    Origin: options.healthOnly === true && url.origin === options.testingOrigin ? originsForHealthOnly(env.STAGING_FRONTEND_ORIGINS) : url.origin,
+    Origin:
+      options.healthOnly === true && url.origin === options.testingOrigin
+        ? originsForHealthOnly(env.STAGING_FRONTEND_ORIGINS)
+        : url.origin,
   });
   const authorization = request.headers.get("authorization");
   if (authorization) headers.set("Authorization", authorization);
@@ -120,24 +132,43 @@ export async function stagingProxy(
       headers.set("Content-Type", "application/json");
     }
     if (controller.signal.aborted) return response("Upstream timeout", 504);
-    const upstream = await upstreamFetch(backend + (health ? '/healthz' : url.pathname + url.search), {
-      method: request.method,
-      headers,
-      body: body as BodyInit | undefined,
-      redirect: "manual",
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const upstream = await upstreamFetch(
+      backend + (health ? "/healthz" : url.pathname + url.search),
+      {
+        method: request.method,
+        headers,
+        body: body as BodyInit | undefined,
+        redirect: "manual",
+        signal: controller.signal,
+        cache: "no-store",
+      },
+    );
     // Never relay Location, cookies, arbitrary CORS headers or a static SPA fallback.
     if (upstream.status >= 300 && upstream.status < 400)
       return response("Unexpected upstream redirect", 502);
-    if (
-      !/^application\/json(?:\s*;|$)/i.test(
-        upstream.headers.get("content-type") || "",
-      )
-    )
+    const type = (upstream.headers.get("content-type") || "")
+      .split(";")[0]
+      .toLowerCase();
+    const receipt =
+      request.method === "GET" &&
+      /^\/api\/bookings\/[a-zA-Z0-9_-]{1,128}\/payment-receipt$/.test(
+        url.pathname,
+      ) &&
+      upstream.ok &&
+      upstream.headers.get("x-purva-receipt") === "verified-v1";
+    const receiptType =
+      url.searchParams.get("format") === "html"
+        ? "text/html"
+        : "application/pdf";
+    if (type !== "application/json" && !(receipt && type === receiptType))
       return response("Unexpected upstream response", 502);
-    const output = new Headers({ "Content-Type": "application/json" });
+    const output = new Headers({ "Content-Type": type });
+    if (receipt) output.set("X-Purva-Receipt", "verified-v1");
+    if (type === "application/pdf")
+      output.set(
+        "Content-Disposition",
+        'attachment; filename="PurvaPhalguni-payment-receipt.pdf"',
+      );
     const retry = upstream.headers.get("retry-after");
     if (retry && /^\d{1,6}$/.test(retry)) output.set("Retry-After", retry);
     let payload: ArrayBuffer | null = null;

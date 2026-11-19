@@ -30,11 +30,11 @@ export function subscribeAdminPublic(onError?: (error: Error) => void) {
     },
     fallback: async () => {
       try {
-        const response = await fetch('/api/administration-public', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        const response = await fetch('/api/administration-public?resources=settings,reviews', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
         if (!response.ok) return {};
         return await response.json();
       } catch (error) { onError?.(error as Error); return {}; }
     },
-  });
+  }, undefined, ['settings','reviews']);
   return () => { active = false; stopStore(); stopModel(); };
 }

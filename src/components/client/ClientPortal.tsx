@@ -1,3 +1,6 @@
+import { ServicePrice } from '../public/ServicePrice';
+import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
+import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
@@ -114,7 +117,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       setServices(freshServices);
       const updatedSvc = e.payload?.updatedService;
       if (updatedSvc) {
-        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} ($₹${updatedSvc.price}).`);
+        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} (${formatVisionINR(updatedSvc.visionPricing ? visionPriceDisplay(updatedSvc.visionPricing).amount : updatedSvc.price)}).`);
       } else {
         setRateUpdateBanner('Practice Rate Update: Consultation catalog & durations updated in real time.');
       }
@@ -403,7 +406,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                     <div key={s.id} className="p-4 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[10px] text-[#A87F32] font-semibold">{s.code}</span>
-                        <span className="font-serif font-bold text-sm text-[#0F172A]">₹${s.price}</span>
+                        <span className="font-serif font-bold text-sm text-[#0F172A]"><ServicePrice service={s} /></span>
                       </div>
                       <h5 className="font-serif font-bold text-xs text-[#0F172A]">{s.name}</h5>
                       <div className="text-[11px] text-[#526071] flex items-center gap-1.5 font-medium">
@@ -562,14 +565,16 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           <Clock className="w-3 h-3" />
                           <span>Standard Duration: {svc?.duration || '60 min'}</span>
                           <span>·</span>
-                          <span>Current Practice Rate: ₹${svc?.price || b.amount}</span>
+                          <span>Current Practice Rate: {svc ? <ServicePrice service={svc} /> : "Unavailable"}</span>
                         </div>
                         <p className="text-[11px] text-[#78716C] mt-1 italic">
                           "{b.clientIntention}"
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="space-y-3">
+                        {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
+                        {b.paymentStatus === 'paid' && b.paymentVerification?.method === 'manual_upi_reconciled' && <PaymentReceiptActions bookingId={b.id} />}
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>
@@ -596,7 +601,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       <div className="font-bold text-[#0F172A]">{s.name}</div>
                       <div className="text-[#64748B] flex items-center justify-between text-[11px]">
                         <span>{s.duration}</span>
-                        <span className="font-mono font-bold text-[#0F172A]">₹${s.price}</span>
+                        <span className="font-mono font-bold text-[#0F172A]"><ServicePrice service={s} /></span>
                       </div>
                     </div>
                   ))}

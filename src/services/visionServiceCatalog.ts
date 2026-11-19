@@ -1,29 +1,42 @@
 import { studioRequest } from './studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
-/** Shared public catalog; writes require an authorized Firebase admin in Firestore rules. */
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { PracticeStore } from './store';
+import { DEMO_SERVICES } from './demoData';
 import type { ServicePlan } from '../types/practice';
+import { PUBLIC_SERVICE_CATALOG_PATH, parsePublicServiceCatalog } from '../shared/publicServiceCatalog';
+import { createSharedCatalogSubscription, type CatalogState } from './sharedCatalogSubscription';
 
-const catalogRef = doc(db, 'publicCatalog', 'vision');
-
-export function subscribeVisionCatalog(onError?: (error: Error) => void): () => void {
-  return onSnapshot(catalogRef, snapshot => {
-    if (!snapshot.exists() || PracticeStore.hasAdministrationConnection) return;
-    const remoteServices = snapshot.data().services;
-    if (!Array.isArray(remoteServices)) return;
-    const defaults = PracticeStore.getServices();
-    const merged = defaults.map(service => {
-      const remote = remoteServices.find((entry: unknown): entry is Partial<ServicePlan> =>
-        !!entry && typeof entry === 'object' && (entry as ServicePlan).id === service.id);
-      if (!remote || typeof remote.price !== 'number' || !Number.isFinite(remote.price) ||
-          typeof remote.isActive !== 'boolean' || remote.currency !== 'INR') return service;
-      return { ...service, price: remote.price, isActive: remote.isActive,
-        visionPricing: remote.visionPricing ?? service.visionPricing };
-    });
-    PracticeStore.hydrateAdministration('services', merged);
-  }, error => onError?.(error));
+const shared=createSharedCatalogSubscription((next,error)=>onSnapshot(doc(db,PUBLIC_SERVICE_CATALOG_PATH),snapshot=>{
+  if(snapshot.metadata.hasPendingWrites)return;
+  try {
+    if(!snapshot.exists())throw new Error('Public pricing has not been published.');
+    next(parsePublicServiceCatalog(snapshot.data(),DEMO_SERVICES));
+  } catch(failure) {error(failure instanceof Error?failure:new Error('Invalid catalog.'));}
+},error));
+export const getPublicCatalogState=shared.getState;
+export function subscribeVisionCatalog(onError?:(error:Error)=>void,onState?:(state:CatalogState)=>void):()=>void {
+  let lastError:string|undefined;
+  const apply=()=>{
+    const state=shared.getState();
+    if(state.catalog && !PracticeStore.hasAdministrationConnection)
+      PracticeStore.hydrateAdministration('services',state.catalog.services);
+  };
+  let connected=PracticeStore.hasAdministrationConnection;
+  const stopStore=PracticeStore.subscribe(()=>{
+    const next=PracticeStore.hasAdministrationConnection;
+    if(connected && !next)queueMicrotask(apply);
+    connected=next;
+  });
+  const stop=shared.subscribe(state=>{
+    apply();onState?.(state);
+    if(state.error && state.error!==lastError)onError?.(new Error(state.error));
+    lastError=state.error;
+  });
+  const online=()=>shared.retry();
+  if(typeof window!=='undefined')window.addEventListener('online',online);
+  return ()=>{stop();stopStore();if(typeof window!=='undefined')window.removeEventListener('online',online);};
 }
 
 /** Compatibility entry point; all publications use the same versioned backend. */

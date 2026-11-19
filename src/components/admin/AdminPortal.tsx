@@ -1,3 +1,4 @@
+import { ServicePrice } from '../public/ServicePrice';
 import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { validAdminResource } from '../../shared/adminResources';
 import { AdminOverview } from './AdminOverview';
@@ -814,7 +815,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   const pricing = { ...getPriceDraft(s), serviceEnabled: priceDrafts[s.id]?.serviceEnabled ?? s.isActive };
                   const durationMinutes = durationDrafts[s.id] ?? s.durationMinutes;
                   const hasDraft = !!priceDrafts[s.id] || durationDrafts[s.id] !== undefined;
-                  const display = visionPriceDisplay(pricing);
                   const currentPrice = s.visionPricing ? visionPriceDisplay(s.visionPricing).amount : s.price;
                   return (
                   <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
@@ -902,7 +902,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <div className="service-preview-card" aria-label={`Public service preview for ${s.name}`}>
                         <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
                         <p>{s.shortDesc}</p>
-                        <p>{durationMinutes} min · {display.reference ? <><s>{formatVisionINR(display.referencePrice || 0)}</s> </> : null}<strong>{formatVisionINR(display.amount)}</strong></p>
+                        <p>{durationMinutes} min · <ServicePrice service={{...s, price: visionPriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
                         <p>{pricing.serviceEnabled ? 'Available for new bookings' : 'Not available for new bookings'}</p>
                         <button type="button" disabled={!pricing.serviceEnabled}>{pricing.buttonLabel}</button>
                       </div>

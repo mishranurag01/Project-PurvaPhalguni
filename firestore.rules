@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Phase 7.2 read models: publicAdministration/{settings,services,reviews}
+    // Phase 7.2 read models: publicAdministration/{settings,reviews}
     // contains only {schemaVersion:1,value:<trusted public field projection>}.
     // administrationSignals/current contains resource revision counters and a
     // trusted profile-schema readiness flag, never profile contents;
@@ -14,7 +14,7 @@ service cloud.firestore {
         data.keys().hasAll(['schemaVersion', 'value']) && data.schemaVersion == 1;
     }
     match /publicAdministration/{key} {
-      allow get: if key in ['settings', 'services', 'reviews'] &&
+      allow get: if key in ['settings', 'reviews'] &&
         (resource == null || validPublicEnvelope(resource.data));
       allow list, create, update, delete: if false;
     }
@@ -412,11 +412,32 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // VISION public pricing: public read, trusted backend writes only.
+    // Six public services share this exact document. It contains no customer,
+    // payment, credential or administrator metadata; trusted Save Changes publishes it.
+    // Legacy {services:[...]} is readable until a normal Studio save adds revision metadata.
+    // Read predicate protects the public field boundary. Complete amount/tier/type
+    // validation belongs to the trusted publisher; all browser writes are denied.
+    // Repeating that full validator for six rows exceeds Rules' expression budget.
+    function validCatalogRow(data) {
+      let pricing = data.visionPricing;
+      return data.keys().hasOnly(['id','code','name','shortDesc','fullDesc','duration','durationMinutes','price','currency','includes','preparationInstructions','isActive','isPopular','visionPricing']) &&
+        pricing.keys().hasOnly(['original','discounted','festive','showOriginal','showDiscounted','serviceEnabled','buttonLabel','activeTier']) &&
+        data.id in ['service-c','service-a','service-m','service-ma','service-mca','service-mac'] &&
+        data.price is number && data.currency == 'INR' && data.isActive is bool;
+    }
+    function validServiceCatalog(data) {
+      return data.keys().hasAll(['services']) &&
+        ((!('schemaVersion' in data) && data.keys().hasOnly(['services'])) ||
+          (data.keys().hasAll(['schemaVersion','revision','publishedAt']) &&
+           data.keys().hasOnly(['schemaVersion','revision','publishedAt','services']) &&
+           data.schemaVersion == 1 && data.revision is int && data.revision > 0 && data.publishedAt is string)) &&
+        data.services is list && data.services.size() == 6 &&
+        validCatalogRow(data.services[0]) && validCatalogRow(data.services[1]) && validCatalogRow(data.services[2]) &&
+        validCatalogRow(data.services[3]) && validCatalogRow(data.services[4]) && validCatalogRow(data.services[5]);
+    }
     match /publicCatalog/vision {
-      allow get: if true;
-      allow list, delete: if false;
-      allow create, update: if false; // Shared administration API only.
+      allow get: if resource == null || validServiceCatalog(resource.data);
+      allow list, create, update, delete: if false; // Admin SDK after transaction membership check only.
     }
 
     // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin

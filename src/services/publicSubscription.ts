@@ -9,24 +9,24 @@ export interface PublicFeed {
 export function subscribePublicReadModel(feed: PublicFeed, scheduleFallback = (callback: () => void) => {
   const timer = setTimeout(callback, 5000);
   return () => clearTimeout(timer);
-}) {
+}, resources: readonly PublicResource[] = PUBLIC_RESOURCES) {
   let active = true, fallback: Promise<void> | undefined;
   let stopFallback = () => {};
   const known = new Set<PublicResource>();
   const refresh = () => {
-    if (!active || fallback || known.size === PUBLIC_RESOURCES.length) return;
+    if (!active || fallback || known.size === resources.length) return;
     fallback = feed.fallback().then(data => {
-      if (active) for (const key of PUBLIC_RESOURCES)
+      if (active) for (const key of resources)
         if (!known.has(key) && data[key] !== undefined) feed.apply(key, data[key]);
     }).catch(() => {});
   };
-  const stops = PUBLIC_RESOURCES.map(key => feed.listen(key, (value, serverMissing) => {
+  const stops = resources.map(key => feed.listen(key, (value, serverMissing) => {
     if (!active) return;
-    if (value !== undefined) { known.add(key); feed.apply(key, value); if (known.size === PUBLIC_RESOURCES.length) stopFallback(); }
+    if (value !== undefined) { known.add(key); feed.apply(key, value); if (known.size === resources.length) stopFallback(); }
     else if (serverMissing) { known.delete(key); refresh(); }
   }, refresh));
   // Transient SDK transport failures retry internally without calling onError.
   // One startup deadline preserves the API fallback without recurring polling.
-  if (known.size < PUBLIC_RESOURCES.length) stopFallback = scheduleFallback(refresh);
+  if (known.size < resources.length) stopFallback = scheduleFallback(refresh);
   return () => { active = false; stopFallback(); stops.forEach(stop => stop()); };
 }

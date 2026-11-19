@@ -671,7 +671,7 @@ test('Studio notifications are admin-only and no browser can forge events or rec
 });
 
 test('Bank evidence, claims, import provenance and scheduling are private server-only records', async () => {
-  const paths=['bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
+  const paths=['bookingDrafts/client1','bookingPublicReferences/PF26-ABCDEFGH','manualPaymentReferenceBindings/reference','bookingPaymentAttempts/attempt','manualPaymentReferenceClaims/reference','gatewayCheckoutSessions/session','gatewayWebhookEvents/event','gatewayPaymentBindings/payment','paymentReceipts/receipt1','bankTransactions/evidence','manualPaymentClaims/booking1','bankStatementImportBatches/batch','bankStatementRows/row','bookingSlots/slot','practitionerScheduleLocks/practitioner'];
   await testEnv.withSecurityRulesDisabled(async context=>{
     await Promise.all(paths.map(path=>setDoc(doc(context.firestore(),path),{status:'settled',amountPaise:49900})));
   });
@@ -833,7 +833,8 @@ test('optimization read models are get-only, public projections are isolated, an
   const anon = testEnv.unauthenticatedContext().firestore();
   const admin = dbFor('opt-admin'), other = dbFor('opt-other'), off = dbFor('opt-off');
   for (const key of ['settings', 'services', 'reviews']) {
-    await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
+    if(key==='services')await assertFails(getDoc(doc(anon,'publicAdministration/services')));
+    else await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
     for (const db of [anon, dbFor('client1'), admin]) {
       await assertFails(setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: {} }));
       await assertFails(updateDoc(doc(db, 'publicAdministration/' + key), { value: 'forged' }));
