@@ -165,7 +165,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const c1x = p1.x + (p2.x - p0.x) / 6;
       const c1y = p1.y + (p2.y - p0.y) / 6;
       const c2x = i === segments - 1 ? tx : p2.x - (p3.x - p1.x) / 6;
-      const c2y = i === segments - 1 ? ty + Math.min(18, length * .08) : p2.y - (p3.y - p1.y) / 6;
+      const c2y = i === segments - 1 ? ty + Math.min(22, length * .12) : p2.y - (p3.y - p1.y) / 6;
       path += ` C ${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
     }
     return path;
@@ -412,8 +412,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               const dx = targetX - startX;
               const dy = targetY - startY;
               const headLength = invitation.mobile ? 14 : 19;
-              const shaftEndY = targetY + headLength * .88;
-              const curve = buildArrowPath(startX, startY, targetX, shaftEndY);
+              // The shaft and arrowhead share the exact same tip coordinate.
+              // The curve's final control point is vertically below that tip.
+              const curve = buildArrowPath(startX, startY, targetX, targetY);
               // The final curve enters About from directly below. Construct the
               // two soft, unequal wings around that same upward tangent.
               const wingSize = headLength;
