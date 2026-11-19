@@ -11,3 +11,11 @@
  .library .control:hover {background:rgba(217,168,123,.1);}
 }
 @media (prefers-reduced-motion: reduce) {.library {transition:none;}}
+
+.library .vagdhenu-link {background:#171717;color:#fff;border-color:#171717;font-weight:600;transition:background-color .2s,color .2s;}
+.library .vagdhenu-link:hover {background:#333;color:#fff;}
+.library .vagdhenu-link:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+@media (prefers-color-scheme:dark) {
+ .library .vagdhenu-link {background:#f7f2e9;color:#171717;border-color:#f7f2e9;}
+ .library .vagdhenu-link:hover {background:#e2d7c7;color:#171717;}
+}
