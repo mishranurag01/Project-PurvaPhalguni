@@ -1,24 +1,48 @@
-import { PUBLISHED_CONSENT_VERSION } from '../../shared/consentPolicy';
-import { appHref } from '../../shared/appNavigation';
-import React, { useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck, User } from 'lucide-react';
-import type { ServicePlan, UserProfile, WebsiteSettings } from '../../types/practice';
-import { auth } from '../../services/firebase';
+import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
+import { bookingReferenceQuery } from "../../shared/bookingPayment";
+import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
+import { loadBookingDraft, saveBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
+import {
+  paymentRecoveryKey,
+  paymentRequest,
+  type ResumableBooking,
+} from "../../services/studio/customerPayments";
+import { IndiaBirthLocation, type IndiaBirthPlace } from "./IndiaBirthLocation";
+import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
+import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
+import { authService } from "../../services/api/authService";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Lock,
+  Check,
+  ChevronDown,
+  FileText,
+} from "lucide-react";
+import type {
+  ServicePlan,
+  UserProfile,
+  WebsiteSettings,
+} from "../../types/practice";
+import { auth } from "../../services/firebase";
 import {
   submitConsultationRequest,
   RequestSubmissionError,
   type RequestReceipt,
-  requestReceiptText,
-} from '../../services/studio/bookingRequests';
+} from "../../services/studio/bookingRequests";
 import {
   BOOKING_STEPS,
   firstWizardError,
   requestableService,
   wizardStepError,
-} from '../../shared/bookingWizard';
-import { formatVisionINR } from '../../utils/visionPricing';
-import { MagneticButton } from '../MagneticButton';
+} from "../../shared/bookingWizard";
+import { ServicePrice } from "./ServicePrice";
+import { MagneticButton } from "../MagneticButton";
 
 interface BookingWizardProps {
   services: ServicePlan[];
@@ -31,58 +55,484 @@ interface BookingWizardProps {
   reducedMotion?: boolean;
 }
 const inputClass =
-  'block mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] p-3 text-sm text-[#0F172A] focus:outline-2 focus:outline-[#C59B4B]';
-const times = ['09:30', '11:00', '14:00', '16:30', '19:00'];
+  "booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]";
+const times = ["09:30", "11:00", "14:00", "16:30", "19:00"];
+const formatBirthTime = (value: string) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return "Select birth time";
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
+};
+
+type WheelColumnProps = {
+  label: string;
+  options: number[];
+  value: number;
+  onChange: (value: number) => void;
+  onValidityChange: (valid: boolean) => void;
+};
+function WheelColumn({ label, options, value, onChange, onValidityChange }: WheelColumnProps) {
+  const wheelElement = useRef<HTMLDivElement>(null);
+  const lastWheel = useRef(0);
+  const wheelAction = useRef<(delta: number) => void>(() => {});
+  const startY = useRef<number | null>(null);
+  const wheelRemainder = useRef(0);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const validEntry = (text: string) => text.trim() !== "" && Number.isInteger(Number(text)) && options.includes(Number(text));
+  const [motionKey, setMotionKey] = useState(0);
+  const index = Math.max(0, options.indexOf(value));
+  const wrap = (offset: number) => {
+    setInvalid(false); setEditing(false); onValidityChange(true);
+    const next =
+      (index + (offset % options.length) + options.length) % options.length;
+    setMotionKey((previous) => previous + 1);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const reel = wheelElement.current?.firstElementChild as HTMLElement | null;
+      reel?.getAnimations().forEach(animation => animation.cancel());
+      const rowHeight = (wheelElement.current?.clientHeight || 168) / 3;
+      reel?.animate([{transform:`translateY(${offset > 0 ? rowHeight : -rowHeight}px)`}, {transform:"translateY(0)"}], {duration:160, easing:"ease-out"});
+    }
+    onChange(options[next]);
+  };
+  wheelAction.current = (delta) => {
+    if (editing) return;
+    wheelRemainder.current += delta;
+    if (Math.abs(wheelRemainder.current) < 35) return;
+    const direction = Math.sign(wheelRemainder.current);
+    wheelRemainder.current = 0;
+    if (performance.now() - lastWheel.current < 100) return;
+    lastWheel.current = performance.now();
+    wrap(direction);
+  };
+  useEffect(() => {
+    const element = wheelElement.current;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault(); event.stopPropagation();
+      wheelAction.current(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 168 : 1));
+    };
+    element?.addEventListener("wheel", wheel, {passive:false});
+    return () => element?.removeEventListener("wheel", wheel);
+  }, []);
+  const finishEdit = () => {
+    if (!validEntry(draft)) {
+      setInvalid(true); onValidityChange(false);
+      return;
+    }
+    onChange(Number(draft));
+    setInvalid(false); onValidityChange(true); setEditing(false);
+  };
+  return (
+    <div className="min-w-0 text-center">
+      <div className="mb-3 text-xs font-medium text-[#73736C]">{label}</div>
+      <div
+        role="group"
+        aria-label={label}
+        ref={wheelElement}
+        onTouchStart={(event) => {
+          event.stopPropagation();
+          startY.current = event.touches[0]?.clientY ?? null;
+        }}
+        onTouchMove={(event) => event.stopPropagation()}
+        onTouchEnd={(event) => {
+          event.stopPropagation();
+          if (editing || startY.current === null) return;
+          const distance =
+            startY.current -
+            (event.changedTouches[0]?.clientY ?? startY.current);
+          if (Math.abs(distance) > 14)
+            wrap(
+              Math.sign(distance) *
+                1,
+            );
+          startY.current = null;
+        }}
+        className="select-none touch-none overflow-hidden rounded-lg overscroll-contain"
+      >
+        <div
+          data-motion={motionKey}
+        >
+        {[-1, 0, 1].map((offset) => {
+          const option =
+            options[(index + offset + options.length) % options.length];
+          return offset === 0 && editing ? (
+            <input
+              key={offset}
+              autoFocus
+              inputMode="numeric"
+              type="number"
+              min={options[0]}
+              max={options[options.length - 1]}
+              aria-label={`Enter ${label.toLowerCase()}`}
+              value={draft}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? `clock-${label}-error` : undefined}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                const valid = validEntry(event.target.value);
+                setInvalid(!valid); onValidityChange(valid);
+              }}
+              onBlur={finishEdit}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") finishEdit();
+                if (event.key === "Escape") { event.stopPropagation(); setEditing(false); setInvalid(false); onValidityChange(true); }
+              }}
+              className="h-14 w-full border-y-2 border-[#D9A87B] bg-[#FFF9F1] text-center text-xl font-semibold text-[#30302C] outline-none"
+            />
+          ) : (
+            <button
+              key={offset}
+              type="button"
+              aria-label={
+                offset === 0
+                  ? `Edit ${label.toLowerCase()}: ${String(value).padStart(2, "0")}`
+                  : `Select ${label.toLowerCase()} ${String(option).padStart(2, "0")}`
+              }
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  wrap(1);
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  wrap(-1);
+                }
+              }}
+              onClick={() => {
+                if (offset) wrap(offset);
+                else {
+                  setDraft(String(value));
+                  setEditing(true);
+                }
+              }}
+              className={`flex h-14 w-full items-center justify-center text-xl ${offset === 0 ? "border-y-2 border-[#D9A87B] bg-[#FFF9F1] font-semibold text-[#30302C]" : "text-[#9B9993]"}`}
+            >
+              {String(option).padStart(2, "0")}
+            </button>
+          );
+        })}
+        </div>
+      </div>
+      {invalid && <p id={`clock-${label}-error`} role="alert" className="booking-field-error">Enter {options[0]}–{options[options.length - 1]}.</p>}
+    </div>
+  );
+}
 export function BookingWizard({
   services,
-  practitioners,
   settings,
   preselectedService = null,
   onBookingCompleted,
   onCancel,
-  onSignIn,
-  reducedMotion = false,
 }: BookingWizardProps) {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(() =>
+    typeof window !== "undefined" &&
+    bookingReferenceQuery(window.location.search)
+      ? 3
+      : 1,
+  );
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const update = () => setSummaryExpanded(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [serviceId, setServiceId] = useState(
-    preselectedService?.id || services.find(requestableService)?.id || ''
+    preselectedService && requestableService(preselectedService)
+      ? preselectedService.id
+      : "",
   );
   const service = services.find((s) => s.id === serviceId);
-  const [practitionerId, setPractitionerId] = useState('');
-  const practitioner = practitioners.find((p) => p.id === practitionerId);
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
-  const [name, setName] = useState(auth.currentUser?.displayName || '');
-  const [phone, setPhone] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [birthDate, setBirthDate] = useState('');
-  const [birthTime, setBirthTime] = useState('');
-  const [birthCity, setBirthCity] = useState('');
-  const [latitude, setLatitude] = useState<number | ''>('');
-  const [longitude, setLongitude] = useState<number | ''>('');
-  const [intention, setIntention] = useState('');
+  const [name, setName] = useState(auth.currentUser?.displayName || "");
+  const [phone, setPhone] = useState("");
+  const [authMode, setAuthMode] = useState<"register" | "signin">(() =>
+    typeof window !== "undefined" &&
+    bookingReferenceQuery(window.location.search)
+      ? "signin"
+      : "register",
+  );
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [accountConsent, setAccountConsent] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [birthTime, setBirthTime] = useState("");
+  const [birthClockOpen, setBirthClockOpen] = useState(false);
+  const [birthClockHour, setBirthClockHour] = useState(12);
+  const [birthClockMinute, setBirthClockMinute] = useState(0);
+  const [birthClockPeriod, setBirthClockPeriod] = useState<"AM" | "PM">("AM");
+  const [clockHoursValid, setClockHoursValid] = useState(true);
+  const [clockMinutesValid, setClockMinutesValid] = useState(true);
+  const openBirthClock = () => {
+    setClockHoursValid(true); setClockMinutesValid(true);
+    const match = /^(\d{2}):(\d{2})$/.exec(birthTime);
+    if (match) {
+      const hour = Number(match[1]);
+      setBirthClockHour(hour % 12 || 12);
+      setBirthClockMinute(Number(match[2]));
+      setBirthClockPeriod(hour >= 12 ? "PM" : "AM");
+    } else { setBirthClockHour(12); setBirthClockMinute(0); setBirthClockPeriod("AM"); }
+    setBirthClockOpen(true);
+  };
+  const clockDialog = useRef<HTMLDialogElement>(null);
+  // A modal clock must isolate page scrolling, including mobile touch scrolling.
+  useEffect(() => {
+    if (!birthClockOpen) return;
+    const dialog = clockDialog.current!;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const x = window.scrollX, y = window.scrollY;
+    const previousBody = {position:document.body.style.position, top:document.body.style.top, left:document.body.style.left, width:document.body.style.width, overflow:document.body.style.overflow};
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    Object.assign(document.body.style, {position:"fixed", top:`-${y}px`, left:`-${x}px`, width:"100%", overflow:"hidden"});
+    document.documentElement.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      Object.assign(document.body.style, previousBody);
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      window.scrollTo({top:y,left:x,behavior:"instant"});
+      previousFocus?.focus({preventScroll:true});
+    };
+  }, [birthClockOpen]);
+
+  const saveBirthClock = () => {
+    if (!clockHoursValid || !clockMinutesValid) return;
+    setBirthTime(birthTime24(birthClockHour, birthClockMinute, birthClockPeriod));
+    setBirthError(null); setError("");
+    setBirthClockOpen(false);
+  };
+
+  const [birthLocation, setBirthLocation] = useState<IndiaBirthPlace | null>(
+    null,
+  );
+  const birthplace = birthLocation
+    ? [birthLocation.name, birthLocation.district, birthLocation.state, "India"]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const [intention, setIntention] = useState("");
   const [consent, setConsent] = useState(false);
   const [nonMedical, setNonMedical] = useState(false);
   const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
-  const [error, setError] = useState('');
-  const [receipt, setReceipt] = useState<RequestReceipt | null>(null);
-  const submission = useRef<{ payload: string; key: string; uid: string } | null>(null);
+  const [error, setError] = useState("");
+  const [errorFocusRequest, setErrorFocusRequest] = useState(0);
+  const [birthError, setBirthError] = useState<{field:BirthField;message:string}|null>(null);
+  const [paymentBookingId, setPaymentBookingId] = useState("");
+  const [issuedPublicReference, setIssuedPublicReference] = useState("");
+  const [draftReference, setDraftReference] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftExpiry, setDraftExpiry] = useState("");
+  const [draftCopyNotice, setDraftCopyNotice] = useState("");
+  const [draftExpired, setDraftExpired] = useState(false);
+  const [validationField, setValidationField] = useState<"name" | "phone" | "date" | null>(null);
+  const draftRevision = useRef(0);
+  const draftQueue = useRef<Promise<void>>(Promise.resolve());
+  const draftBlocked = useRef(false);
+  const draftSavedFields = useRef("");
+  const latestDraft = useRef("");
+  const draftGeneration = useRef(0);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftSaveError, setDraftSaveError] = useState("");
+  const [recoverableBookings, setRecoverableBookings] = useState<
+    ResumableBooking[]
+  >([]);
+  const resumeBooking = (id: string, resolvedReference?: string) => {
+    const publicRef = resolvedReference || recoverableBookings.find(b=>b.id===id)?.publicReference;
+    if (publicRef) setIssuedPublicReference(publicRef);
+    else {
+      try { setIssuedPublicReference(localStorage.getItem("purva-public-reference:" + user?.uid + ":" + id) || ""); } catch {}
+    }
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return;
+    setPaymentBookingId(id);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("booking", id);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {}
+    setStep(5);
+    setError("");
+    setUncertain(false);
+    if (auth.currentUser) {
+      try {
+        localStorage.setItem(paymentRecoveryKey(auth.currentUser.uid), id);
+        if (publicRef) localStorage.setItem("purva-public-reference:"+auth.currentUser.uid+":"+id,publicRef);
+      } catch {}
+    }
+  };
+  useEffect(() => {
+    if (!user?.uid) {
+      setPaymentBookingId("");
+      setRecoverableBookings([]);
+      return;
+    }
+    if (authBusy) return;
+    let active = true;
+    try {
+      const id =
+        bookingReferenceQuery(window.location.search) ||
+        localStorage.getItem(paymentRecoveryKey(user.uid));
+      if (id) resumeBooking(id);
+    } catch {}
+    void paymentRequest<ResumableBooking[]>("payment-requests")
+      .then((records) => {
+        if (active) setRecoverableBookings(records);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.uid,authBusy]);
+  useEffect(()=>{
+    const reference=recoverableBookings.find(b=>b.id===paymentBookingId)?.publicReference;
+    if (reference) setIssuedPublicReference(reference);
+  },[recoverableBookings,paymentBookingId]);
+  // Restore before autosaving; expiry is fixed at first server registration.
+  useEffect(() => {
+    setDraftReady(false);
+    setDraftReference(""); setDraftExpiry("");
+    setDraftCopyNotice("");
+    setDraftExpired(false); setDraftSaveError(""); setDraftSaving(false);
+    draftGeneration.current++;
+    draftRevision.current=0; draftBlocked.current=false; draftSavedFields.current="";
+    draftQueue.current=Promise.resolve();
+    if (!user?.uid || paymentBookingId || authBusy) return;
+    let active=true;
+    setDraftReady(false);
+    void loadBookingDraft().then(saved=>{
+      if (!active) return;
+      if (saved) {
+        const f=saved.fields;
+        setDraftReference(saved.publicReference); setDraftExpiry(saved.expiresAt);
+        draftRevision.current=saved.revision;
+        draftSavedFields.current=JSON.stringify(saved.fields);
+        setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
+        setDate(f.date || ""); setTime(f.time || "");
+        setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
+        setBirthLocation(f.birthLocation as IndiaBirthPlace | null);
+        setIntention(f.intention || ""); setWhatsappConsent(!!f.whatsappConsent);
+        setConsent(!!f.consent); setNonMedical(!!f.nonMedical);
+        setStep(Math.max(1,Math.min(4,Number(f.step)||1)));
+      } else {
+        setDraftReference(newBookingReference()); setDraftExpiry("");
+      }
+      setDraftReady(true);
+    }).catch(()=>{if(active){setDraftSaveError("Draft recovery is unavailable. Progress is not saved on the server.");setDraftReady(false);}});
+    return ()=>{active=false;};
+  },[user?.uid,paymentBookingId,authBusy]);
+
+  useEffect(() => {
+    if (!draftExpiry || paymentBookingId) return;
+    const remaining = Date.parse(draftExpiry) - Date.now();
+    const expire = () => {
+      draftBlocked.current = true;
+      setDraftExpired(true);
+      setDraftSaving(false);
+    };
+    if (remaining <= 0) { expire(); return; }
+    const timer = window.setTimeout(expire, remaining);
+    return () => window.clearTimeout(timer);
+  }, [draftExpiry, paymentBookingId]);
+
+  const draftFields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
+    birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+    intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
+  const serializedDraft=JSON.stringify(draftFields);
+  latestDraft.current=serializedDraft;
+  const persistDraft = (serialized:string, reference:string, uid:string) => {
+    const generation=draftGeneration.current;
+    const save=draftQueue.current.then(async()=>{
+      if (generation!==draftGeneration.current || auth.currentUser?.uid!==uid) throw new Error("Account changed. Reload before continuing.");
+      if (draftBlocked.current) throw new Error("Draft save needs recovery. Reload before continuing.");
+      if (serialized!==latestDraft.current) return; // Discard a timer/visibility callback from an older render.
+      if (draftSavedFields.current===serialized) {setDraftSaving(serialized!==latestDraft.current); return;}
+      try {
+        const saved=await saveBookingDraft(reference,JSON.parse(serialized),draftRevision.current,uid);
+        if (generation!==draftGeneration.current) return;
+        draftRevision.current=saved.revision;
+        draftSavedFields.current=serialized;
+        setDraftExpiry(saved.expiresAt); setDraftSaveError(""); setDraftSaving(serialized!==latestDraft.current);
+      } catch(e) {
+        if (generation===draftGeneration.current) {
+          draftBlocked.current=true; setDraftSaving(false);
+          setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+        }
+        throw e;
+      }
+    });
+    draftQueue.current=save.catch(()=>{});
+    return save;
+  };
+  useEffect(()=>{
+    if (!user?.uid || !draftReady || !draftReference || paymentBookingId || busy || uncertain) return;
+    if (draftBlocked.current || draftExpired) { setDraftSaving(false); return; }
+    setDraftSaving(draftSavedFields.current!==serializedDraft);
+    const save=()=>{void persistDraft(serializedDraft,draftReference,user.uid).catch(()=>{});};
+    const timer=window.setTimeout(save,1000);
+    const hide=()=>{if(document.visibilityState==="hidden") save();};
+    const unload=(event:BeforeUnloadEvent)=>{
+      if(draftSavedFields.current!==serializedDraft) {event.preventDefault(); event.returnValue="";}
+    };
+    document.addEventListener("visibilitychange",hide);
+    window.addEventListener("beforeunload",unload);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",hide);window.removeEventListener("beforeunload",unload);};
+  },[user?.uid,draftReady,draftReference,paymentBookingId,serializedDraft,busy,uncertain,draftExpired]);
+
+  const submission = useRef<{
+    payload: string;
+    key: string;
+    uid: string;
+  } | null>(null);
   const submitting = useRef(false);
+  const paymentOwnerUid = useRef(auth.currentUser?.uid || "");
   const errorRef = useRef<HTMLParagraphElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(
     () =>
       onAuthStateChanged(auth, (current) => {
+        if (paymentOwnerUid.current !== (current?.uid || "")) {
+          setPaymentBookingId(""); setIssuedPublicReference("");
+          setRecoverableBookings([]); setBirthClockOpen(false);
+          setDraftReady(false); draftGeneration.current++;
+          submission.current=null;
+          setUncertain(false);
+          // Clear private fields on sign-out/account switch; keep anonymous inputs on first sign-in.
+          if (paymentOwnerUid.current) {
+            setName(""); setPhone(""); setDate(""); setTime(""); setAccountEmail("");
+            setBirthDate(""); setBirthTime(""); setBirthLocation(null); setIntention("");
+            setConsent(false); setNonMedical(false); setWhatsappConsent(false); setStep(1);
+          }
+        }
+        paymentOwnerUid.current = current?.uid || "";
         setUser(current);
-        if (current?.displayName) setName((previous) => previous || current.displayName || '');
+        if (current) {
+          setAccountPassword("");
+          setConfirmPassword("");
+        }
+        if (current?.displayName)
+          setName((previous) => previous || current.displayName || "");
       }),
-    []
+    [],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Steps replace content in place; the previous step's scroll offset is invalid.
     headingRef.current?.focus({ preventScroll: true });
-  }, [step, receipt]);
+    headingRef.current?.scrollIntoView({block:"start", behavior:"instant"});
+  }, [step, paymentBookingId, authMode, !!user?.email]);
   const fields = {
     service,
     signedIn: !!user?.email,
@@ -92,9 +542,10 @@ export function BookingWizard({
     time,
     birthDate,
     birthTime,
-    birthCity,
-    latitude,
-    longitude,
+    birthCity: birthplace,
+    birthLocationSelected: !!birthLocation,
+    latitude: birthLocation?.latitude,
+    longitude: birthLocation?.longitude,
     intention,
     consent,
     nonMedical,
@@ -102,20 +553,37 @@ export function BookingWizard({
   };
   const showError = (message: string) => {
     setError(message);
-    requestAnimationFrame(() => errorRef.current?.focus());
+    setValidationField(message === wizardStepError(2, fields) ? "date" :
+      message === wizardStepError(3, fields) && user?.email ?
+        (!name.trim() || name.length > 120 ? "name" : "phone") : null);
+    const issue = birthIssue({date:birthDate,time:birthTime,city:birthplace,selected:!!birthLocation,latitude:birthLocation?.latitude,longitude:birthLocation?.longitude});
+    const field = issue?.message === message ? issue.field : null;
+    setBirthError(field ? issue : null);
+    setErrorFocusRequest(previous => previous + 1);
   };
+  useLayoutEffect(() => {
+    if (!error) return;
+    const field = birthError?.field;
+    const target = field ? document.getElementById(field === "birthCity" ? "india-birth-location" : field) : validationField ? document.getElementById("booking-" + validationField) : errorRef.current;
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center",behavior:"instant"});
+  }, [errorFocusRequest, error, birthError, validationField, step]);
   const advance = () => {
+    if (step === 3 && !user?.email) {
+      showError("Create an account or sign in to continue.");
+      return;
+    }
     if (busy || uncertain) return;
     const message = wizardStepError(step, fields);
     if (message) {
       showError(message);
       return;
     }
-    setError('');
+    setError("");
     setStep((previous) => Math.min(previous + 1, BOOKING_STEPS.length));
   };
   const submit = async () => {
-    if (submitting.current || receipt) return;
+    if (submitting.current || paymentBookingId) return;
     if (!uncertain) {
       const invalid = firstWizardError(fields);
       if (invalid) {
@@ -125,523 +593,1206 @@ export function BookingWizard({
       }
     }
     if (!auth.currentUser) {
-      showError('Sign in before submitting or retrying your request.');
+      showError("Sign in before submitting or retrying your request.");
       return;
     }
     if (submission.current && submission.current.uid !== auth.currentUser.uid) {
-      showError('Sign back into the account used for this request before retrying.');
+      showError(
+        "Sign back into the account used for this request before retrying.",
+      );
+      return;
+    }
+    if (!uncertain && (!draftReady || !draftReference || draftBlocked.current)) {
+      showError("Your draft is not saved. Reload to recover it before continuing to payment."); return;
+    }
+    const submittingUid=auth.currentUser.uid;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      if (!uncertain) await persistDraft(serializedDraft,draftReference,submittingUid);
+      if (auth.currentUser?.uid!==submittingUid) throw new Error("Account changed.");
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+    } catch (failure) {
+      submitting.current = false;
+      setBusy(false);
+      showError(draftBlocked.current
+        ? (failure instanceof Error ? failure.message : "Draft saving failed. Reload to recover before continuing.")
+        : "Could not refresh your account. Try again before submitting.");
+      return;
+    }
+    if (auth.currentUser?.uid!==submittingUid || !auth.currentUser?.emailVerified) {
+      submitting.current = false;
+      setBusy(false);
+      showError("Verify your email before submitting your request.");
       return;
     }
     const payload = {
-      workflow: 'unpaid_request',
+      workflow: "unpaid_request",
       serviceId: serviceId,
       clientName: name,
       clientPhone: phone,
-      practitionerPreference: practitioner?.name || '',
+      practitionerPreference: "",
       whatsappConsent,
       date,
       time,
-      timezone: 'Etc/UTC',
+      timezone: "Asia/Kolkata",
       consentVersion: PUBLISHED_CONSENT_VERSION,
       consentAccepted: consent,
       nonMedicalConfirmed: nonMedical,
       clientIntention: intention,
-      birthDetails: { date: birthDate, time: birthTime, city: birthCity, latitude, longitude },
+      birthDetails: {
+        date: birthDate,
+        time: birthTime,
+        city: birthplace,
+        ...(birthLocation
+          ? {
+              latitude: birthLocation.latitude,
+              longitude: birthLocation.longitude,
+            }
+          : {}),
+      },
     };
-    if (!submission.current)
+    if (!submission.current) {
+      const publicReference = draftReference;
       submission.current = {
-        payload: JSON.stringify(payload),
-        key: crypto.randomUUID(),
+        payload: JSON.stringify({ ...payload, publicReference, draftRevision:draftRevision.current }),
+        key: (() => {
+          try {
+            return (
+              localStorage.getItem(
+                "purva-booking-key:" + auth.currentUser!.uid,
+              ) || crypto.randomUUID()
+            );
+          } catch {
+            return crypto.randomUUID();
+          }
+        })(),
         uid: auth.currentUser.uid,
       };
+    }
+    const attempt=submission.current;
     submitting.current = true;
     setBusy(true);
-    setError('');
+    setError("");
     try {
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(
+          submittingUid + ":" + attempt.key,
+        ),
+      );
+      const anticipatedId =
+        "request-" +
+        Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+      try {
+        localStorage.setItem(
+          paymentRecoveryKey(submittingUid),
+          anticipatedId,
+        );
+        localStorage.setItem(
+          "purva-booking-key:" + submittingUid,
+          attempt.key,
+        );
+      } catch {}
+      if (auth.currentUser?.uid!==submittingUid) return;
       const result = await submitConsultationRequest({
-        ...JSON.parse(submission.current.payload),
-        idempotencyKey: submission.current.key,
+        ...JSON.parse(attempt.payload),
+        idempotencyKey: attempt.key,
       });
-      setReceipt(result);
+      if (auth.currentUser?.uid!==submittingUid) return;
+      if (result.publicReference) {
+        try { localStorage.setItem("purva-public-reference:"+submittingUid+":"+result.id,result.publicReference); } catch {}
+      }
+      setDraftReady(false);
+      resumeBooking(result.id);
+      setIssuedPublicReference(result.publicReference || "");
+      try {
+        localStorage.removeItem("purva-booking-key:" + submittingUid);
+      } catch {}
       setUncertain(false);
       onBookingCompleted(result);
     } catch (error) {
-      const canCorrect = error instanceof RequestSubmissionError && error.canCorrect;
-      if (canCorrect) submission.current = null;
+      if (auth.currentUser?.uid!==submittingUid) return;
+      const canCorrect =
+        error instanceof RequestSubmissionError && error.canCorrect;
+      if (canCorrect) {
+        submission.current = null;
+        try {
+          localStorage.removeItem(paymentRecoveryKey(submittingUid));
+          localStorage.removeItem("purva-booking-key:" + submittingUid);
+        } catch {}
+      }
       setUncertain(!canCorrect);
       showError(
         error instanceof Error
           ? error.message
-          : 'Request outcome is unknown. Retry the original submission.'
+          : "Request outcome is unknown. Retry the original submission.",
       );
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   };
-  const receiptText = receipt ? requestReceiptText(receipt) : null;
-  const title = receipt ? 'Request received' : `${step}. ${BOOKING_STEPS[step - 1]}`;
+  const authenticate = async () => {
+    if (authBusy || busy || uncertain) return;
+    if (authMode === "register" && accountPassword !== confirmPassword) {
+      showError("Passwords do not match.");
+      return;
+    }
+    setAuthBusy(true);
+    setError("");
+    try {
+      if (authMode === "register")
+        await authService.registerClient({
+          name,
+          email: accountEmail,
+          password: accountPassword,
+          consentAccepted: accountConsent,
+        });
+      else
+        await authService.signInWithCredentials(
+          accountEmail,
+          accountPassword,
+          "client",
+        );
+      setAccountPassword("");
+      setConfirmPassword("");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+  const title = [
+    "Choose Your Consultation",
+    "Choose Your Preferred Appointment",
+    user?.email
+      ? "Your Contact Details"
+      : authMode === "register"
+        ? "Create Your Account"
+        : "Welcome Back",
+    "Consultation Details & Consent",
+    "Payment",
+    "Receipt / Confirmation",
+  ][step - 1];
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={busy}
-        className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E8E2D8] bg-white px-4 text-sm text-[#171B2D]"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to home
-      </button>
-      <header className="mb-6 min-w-0 rounded-3xl border border-[#E8E2D8] bg-white p-4 shadow-sm sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#A87F32]">
-          Confidential consultation request
-        </p>
-        <h1 className="mt-1 text-2xl font-serif font-bold text-[#0F172A]">
-          Your <em className="text-[#A66C4E]">Consultation</em>
-        </h1>
-        <p className="mt-2 text-sm text-[#526071]" role="status">
-          {receipt
-            ? receiptText!.heading
-            : `Step ${step} of ${BOOKING_STEPS.length}: ${BOOKING_STEPS[step - 1]}`}
-        </p>
-        {!receipt && (
-          <nav
-            aria-label="Request progress"
-            className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2"
-          >
+    <div className="booking-page">
+      <header className="booking-heading">
+        <button
+          type="button"
+          onClick={() => {
+            if (user && draftReady && draftReference && !paymentBookingId) {
+              setBusy(true);
+              void persistDraft(serializedDraft,draftReference,user.uid).then(onCancel).catch(()=>showError("Could not save the latest changes. Reload to recover the saved draft before leaving.")).finally(()=>setBusy(false));
+            } else onCancel();
+          }}
+          disabled={busy}
+          className="booking-home"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to home
+        </button>
+        <h1>Your Consultation</h1>
+        <p>Submitting a request does not confirm an appointment. Payment requires independent bank verification.</p>
+        {
+          <nav aria-label="Request progress" className="booking-progress">
+            <p className="sr-only" role="status">
+              Step {step} of 6: {BOOKING_STEPS[step - 1]}
+            </p>
             {BOOKING_STEPS.map((label, index) => (
               <button
                 type="button"
-                key={label}
-                aria-current={step === index + 1 ? 'step' : undefined}
+                key={String(label)}
+                aria-current={step === index + 1 ? "step" : undefined}
                 aria-label={`Step ${index + 1}: ${label}`}
-                disabled={busy || uncertain || index + 1 >= step}
+                disabled={
+                  busy || uncertain || (!!user && !draftReady && !paymentBookingId) || !!paymentBookingId || index + 1 >= step
+                }
                 onClick={() => {
                   setStep(index + 1);
-                  setError('');
+                  setError("");
                 }}
-                className={`min-h-11 min-w-20 shrink-0 rounded-xl border px-2 py-2 text-xs ${step === index + 1 ? 'border-[#C59B4B] bg-[#FAF3E3] font-bold text-[#0F172A]' : 'border-[#E8E2D8] text-[#526071] disabled:opacity-60'}`}
+                className={`booking-step ${step === index + 1 ? "is-active" : ""} ${step > index + 1 ? "is-complete" : ""}`}
               >
-                <span className="block font-mono">{index + 1}</span>
-                {label}
+                <span className="booking-step-circle">
+                  {step > index + 1 ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span className="booking-step-label">
+                  {
+                    [
+                      "Service",
+                      "Date & Time",
+                      "Account",
+                      "Details",
+                      "Payment",
+                      "Receipt",
+                    ][index]
+                  }
+                </span>
               </button>
             ))}
           </nav>
-        )}
-        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#E2D8C3] bg-[#F8F6F0] p-3 text-xs text-[#526071]">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[#A87F32]" />
-          Submitting a request does not confirm an appointment, reserve a time or collect payment.
-        </p>
+        }
       </header>
-      <section className="min-w-0 rounded-3xl border border-[#E8E2D8] bg-white p-4 shadow-sm sm:p-8">
-        <h2
-          ref={headingRef}
-          tabIndex={-1}
-          className="mb-4 text-xl font-serif font-bold text-[#0F172A] outline-none"
+      {user?.email && recoverableBookings.length > 0 && !paymentBookingId && (
+        <details className="booking-payment-recovery">
+          <summary>Resume a saved booking or payment</summary>
+          <ul>
+            {recoverableBookings.map((booking) => (
+              <li key={booking.id}>
+                <button type="button" onClick={() => resumeBooking(booking.id)}>
+                  {booking.serviceName} — {booking.publicReference || "Saved booking"} — {booking.paymentStatus}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {paymentBookingId && step === 6 && (
+        <button
+          type="button"
+          className="payment-start-new"
+          onClick={() => {
+            try {
+              if (user) localStorage.removeItem(paymentRecoveryKey(user.uid));
+            } catch {}
+            setPaymentBookingId("");
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.delete("booking");
+              window.history.replaceState(window.history.state, "", url);
+            } catch {}
+            submission.current = null;
+            setServiceId("");
+            setDate("");
+            setTime("");
+            setBirthDate("");
+            setBirthTime("");
+            setBirthLocation(null);
+            setIntention("");
+            setConsent(false);
+            setNonMedical(false);
+            setWhatsappConsent(false);
+            setStep(1);
+            setError("");
+          }}
         >
-          {title}
-        </h2>
-        {error && (
-          <p
-            ref={errorRef}
+          Start a new consultation
+        </button>
+      )}
+      {birthClockOpen && createPortal(
+        <dialog ref={clockDialog} aria-label="Select birth time" className="birth-clock-modal"
+          onCancel={(event) => { event.preventDefault(); setBirthClockOpen(false); }}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), [tabindex='0']")].filter(e=>e.getClientRects().length);
+            const first=controls[0], last=controls.at(-1);
+            if (event.shiftKey && document.activeElement === first) {event.preventDefault();last?.focus();}
+            else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first?.focus();}
+          }}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) setBirthClockOpen(false);
+          }}>
+          <div className="p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <Clock className="h-6 w-6 text-[#B98A55]" aria-hidden="true" />
+              <div>
+                <h3 className="text-lg font-semibold text-[#30302C]">
+                  Select birth time
+                </h3>
+                <p className="text-sm text-[#73736C]">
+                  {String(birthClockHour).padStart(2, "0")}:
+                  {String(birthClockMinute).padStart(2, "0")} {birthClockPeriod}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              <WheelColumn
+                label="Hours"
+                options={Array.from({ length: 12 }, (_, i) => i + 1)}
+                value={birthClockHour}
+                onChange={setBirthClockHour}
+                onValidityChange={setClockHoursValid}
+              />
+              <WheelColumn
+                label="Minutes"
+                options={Array.from({ length: 60 }, (_, i) => i)}
+                value={birthClockMinute}
+                onChange={setBirthClockMinute}
+                onValidityChange={setClockMinutesValid}
+              />
+              <div className="min-w-0 text-center">
+                <div className="mb-3 text-xs font-medium text-[#73736C]">
+                  AM / PM
+                </div>
+                <div className="flex h-[168px] flex-col justify-center gap-2">
+                  {(["AM", "PM"] as const).map((period) => (
+                    <button
+                      key={period}
+                      type="button"
+                      aria-pressed={birthClockPeriod === period}
+                      onClick={() => setBirthClockPeriod(period)}
+                      className={`rounded-lg border px-3 py-3 text-lg ${birthClockPeriod === period ? "border-[#D9A87B] bg-[#FFF9F1] font-semibold text-[#30302C]" : "border-[#E6E0D6] text-[#73736C]"}`}
+                    >
+                      {period}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setBirthClockOpen(false)}
+                className="rounded-lg px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveBirthClock}
+                disabled={!clockHoursValid || !clockMinutesValid}
+                className="rounded-lg bg-[#D9A87B] px-5 py-2 text-sm font-semibold text-[#292620]"
+              >
+                Set time
+              </button>
+            </div>
+          </div>
+        </dialog>,
+        document.body,
+      )}
+      <div className="booking-columns">
+        <section className="booking-stage" aria-busy={!!user && !draftReady && !paymentBookingId}>
+          {user && !draftReady && !paymentBookingId && <p role="status">{draftSaveError || "Restoring your saved booking draft…"}</p>}
+          <fieldset disabled={busy || (!!user && !draftReady && !paymentBookingId)} className="min-w-0 border-0 p-0 m-0 w-full">
+          <h2
+            ref={headingRef}
             tabIndex={-1}
-            role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            className="booking-stage-heading outline-none"
           >
-            {error}
-          </p>
-        )}
-        {!receipt && (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (step < BOOKING_STEPS.length) advance();
-              else void submit();
-            }}
-          >
-            <fieldset disabled={busy || uncertain} className="min-w-0 space-y-5">
-              {step === 1 && (
-                <>
-                  <p className="text-sm text-[#526071]">
-                    Choose an enabled service. Prices shown here are checked again by the server.
-                  </p>
-                  {services.length === 0 && (
-                    <p role="status">No services available. Please return later.</p>
-                  )}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {services.map((item) => (
-                      <button
-                        type="button"
-                        key={item.id}
-                        disabled={!requestableService(item)}
-                        aria-pressed={serviceId === item.id}
-                        onClick={() => setServiceId(item.id)}
-                        className={`min-h-28 rounded-2xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${serviceId === item.id ? 'border-[#C59B4B] bg-[#FAF3E3] ring-1 ring-[#C59B4B]' : 'border-[#E8E2D8] bg-[#FCFBF9]'}`}
-                      >
-                        <span className="font-serif font-semibold text-[#0F172A]">{item.name}</span>
-                        <span className="mt-2 block text-sm">
-                          {formatVisionINR(item.price)} · {item.duration}
-                        </span>
-                        <span className="mt-1 block text-xs">
-                          {requestableService(item)
-                            ? 'Available for requests'
-                            : 'Coming soon · unavailable'}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {step === 2 && (
-                <>
-                  <p className="text-sm text-[#526071]">
-                    A preference is optional. Assignment is reviewed separately and is not reserved
-                    here.
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {[{ id: '', name: 'No preference' }, ...practitioners].map((person) => (
-                      <button
-                        type="button"
-                        key={person.id}
-                        aria-pressed={practitionerId === person.id}
-                        onClick={() => setPractitionerId(person.id)}
-                        className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 text-left ${practitionerId === person.id ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8] bg-[#FCFBF9]'}`}
-                      >
-                        <User className="h-5 w-5 text-[#A87F32]" />
-                        {person.name}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {step === 3 && (
-                <>
-                  <p className="text-sm text-[#526071]">
-                    Choose a preferred date and time in UTC/GMT (India time is UTC +05:30). These
-                    are preferences, not live availability.
-                  </p>
-                  <label className="block text-sm">
-                    Preferred date (UTC)
-                    <input
-                      type="date"
-                      min={new Date().toISOString().slice(0, 10)}
-                      value={date}
-                      onChange={(event) => setDate(event.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
-                  <fieldset>
-                    <legend className="mb-2 text-sm">Preferred time (UTC/GMT)</legend>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {times.map((value) => (
+            {title}
+          </h2>
+          {error && (
+            <p
+              ref={errorRef}
+              tabIndex={-1}
+              role="alert"
+              className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            >
+              {error}
+            </p>
+          )}
+          {!paymentBookingId && (
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (step === 3 && !user?.email) void authenticate();
+                else if (step < 4) advance();
+                else void submit();
+              }}
+            >
+              <fieldset
+                disabled={busy || uncertain}
+                className="min-w-0 space-y-5"
+              >
+                {step === 1 && (
+                  <>
+                    <div className="booking-practitioner">
+                      <span className="booking-monogram" aria-hidden="true">
+                        AM
+                      </span>
+                      <div>
+                        <p>
+                          Your Practitioner: <strong>Anurag Mishra</strong>
+                        </p>
+                      </div>
+                    </div>
+                    {services.length === 0 && (
+                      <p role="status">
+                        No services available. Please return later.
+                      </p>
+                    )}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
+                      {services.map((item) => (
                         <button
                           type="button"
-                          key={value}
-                          aria-pressed={time === value}
-                          onClick={() => setTime(value)}
-                          className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? 'border-[#C59B4B] bg-[#FAF3E3]' : 'border-[#E8E2D8]'}`}
+                          key={item.id}
+                          disabled={!requestableService(item)}
+                          aria-pressed={serviceId === item.id}
+                          onClick={() => setServiceId(item.id)}
+                          className={`booking-service ${serviceId === item.id ? "is-selected" : ""}`}
                         >
-                          <Clock className="h-4 w-4" />
-                          {value}
+                          <span className="booking-service-name">
+                            {item.name}
+                          </span>
+                          <span
+                            className="booking-service-indicator"
+                            aria-hidden="true"
+                          >
+                            {serviceId === item.id && <Check size={12} />}
+                          </span>
+                          <span className="booking-service-price">
+                            <ServicePrice service={item} />
+                          </span>
+                          <span className="booking-service-duration">
+                            {item.duration}
+                          </span>
+                          <span className="booking-service-status">
+                            {requestableService(item)
+                              ? "• Available for requests"
+                              : "Coming soon · unavailable"}
+                          </span>
                         </button>
                       ))}
                     </div>
-                  </fieldset>
-                </>
-              )}
-              {step === 4 && (
-                <>
-                  {!user?.email && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-                      <p>
-                        Sign in before entering personal details. This form does not create an
-                        account. Leaving to sign in clears this unsent form.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={onSignIn || (() => window.location.assign(appHref('/login')))}
-                        className="mt-2 min-h-11 underline"
-                      >
-                        Sign in or create a client account
-                      </button>
-                    </div>
-                  )}
-                  <label className="block text-sm">
-                    Full name
-                    <input
-                      autoComplete="name"
-                      maxLength={120}
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    Signed-in email
-                    <input type="email" readOnly value={user?.email || ''} className={inputClass} />
-                  </label>
-                  <label className="block text-sm">
-                    Phone (optional; include + and country code)
-                    <input
-                      type="tel"
-                      autoComplete="tel"
-                      maxLength={40}
-                      placeholder="+91…"
-                      value={phone}
-                      onChange={(event) => setPhone(event.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
-                </>
-              )}
-              {step === 5 && (
-                <>
-                  <p className="text-sm text-[#526071]">
-                    Enter known birth details. Coordinates and birth timezone are not resolved
-                    automatically.
-                  </p>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  </>
+                )}
+                {step === 2 && (
+                  <>
                     <label className="block text-sm">
-                      Date of birth
+                      Preferred date (IST)
                       <input
                         type="date"
-                        max={new Date().toISOString().slice(0, 10)}
-                        value={birthDate}
-                        onChange={(event) => setBirthDate(event.target.value)}
+                        id="booking-date"
+                        aria-invalid={validationField === "date" && !!error}
+                        aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined}
+                        min={new Intl.DateTimeFormat("en-CA", {
+                          timeZone: "Asia/Kolkata",
+                        }).format(new Date())}
+                        onClick={(event) => {
+                          try {
+                            event.currentTarget.showPicker?.();
+                          } catch {
+                            /* Native keyboard entry remains available. */
+                          }
+                        }}
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
                         className={inputClass}
                       />
                     </label>
-                    <label className="block text-sm">
-                      Birth time (24-hour local birth time)
-                      <input
-                        type="time"
-                        value={birthTime}
-                        onChange={(event) => setBirthTime(event.target.value)}
-                        className={inputClass}
-                      />
-                    </label>
-                  </div>
+                    {validationField === "date" && error && <p id="booking-date-error" className="booking-field-error">{error}</p>}
+                    <fieldset>
+                      <legend className="mb-2 text-sm">
+                        Preferred time (IST · UTC +05:30)
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {times.map((value) => (
+                          <button
+                            type="button"
+                            key={value}
+                            aria-pressed={time === value}
+                            onClick={() => setTime(value)}
+                            className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? "border-[#C9A47C] bg-[#FAF3E3]" : "border-[#E8E2D8]"}`}
+                          >
+                            <Clock className="h-4 w-4" />
+                            {value}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  </>
+                )}
+                {step === 3 && (
+                  <>
+                    {!user?.email && (
+                      <div className="booking-account space-y-5">
+                        {authMode === "register" && (
+                          <label className="block text-sm">
+                            Full Name
+                            <input
+                              className={inputClass}
+                              value={name}
+                              onChange={(e) => setName(e.target.value)}
+                              autoComplete="name"
+                              maxLength={120}
+                            />
+                          </label>
+                        )}
+                        <label className="block text-sm">
+                          {authMode === "register"
+                            ? "Email Address"
+                            : "Registered Email Address"}
+                          <input
+                            className={inputClass}
+                            type="email"
+                            autoComplete="email"
+                            value={accountEmail}
+                            onChange={(e) => setAccountEmail(e.target.value)}
+                          />
+                        </label>
+                        <label className="block text-sm">
+                          Password
+                          <input
+                            className={inputClass}
+                            type="password"
+                            autoComplete={
+                              authMode === "register"
+                                ? "new-password"
+                                : "current-password"
+                            }
+                            value={accountPassword}
+                            onChange={(e) => setAccountPassword(e.target.value)}
+                          />
+                        </label>
+                        {authMode === "register" && (
+                          <>
+                            <label className="block text-sm">
+                              Confirm Password
+                              <input
+                                className={inputClass}
+                                type="password"
+                                autoComplete="new-password"
+                                value={confirmPassword}
+                                onChange={(e) =>
+                                  setConfirmPassword(e.target.value)
+                                }
+                              />
+                            </label>
+                          </>
+                        )}
+                        {authMode === "signin" && (
+                          <button
+                            type="button"
+                            disabled={authBusy}
+                            className="min-h-11 underline"
+                            onClick={async () => {
+                              setAuthBusy(true);
+                              try {
+                                await sendPasswordResetEmail(
+                                  auth,
+                                  accountEmail.trim(),
+                                );
+                                setError(
+                                  "Password recovery requested. Check your inbox.",
+                                );
+                              } catch (e) {
+                                showError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Could not request recovery.",
+                                );
+                              } finally {
+                                setAuthBusy(false);
+                              }
+                            }}
+                          >
+                            Forgot Password?
+                          </button>
+                        )}
+                        <label className="flex min-h-11 items-start gap-3 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={accountConsent}
+                            onChange={(e) =>
+                              setAccountConsent(e.target.checked)
+                            }
+                          />
+                          I accept the required privacy and account consent for
+                          account creation or Google sign-in.
+                        </label>
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          className="min-h-11 w-full rounded-xl bg-[#C9A47C] p-3 font-semibold text-[#171410]"
+                          onClick={() => void authenticate()}
+                        >
+                          {authBusy
+                            ? "Please wait…"
+                            : authMode === "register"
+                              ? "Create Account & Continue"
+                              : "Sign In & Continue"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          className="min-h-11 w-full rounded-xl border border-[#C9A47C] p-3 text-[#303030]"
+                          onClick={async () => {
+                            setAuthBusy(true);
+                            setError("");
+                            try {
+                              await authService.signInWithGoogle(
+                                accountConsent,
+                              );
+                            } catch (e) {
+                              showError(
+                                e instanceof Error
+                                  ? e.message
+                                  : "Google sign-in failed.",
+                              );
+                            } finally {
+                              setAuthBusy(false);
+                            }
+                          }}
+                        >
+                          Continue with Google
+                        </button>
+                        {authMode === "register" && (
+                          <p className="text-xs text-[#73736C]">
+                            Use at least 8 characters for your password.
+                          </p>
+                        )}
+                        <div>
+                          <button
+                            type="button"
+                            disabled
+                            className="booking-apple"
+                            aria-describedby="apple-unavailable"
+                          >
+                            Continue with Apple
+                          </button>
+                          <p
+                            id="apple-unavailable"
+                            className="mt-2 text-xs text-[#687078]"
+                          >
+                            Apple sign-in is currently unavailable.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="min-h-11 text-sm underline underline-offset-4"
+                          onClick={() => {
+                            setAuthMode(
+                              authMode === "register" ? "signin" : "register",
+                            );
+                            setAccountPassword("");
+                            setConfirmPassword("");
+                            setError("");
+                          }}
+                        >
+                          {authMode === "register"
+                            ? "Already have an account? Sign in"
+                            : "New to PurvaPhalguni? Create an account."}
+                        </button>
+                      </div>
+                    )}
+                    {user?.email && (
+                      <div className="booking-contact space-y-5">
+                        <label className="block text-sm">
+                          Full name
+                          <input
+                            autoComplete="name"
+                            id="booking-name"
+                            aria-invalid={validationField === "name" && !!error}
+                            aria-describedby={validationField === "name" && error ? "booking-name-error" : undefined}
+                            maxLength={120}
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            className={inputClass}
+                          />
+                        </label>
+                        {validationField === "name" && error && <p id="booking-name-error" className="booking-field-error">{error}</p>}
+                        <label className="block text-sm">
+                          Signed-in email (linked to your account)
+                          <input
+                            type="email"
+                            readOnly
+                            aria-readonly="true"
+                            value={user?.email || ""}
+                            placeholder="Sign in to display your email"
+                            className={inputClass}
+                          />
+                          <span className="mt-1 block text-xs text-[#73736C]">
+                            {user.emailVerified
+                              ? "Email verified"
+                              : "Email verification required before submission"}
+                          </span>
+                        </label>
+                        <label className="block text-sm">
+                          Phone (optional; include + and country code)
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            id="booking-phone"
+                            aria-invalid={validationField === "phone" && !!error}
+                            aria-describedby={validationField === "phone" && error ? "booking-phone-error" : undefined}
+                            maxLength={40}
+                            placeholder="+91…"
+                            value={phone}
+                            onChange={(event) => setPhone(event.target.value)}
+                            className={inputClass}
+                          />
+                        </label>
+                      </div>
+                    )}
+                    {validationField === "phone" && error && <p id="booking-phone-error" className="booking-field-error">{error}</p>}
+                  </>
+                )}
+                {step === 4 && (
+                  <>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block text-sm">
+                        Date of birth
+                        <input
+                          type="date"
+                          max={calendarToday()}
+                          id="birthDate"
+                          aria-invalid={birthError?.field === "birthDate"}
+                          aria-describedby={birthError?.field === "birthDate" ? "birthDate-error" : undefined}
+                          onClick={(event) => {
+                            try {
+                              event.currentTarget.showPicker?.();
+                            } catch {
+                              /* Keyboard entry remains available. */
+                            }
+                          }}
+                          value={birthDate}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setBirthDate(next);
+                            if (next && next > calendarToday()) {
+                              setBirthError({ field: "birthDate", message: "Date of birth cannot be in the future." });
+                              setError("Date of birth cannot be in the future.");
+                              return;
+                            }
+                            setBirthError(null);
+                            setError("");
+                          }}
+                          className={inputClass}
+                        />
+                        {birthError?.field === "birthDate" && <p id="birthDate-error" className="booking-field-error">{birthError.message}</p>}
+                      </label>
+                      <div className="block text-sm">
+                        <span>Birth time (12-hour clock, AM/PM)</span>
+                        <button
+                          type="button"
+                          id="birthTime"
+                          aria-invalid={birthError?.field === "birthTime"}
+                          aria-describedby={birthError?.field === "birthTime" ? "birthTime-error" : undefined}
+                          onClick={openBirthClock}
+                          aria-haspopup="dialog"
+                          aria-expanded={birthClockOpen}
+                          className={`${inputClass} flex items-center justify-between text-left`}
+                        >
+                          <span>{formatBirthTime(birthTime)}</span>
+                          <Clock
+                            aria-hidden="true"
+                            className="h-5 w-5 text-[#73736C]"
+                          />
+                        </button>
+                      </div>
+                    </div>
+                    {birthError?.field === "birthTime" && <p id="birthTime-error" className="booking-field-error">{birthError.message}</p>}
+                    <IndiaBirthLocation
+                      value={birthLocation}
+                      error={birthError?.field === "birthCity" ? birthError.message : undefined}
+                      onChange={(place) => {setBirthLocation(place); setBirthError(null); setError("");}}
+                    />
+                  </>
+                )}
+                {step === 4 && (
                   <label className="block text-sm">
-                    Birth city and country
-                    <input
-                      maxLength={120}
-                      value={birthCity}
-                      onChange={(event) => setBirthCity(event.target.value)}
+                    Question or intention (optional)
+                    <textarea
+                      maxLength={1000}
+                      rows={5}
+                      value={intention}
+                      onChange={(event) => setIntention(event.target.value)}
                       className={inputClass}
                     />
-                  </label>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm">
-                      Latitude (−90 to 90)
-                      <input
-                        type="number"
-                        step="any"
-                        min={-90}
-                        max={90}
-                        value={latitude}
-                        onChange={(event) =>
-                          setLatitude(event.target.value === '' ? '' : Number(event.target.value))
-                        }
-                        className={inputClass}
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      Longitude (−180 to 180)
-                      <input
-                        type="number"
-                        step="any"
-                        min={-180}
-                        max={180}
-                        value={longitude}
-                        onChange={(event) =>
-                          setLongitude(event.target.value === '' ? '' : Number(event.target.value))
-                        }
-                        className={inputClass}
-                      />
-                    </label>
-                  </div>
-                </>
-              )}
-              {step === 6 && (
-                <label className="block text-sm">
-                  Question or intention (optional)
-                  <textarea
-                    maxLength={1000}
-                    rows={5}
-                    value={intention}
-                    onChange={(event) => setIntention(event.target.value)}
-                    className={inputClass}
-                  />
-                  <span className="mt-1 block text-xs text-[#526071]">
-                    {intention.length}/1000 characters. Spiritual and educational reflection only.
-                  </span>
-                </label>
-              )}
-              {step === 7 && (
-                <>
-                  <p className="rounded-2xl border border-[#EBDAB5] bg-[#FAF3E3] p-4 text-sm text-[#7A5B20]">
-                    {settings.requiredDisclaimer}
-                  </p>
-                  <p className="text-xs text-[#526071]">
-                    Consent version {PUBLISHED_CONSENT_VERSION}. You can withdraw consent in your client portal; withdrawn
-                    requests cannot be confirmed using older consent.
-                  </p>
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={nonMedical}
-                      onChange={(event) => setNonMedical(event.target.checked)}
-                      className="mt-1 h-5 w-5 shrink-0"
-                    />
-                    <span>
-                      I understand this reading is for spiritual and educational reflection only,
-                      not medical, diagnostic or therapeutic advice.
+                    <span className="mt-1 block text-xs text-[#73736C]">
+                      {intention.length}/1000 characters. Spiritual and
+                      educational reflection only.
                     </span>
                   </label>
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(event) => setConsent(event.target.checked)}
-                      className="mt-1 h-5 w-5 shrink-0"
-                    />
-                    <span>
-                      I consent to storing and using my supplied birth details for my consultation.
-                      I retain the right to withdraw consent.
-                    </span>
-                  </label>
-                </>
-              )}
-              {step === 8 && (
-                <>
-                  <dl className="space-y-3 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 text-sm">
-                    {[
-                      ['Service', service?.name || 'Unavailable'],
-                      ['Service price', service ? formatVisionINR(service.price) : 'Unavailable'],
-                      ['Practitioner preference', practitioner?.name || 'No preference'],
-                      ['Requested time', `${date} ${time} UTC/GMT (unconfirmed)`],
-                      ['Account email', user?.email || 'Not signed in'],
-                      ['Name', name],
-                      ['Phone', phone || 'Not supplied'],
-                    ].map(([label, value]) => (
-                      <div key={label} className="grid min-w-0 gap-1 sm:grid-cols-2">
-                        <dt className="text-[#526071]">{label}</dt>
-                        <dd className="min-w-0 break-words font-medium">{value}</dd>
+                )}
+                {step === 4 && (
+                  <>
+                    <p className="rounded-lg border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
+                      {settings.requiredDisclaimer}
+                    </p>
+                    <label className="flex min-h-11 items-start gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={nonMedical}
+                        onChange={(event) =>
+                          setNonMedical(event.target.checked)
+                        }
+                        className="mt-1 h-5 w-5 shrink-0"
+                      />
+                      <span>
+                        I understand this reading is for spiritual and
+                        educational reflection only, not medical, diagnostic or
+                        therapeutic advice.
+                      </span>
+                    </label>
+                    <label className="flex min-h-11 items-start gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={consent}
+                        onChange={(event) => setConsent(event.target.checked)}
+                        className="mt-1 h-5 w-5 shrink-0"
+                      />
+                      <span>
+                        I consent to storing and using my supplied birth details
+                        for my consultation. I retain the right to withdraw
+                        consent.
+                      </span>
+                    </label>
+                  </>
+                )}
+                {step === 4 && (
+                  <>
+                    <dl className="space-y-3 rounded-lg border border-[#E8E2D8] bg-[#FAF8F5] p-4 text-sm">
+                      {[
+                        ["Service", service?.name || "Unavailable"],
+                        [
+                          "Service price",
+                          service
+                            ? <ServicePrice service={service} />
+                            : "Unavailable",
+                        ],
+                        ["Practitioner", "Anurag Mishra"],
+                        ["Requested time", `${date} ${time} IST (unconfirmed)`],
+                        ["Account email", user?.email || "Not signed in"],
+                        ["Name", name],
+                        ["Phone", phone || "Not supplied"],
+                        [
+                          "Birth date & time",
+                          `${birthDate} ${birthTime} (local birth time)`,
+                        ],
+                        ["Birth Location", birthplace],
+                        ["Consultation intention", intention || "Not supplied"],
+                      ].map(([label, value]) => (
+                        <div
+                          key={String(label)}
+                          className="grid min-w-0 gap-1 sm:grid-cols-2"
+                        >
+                          <dt className="text-[#73736C]">{label}</dt>
+                          <dd className="min-w-0 break-words font-medium">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div
+                      className="booking-review-edits"
+                      aria-label="Edit consultation request"
+                    >
+                      {[
+                        "Service",
+                        "Date & time",
+                        "Contact",
+                        "Consultation details",
+                      ].map((label, index) => (
+                        <button
+                          type="button"
+                          key={String(label)}
+                          onClick={() => {
+                            setStep(index + 1);
+                            setError("");
+                          }}
+                        >
+                          Edit {label.toLowerCase()}
+                        </button>
+                      ))}
+                    </div>
+                    {user?.emailVerified && (
+                      <p role="status" className="text-sm text-[#73736C]">
+                        Email verified: {user.email}
+                      </p>
+                    )}
+                    {user && !user.emailVerified && (
+                      <div className="space-y-3 rounded-xl border border-[#C9A47C] bg-[#FAF3E3] p-4 text-sm text-[#4B371F]">
+                        <strong>Verify your email before submitting</strong>
+                        <p>
+                          You can review your booking now, but submission
+                          requires a verified email.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={cooldown > 0}
+                          className="min-h-11 underline disabled:opacity-50"
+                          onClick={async () => {
+                            try {
+                              setCooldown(60);
+                              await sendEmailVerification(user);
+                              setVerificationSent(true);
+                              setError("");
+                            } catch (e) {
+                              showError(
+                                e instanceof Error
+                                  ? e.message
+                                  : "Could not send verification email.",
+                              );
+                            }
+                          }}
+                        >
+                          {cooldown
+                            ? `Resend in ${cooldown}s`
+                            : verificationSent
+                              ? "Resend verification email"
+                              : "Send verification email"}
+                        </button>
+                        {verificationSent && (
+                          <p role="status">
+                            Verification email sent. Check your inbox.
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          className="ml-4 min-h-11 underline"
+                          onClick={async () => {
+                            try {
+                              await user.reload();
+                              await user.getIdToken(true);
+                              if (!user.emailVerified) {
+                                showError(
+                                  "Your email is not verified yet. Check your inbox and try again.",
+                                );
+                                return;
+                              }
+                              setUser(
+                                auth.currentUser
+                                  ? ({
+                                      ...auth.currentUser,
+                                      emailVerified:
+                                        auth.currentUser.emailVerified,
+                                    } as FirebaseUser)
+                                  : null,
+                              );
+                              setError("");
+                            } catch (e) {
+                              showError(
+                                e instanceof Error
+                                  ? e.message
+                                  : "Could not refresh verification.",
+                              );
+                            }
+                          }}
+                        >
+                          I've verified my email
+                        </button>
                       </div>
-                    ))}
-                  </dl>
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={whatsappConsent}
-                      onChange={(event) => setWhatsappConsent(event.target.checked)}
-                      className="mt-1 h-5 w-5 shrink-0"
-                    />
-                    <span>
-                      I consent to manual WhatsApp follow-up at the supplied international phone
-                      number (optional).
-                    </span>
-                  </label>
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-                    {service?.price === 0
-                      ? '₹0 request: the administrator must verify that the service is still legitimately free and reserve an available slot.'
-                      : 'No payment is collected here. A paid service requires independent payment verification before confirmation.'}{' '}
-                    Submitting does not confirm an appointment.
-                  </p>
-                </>
+                    )}
+                    <label className="flex min-h-11 items-start gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={whatsappConsent}
+                        onChange={(event) =>
+                          setWhatsappConsent(event.target.checked)
+                        }
+                        className="mt-1 h-5 w-5 shrink-0"
+                      />
+                      <span>
+                        I consent to manual WhatsApp follow-up at the supplied
+                        international phone number (optional).
+                      </span>
+                    </label>
+                    <p className="rounded-xl border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
+                      {service?.price === 0
+                        ? "₹0 request: the administrator must verify that the service is still legitimately free and reserve an available slot."
+                        : "No payment is collected here. A paid service requires independent payment verification before confirmation."}{" "}
+                      Submitting does not confirm an appointment.
+                    </p>
+                  </>
+                )}
+                <div className="booking-actions flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end">
+                  {step > 1 && (
+                    <MagneticButton
+                      type="button"
+                      variant="ghost"
+                      reducedMotion={true}
+                      onClick={() => {
+                        setStep((previous) => previous - 1);
+                        setError("");
+                      }}
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      Back
+                    </MagneticButton>
+                  )}
+                  {(step !== 3 || user?.email) && (
+                    <MagneticButton
+                      type="submit"
+                      variant="gold"
+                      className="!bg-[#C9A47C] !text-[#303030] hover:!bg-[#BA946D]"
+                      reducedMotion={true}
+                      disabled={
+                        busy ||
+                        uncertain ||
+                        authBusy ||
+                        (step === 4 &&
+                          (!user?.emailVerified || !consent || !nonMedical || !!draftSaveError || draftExpired))
+                      }
+                    >
+                      {step === 4 ? (
+                        <>
+                          <Lock className="h-4 w-4" />
+                          {service?.price === 0 ? "Save Free Booking" : "Save Booking & Continue to Payment"}
+                        </>
+                      ) : (
+                        <>
+                          Continue
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </MagneticButton>
+                  )}
+                </div>
+              </fieldset>
+              {busy && (
+                <p role="status" className="mt-3 text-sm">
+                  Submitting your request…
+                </p>
               )}
-              <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-between">
-                {step > 1 && (
+              {uncertain && (
+                <div className="mt-4 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+                  <p>
+                    The server may have received the original request. Your
+                    original details are kept for a safe retry. Do not start a
+                    second request or change accounts until the outcome is
+                    known.
+                  </p>
                   <MagneticButton
                     type="button"
-                    variant="ghost"
-                    reducedMotion={reducedMotion}
-                    onClick={() => {
-                      setStep((previous) => previous - 1);
-                      setError('');
-                    }}
+                    disabled={busy}
+                    variant="gold"
+                    className="!bg-[#C9A47C] !text-[#303030] hover:!bg-[#BA946D]"
+                    reducedMotion={true}
+                    onClick={() => void submit()}
                   >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back
+                    Retry original request
                   </MagneticButton>
-                )}
-                <MagneticButton
-                  type="submit"
-                  variant={step === 8 ? 'gold' : 'primary'}
-                  reducedMotion={reducedMotion}
-                  disabled={busy || uncertain}
-                >
-                  {step === 8 ? (
-                    <>
-                      <Lock className="h-4 w-4" />
-                      Submit consultation request
-                    </>
-                  ) : (
-                    <>
-                      Continue
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </MagneticButton>
-              </div>
-            </fieldset>
-            {busy && (
-              <p role="status" className="mt-3 text-sm">
-                Submitting your request…
-              </p>
-            )}
-            {uncertain && (
-              <div className="mt-4 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
-                <p>
-                  The server may have received the original request. Your original details are kept
-                  for a safe retry. Do not start a second request or change accounts until the
-                  outcome is known.
-                </p>
-                <MagneticButton
-                  type="button"
-                  disabled={busy}
-                  reducedMotion={reducedMotion}
-                  onClick={() => void submit()}
-                >
-                  Retry original request
-                </MagneticButton>
-              </div>
-            )}
-          </form>
-        )}
-        {receipt && (
-          <div className="space-y-5 text-sm">
-            <CheckCircle2 className="h-12 w-12 text-[#A87F32]" />
-            <p>
-              {receiptText!.description}
-            </p>
-            <dl className="space-y-3 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4">
-              {[
-                ['Reference', receipt.id],
-                ['Status', receipt.status.replaceAll('_',' ')],
-                ['Service', receipt.serviceName],
-                [
-                  'Requested time',
-                  `${receipt.date} ${receipt.timeSlot} ${receipt.appointmentTimezone}`,
-                ],
-                [
-                  'Payment',
-                  receiptText!.payment,
-                ],
-              ].map(([label, value]) => (
-                <div key={label} className="grid min-w-0 gap-1 sm:grid-cols-2">
-                  <dt className="text-[#526071]">{label}</dt>
-                  <dd className="min-w-0 break-all font-medium">{value}</dd>
                 </div>
-              ))}
-            </dl>
-            <MagneticButton type="button" onClick={onCancel} reducedMotion={reducedMotion}>
-              Return home
-            </MagneticButton>
+              )}
+            </form>
+          )}
+          {paymentBookingId && (
+            <BookingPaymentFlow
+              key={paymentBookingId}
+              bookingId={paymentBookingId}
+              issuedPublicReference={issuedPublicReference}
+              stage={step}
+              onStageChange={setStep}
+              onBookingResolved={resumeBooking}
+              onMissingBooking={() => {
+                try {
+                  if (user)
+                    localStorage.removeItem(paymentRecoveryKey(user.uid));
+                } catch {}
+                setPaymentBookingId("");
+                try {const url=new URL(window.location.href);url.searchParams.delete("booking");window.history.replaceState(window.history.state,"",url);}catch{}
+                setStep(1);
+              }}
+            />
+          )}
+          </fieldset>
+        {!paymentBookingId && user?.uid && (
+          <div className="booking-draft-notice" role="status">
+            <strong>24-hour booking draft</strong>
+            <p>Once the server confirms saving, your unfinished booking is kept for 24 hours from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
+            <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
+            {draftReference && draftExpiry && <>
+              <p>Draft reference: <strong>{draftReference}</strong></p>
+              <button type="button" className="underline min-h-11" onClick={async () => {
+                try { await navigator.clipboard.writeText(draftReference); setDraftCopyNotice("Draft reference copied."); }
+                catch { setDraftCopyNotice("Could not copy. Select and copy the draft reference above."); }
+              }}>Copy draft reference</button>
+              {draftCopyNotice && <p>{draftCopyNotice}</p>}
+            </>}
+            {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+            {!draftExpiry && !draftSaveError && <p>Waiting for server registration. Keep this page open.</p>}
+            {draftExpired && <p role="alert">This draft has expired. Reload to start a new booking; unsaved details will be lost.</p>}
+            {!draftExpired && draftExpiry && !draftSaving && !draftSaveError && <p>All changes saved.</p>}
+            {draftSaving && !draftExpired && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
+            {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
+            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
           </div>
         )}
-      </section>
+        </section>
+        {!paymentBookingId && (
+          <aside className="booking-summary">
+            <details
+              open={summaryExpanded}
+              onToggle={(event) => setSummaryExpanded(event.currentTarget.open)}
+            >
+              <summary className="booking-summary-header">
+                <span>Booking Summary</span>
+                <span className="booking-draft">Draft</span>
+                <ChevronDown className="booking-summary-chevron h-4 w-4" />
+              </summary>
+              {!service ? (
+                <div className="booking-summary-empty">
+                  <FileText size={24} aria-hidden="true" />
+                  <p>Select a service to begin building your consultation.</p>
+                </div>
+              ) : (
+                <div className="booking-summary-body">
+                  <dl className="booking-summary-values">
+                    {[
+                      ["Service", service?.name],
+                      ["Duration", service?.duration],
+                      ["Price", service ? <ServicePrice service={service} /> : ""],
+                      ["Practitioner", service ? "Anurag Mishra" : ""],
+                      [
+                        "Preferred date and time",
+                        [date, time ? `${time} IST` : ""]
+                          .filter(Boolean)
+                          .join(" · "),
+                      ],
+                      ["Customer", user ? name : ""],
+                      ["Email", user?.email],
+                      ["Phone", user ? phone : ""],
+                      ["Birth date", birthDate],
+                      ["Birth time", birthTime],
+                      ["Birth Location", birthplace],
+                      ["Intention", intention],
+                      [
+                        "Consultation consent",
+                        step >= 4
+                          ? consent && nonMedical
+                            ? "Accepted"
+                            : "Required"
+                          : "",
+                      ],
+                      [
+                        "WhatsApp consent",
+                        step >= 4
+                          ? whatsappConsent
+                            ? "Accepted"
+                            : "Not requested"
+                          : "",
+                      ],
+                    ]
+                      .filter(([, value]) => value)
+                      .map(([label, value]) => (
+                        <div
+                          key={String(label)}
+                          className={
+                            label === "Price"
+                              ? "booking-summary-price min-w-0"
+                              : "min-w-0"
+                          }
+                        >
+                          <dt className="text-xs text-[#687078]">{label}</dt>
+                          <dd className="mt-1 whitespace-pre-wrap break-words font-medium text-[#303030]">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+
+                  <p className="mt-3 text-xs text-[#687078]">
+                    Your preferred time is subject to availability and your
+                    acceptance of any alternative. No payment is collected and
+                    no appointment is confirmed here.
+                  </p>
+                </div>
+              )}
+            </details>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

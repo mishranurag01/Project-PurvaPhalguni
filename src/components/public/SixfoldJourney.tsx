@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
-import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
+import { ServicePrice } from './ServicePrice';
 
 const motifs: Record<string, { glyph: string; caption: string; gradient: string }> = {
   C: { glyph: '✦', caption: 'THE SYMBOLIC ARTS', gradient: 'from-[#3b293e] via-[#191e32] to-[#0b111b]' },
@@ -122,7 +122,6 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
           const motif = motifs[service.code] || motifs.C;
           const visible = distance <= 2;
           const combined = ['MA', 'MCa', 'MAC', 'M+A', 'M+C', 'M+A+C'].includes(service.code);
-          const price = service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : service.price;
           const premium = service.code === 'MAC' || service.code === 'M+A+C';
           const displayName = premium ? 'Medicine, Astrology & Cartomancy' : service.name;
           return (
@@ -178,17 +177,9 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                 <div className="w-full">
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
-                  <div className="mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
-                    <span className="flex flex-col items-start gap-0.5">
-                      <span className={`font-semibold tabular-nums tracking-tight ${premium ? 'text-[#926b29]' : 'text-[#263149]'} text-xl sm:text-2xl`}>{formatVisionINR(price)}</span>
-                      {service.visionPricing && (() => {
-                        const display = visionPriceDisplay(service.visionPricing);
-                        const references = [
-                          service.visionPricing.showOriginal && service.visionPricing.original > price ? service.visionPricing.original : null,
-                          service.visionPricing.showDiscounted && service.visionPricing.discounted > price ? service.visionPricing.discounted : null
-                        ].filter((amount): amount is number => amount !== null);
-                        return references.length > 0 ? <span className="text-[11px] text-[#776f64]">{references.map((amount, i) => <s key={i} className="mr-2">{formatVisionINR(amount)}</s>)}{display.percentOff !== null && <span className="font-semibold text-emerald-700">{display.percentOff}% OFF</span>}</span> : null;
-                      })()}
+                  <div className={`relative z-30 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${!service.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
+                    <span className={`text-xl sm:text-2xl ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
+                      <ServicePrice service={service} />
                     </span>
                     <ArrowRight size={17} aria-hidden="true"/>
                   </div>

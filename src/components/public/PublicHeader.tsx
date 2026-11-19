@@ -113,7 +113,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const updateHeroVisibility = () => {
       const heading = document.getElementById('pp-hero-heading');
       const hero = heading?.closest('section');
-      if (!hero) { setHeroVisible(false); return; }
+      if (!heading || !hero) { setHeroVisible(false); return; }
       const bounds = hero.getBoundingClientRect();
       const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
       // Hide when the first screen has moved beyond the header; show again on return.
@@ -479,7 +479,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </button>
 
         {/* Desktop primary navigation */}
-        <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
@@ -556,7 +556,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </nav>
 
         {/* Right: Actions */}
-        <div className="hidden sm:flex shrink-0 items-center gap-2 xl:gap-3">
+        <div className="public-header-actions hidden sm:flex shrink-0 items-center gap-2 xl:gap-3">
           {/* Replay Cinematic Ignition Button */}
           {onReplayIntro && (
             <button
@@ -597,7 +597,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         <button
           data-menu-target
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="2xl:hidden p-2 rounded-xl border border-[#E8E2D8] bg-white text-[#0F172A] cursor-pointer"
+          className="public-header-menu-toggle 2xl:hidden p-2 rounded-xl border border-[#E8E2D8] bg-white text-[#0F172A] cursor-pointer"
           aria-label="Toggle navigation menu"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -606,7 +606,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
       {/* Mobile Menu Dropdown */}
       {mobileOpen && (
-        <div className="2xl:hidden bg-white border-b border-[#E8E2D8] p-5 space-y-3 animate-fade-in-up">
+        <div className="public-header-mobile-menu 2xl:hidden bg-white border-b border-[#E8E2D8] p-5 space-y-3 animate-fade-in-up">
           <button
             onClick={() => scrollToSection('observatory')}
             className="block w-full text-left py-2 text-sm text-[#0F172A] font-medium"

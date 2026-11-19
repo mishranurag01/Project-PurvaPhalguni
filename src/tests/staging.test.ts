@@ -275,3 +275,36 @@ test("dedicated Node app blocks direct ingress and legacy routes; shared gate an
     );
   }
 });
+
+test('receipt ingress permits bounded verified PDF/print responses only on the owner-authorized receipt route', async()=>{
+  const path='/api/bookings/synthetic/payment-receipt';
+  assert.equal(stagingRoute(path,'GET'),true);assert.equal(stagingRoute(path,'POST'),false);
+  for(const [format,type,body] of [['pdf','application/pdf','%PDF-synthetic'],['html','text/html','<!doctype html><title>Receipt</title>']]) {
+    const request=new Request(origin+path+'?format='+format,{headers:{Authorization:'Bearer synthetic'}});
+    const result=await stagingProxy(request,proxyEnv,async()=>new Response(body,{headers:{'Content-Type':type,'X-Purva-Receipt':'verified-v1'}}));
+    assert.equal(result.status,200);assert.equal(result.headers.get('content-type'),type);assert.equal(result.headers.get('cache-control'),'no-store');assert.equal(await result.text(),body);
+    const fallback=await stagingProxy(request,proxyEnv,async()=>new Response(body,{headers:{'Content-Type':type}}));
+    assert.equal(fallback.status,502);
+  }
+  const foreign=await stagingProxy(new Request(origin+'/api/client-profile'),proxyEnv,async()=>new Response('%PDF-synthetic',{headers:{'Content-Type':'application/pdf','X-Purva-Receipt':'verified-v1'}}));
+  assert.equal(foreign.status,502);
+});
+
+ test("draft ingress forwards only exact GET/PUT with owner authentication and no cookies",async()=>{
+  for(const method of ["GET","PUT"]) {
+    assert.equal(stagingRoute("/api/bookings/draft",method),true);
+    let calls=0;
+    const result=await stagingProxy(new Request(origin+"/api/bookings/draft",{method,headers:{Authorization:"Bearer synthetic-owner",Cookie:"untrusted=cookie","Content-Type":"application/json"},...(method==="PUT"?{body:JSON.stringify({revision:0})}:{})}),proxyEnv,async(input,init)=>{
+      calls++;
+      assert.equal(String(input),example.apiOrigin+"/api/bookings/draft");
+      assert.equal(new Headers(init?.headers).get("authorization"),"Bearer synthetic-owner");
+      assert.equal(new Headers(init?.headers).get("cookie"),null);
+      return new Response('{}',{headers:{"Content-Type":"application/json"}});
+    });
+    assert.equal(result.status,200);assert.equal(calls,1);
+    assert.equal(result.headers.get("Cache-Control"),"no-store");
+  }
+  for(const path of ["/api/bookings/draft/other","/api/bookings/draft/","/api/bookings/%64raft"])
+    assert.equal(stagingRoute(path,"PUT"),false);
+  for(const method of ["POST","PATCH","DELETE"])assert.equal(stagingRoute("/api/bookings/draft",method),false);
+});
