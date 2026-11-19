@@ -10,13 +10,14 @@ export type IndiaBirthPlace = {
   longitude?: number;
   accuracy: string;
 };
-type Row = [string, string, string, string, number, number, string];
+export type IndiaLocationRow = [string, string, string, string, number, number, string];
+type Row = IndiaLocationRow;
 const cached = new Map<string, Row[]>();
 const inFlight = new Map<string, Promise<Row[]>>();
 function normalize(value: string) {
   return value.toLocaleLowerCase("en").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
 }
-async function loadLetter(letter: string): Promise<Row[]> {
+export async function loadIndiaLocationLetter(letter: string): Promise<Row[]> {
   if (cached.has(letter)) return cached.get(letter)!;
   if (!inFlight.has(letter)) {
     inFlight.set(letter, fetch(`/locations/india/${letter}.json`)
@@ -54,7 +55,7 @@ export function IndiaBirthLocation({ value, onChange, error }: {
     }
     let active = true;
     setLoading(true); setFailed(false);
-    loadLetter(letter).then(data => { if (active) setRows(data); })
+    loadIndiaLocationLetter(letter).then(data => { if (active) setRows(data); })
       .catch(() => { if (active) { setFailed(true); setRows([]); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
