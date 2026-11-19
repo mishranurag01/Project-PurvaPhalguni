@@ -68,66 +68,29 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
             </div>
           </div>
 
-          {/* Quick Navigation Links */}
-          <div>
-            <h5 className="text-xs font-semibold uppercase tracking-wider text-[#D9A87B] mb-3">
-              Explore PurvaPhalguni
-            </h5>
-            <ul className="space-y-2 text-xs text-[#B6B0A9]">
-              <li>
-                <button
-                  onClick={() => {
-                    onNavigate('home');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white hover:translate-x-1 transition-all duration-200"
-                >
-                  Home
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onNavigate('services');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white hover:translate-x-1 transition-all duration-200"
-                >
-                  Consultations &amp; Plans
-                </button>
-              </li>
-              <li>
-                <a href={appHref('/ram-shalaka')} className="hover:text-white hover:translate-x-1 inline-block transition-all duration-200">Shri Ram Shalaka Prashnavali</a>
-              </li>
-              <li><a href={appHref('/')} className="hover:text-white transition-colors">Daily Horoscope &amp; Panchang</a></li>
-              <li><button onClick={() => goToSection('observatory')} className="hover:text-white transition-colors">Celestial Observatory &amp; Daily Affirmation</button></li>
-              <li><button onClick={() => goToSection('observatory', 'astrology')} className="hover:text-white transition-colors">Astrology</button></li>
-              <li><button onClick={() => goToSection('medical-astrology')} className="hover:text-white transition-colors">Ayurveda &amp; Humoral Rhythm</button></li>
-              <li><button onClick={() => goToSection('cartomancy')} className="hover:text-white transition-colors">Cartomancy</button></li>
-              <li>
-                <button
-                  onClick={() => {
-                    onNavigate('about');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white hover:translate-x-1 transition-all duration-200"
-                >
-                  About &amp; Ethical Code
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onNavigate('booking');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white hover:translate-x-1 transition-all duration-200"
-                >
-                  Book a Consultation
-                </button>
-              </li>
-            </ul>
-          </div>
+          <nav aria-label="Footer navigation" className="lg:col-span-2 grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-x-10">
+            {[
+              { title:'Explore', items:[
+                ['Home','home'],['Consultations & Plans','services'],['Shri Ram Shalaka Prashnavali','/ram-shalaka'],['Daily Horoscope & Panchang','/#daily-horoscope'],['Celestial Observatory','/#observatory'],['Daily Affirmation','/#daily-affirmation']] },
+              { title:'Our Disciplines', items:[
+                ['Astrology','/#observatory'],['Ayurveda & Humoral Rhythm','/#medical-astrology'],['Cartomancy','/#cartomancy'],['About','about']] },
+              { title:'Services & Resources', items:[
+                ['Book a Consultation','booking'],['Audio Library','/audio-library'],['Gallery','/gallery'],['Cookie Settings','cookies']] },
+              { title:'Legal & Policies', items:[
+                ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent Policy','/policy?document=consent'],['Legal Disclaimer','/policy?document=disclaimer']] }
+            ].map(group=><div key={group.title} className="min-w-0 self-start">
+              <h5 className="mb-4 font-serif text-base text-[#D9A87B]">{group.title}</h5>
+              <ul className="space-y-3">{group.items.map(([label,target])=><li key={label}>
+                <button type="button" className="text-left text-xs leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
+                  onClick={()=>{
+                    if(target==='cookies'){window.dispatchEvent(new Event('pf-open-cookie-settings'));return;}
+                    if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
+                    if(target.startsWith('/#')){window.location.assign(appHref(target));return;}
+                    window.location.assign(appHref(target));
+                  }}>{label}</button>
+              </li>)}</ul>
+            </div>)}
+          </nav>
 
           {/* Contact & Portals */}
           <div>
