@@ -2,7 +2,7 @@ import { appHref } from '../../shared/appNavigation';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
-import { Sparkles, Calendar, Lock, Menu, X, ArrowRight, Compass } from 'lucide-react';
+import { Sparkles, Lock, Menu, X, Compass } from 'lucide-react';
 
 interface PublicHeaderProps {
   settings: WebsiteSettings;
@@ -15,7 +15,6 @@ interface PublicHeaderProps {
 }
 
 export const PublicHeader: React.FC<PublicHeaderProps> = ({
-  settings,
   activeTab,
   onNavigate,
   onOpenSignIn,
@@ -199,7 +198,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const width = window.innerWidth;
       const height = window.innerHeight;
       const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
-      // Allow room for the real font's width, rotation and a little breathing space.
+      // Allow room for the font width, rotation and breathing space.
       const textWidth = fontSize * (width < 480 ? 3.35 : mobile ? 3.6 : 2.65);
       const textHeight = fontSize * 1.3;
       const padding = 16;
@@ -405,10 +404,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <>
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-rock { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-3deg); } } .pf-readme-rock { transform-origin: center center; animation: pf-readme-rock 3.4s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-readme-rock { animation: none; transform: rotate(-6deg); } } @keyframes pf-mobile-about-pulse { 0%, 38%, 100% { opacity: 1; } 48%, 63% { opacity: .35; } } .pf-mobile-about-pulse { display: inline-block; animation: pf-mobile-about-pulse 3.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-mobile-about-pulse { animation: none; } } @keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: -87; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: 13; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
-    <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">   
+    <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">
       {invitationEligible && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
-          <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" style={{ overflow: 'visible' }} aria-hidden="true">
+          <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" aria-hidden="true">
             {(() => {
               const { startX, startY, targetX, targetY } = invitation;
               const headLength = invitation.mobile ? 11 : 15;
@@ -479,15 +478,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </div>
         </button>
 
-        {/* 
-          Center: Minimalist Premium Navigation
-          - Observatory
-          - Ayurveda
-          - Astrology
-          - Cartomancy
-          - Services
-          - About
-        */}
+        {/* Desktop primary navigation */}
         <nav ref={navRef} aria-label="Primary navigation" className="relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
@@ -673,7 +664,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               className="w-full py-2.5 text-center text-xs font-medium bg-[#FAF8F5] border border-[#E8E2D8] rounded-xl text-[#0F172A] flex items-center justify-center gap-2 hover:border-[#C59B4B]"
             >
               <Lock className="w-3.5 h-3.5 text-[#7A5B20]" />
-              <span>Portal Sign In</span>
+              <span>Sign In</span>
             </button>
 
             {onReplayIntro && (
