@@ -20,7 +20,56 @@ interface InteractiveKundaliProps {
   chartType?: DivisionalChartType | 'north' | 'south' | string;
 }
 
-const HOUSE_PLANET_LIMIT = 5; // Max planets to display per house
+type ChartPoint = { x: number; y: number };
+type PlanetLabel = { text: string; x: number; y: number; fontSize: number };
+
+function insidePolygon(point: ChartPoint, polygon: ChartPoint[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i], b = polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Stable constellation-like scattering, constrained by the actual house polygon. */
+function arrangeHouseBodies(points: string, sign: ChartPoint, bodies: any[], houseNumber: number): PlanetLabel[] {
+  const polygon = points.split(' ').map(pair => { const [x, y] = pair.split(',').map(Number); return { x, y }; });
+  const bounds = { minX: Math.min(...polygon.map(p => p.x)), maxX: Math.max(...polygon.map(p => p.x)), minY: Math.min(...polygon.map(p => p.y)), maxY: Math.max(...polygon.map(p => p.y)) };
+  const labels = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.isRetrograde ? '℞' : ''));
+  for (const fontSize of [11, 10, 9, 8, 7]) {
+    const placed: PlanetLabel[] = [];
+    const rectangles: { x: number; y: number; w: number; h: number }[] = [{ x: sign.x, y: sign.y, w: 15, h: 16 }];
+    let succeeded = true;
+    for (let index = 0; index < labels.length; index++) {
+      const label = labels[index];
+      const w = Math.max(13, label.length * fontSize * 0.68 + 5);
+      const h = fontSize + 5;
+      let best: ChartPoint | null = null;
+      let bestScore = -Infinity;
+      for (let y = bounds.minY + 8; y <= bounds.maxY - 8; y += 5) {
+        for (let x = bounds.minX + 8; x <= bounds.maxX - 8; x += 5) {
+          const corners = [{x:x-w/2,y:y-h/2},{x:x+w/2,y:y-h/2},{x:x-w/2,y:y+h/2},{x:x+w/2,y:y+h/2}];
+          if (!corners.every(c => insidePolygon(c, polygon))) continue;
+          const distances = rectangles.map(r => Math.hypot(Math.max(0, Math.abs(x-r.x)-(w+r.w)/2), Math.max(0, Math.abs(y-r.y)-(h+r.h)/2)));
+          if (distances.some(d => d < 5)) continue;
+          const separation = Math.min(...distances);
+          // A stable, subtle irregularity avoids rigid rows without flickering on re-render.
+          const scatter = Math.sin(x * 0.17 + y * 0.11 + houseNumber * 7 + index * 3) * 2.5;
+          const score = separation + scatter - Math.hypot(x - (bounds.minX+bounds.maxX)/2, y - (bounds.minY+bounds.maxY)/2) * 0.05;
+          if (score > bestScore) { bestScore = score; best = { x, y }; }
+        }
+      }
+      if (!best) { succeeded = false; break; }
+      placed.push({ ...best, text: label, fontSize });
+      rectangles.push({ ...best, w, h });
+    }
+    if (succeeded) return placed;
+  }
+  // In extremely dense cases, never omit bodies; use the smallest available text.
+  return labels.map((text, i) => ({ text, x: (bounds.minX+bounds.maxX)/2, y: (bounds.minY+bounds.maxY)/2 + (i-(labels.length-1)/2)*8, fontSize: 7 }));
+}
+
 
 export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
   data,
@@ -286,27 +335,11 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                         {signNum}
                       </text>
 
-                      {/* Every body remains visible, including Ascendant and nodes.
-                          Rows adapt to house shape instead of collapsing into +N. */}
-                      {housePlanets.length > 0 && (() => {
-                        const isTriangle = ![1, 4, 7, 10].includes(house.h);
-                        const perRow = housePlanets.length <= 3 ? housePlanets.length : housePlanets.length <= 6 ? 3 : 4;
-                        const rows = Math.ceil(housePlanets.length / perRow);
-                        const fontSize = housePlanets.length > 8 ? 8.5 : housePlanets.length > 5 ? 9.5 : 11;
-                        const lineHeight = fontSize + 3;
-                        // Shift corner-triangle labels toward their wide interior,
-                        // away from the narrow tips and the sign number.
-                        const baseY = house.py + (isTriangle ? (house.py < 200 ? 13 : -13) : 0);
-                        return <g className="pointer-events-none select-none" aria-label={housePlanets.map((p: any) => p.name).join(', ')}>
-                          {Array.from({ length: rows }, (_, row) => {
-                            const items = housePlanets.slice(row * perRow, (row + 1) * perRow);
-                            const y = baseY + (row - (rows - 1) / 2) * lineHeight;
-                            return <text key={row} x={house.px} y={y} textAnchor="middle" dominantBaseline="central" fontSize={fontSize} fontWeight="600" fontFamily="Georgia, serif">
-                              {items.map((p: any, idx: number) => <tspan key={p.name + idx} fill={p.isRetrograde ? '#B91C1C' : p.name === 'Ascendant' ? '#A77A2C' : '#0F172A'}>{idx ? '  ' : ''}{p.shortCode || p.name.slice(0, 2)}{p.isRetrograde ? '℞' : ''}</tspan>)}
-                            </text>;
-                          })}
-                        </g>;
-                      })()}
+                      {/* Constellation-style placement: every body inside its own house. */}
+                      {arrangeHouseBodies(house.points, { x: house.signX, y: house.signY }, housePlanets, house.h).map((label, idx) => {
+                        const body = housePlanets[idx];
+                        return <text key={body.name + idx} x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={label.fontSize} fontWeight="600" fontFamily="Georgia, serif" fill={body.isRetrograde ? '#B91C1C' : body.name === 'Ascendant' ? '#A77A2C' : '#0F172A'} className="pointer-events-none select-none">{label.text}</text>;
+                      })}
                     </g>
                   );
                 })}
