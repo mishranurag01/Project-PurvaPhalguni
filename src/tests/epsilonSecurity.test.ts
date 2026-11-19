@@ -1,3 +1,4 @@
+import { servicePriceAcknowledgement } from '../shared/publicServiceCatalog';
 import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import { Timestamp } from 'firebase-admin/firestore';
 import {test} from 'node:test';
@@ -29,7 +30,8 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
   const request=async(path:string,uid:string,method='GET',body?:unknown)=>{
     const response=await fetch(base+path,{method,headers:{Authorization:`Bearer ${tokens[uid]}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,data:await response.json()};
   };
-  const input={workflow:'unpaid_request',idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
+  const freeAcknowledgement=servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[1]);
+  const input={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]),idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
   let firstId='';
   try{
     await t.test('different-key concurrent equivalents reuse one pending receipt and notification',async()=>{
@@ -50,7 +52,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
       assert.equal((await request('/bookings','epsilon-client','POST',{...input,idempotencyKey:'epsilon-replay-quota01'})).status,200);
       const history=await db.collection('bookings').where('clientId','==','epsilon-client').get();assert.equal(history.size,3);
       for(const doc of history.docs)await doc.ref.update({createdAt:new Date(Date.now()-86400001).toISOString()});
-      assert.equal((await request('/bookings','epsilon-client','POST',{...input,date:'2099-02-01',idempotencyKey:'epsilon-new-window001',serviceId:'service-c'})).status,201);
+      assert.equal((await request('/bookings','epsilon-client','POST',{...input,date:'2099-02-01',idempotencyKey:'epsilon-new-window001',serviceId:'service-c',priceAcknowledgement:freeAcknowledgement})).status,201);
     });
     await t.test('active equivalents persist beyond quota window; terminal bookings permit new intake',async()=>{
       assert.equal((await request('/bookings','epsilon-client','POST',{...input,idempotencyKey:'epsilon-old-active001'})).data.id,firstId);
@@ -62,7 +64,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
     await t.test('service types and admin-managed records remain independent; safe cancellation is idempotent',async()=>{
       for(let i=0;i<4;i++)await db.doc('bookings/epsilon-admin-managed-'+i).set({clientId:'epsilon-other',serviceId:'service-a',status:'confirmed',createdAt:new Date().toISOString()});
       const paid=await request('/bookings','epsilon-other','POST',{...input,idempotencyKey:'epsilon-other-paid001',date:'2099-10-01'});assert.equal(paid.status,201);
-      const free=await request('/bookings','epsilon-other','POST',{...input,idempotencyKey:'epsilon-other-free001',date:'2099-10-01',serviceId:'service-c'});assert.equal(free.status,201);assert.equal(free.data.amount,0);assert.equal(free.data.paymentStatus,'pending');
+      const free=await request('/bookings','epsilon-other','POST',{...input,idempotencyKey:'epsilon-other-free001',date:'2099-10-01',serviceId:'service-c',priceAcknowledgement:freeAcknowledgement});assert.equal(free.status,201);assert.equal(free.data.amount,0);assert.equal(free.data.paymentStatus,'pending');
       const path='/bookings/'+paid.data.id+'/status';
       assert.equal((await request(path,'epsilon-other','PATCH',{status:'confirmed'})).status,409);
       const cancelled=await Promise.all([request(path,'epsilon-other','PATCH',{status:'cancelled'}),request(path,'epsilon-other','PATCH',{status:'cancelled'})]);assert.ok(cancelled.every(r=>r.status===200));

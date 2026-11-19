@@ -1,3 +1,4 @@
+import { servicePriceAcknowledgement } from '../shared/publicServiceCatalog';
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
@@ -40,7 +41,7 @@ async function api(path="/draft",method="GET",body?:unknown,identity=token) {
   return fetch(base+path,{method,headers:{Authorization:"Bearer "+identity,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
 }
 const save=(ref:string,revision=0,changes={})=>api("/draft","PUT",{publicReference:ref,revision,fields:{...fields,...changes}});
-const booking=(ref:string,key=randomUUID())=>({workflow:"unpaid_request",publicReference:ref,draftRevision:2,idempotencyKey:key,serviceId:"service-a",clientName:fields.name,clientPhone:fields.phone,whatsappConsent:false,date:fields.date,time:fields.time,timezone:"Asia/Kolkata",consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:fields.intention,birthDetails:{date:fields.birthDate,time:fields.birthTime,city:fields.birthplace,latitude:28,longitude:77}});
+const booking=(ref:string,key=randomUUID())=>({workflow:"unpaid_request",priceAcknowledgement:servicePriceAcknowledgement(DEMO_SERVICES[1]),publicReference:ref,draftRevision:2,idempotencyKey:key,serviceId:"service-a",clientName:fields.name,clientPhone:fields.phone,whatsappConsent:false,date:fields.date,time:fields.time,timezone:"Asia/Kolkata",consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:fields.intention,birthDetails:{date:fields.birthDate,time:fields.birthTime,city:fields.birthplace,latitude:28,longitude:77}});
 test("draft auth, strict schema, immutable expiry, revision conflict, private restoration and collisions",async()=>{
   assert.equal((await api("/draft","GET",undefined,"")).status,401);
   const ref=reference();

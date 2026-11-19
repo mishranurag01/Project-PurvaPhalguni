@@ -1,3 +1,4 @@
+import { validateBookingQuote, CatalogChangedError } from './bookingQuote';
 import { ensurePublicReference } from "./payments/manual/customerPayments";
 import { customerPaymentsRouter } from "./payments/manual/routes";
 import { bookingDraftRouter } from "./bookingDrafts";
@@ -138,8 +139,9 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         "Practitioner configuration requires administrator review.",
       );
     }
+    const {priceAcknowledgement:_priceAcknowledgement,...digestInput}=input;
     const digest = createHash("sha256")
-      .update(JSON.stringify(input))
+      .update(JSON.stringify(digestInput))
       .digest("hex");
     const id =
       "request-" +
@@ -236,7 +238,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       }
       if (Date.parse(input.requestedStartAt) <= Date.now())
         throw new RequestError(400, "Choose a future date/time preference.");
-      const service = requestPrice(input.serviceId, catalog.data()?.services);
+      const service = validateBookingQuote(input, catalog.data()?.services);
       if (
         solePractitionerId &&
         (!solePractitioner?.exists ||
@@ -351,6 +353,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         error instanceof RequestError
           ? error.message
           : "Request could not be recorded. Retry with the same submission key.",
+      ...(error instanceof CatalogChangedError ? {code:"catalog_changed"} : {}),
     });
   }
 });

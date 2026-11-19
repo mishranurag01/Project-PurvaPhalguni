@@ -1,3 +1,4 @@
+import { servicePriceAcknowledgement } from '../src/shared/publicServiceCatalog';
 /** Regress the actual running full-stack development URL, never a fixture API. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -32,7 +33,8 @@ const api=async(path:string,method='GET',body?:unknown)=>{
  console.log(JSON.stringify({method,path:'/api/bookings'+path,status:response.status,hasPublicReference:typeof data.publicReference==='string',...(Array.isArray(data)?{records:data.length,recordsHaveReference:data.every(b=>typeof b.publicReference==='string')}:{})}));
  return {response,data};
 };
-const body={workflow:'unpaid_request',idempotencyKey:randomUUID(),serviceId:'service-a',clientName:'Runtime QA',clientPhone:'',whatsappConsent:false,date:'2099-10-12',time:'14:00',timezone:'Asia/Kolkata',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic local runtime regression',birthDetails:{date:'2000-01-01',time:'12:00',city:'Delhi, India',latitude:28,longitude:77}};
+const catalog=(await db.doc('publicCatalog/vision').get()).get('services');
+const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(catalog.find((s:any)=>s.id==='service-a')),idempotencyKey:randomUUID(),serviceId:'service-a',clientName:'Runtime QA',clientPhone:'',whatsappConsent:false,date:'2099-10-12',time:'14:00',timezone:'Asia/Kolkata',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic local runtime regression',birthDetails:{date:'2000-01-01',time:'12:00',city:'Delhi, India',latitude:28,longitude:77}};
 const created=await api('','POST',body);
 assert.equal(created.response.status,201);
 const id=created.data.id;
@@ -104,7 +106,7 @@ try {
   console.log('PASS live URL: stable public reference after refresh and forced payment API failure; same-key replay creates no duplicate.');
 
   await page.unroute('**/api/bookings/*/payment');
-  const modernBody={...body,serviceId:'service-c',date:'2099-10-13',idempotencyKey:randomUUID()};
+  const modernBody={...body,serviceId:'service-c',priceAcknowledgement:servicePriceAcknowledgement(catalog.find((s:any)=>s.id==='service-c')),date:'2099-10-13',idempotencyKey:randomUUID()};
   const modern=await page.evaluate(async({uid,body}:any)=>{
    const draftPath='/Project-PurvaPhalguni/src/services/studio/bookingDrafts.ts';
    const requestPath='/Project-PurvaPhalguni/src/services/studio/bookingRequests.ts';

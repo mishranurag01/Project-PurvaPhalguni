@@ -1,3 +1,4 @@
+import { servicePriceAcknowledgement } from '../../shared/publicServiceCatalog';
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
@@ -629,6 +630,7 @@ export function BookingWizard({
     }
     const payload = {
       workflow: "unpaid_request",
+      priceAcknowledgement: servicePriceAcknowledgement(service!),
       serviceId: serviceId,
       clientName: name,
       clientPhone: phone,
@@ -719,6 +721,7 @@ export function BookingWizard({
       const canCorrect =
         error instanceof RequestSubmissionError && error.canCorrect;
       if (canCorrect) {
+        if(error instanceof RequestSubmissionError && error.catalogChanged)setStep(4);
         submission.current = null;
         try {
           localStorage.removeItem(paymentRecoveryKey(submittingUid));
@@ -1589,6 +1592,7 @@ export function BookingWizard({
                       </span>
                     </label>
                     <p className="rounded-xl border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
+                      <span className="block mb-2">Saving confirms the current service price shown above. If pricing changes, review it and save again.</span>
                       {service?.price === 0
                         ? "₹0 request: the administrator must verify that the service is still legitimately free and reserve an available slot."
                         : "No payment is collected here. A paid service requires independent payment verification before confirmation."}{" "}

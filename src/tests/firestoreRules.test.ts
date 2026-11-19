@@ -833,7 +833,8 @@ test('optimization read models are get-only, public projections are isolated, an
   const anon = testEnv.unauthenticatedContext().firestore();
   const admin = dbFor('opt-admin'), other = dbFor('opt-other'), off = dbFor('opt-off');
   for (const key of ['settings', 'services', 'reviews']) {
-    await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
+    if(key==='services')await assertFails(getDoc(doc(anon,'publicAdministration/services')));
+    else await assertSucceeds(getDoc(doc(anon, 'publicAdministration/' + key)));
     for (const db of [anon, dbFor('client1'), admin]) {
       await assertFails(setDoc(doc(db, 'publicAdministration/' + key), { schemaVersion: 1, value: {} }));
       await assertFails(updateDoc(doc(db, 'publicAdministration/' + key), { value: 'forged' }));

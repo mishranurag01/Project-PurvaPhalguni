@@ -121,6 +121,7 @@ function MainSanctuaryLayout() {
     publicTab,
     settings,
     services,
+    catalogStatus,
     users,
     reviews,
     preselectedService,
@@ -362,6 +363,10 @@ function MainSanctuaryLayout() {
           />
 
           <main className="flex-1 animate-fade-in-up" key={publicTab}>
+            {(publicTab === 'services' || publicTab === 'booking') && catalogStatus !== 'ready' &&
+              <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-sm text-[#776f64]">
+                {catalogStatus === 'loading' ? 'Loading current service prices…' : 'Live pricing is temporarily unavailable. Any displayed quote will be checked again before booking.'}
+              </p>}
             {/* PUBLIC HOME PAGE SCROLL SEQUENCE */}
             {publicTab === 'home' && (
               <>
@@ -382,6 +387,7 @@ function MainSanctuaryLayout() {
 
                 {/* 3. Animated six-service portrait gallery on the homepage */}
                 <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
+                  {services.length === 0 && <p role="status" className="py-4 text-center text-sm text-[#776f64]">{catalogStatus === 'loading' ? 'Loading current service prices…' : 'Service prices are temporarily unavailable.'}</p>}
                   {loadSixfold ? (
                     <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
                       <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />

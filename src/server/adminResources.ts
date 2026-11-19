@@ -1,3 +1,5 @@
+import { prepareServicePublication } from './publicServiceCatalog';
+import { normalizeCatalogServices } from '../shared/publicServiceCatalog';
 import { isActiveStatus } from '../shared/accountStatus';
 import { signalChange } from './changeSignals';
 import { publicAdminProjection } from './adminPublicProjection';
@@ -104,7 +106,9 @@ export async function readAdminResource(
     }
     if (key === "services") {
       const catalog = await read(db.doc("publicCatalog/vision"));
-      if (catalog.exists)
+      // Only legacy unversioned catalogs supplied pre-administration pricing.
+      // Revisioned publications are derived data, never an override of authority.
+      if (catalog.exists && catalog.get('schemaVersion') === undefined)
         value = value.map((s: any) => ({
           ...s,
           ...catalog.get("services")?.find((r: any) => r.id === s.id),
@@ -128,6 +132,10 @@ export async function writeAdminResource(
     !validAdminResource(key, input.value)
   )
     throw new RequestError(400, "Invalid administration record.");
+  if (key === 'services') {
+    try { normalizeCatalogServices(input.value); }
+    catch(error) { throw new RequestError(400,error instanceof Error?error.message:'Invalid service pricing.'); }
+  }
   return db.runTransaction(async (tx) => {
     await assertTransactionAdmin(db, tx, uid);
     const previous = await readAdminResource(db, key, tx);
@@ -136,6 +144,9 @@ export async function writeAdminResource(
         409,
         "This record changed in another session. Reload and review before saving.",
       );
+    const publication=key==='services' ? await prepareServicePublication(db,tx,input.value) : null;
+    if (key==='services' && canonical(previous.value)===canonical(input.value) && !publication?.publication)
+      return previous;
     if (
       key === "reviews" &&
       input.value.some(
@@ -264,15 +275,7 @@ export async function writeAdminResource(
             400,
             "Preserve the six existing service identities.",
           );
-        tx.set(db.doc("publicCatalog/vision"), {
-          services: input.value.map((s: any) => ({
-            id: s.id,
-            price: s.price,
-            currency: s.currency,
-            isActive: s.isActive,
-            visionPricing: s.visionPricing ?? null,
-          })),
-        });
+        if (publication?.publication) tx.set(publication.ref,publication.publication);
       }
       if (key === "settings")
         tx.set(db.doc("publicSettings/contact"), {
@@ -294,7 +297,7 @@ export async function writeAdminResource(
       version: version(input.value),
     });
     signalChange(db, tx, 'administrationSignals/current', [key, 'audit_logs']);
-    if (key === 'settings' || key === 'services' || key === 'reviews')
+    if (key === 'settings' || key === 'reviews')
       tx.set(db.doc('publicAdministration/' + key), { schemaVersion: 1, value: publicAdminProjection(key, input.value) });
     return { value: input.value, version: version(input.value) };
   });
