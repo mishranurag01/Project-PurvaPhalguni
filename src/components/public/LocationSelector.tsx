@@ -20,6 +20,8 @@ export const LocationSelector: React.FC<{
   const [results, setResults] = useState<LocationResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -28,7 +30,7 @@ export const LocationSelector: React.FC<{
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeRef.current();
       if (event.key === 'Tab') {
         const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),a[href]') ?? []);
         if (!elements.length) return;
@@ -39,7 +41,7 @@ export const LocationSelector: React.FC<{
     };
     document.addEventListener('keydown', onKeyDown);
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', onKeyDown); };
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     const value = query.trim();
