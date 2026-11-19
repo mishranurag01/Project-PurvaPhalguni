@@ -16,7 +16,7 @@ const contacts = [
 ] as const;
 
 /** Draggable, viewport-bound contact constellation with space-aware orbit. */
-const SIZE = 56;
+const SIZE = 52;
 const PAD = 16;
 const STORAGE_KEY = 'pf-contact-position-v1';
 type Point = { x: number; y: number };
@@ -78,6 +78,7 @@ export function FloatingSocialConstellation() {
  },[open]);
  const begin=(event:React.PointerEvent<HTMLButtonElement>)=>{
   if(event.button!==0||!position)return;
+  suppressClick.current=false;
   drag.current={id:event.pointerId,startX:event.clientX,startY:event.clientY,origin:position,moved:false};
   event.currentTarget.setPointerCapture(event.pointerId);
  };
@@ -114,7 +115,7 @@ export function FloatingSocialConstellation() {
    onPointerDown={begin} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
    onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setOpen(value=>!value);}}
    style={{touchAction:'none',cursor:dragging?'grabbing':'grab'}}
-   className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#F0D5B2] bg-[#D9A87B] text-[#15110E] shadow-[0_5px_30px_#D9A87B44] transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] motion-reduce:transition-none">
+   className="relative flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[#F0D5B2] bg-[#D9A87B] text-[#15110E] shadow-[0_5px_30px_#D9A87B44] transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] motion-reduce:transition-none">
    {open?<X aria-hidden="true" size={24}/>:<WhatsAppIcon size={25}/>}
   </button>
  </div>;
