@@ -18,6 +18,8 @@ const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').t
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
+const AudioLibraryPage = lazy(() => import('./components/public/AudioLibraryPage'));
+const GalleryPage = lazy(() => import('./components/public/GalleryPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const RefundPolicyPage = lazy(() => import('./components/public/RefundPolicyPage'));
@@ -153,6 +155,16 @@ function MainSanctuaryLayout() {
 
   if (currentRoute === '/feedback') {
     return <Suspense fallback={<div className="min-h-screen bg-[#070a12]" aria-busy="true" />}><FeedbackPage /></Suspense>;
+  }
+
+  if (currentRoute === '/audio-library' || currentRoute === '/gallery') {
+    const ResourcePage = currentRoute === '/audio-library' ? AudioLibraryPage : GalleryPage;
+    return <div className="relative z-10 flex min-h-screen flex-col bg-[#090909]">
+      <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} reducedMotion={reducedMotion} />
+      <div className="flex-1"><Suspense fallback={<div className="min-h-[40vh] bg-[#090909]" aria-busy="true" />}><ResourcePage /></Suspense></div>
+      <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
+      <CookieConsentManager />
+    </div>;
   }
 
   // Keep the cinematic route outside all shared site chrome and effects.
