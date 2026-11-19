@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { type ChartResult, type ChartError } from '../services/currentSkyChartService';
 import { Sparkles, Maximize2, RefreshCw, AlertTriangle } from 'lucide-react';
 import { buildPlanetDetails } from '../utils/planetPosition';
+import { getPlanetStatusSymbols, isVargottamFromCharts, ASTRO_SYMBOL_LEGEND } from '../utils/planetStatusSymbols';
 import { normalizeJHoraResponse, type NormalizedHoroscope } from '../services/jhoraNormalizer';
 import { HOUSE_DETAILS, ZODIAC_SIGNS } from '../utils/vedicCalculations';
 import type { ChartType as DivisionalChartType } from './public/ChartTypeSelector';
@@ -39,7 +40,7 @@ function arrangeHouseBodies(points: string, sign: ChartPoint, bodies: any[], _ho
     x: polygon.reduce((sum, p) => sum + p.x, 0) / polygon.length,
     y: polygon.reduce((sum, p) => sum + p.y, 0) / polygon.length,
   };
-  const names = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.isRetrograde ? '℞' : ''));
+  const names = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.statusSymbols || ''));
   const count = names.length;
   if (!count) return [];
 
@@ -122,6 +123,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
     [currentDiv, ascendant, activePlanets]
   );
   const planetDetails = useMemo(() => buildPlanetDetails(allBodies), [allBodies]);
+  const d1Bodies = normalized.divisionalCharts.d1?.planets || [];
+  const d9Bodies = normalized.divisionalCharts.d9?.planets || [];
+  const symbolsFor = (body: any) => getPlanetStatusSymbols(body, isVargottamFromCharts(body, d1Bodies, d9Bodies));
   const orderedPlanetDetails = useMemo(() => {
     const order = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
     return [...planetDetails].sort((a, b) => {
@@ -253,6 +257,10 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-[10px] text-[#64748B]" aria-label="Planet status symbols legend">
+        {ASTRO_SYMBOL_LEGEND.map(item => <span key={item.meaning}><strong className="text-[#A77A2C]">{item.symbol}</strong> {item.meaning}</span>)}
+      </div>
+
       {/* Main Chart Canvas with subtle drawing animation */}
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
         {/* SVG Chart Graphic */}
@@ -345,9 +353,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                       </text>
 
                       {/* Constellation-style placement: every body inside its own house. */}
-                      {arrangeHouseBodies(house.points, { x: house.signX, y: house.signY }, housePlanets, house.h).map((label, idx) => {
+                      {arrangeHouseBodies(house.points, { x: house.signX, y: house.signY }, housePlanets.map((body: any) => ({ ...body, statusSymbols: symbolsFor(body) })), house.h).map((label, idx) => {
                         const body = housePlanets[idx];
-                        return <text key={body.name + idx} x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={label.fontSize} fontWeight="600" fontFamily="Georgia, serif" fill={body.isRetrograde ? '#B91C1C' : body.name === 'Ascendant' ? '#A77A2C' : '#0F172A'} className="pointer-events-none select-none">{label.text}</text>;
+                        return <text key={body.name + idx} x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={label.fontSize} fontWeight="600" fontFamily="Georgia, serif" fill={body.isRetrograde ? '#B91C1C' : body.name === 'Ascendant' ? '#A77A2C' : '#0F172A'} className="pointer-events-none select-none">{body.shortCode || body.name.slice(0, 2)}<tspan fontSize="70%" baselineShift="super">{symbolsFor(body)}</tspan></text>;
                       })}
                     </g>
                   );
@@ -408,7 +416,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                               p.isRetrograde ? 'text-red-600' : p.name === 'Ascendant' ? 'text-[#C59B4B]' : 'text-[#0F172A]'
                             }`}
                           >
-                            {p.shortCode || p.name.slice(0, 2)}{p.isRetrograde ? '℞' : ''}
+                            {p.shortCode || p.name.slice(0, 2)}<sup className="ml-px text-[8px] leading-none">{symbolsFor(p)}</sup>
                           </span>
                         ))}
                       </div>
