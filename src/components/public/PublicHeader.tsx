@@ -148,10 +148,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const segments = Math.max(8, Math.ceil(length / 24));
     const points = Array.from({ length: segments + 1 }, (_, i) => {
       const t = i / segments;
-      // No oscillation near the tip: grow bends smoothly only AFTER the neck.
+      // Ease the sideways movement out of the straight neck over a proportional
+      // lead-in. Its initial horizontal derivative is zero, avoiding a sharp elbow.
+      const lead = Math.min(.24, Math.max(.12, 36 / length));
+      const u = Math.min(1, t / lead);
+      const sidewaysT = t < lead ? lead * (u * u * (2 - u)) : t;
       const envelope = Math.sin(Math.PI * t) ** 2;
       const offset = amplitude * envelope * Math.sin(2 * Math.PI * waves * t);
-      return { x: tipX + dx * t + nx * offset, y: neckEndY + dy * t + ny * offset };
+      return { x: tipX + dx * sidewaysT + nx * offset, y: neckEndY + dy * t + ny * offset };
     });
     let path = `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
     for (let i = 0; i < segments; i++) {
