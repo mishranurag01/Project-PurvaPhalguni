@@ -11,7 +11,8 @@ const require=createRequire(import.meta.url);
 const { chromium } = require('../tools/browser/node_modules/playwright');
 const { expect } = require('../tools/browser/node_modules/playwright/test');
 const output='/tmp/purva-reconciliation-audit/browser';mkdirSync(output,{recursive:true});
-const widths=[320,360,375,430,768,1024,1440];
+const widths=process.env.PRICING_BROWSER_WIDTHS ? process.env.PRICING_BROWSER_WIDTHS.split(',').map(Number) : [320,360,375,430,768,1024,1440];
+assert.ok(widths.every(width=>[320,360,375,430,768,1024,1440].includes(width)));
 let tier:PriceTier='festive';
 const catalog=()=>DEMO_SERVICES.map(s=>{
  const pricing={...s.visionPricing!,showOriginal:true,showDiscounted:true,activeTier:tier,...(s.code==='A'?{festive:9}:{})};

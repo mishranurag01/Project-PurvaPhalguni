@@ -1,6 +1,6 @@
 # Booking / VISION reconciliation — 19 November 2026
 
-Status: candidate under verification; no merge into VISION or deployment certified by this document yet.
+Status: **PAUSED FOR APPROVAL — D-004 persisted financial configuration discrepancy**. Candidate merge commit f62626edeec5115fed2434725eac15f74079a988 is on the reconciliation branch only. VISION remains unchanged.
 
 ## Provenance and authorization
 
@@ -14,7 +14,7 @@ Full histories and three-way file manifests are in `reconciliation-file-manifest
 
 Actual integration App reproduction at 1440px showed no `<s>` elements in the carousel. The local API was unavailable (503) and the bundled fallback catalog has both reference flags disabled for all six services. Rendering cannot legitimately override saved false visibility flags. Public projection allowlists preserve activeTier and both flags, and the public subscription hydrates the in-memory PracticeStore; Studio writes the same versioned backend catalog. No localStorage pricing cache or catalog rewrite is introduced.
 
-VISION's bundled Cartomancy has `price:0` but omits activeTier, so tier calculation defaults to discounted ₹399. Integration's existing explicit festive tier selects the configured ₹0. The reconciliation preserves that source fix, all original/discounted/festive amounts, and all flags. No persisted Firestore records were inspected or overwritten. Deployed catalogs must be checked by an authorized operator if they disagree with their selected tier; no silent migration is performed.
+VISION's bundled Cartomancy has `price:0` but omits activeTier, so tier calculation defaults to discounted ₹399. Integration's existing explicit festive tier selects the configured ₹0. The reconciliation preserves that source fix, all original/discounted/festive amounts, and all flags. A subsequent anonymous read of the public persisted catalog found different live values; see D-004 below. No persisted record was overwritten.
 
 The source ServicePrice used service.price for payable, but the utility's independently chosen reference for OFF; other renderers duplicated tier/reference conditions and could show two reference amounts with a percentage calculated from the lower one. These confirmed source defects are corrected using a single model, visionPriceDisplay:
 
@@ -62,3 +62,38 @@ Final suite counts, seven-width results, authenticated lifecycle/runtime outcome
 ## Operational release limits
 
 Production recovery index readiness and draft TTL ACTIVE state; Google popup sign-in and verification email delivery; Render cold start; real-device UPI handoff; receipt business/font configuration; and any legacy draft/reference migration remain release checks. No real payment, notification, production customer record write or production migration is part of this verification. Financial retention/holds require an approved records policy. Visibility flags intentionally remain saved configuration: administrators must enable comparison prices if desired; code does not turn disabled promotions on.
+
+
+## D-004 — persisted catalog differs from approved local/testing offers
+
+**Severity:** High. **Type:** D (financial) and E (public publication availability). **Approval required:** Yes. Pipeline stopped immediately on discovery; no target merge, push or deployment.
+
+**Files / records:** `src/services/demoData.ts`, `scripts/seedStudioEmulators.ts`, `src/services/adminPublic.ts`, `src/services/visionServiceCatalog.ts`, `src/server/adminResources.ts`, `src/server/bookingRequests.ts`, `src/domain/bookingValidation.ts`; persisted public `publicCatalog/vision` and public-read path `publicAdministration/services` in the application's configured project. Relevant history: VISION `01f1a94`, integration `7cf5712`, bundled free-tier fix `770df0c`, public feed architecture `6d4e099`, reconciliation `f62626e`.
+
+**Verified read-only evidence:** An anonymous Firestore REST GET returned publicCatalog/vision with updateTime `2026-10-25T15:59:14.443206Z`. The price-only snapshot is `reconciliation-public-catalog-pricing.json`. No administrative credentials were used. An anonymous GET of publicAdministration/services returned HTTP 403; this does not establish whether the document exists or why it is denied. No authorization bypass was attempted.
+
+| Service | Persisted recorded amount | Original | Discounted | Festive | activeTier | Flags |
+|---|---:|---:|---:|---:|---|---|
+| Cartomancy | ₹299 | ₹399 | ₹299 | ₹0 | absent (utility defaults discounted) | both true |
+| Astrology | ₹499 | ₹799 | ₹499 | ₹499 | absent (utility defaults discounted) | both false |
+
+**VISION behavior:** Bundled Cartomancy is recorded ₹0 but defaults to discounted ₹399 for display. Its live public catalog instead records a consistent discounted ₹299. Existing frontend subscription consumes publicAdministration documents/API fallback, while intake pricing reads publicCatalog/vision. The legacy subscribeVisionCatalog helper is not the active PracticeContext subscription.
+
+**Integration/candidate behavior:** Bundled Cartomancy explicitly selects festive ₹0. Disposable emulator seeding tests a festive Astrology ₹9 offer; the production persisted festive Astrology price is ₹499. Synthetic enabled-flag browser fixtures correctly demonstrate the approved three-tier component. They do not prove that the deployed catalog contains those offers.
+
+**Why they conflict / consequences:** Advertising bundled ₹0 while backend quotes persisted ₹299 can lead to an unexpected paid flow; pretending the persisted offer is free would misstate actual financial authority. A frontend-only adjustment or automatic catalog rewrite is prohibited. Public publication access also needs investigation before claiming deployed hydration matches intake. HTTP 403 alone is not proof of a missing publication or a rules defect.
+
+**Recommended resolution:** Confirm whether ₹0/₹9 are local-only offers or intended deployed offers. Preserve production records while preparing a reviewed plan to align public publication and backend catalog authority. If the deployed offer is intended to change, obtain separate approval for exact catalog edits (and any publication repair) before writing production data. Do not weaken rules or bypass backend validation.
+
+**Alternative:** Retain the existing ₹299/₹499 deployed amounts, explicitly limit ₹0/₹9 to demo emulators, and approve a compatible public-read recovery/publication fix so deployed advertisements match backend quotes. Do not silently choose this alternative.
+
+### Verification completed before this gate
+
+- Public and Studio production builds passed before and after price-visibility refinements. TypeScript/lint passed before the latest test-harness-only width parameter; final complete verification remains required.
+- New rendered pricing suite: 17/17 passed. Earlier combined focused run: 36/37 before correcting the one-service fixture; corrected new suite is the 17/17 result.
+- Actual production-build browser groups passed at 320, 360, 375, 430, 768, 1024 and 1440px, with no uncaught page errors in the generated results. Actual six carousel cards, service details, wizard selection/summary, tier switching, standalone routes, overflow and paired VISION computed typography were checked. The overall command returned termination status 143 despite writing all seven passing groups; **the command is not certified as a clean pass**. A one-width shutdown rerun was stopped at this discrepancy gate. Representative screenshots clearly show ₹499/₹399/₹0 with 100% OFF and ₹799/₹499/₹9 with 99% OFF at 320px. External providers and external images were deliberately blocked.
+- First full emulator attempt was interrupted after failures: stale refund-link source assertion (fixed), draft fixture setup/account-creation timeout and resulting dependent failures, plus development server tests. Cancellations after interruption are not product passes/failures. An isolated rerun is still required; no clean full-suite/security/rules result is claimed.
+- Fresh authenticated complete browser lifecycle and the extra full-stack runtime account-creation regression have **not** been certified on this candidate. Historical results do not count.
+- No indexes, TTL, rules, financial records or service configurations were changed in production. Main/J.A.R.V.I.S and VISION pointers remain unchanged. Original root checkout and user untracked directories are preserved.
+
+Next work requires the D-004 decision, then remaining isolated full-suite, rules, authenticated browser/runtime, final static/build checks and target-ref revalidation. The user's conditional merge authorization has not become effective because the verification and discrepancy gates are not satisfied.
