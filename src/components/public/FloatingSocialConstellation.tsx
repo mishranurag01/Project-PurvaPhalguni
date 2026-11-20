@@ -18,7 +18,7 @@ const contacts = [
 /** Draggable, viewport-bound contact constellation with space-aware orbit. */
 const SIZE = 52;
 const PAD = 16;
-const STORAGE_KEY = 'pf-contact-position-v1';
+const STORAGE_KEY = 'pf-contact-position-v2'; // Reset legacy coordinates that could initialize the button in the center.
 type Point = { x: number; y: number };
 const clamp = (value:number,min:number,max:number) => Math.max(min,Math.min(max,value));
 const viewport = () => ({ width:window.innerWidth,height:window.innerHeight });
@@ -31,24 +31,49 @@ const readPosition=():Point=>{
  try {const saved=window.localStorage.getItem(STORAGE_KEY);if(saved){const p=JSON.parse(saved);if(typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y))return bounds(p);}}catch{/* storage may be blocked */}
  return defaultPoint();
 };
-const ORBIT_RADIUS = 150;
 const ICON_SIZE = 48;
-function chooseOrbit(point:Point) {
+const ICON_GAP = 8;
+const MIN_SEPARATION = ICON_SIZE + ICON_GAP;
+const degrees = (value:number) => value * Math.PI / 180;
+
+/**
+ * All satellites lie on ONE circle centered on the floating button.
+ * Search inward-facing headings and arc spans; never clamp individual icons,
+ * since that destroys the circular geometry and causes collisions.
+ */
+function chooseOrbit(point:Point):Point[] {
  const {width,height}=viewport();
  const center={x:point.x+SIZE/2,y:point.y+SIZE/2};
- // A semicircle of five nodes, tested against all viewport edges.
- const headings=[0,45,90,135,180,225,270,315];
- const angles=[-90,-45,0,45,90];
- const candidates=headings.map(heading=>{
-  const positions=angles.map(offset=>{
-   const a=(heading+offset)*Math.PI/180;
-   return {x:center.x+Math.cos(a)*ORBIT_RADIUS-ICON_SIZE/2,y:center.y+Math.sin(a)*ORBIT_RADIUS-ICON_SIZE/2};
-  });
-  const overflow=positions.reduce((sum,p)=>sum+Math.max(0,PAD-p.x)**2+Math.max(0,p.x+ICON_SIZE-(width-PAD))**2+Math.max(0,PAD-p.y)**2+Math.max(0,p.y+ICON_SIZE-(height-PAD))**2,0);
-  return {positions,overflow};
- });
- candidates.sort((a,b)=>a.overflow-b.overflow);
- return candidates[0].positions.map(p=>({x:clamp(p.x,PAD,Math.max(PAD,width-ICON_SIZE-PAD))-point.x,y:clamp(p.y,PAD,Math.max(PAD,height-ICON_SIZE-PAD))-point.y}));
+ const count=contacts.length;
+ const preferred=Math.atan2(height/2-center.y,width/2-center.x);
+ let best:{score:number,positions:Point[]}|null=null;
+ const headings=Array.from({length:48},(_,i)=>preferred+degrees(i*7.5));
+ for(const radius of [112,128,144,160,180,200,224,248,280,320]){
+  for(const span of [90,105,120,135,150,165,180]){
+   const chord=2*radius*Math.sin(degrees(span/(count-1))/2);
+   if(chord<MIN_SEPARATION)continue;
+   for(const heading of headings){
+    const positions=Array.from({length:count},(_,i)=>{
+     const angle=heading+degrees(-span/2+i*span/(count-1));
+     return {x:center.x+radius*Math.cos(angle)-ICON_SIZE/2,
+             y:center.y+radius*Math.sin(angle)-ICON_SIZE/2};
+    });
+    const overflow=positions.reduce((sum,p)=>{
+     const left=Math.max(0,PAD-p.x),right=Math.max(0,p.x+ICON_SIZE-(width-PAD));
+     const top=Math.max(0,PAD-p.y),bottom=Math.max(0,p.y+ICON_SIZE-(height-PAD));
+     return sum+left*left+right*right+top*top+bottom*bottom;
+    },0);
+    // Fitting the screen comes first; then prefer a compact inward-facing arc.
+    const score=overflow*10000+radius*2+Math.abs(span-120)*0.2;
+    if(!best||score<best.score)best={score,positions};
+   }
+  }
+  if(best&&best.score<1000)break;
+ }
+ // Tiny viewports cannot physically fit five 48px targets on a single arc.
+ // Preserve a true circular arc rather than collapsing icons onto each other.
+ const selected:Point[]=best?.positions??[];
+ return selected.map(p=>({x:p.x-point.x,y:p.y-point.y}));
 }
 export function FloatingSocialConstellation() {
  const [open,setOpen]=useState(false);
@@ -59,7 +84,7 @@ export function FloatingSocialConstellation() {
  const suppressClick=useRef(false);
  const [dragging,setDragging]=useState(false);
  useEffect(()=>{
-  setPosition(readPosition());
+  setWindowSize(viewport());\n  setPosition(readPosition());
   const resize=()=>{setWindowSize(viewport());setPosition(previous=>previous?bounds(previous):defaultPoint());};
   window.addEventListener('resize',resize);
   return ()=>window.removeEventListener('resize',resize);
