@@ -1,8 +1,7 @@
 import { appHref } from '../../shared/appNavigation';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
-import { MagneticButton } from '../MagneticButton';
-import { Sparkles, Lock, Menu, X, Compass, Gift } from 'lucide-react';
+import { Sparkles, Lock, Menu, X, Gift } from 'lucide-react';
 
 interface PublicHeaderProps {
   settings: WebsiteSettings;
@@ -479,7 +478,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </button>
 
         {/* Desktop primary navigation */}
-        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[15px] tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
@@ -569,30 +568,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             </button>
           )}
 
-          <a href={appHref('/wishlist')} className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9A87B]/70 bg-[#FAF3E3] px-3 py-2 text-xs font-semibold text-[#7A5B20] transition-colors hover:bg-[#F4E3C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20]" aria-label="Founder's Wishlist"><Gift className="h-4 w-4" aria-hidden="true" /><span>Wishlist</span></a>
+          <a href={appHref('/wishlist')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D9A87B]/70 bg-[#FAF3E3] px-4 py-2 text-sm font-semibold text-[#7A5B20] transition-colors hover:bg-[#F4E3C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20]" aria-label="Founder's Wishlist"><Gift className="h-4 w-4" aria-hidden="true" /><span>Wishlist</span></a>
 
           {/* Discreet Sign In Action */}
           <button
             onClick={onOpenSignIn}
-            className="px-3 py-2 rounded-xl border border-[#E8E2D8] bg-white text-xs font-medium text-[#526071] hover:text-[#0F172A] hover:border-[#C59B4B] hover:scale-105 active:scale-95 flex items-center gap-1.5 transition-all duration-200 shadow-2xs cursor-pointer"
+            className="min-h-10 px-4 py-2 rounded-xl border border-[#E8E2D8] bg-white text-sm font-medium text-[#526071] hover:text-[#0F172A] hover:border-[#C59B4B] hover:scale-105 active:scale-95 flex items-center gap-1.5 transition-all duration-200 shadow-2xs cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>Sign In</span>
           </button>
 
-          {/* Primary CTA: Enter Observatory */}
-          <MagneticButton
-            variant="primary"
-            onClick={() => {
-              onNavigate('booking');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            reducedMotion={reducedMotion}
-            className="text-xs py-2.5 px-4.5 shadow-xs hover:scale-105 active:scale-95 transition-transform"
-          >
-            <Compass className="w-3.5 h-3.5 text-[#7A5B20]" />
-            <span>Enter Observatory</span>
-          </MagneticButton>
+
         </div>
 
         {/* Mobile menu trigger */}
@@ -649,17 +636,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           <a href={appHref('/wishlist')} onClick={() => setMobileOpen(false)} className="flex w-full items-center gap-2 rounded-lg border border-[#D9A87B]/50 bg-[#FAF3E3] px-3 py-3 text-sm font-semibold text-[#7A5B20] focus-visible:outline-2 focus-visible:outline-[#7A5B20]"><Gift className="h-4 w-4" aria-hidden="true" /> Founder's Wishlist</a>
 
           <div className="pt-3 border-t border-[#E8E2D8] space-y-2">
-            <MagneticButton
-              variant="primary"
-              onClick={() => {
-                onNavigate('booking');
-                setMobileOpen(false);
-              }}
-              className="w-full text-xs py-3"
-            >
-              Enter Observatory
-            </MagneticButton>
-
             <button
               onClick={() => {
                 onOpenSignIn();
