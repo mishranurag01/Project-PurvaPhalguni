@@ -1,55 +1,68 @@
 import React, { useEffect, useState } from 'react';
 import { wakeRender } from '../../services/renderWake';
-import { dailyAffirmation } from '../../utils/dailyAffirmation';
+import { affirmationDay, dailyAffirmation, millisecondsUntilNextAffirmation } from '../../utils/dailyAffirmation';
 
 export function DailyAffirmation() {
   const [text, setText] = useState<string | null>(null);
 
   useEffect(() => {
-    if (text === null) return;
-    const day = 86400000;
-    const untilRollover = day - ((Date.now() + 90 * 60000) % day);
-    const timer = setTimeout(() => setText(dailyAffirmation()), untilRollover + 1);
-    return () => clearTimeout(timer);
-  }, [text]);
-
-  const cardClass = 'w-full rounded-2xl border-2 border-[#D9A87B] bg-[#111827] px-5 py-5 text-left text-white';
+    let timer: ReturnType<typeof setTimeout>;
+    let activeDay = affirmationDay();
+    const refresh = () => {
+      const nextDay = affirmationDay();
+      if (nextDay !== activeDay) {
+        activeDay = nextDay;
+        setText(previous => previous === null ? null : dailyAffirmation());
+      } else {
+        // Keep already revealed messages in sync across tabs.
+        setText(previous => previous === null ? null : dailyAffirmation());
+      }
+      clearTimeout(timer);
+      timer = setTimeout(refresh, millisecondsUntilNextAffirmation() + 20);
+    };
+    timer = setTimeout(refresh, millisecondsUntilNextAffirmation() + 20);
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   return (
-    <div className="mt-6 w-full max-w-xl">
-      {text !== null ? (
-        <div
-          id="daily-affirmation"
-          role="status"
-          aria-live="polite"
-          className={cardClass}
-        >
-          <p className="font-serif text-2xl font-medium leading-snug text-white sm:text-3xl" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
-            {text}
-          </p>
-        </div>
-      ) : (
+    <section className="mt-7 w-full max-w-xl text-left" aria-label="Affirmation of the Day">
+      {text === null ? (
         <button
           type="button"
+          id="daily-affirmation"
           onClick={() => {
             setText(dailyAffirmation());
             void wakeRender();
           }}
-          className={cardClass + ' cursor-pointer transition-colors hover:border-[#F0C59D] hover:bg-[#20253A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F0C59D] motion-reduce:transition-none'}
+          aria-label="Reveal your Affirmation of the Day"
+          className="group block w-full cursor-pointer rounded-md py-3 text-left text-white transition-colors duration-300 hover:text-[#F0C59D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] motion-reduce:transition-none"
         >
-          <span className="flex items-center gap-4">
-            <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" className="h-11 w-11 shrink-0 text-[#F0C59D]" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="24" cy="24" r="13" opacity=".65" />
-              <path d="M24 3l3.5 17.5L45 24l-17.5 3.5L24 45l-3.5-17.5L3 24l17.5-3.5L24 3Z" />
-              <circle cx="24" cy="24" r="3" fill="currentColor" stroke="none" />
-            </svg>
-            <span className="min-w-0 flex-1">
-              <span className="block font-serif text-2xl font-medium leading-snug text-white" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>Your Daily Affirmation</span>
-              <span className="mt-1 block text-sm leading-snug text-[#F3E9DE]">A message waiting for you</span>
-            </span>
+          <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-[#D9A87B]">Affirmation of the Day</span>
+          <span className="mt-3 block font-serif text-2xl font-normal leading-snug sm:text-3xl" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
+            A message waiting for you.
+          </span>
+          <span className="mt-3 inline-flex items-center gap-2 text-sm text-[#F3E9DE] underline decoration-[#D9A87B] underline-offset-4 transition-colors group-hover:text-[#F0C59D] motion-reduce:transition-none">
+            Tap to reveal <span aria-hidden="true">→</span>
           </span>
         </button>
+      ) : (
+        <div id="daily-affirmation" role="status" aria-live="polite" className="py-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+          <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-[#D9A87B]">Affirmation of the Day</span>
+          <p className="mt-3 font-serif text-2xl font-normal leading-snug text-[#F5EDE5] sm:text-3xl" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
+            {text}
+          </p>
+          <span aria-hidden="true" className="mt-4 block h-px w-14 bg-[#D9A87B]" />
+          <p className="mt-3 text-sm text-[#D8D0CC]">A little reminder, just for you.</p>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

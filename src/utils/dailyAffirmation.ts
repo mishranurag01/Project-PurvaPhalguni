@@ -112,8 +112,48 @@ const affirmations = [
 'You are tending to your mind and spirit with patience, respect, and daily care.',
 'The horizon ahead of you is wide open, full of quiet victories waiting to unfold.'  
 ];
-/** Shared calendar: 04:00 Asia/Kolkata (UTC+05:30), independent of visitor timezone. */
-export function dailyAffirmation(date = new Date()) {
-  const day = Math.floor((date.getTime() + 90 * 60000) / 86400000);
-  return affirmations[((day % affirmations.length) + affirmations.length) % affirmations.length];
+/** An IST day starts at 04:00, regardless of the visitor's timezone. */
+const STORAGE_KEY = 'purvaphalguni:affirmation:daily:v2';
+const DAY_MS = 86400000;
+const IST_OFFSET_MS = 330 * 60000;
+const ROLLOVER_HOUR_MS = 4 * 3600000;
+
+export function affirmationDay(date = new Date()): number {
+  return Math.floor((date.getTime() + IST_OFFSET_MS - ROLLOVER_HOUR_MS) / DAY_MS);
+}
+
+export function millisecondsUntilNextAffirmation(date = new Date()): number {
+  const shifted = date.getTime() + IST_OFFSET_MS - ROLLOVER_HOUR_MS;
+  return DAY_MS - ((shifted % DAY_MS + DAY_MS) % DAY_MS);
+}
+
+export function dailyAffirmation(date = new Date()): string {
+  const day = affirmationDay(date);
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object' && 'day' in parsed && 'text' in parsed &&
+            parsed.day === day && typeof parsed.text === 'string' && affirmations.includes(parsed.text)) {
+          return parsed.text;
+        }
+      }
+    } catch {
+      // Invalid or blocked storage must not prevent an affirmation.
+    }
+  }
+
+  const random = typeof globalThis.crypto?.getRandomValues === 'function'
+    ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000
+    : Math.random();
+  const selected = affirmations[Math.floor(random * affirmations.length)];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ day, text: selected }));
+    } catch {
+      // Storage may be unavailable in restricted browsing contexts.
+    }
+  }
+  return selected;
 }
