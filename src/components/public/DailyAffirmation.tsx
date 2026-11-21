@@ -1,9 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { wakeRender } from '../../services/renderWake';
-import { dailyAffirmation } from '../../utils/dailyAffirmation';
+import { affirmationDay, dailyAffirmation, millisecondsUntilNextAffirmation } from '../../utils/dailyAffirmation';
 
 export function DailyAffirmation() {
   const [text, setText] = useState<string | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let activeDay = affirmationDay();
+    const refresh = () => {
+      const nextDay = affirmationDay();
+      if (nextDay !== activeDay) {
+        activeDay = nextDay;
+        setText(previous => previous === null ? null : dailyAffirmation());
+      } else {
+        // Keep already revealed messages in sync across tabs.
+        setText(previous => previous === null ? null : dailyAffirmation());
+      }
+      clearTimeout(timer);
+      timer = setTimeout(refresh, millisecondsUntilNextAffirmation() + 20);
+    };
+    timer = setTimeout(refresh, millisecondsUntilNextAffirmation() + 20);
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   const cardClass = 'w-full rounded-2xl border-2 border-[#D9A87B] bg-[#111827] px-5 py-5 text-left text-white';
 
