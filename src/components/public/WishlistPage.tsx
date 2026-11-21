@@ -1,57 +1,103 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gift, ShieldCheck, ArrowLeft, ExternalLink, RefreshCw, ShoppingBag, LockKeyhole, Info } from 'lucide-react';
 import { appHref } from '../../shared/appNavigation';
 
 const AMAZON_WISHLIST_URL = 'https://www.amazon.in/hz/wishlist/ls/1JRSYVO79M3BF?ref_=wl_share';
+const CATALOG_ENDPOINT = '/api/public/founder-wishlist';
+type WishlistProduct = { id: string; title: string; url: string; image?: string; price?: string; availability?: string };
+type CatalogResponse = { items: WishlistProduct[]; updatedAt?: string; source?: string };
 
-/**
- * Amazon remains the source of truth for the Founder's Wishlist.
- * Do not render invented products or scrape Amazon in the visitor's browser.
- * A verified server-side catalog adapter can be connected here later.
- */
+function safeAmazonProductUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && (url.hostname === 'amazon.in' || url.hostname.endsWith('.amazon.in')) ? url.toString() : null;
+  } catch { return null; }
+}
+
+function parseCatalog(value: unknown): CatalogResponse {
+  if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items)) throw new Error('Invalid catalog');
+  const items = value.items.flatMap((entry: unknown): WishlistProduct[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const p = entry as Record<string, unknown>;
+    const url = safeAmazonProductUrl(p.url);
+    if (!url || typeof p.id !== 'string' || typeof p.title !== 'string' || !p.title.trim()) return [];
+    return [{ id: p.id, title: p.title, url, image: typeof p.image === 'string' && /^https:\/\//.test(p.image) ? p.image : undefined, price: typeof p.price === 'string' ? p.price : undefined, availability: typeof p.availability === 'string' ? p.availability : undefined }];
+  });
+  return { items, updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : undefined };
+}
+
 export default function WishlistPage() {
-  return <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-14 text-[#F4EDE3] sm:px-8 sm:pt-20">
+  const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [catalogError, setCatalogError] = useState(false);
+
+  const refresh = async (signal?: AbortSignal) => {
+    setRefreshing(true);
+    try {
+      const response = await fetch(CATALOG_ENDPOINT, { cache: 'no-store', signal, headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('Catalog unavailable');
+      const data = parseCatalog(await response.json());
+      if (!signal?.aborted) { setCatalog(data); setCatalogError(false); }
+    } catch {
+      if (!signal?.aborted) setCatalogError(true);
+    } finally {
+      if (!signal?.aborted) { setLoading(false); setRefreshing(false); }
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refresh(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  return <main className="w-full px-4 pb-24 pt-10 text-[#F4EDE3] sm:px-6 lg:px-8 xl:px-10">
     <a href={appHref('/')} className="inline-flex items-center gap-2 text-xs text-[#D9A87B] hover:text-[#F3D5AA]"><ArrowLeft size={15} aria-hidden="true" /> Return home</a>
-
-    <div className="mx-auto mt-12 max-w-3xl text-center">
+    <header className="mx-auto mt-9 max-w-3xl text-center">
       <span className="inline-flex items-center gap-2 rounded-full border border-[#D9A87B]/40 bg-[#D9A87B]/10 px-4 py-2 text-[11px] uppercase tracking-[.2em] text-[#D9A87B]"><Gift size={14} aria-hidden="true" /> A personal corner</span>
-      <h1 className="mt-7 font-serif text-5xl font-light leading-tight text-[#F4D7AE] sm:text-7xl">The Founder's Wishlist</h1>
-      <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-[#C9C0B6]">A few things I would love to have someday. If you ever feel like sending a gift, you're welcome to explore. There is absolutely no expectation or obligation.</p>
-    </div>
+      <h1 className="mt-6 font-serif text-4xl font-light leading-tight text-[#F4D7AE] sm:text-6xl">The Founder's Wishlist</h1>
+      <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#C9C0B6] sm:text-base">A few things I would love to have someday. Gifts are entirely voluntary, with no expectation or obligation.</p>
+    </header>
 
-    <section aria-labelledby="wishlist-heading" className="mx-auto mt-14 max-w-4xl rounded-2xl border border-[#D9A87B]/30 bg-[#15120F] p-6 sm:p-10">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+    <section aria-labelledby="wishlist-heading" className="mt-10">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[.16em] text-[#D9A87B]"><ShoppingBag size={16} aria-hidden="true" /> Amazon India</span>
-          <h2 id="wishlist-heading" className="mt-4 font-serif text-3xl text-[#F3D5AA] sm:text-4xl">Explore the gift collection</h2>
-          <p className="mt-4 max-w-xl text-sm leading-7 text-[#C9C0B6]">The official Amazon wishlist contains the current items. You can browse them, see Amazon's latest availability and prices, and arrange a gift through Amazon.</p>
+          <h2 id="wishlist-heading" className="font-serif text-2xl text-[#F3D5AA] sm:text-3xl">Gift collection</h2>
+          <p className="mt-1 text-xs text-[#B6B0A9]">Amazon India · Product prices and availability are determined by Amazon</p>
         </div>
-        <div className="shrink-0 rounded-xl border border-[#D9A87B]/20 bg-[#100F0D] px-4 py-3 text-xs text-[#C9C0B6]">
-          <span className="block text-[#D9A87B]">Wishlist source</span>
-          <span className="mt-1 block font-mono">Amazon · 1JRSYVO79M3BF</span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void refresh()} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#D9A87B]/40 px-4 text-xs text-[#F3D5AA] hover:bg-[#D9A87B]/10 disabled:opacity-50"><RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh</button>
+          <a href={AMAZON_WISHLIST_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#D9A87B] px-4 text-xs font-semibold text-[#17110D] hover:bg-[#F3D5AA]">View Amazon list <ExternalLink size={15} aria-hidden="true" /></a>
         </div>
       </div>
-      <a href={AMAZON_WISHLIST_URL} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#D9A87B] px-6 py-3 text-sm font-semibold text-[#17110D] transition-colors hover:bg-[#F3D5AA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] sm:w-auto">
-        View &amp; gift on Amazon <ExternalLink size={17} aria-hidden="true" />
-      </a>
-      <p className="mt-4 text-xs leading-6 text-[#AFA69B]">Opens Amazon India in a new tab. Products, prices, checkout, and delivery are handled by Amazon, not PurvaPhalguni.</p>
+
+      {catalog && catalog.items.length > 0 ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+        {catalog.items.map(product => <article key={product.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#D9A87B]/25 bg-[#15120F]">
+          <div className="flex aspect-[4/3] items-center justify-center bg-[#F8F6F2] p-4">
+            {product.image ? <img src={product.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" /> : <ShoppingBag size={42} className="text-[#8A7966]" aria-hidden="true" />}
+          </div>
+          <div className="flex flex-1 flex-col p-5">
+            <h3 className="line-clamp-3 text-base font-medium leading-6 text-[#F4EDE3]">{product.title}</h3>
+            <p className="mt-3 text-lg font-semibold text-[#F3D5AA]">{product.price || 'See price on Amazon'}</p>
+            {product.availability && <p className="mt-1 text-xs text-[#B6B0A9]">{product.availability}</p>}
+            <a href={product.url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#D9A87B]/50 px-4 py-2 text-sm text-[#F3D5AA] hover:bg-[#D9A87B]/10">View gift on Amazon <ExternalLink size={15} aria-hidden="true" /></a>
+          </div>
+        </article>)}
+      </div> : <div className="rounded-xl border border-[#D9A87B]/25 bg-[#15120F] px-6 py-12 text-center" role="status">
+        <ShoppingBag size={36} className="mx-auto text-[#D9A87B]" aria-hidden="true" />
+        <h3 className="mt-5 font-serif text-2xl text-[#F3D5AA]">{loading ? 'Loading the gift collection' : catalogError ? 'Product gallery is temporarily unavailable' : 'No products to display yet'}</h3>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#C9C0B6]">{loading ? 'Checking for the latest catalog.' : 'The current wishlist is available directly on Amazon. You can browse and gift there while the on-site catalog is being connected.'}</p>
+        <a href={AMAZON_WISHLIST_URL} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#D9A87B] px-5 py-3 text-sm font-semibold text-[#17110D]">Browse current Amazon wishlist <ExternalLink size={16} aria-hidden="true" /></a>
+      </div>}
+      <p className="mt-3 flex items-center gap-2 text-xs text-[#AFA69B]"><Info size={14} aria-hidden="true" /> {catalogError ? 'Live catalog not available; use the Amazon list for current items.' : catalog?.updatedAt ? 'Catalog updated: ' + catalog.updatedAt : 'Amazon is the authoritative source for the current wishlist.'}</p>
     </section>
 
-    <section aria-labelledby="sync-heading" className="mx-auto mt-6 max-w-4xl rounded-2xl border border-[#D9A87B]/20 bg-[#100F0D] p-6 sm:p-8">
-      <div className="flex items-start gap-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D9A87B]/30 bg-[#D9A87B]/10"><RefreshCw className="h-5 w-5 text-[#D9A87B]" aria-hidden="true" /></div>
-        <div>
-          <h2 id="sync-heading" className="font-serif text-2xl text-[#F3D5AA]">On-site product gallery is coming</h2>
-          <p className="mt-3 text-sm leading-7 text-[#C9C0B6]">We're preparing a reliable way to display Amazon wishlist products directly here. Automatic add/remove synchronization is not active yet. Until it is ready, the Amazon link above always takes you to the current wishlist.</p>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#D9A87B]/25 px-3 py-2 text-xs text-[#D9A87B]"><Info size={14} aria-hidden="true" /> Product sync pending verification</div>
-        </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="privacy-heading" className="mx-auto mt-6 max-w-4xl rounded-2xl border border-[#D9A87B]/20 bg-[#100F0D] p-6 sm:p-8">
-      <div className="flex items-center gap-3 text-[#D9A87B]"><ShieldCheck size={21} aria-hidden="true" /><h2 id="privacy-heading" className="font-serif text-2xl text-[#F3D5AA]">A gift, never an obligation</h2></div>
-      <p className="mt-4 text-sm leading-7 text-[#C9C0B6]">Personal gifts are entirely voluntary and do not affect appointment availability, priority, advice, or outcomes.</p>
-      <p className="mt-3 flex items-start gap-2 text-sm leading-7 text-[#C9C0B6]"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#D9A87B]" aria-hidden="true" /> No private delivery address is published on this page. Please review the delivery details and any information Amazon shows before placing an order.</p>
+    <section aria-labelledby="privacy-heading" className="mt-10 rounded-xl border border-[#D9A87B]/20 bg-[#100F0D] p-6 sm:p-8">
+      <div className="flex items-center gap-3"><ShieldCheck size={21} className="text-[#D9A87B]" aria-hidden="true" /><h2 id="privacy-heading" className="font-serif text-2xl text-[#F3D5AA]">A gift, never an obligation</h2></div>
+      <p className="mt-3 text-sm leading-7 text-[#C9C0B6]">Gifts do not affect appointment availability, priority, advice, or outcomes. Purchases and delivery are handled by Amazon, not PurvaPhalguni.</p>
+      <p className="mt-3 flex items-start gap-2 text-sm leading-7 text-[#C9C0B6]"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#D9A87B]" aria-hidden="true" /> No private delivery address is published on this page. Review the delivery information shown by Amazon before ordering.</p>
     </section>
   </main>;
 }
