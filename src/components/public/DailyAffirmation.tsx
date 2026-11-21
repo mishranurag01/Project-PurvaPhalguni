@@ -33,7 +33,7 @@ export function DailyAffirmation() {
   }, []);
 
   return (
-    <section className="mt-7 w-full max-w-xl text-left" aria-label="Affirmation of the Day">
+    <section className="mt-7 w-full max-w-xl text-left md:max-w-3xl xl:max-w-4xl" aria-label="Affirmation of the Day">
       {text === null ? (
         <button
           type="button"
