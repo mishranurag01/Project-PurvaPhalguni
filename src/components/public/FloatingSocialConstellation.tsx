@@ -46,7 +46,7 @@ function chooseOrbit(point:Point):Point[] {
  const center={x:point.x+SIZE/2,y:point.y+SIZE/2};
  const count=contacts.length;
  const preferred=Math.atan2(height/2-center.y,width/2-center.x);
- let best:{score:number,positions:Point[]}|null=null;
+ const best:{current:{score:number,positions:Point[]}|null}={current:null};
  const headings=Array.from({length:48},(_,i)=>preferred+degrees(i*7.5));
  for(const radius of [112,128,144,160,180,200,224,248,280,320]){
   for(const span of [90,105,120,135,150,165,180]){
@@ -65,14 +65,14 @@ function chooseOrbit(point:Point):Point[] {
     },0);
     // Fitting the screen comes first; then prefer a compact inward-facing arc.
     const score=overflow*10000+radius*2+Math.abs(span-120)*0.2;
-    if(!best||score<best.score)best={score,positions};
+    if(!best.current||score<best.current.score)best.current={score,positions};
    }
   }
-  if(best&&best.score<1000)break;
+  if(best.current&&best.current.score<1000)break;
  }
  // Tiny viewports cannot physically fit five 48px targets on a single arc.
  // Preserve a true circular arc rather than collapsing icons onto each other.
- const selected:Point[]=best?.positions??[];
+ const selected:Point[]=best.current?.positions??[];
  return selected.map(p=>({x:p.x-point.x,y:p.y-point.y}));
 }
 export function FloatingSocialConstellation() {
@@ -84,7 +84,8 @@ export function FloatingSocialConstellation() {
  const suppressClick=useRef(false);
  const [dragging,setDragging]=useState(false);
  useEffect(()=>{
-  setWindowSize(viewport());\n  setPosition(readPosition());
+  setWindowSize(viewport());
+  setPosition(readPosition());
   const resize=()=>{setWindowSize(viewport());setPosition(previous=>previous?bounds(previous):defaultPoint());};
   window.addEventListener('resize',resize);
   return ()=>window.removeEventListener('resize',resize);
