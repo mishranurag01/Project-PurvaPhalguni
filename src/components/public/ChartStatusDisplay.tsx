@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, RefreshCw } from 'lucide-react';
+import { CalendarDays, Clock3, MapPin, RefreshCw } from 'lucide-react';
 import type { LocationResult } from '../../services/locationService';
 
 /**
@@ -27,7 +27,6 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   const offset = typeof location.timezone === 'number' && Number.isFinite(location.timezone) && Math.abs(location.timezone) <= 14 ? Math.round(location.timezone * 60) : null;
   const timezoneLabel = offset === null ? 'Unknown timezone' : `UTC${offset < 0 ? '-' : '+'}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')}:${String(Math.abs(offset) % 60).padStart(2, '0')}`;
   const localDate = offset === null ? null : new Date(timestamp.getTime() + offset * 60_000);
-  const localDateLabel = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'long', year: 'numeric' }).format(localDate) : null;
   const sourceLabel = {
     browser: 'Browser Location',
     ip: 'IP Address',
@@ -35,21 +34,43 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   }[location.source];
 
   const localClock = localDate ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: true }).format(localDate) : localTime;
+  const day = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'long' }).format(localDate) : '';
+  const dateTitle = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(localDate) : 'Date unavailable';
+  const year = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', year: 'numeric' }).format(localDate) : '';
+  const panelClass = 'min-w-0 rounded-xl border border-[#E8E2D8]/80 bg-white/80 px-4 py-4 sm:px-5 sm:py-5';
+  const labelClass = 'flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#64748B]';
   return (
-    <section className="mb-5 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 sm:p-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">Sky at This Moment</h2>
-        <span className="inline-flex w-fit rounded-md border border-[#E8E2D8] bg-white px-2 py-1 text-[11px] text-[#526071]">{sourceLabel}</span>
+    <section className="mb-5 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 sm:p-6" aria-label="Current sky observation">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#7A5B20]">Sidereal observation instruments</p>
+          <h2 className="mt-1 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">Sky at This Moment</h2>
+        </div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#E8E2D8] bg-white px-3 py-1.5 text-xs text-[#526071]"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{sourceLabel}</span>
       </div>
-      <div className="mt-3 flex min-w-0 items-start gap-2 text-sm text-[#0F172A]"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#7A5B20]" aria-hidden="true" /><span className="min-w-0 break-words font-medium">{location.place}</span></div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#E8E2D8] bg-white px-4 py-3">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Local time</span>
-        <span className="text-base font-semibold text-[#0F172A]">{localClock}</span>
-        <span className="text-xs text-[#526071]">{localDateLabel ?? ''} · {timezoneLabel}</span>
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={panelClass}>
+          <p className={labelClass}><Clock3 className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Local time</p>
+          <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-[#0F172A] sm:text-4xl">{localClock}</p>
+          <p className="mt-2 text-sm text-[#526071]">{timezoneLabel}</p>
+        </div>
+        <div className={panelClass}>
+          <p className={labelClass}><CalendarDays className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Local date</p>
+          <p className="mt-3 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">{dateTitle}</p>
+          <p className="mt-2 text-sm text-[#526071]">{day}{year ? ' · ' + year : ''}</p>
+        </div>
+        <div className={panelClass + ' sm:col-span-2 lg:col-span-1'}>
+          <p className={labelClass}><MapPin className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Observation location</p>
+          <p className="mt-3 break-words font-serif text-xl font-semibold text-[#0F172A] sm:text-2xl">{location.place}</p>
+          <p className="mt-2 text-sm text-[#526071]">{sourceLabel} · {timezoneLabel}</p>
+        </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:gap-3">
-        <button type="button" onClick={onRefresh} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#C59B4B] px-3 py-2 text-sm font-semibold text-white hover:bg-[#B38A3D] sm:flex-1"><RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />Refresh chart</button>
-        <button type="button" onClick={onChangeLocation} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#0F172A] px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-white sm:flex-1"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />Change location</button>
+      <div className="mt-4 flex flex-col gap-3 border-t border-[#E8E2D8] pt-4 lg:flex-row lg:items-center lg:justify-between">
+        <p className="text-sm text-[#526071]">Observation time and location are used for the current sky calculation.</p>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:flex lg:shrink-0">
+          <button type="button" onClick={onChangeLocation} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#C9B99B] bg-white px-4 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F5EDE0]"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />Change location</button>
+          <button type="button" onClick={onRefresh} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#C59B4B] px-4 py-2 text-sm font-semibold text-[#17110D] hover:bg-[#D9A87B]"><RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />Refresh chart</button>
+        </div>
       </div>
     </section>
   );
