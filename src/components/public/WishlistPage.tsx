@@ -5,7 +5,7 @@ import { appHref } from '../../shared/appNavigation';
 const AMAZON_WISHLIST_URL = 'https://www.amazon.in/hz/wishlist/ls/1JRSYVO79M3BF?ref_=wl_share';
 const CATALOG_ENDPOINT = '/api/public/founder-wishlist';
 type WishlistProduct = { id: string; title: string; url: string; image?: string; price?: string; availability?: string };
-type CatalogResponse = { items: WishlistProduct[]; updatedAt?: string; source?: string };
+type CatalogResponse = { items: WishlistProduct[]; updatedAt?: string; source?: string; stale?: boolean; priceFetchFailed?: boolean };
 
 function safeAmazonProductUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -24,8 +24,13 @@ function parseCatalog(value: unknown): CatalogResponse {
     if (!url || typeof p.id !== 'string' || typeof p.title !== 'string' || !p.title.trim()) return [];
     return [{ id: p.id, title: p.title, url, image: typeof p.image === 'string' && /^https:\/\//.test(p.image) ? p.image : undefined, price: typeof p.price === 'string' ? p.price : undefined, availability: typeof p.availability === 'string' ? p.availability : undefined }];
   });
-  const metadata = value as { updatedAt?: unknown };
-  return { items, updatedAt: typeof metadata.updatedAt === 'string' ? metadata.updatedAt : undefined };
+  const metadata = value as { updatedAt?: unknown; stale?: unknown; priceFetchFailed?: unknown };
+  return {
+    items,
+    updatedAt: typeof metadata.updatedAt === 'string' ? metadata.updatedAt : undefined,
+    stale: metadata.stale === true,
+    priceFetchFailed: metadata.priceFetchFailed === true
+  };
 }
 
 export default function WishlistPage() {
@@ -82,7 +87,7 @@ export default function WishlistPage() {
           <div className="flex flex-1 flex-col p-5">
             <h3 className="line-clamp-3 text-base font-medium leading-6 text-[#F4EDE3]">{product.title}</h3>
             <div className="mt-auto pt-5">
-              <p className="text-[27px] font-semibold leading-tight tabular-nums text-[#F3D5AA]">{product.price || 'Price available on Amazon'}</p>
+              {product.price && !catalog.stale ? <p className="text-[27px] font-semibold leading-tight tabular-nums text-[#F3D5AA]">{product.price}</p> : <p className="text-sm leading-6 text-[#C9C0B6]">Unable to fetch current price. View gift on Amazon for the latest price.</p>}
               {product.availability && <p className="mt-1 text-xs text-[#B6B0A9]">{product.availability}</p>}
               <a href={product.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#D9A87B] px-4 py-2 text-sm font-semibold text-[#17110D] transition-colors hover:bg-[#F3D5AA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">View gift on Amazon <ExternalLink size={15} aria-hidden="true" /></a>
             </div>
@@ -94,7 +99,7 @@ export default function WishlistPage() {
         <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#C9C0B6]">{loading ? 'Checking for the latest catalog.' : 'The current wishlist is available directly on Amazon. You can browse and gift there while the on-site catalog is being connected.'}</p>
         <a href={AMAZON_WISHLIST_URL} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#D9A87B] px-5 py-3 text-sm font-semibold text-[#17110D]">Browse current Amazon wishlist <ExternalLink size={16} aria-hidden="true" /></a>
       </div>}
-      <p className="mt-3 flex items-center gap-2 text-xs text-[#AFA69B]"><Info size={14} aria-hidden="true" /> {catalogError ? 'Live catalog not available; use the Amazon list for current items.' : catalog?.updatedAt ? 'Catalog updated: ' + catalog.updatedAt : 'Amazon is the authoritative source for the current wishlist.'}</p>
+      <p className="mt-3 flex items-center gap-2 text-xs text-[#AFA69B]"><Info size={14} aria-hidden="true" /> {catalogError || catalog?.priceFetchFailed ? 'Unable to refresh Amazon prices right now. Check current prices on Amazon.' : catalog?.stale ? 'The catalog is out of date. Check current prices on Amazon.' : catalog?.updatedAt ? 'Prices last checked: ' + catalog.updatedAt : 'Amazon is the authoritative source for the current wishlist.'}</p>
     </section>
 
     <section aria-labelledby="privacy-heading" className="mt-10 rounded-xl border border-[#D9A87B]/20 bg-[#100F0D] p-6 sm:p-8">
