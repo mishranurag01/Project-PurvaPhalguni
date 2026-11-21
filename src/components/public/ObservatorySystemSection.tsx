@@ -115,6 +115,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const observatoryRef = useRef<HTMLElement>(null);
   const dailyRef = useRef<HTMLDivElement>(null);
   const chartRequestId = useRef(0);
+  const initialChartStarted = useRef(false);
   const mountedRef = useRef(true);
   const [observatoryActive, setObservatoryActive] = useState(false);
   const [dailyActive, setDailyActive] = useState(false);
@@ -347,7 +348,10 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   }, [activateDaily, dailyActive]);
 
   useEffect(() => {
-    if (observatoryActive && chartRequestId.current === 0) void loadCurrentSkyChart();
+    if (observatoryActive && !initialChartStarted.current) {
+      initialChartStarted.current = true;
+      void loadCurrentSkyChart();
+    }
   }, [loadCurrentSkyChart, observatoryActive]);
 
   // Handle location change
