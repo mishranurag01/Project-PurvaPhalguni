@@ -403,7 +403,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <>
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-rock { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-3deg); } } .pf-readme-rock { transform-origin: center center; animation: pf-readme-rock 3.4s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-readme-rock { animation: none; transform: rotate(-6deg); } } @keyframes pf-mobile-about-pulse { 0%, 38%, 100% { opacity: 1; } 48%, 63% { opacity: .35; } } .pf-mobile-about-pulse { display: inline-block; animation: pf-mobile-about-pulse 3.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-mobile-about-pulse { animation: none; } } @keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: -87; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: 13; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
-    <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">
+    <header ref={headerRef} className="sticky top-0 z-40 mx-2 mt-2 rounded-t-[22px] border-x border-t border-[#D9A87B]/25 bg-[#FAF8F5]/95 shadow-[0_12px_35px_-28px_rgba(122,91,32,0.5)] backdrop-blur-md sm:mx-4 sm:mt-3 lg:mx-6">
       {invitationEligible && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
           <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" aria-hidden="true">
@@ -437,7 +437,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>{invitation.mobile ? "Read About" : "Read me"}</span>
         </div>
       )}
-      <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C59B4B]/55 to-transparent" />
+      <div className="w-full mx-auto px-5 sm:px-7 lg:px-9 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-6">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <button
           type="button"
@@ -478,7 +479,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </button>
 
         {/* Desktop primary navigation */}
-        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[15px] tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-end gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[15px] tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
