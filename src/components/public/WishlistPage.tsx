@@ -81,9 +81,11 @@ export default function WishlistPage() {
           </div>
           <div className="flex flex-1 flex-col p-5">
             <h3 className="line-clamp-3 text-base font-medium leading-6 text-[#F4EDE3]">{product.title}</h3>
-            <p className="mt-3 text-lg font-semibold text-[#F3D5AA]">{product.price || 'Price available on Amazon'}</p>
-            {product.availability && <p className="mt-1 text-xs text-[#B6B0A9]">{product.availability}</p>}
-            <a href={product.url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#D9A87B] px-4 py-2 text-sm font-semibold text-[#17110D] transition-colors hover:bg-[#F3D5AA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">View gift on Amazon <ExternalLink size={15} aria-hidden="true" /></a>
+            <div className="mt-auto pt-5">
+              <p className="text-4xl font-semibold leading-tight tabular-nums text-[#F3D5AA]">{product.price || 'Price available on Amazon'}</p>
+              {product.availability && <p className="mt-1 text-xs text-[#B6B0A9]">{product.availability}</p>}
+              <a href={product.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#D9A87B] px-4 py-2 text-sm font-semibold text-[#17110D] transition-colors hover:bg-[#F3D5AA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">View gift on Amazon <ExternalLink size={15} aria-hidden="true" /></a>
+            </div>
           </div>
         </article>)}
       </div> : <div className="rounded-xl border border-[#D9A87B]/25 bg-[#15120F] px-6 py-12 text-center" role="status">
