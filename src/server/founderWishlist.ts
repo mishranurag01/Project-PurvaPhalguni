@@ -60,9 +60,10 @@ function extract(html: string): Item[] {
       }
     }
     if (!price) {
-      const priceContainer = segment.match(/<span\b[^>]*class=["'][^"']*\ba-price\b[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/i);
-      const priceMarkup = priceContainer?.[1] ?? segment;
-      const priceElement = priceMarkup.match(/<span\b[^>]*class=["'][^"']*\ba-offscreen\b[^"']*["'][^>]*>\s*(₹\s*[\d,]+(?:\.\d{1,2})?)\s*<\/span>/i);
+      // The Amazon wishlist price is nested inside a-price and a-offscreen.
+      // The outer span also contains a second visible price span, so matching
+      // two consecutive closing spans loses the actual offscreen element.
+      const priceElement = segment.match(/<span\b[^>]*class=["'][^"']*\ba-offscreen\b[^"']*["'][^>]*>\s*(₹\s*[\d,]+(?:\.\d{1,2})?)\s*<\/span>/i);
       if (priceElement) price = priceElement[1].replace(/\s+/g, '');
     }
     found.set(id, { id, title, url: `https://www.amazon.in/dp/${asin}/?coliid=${encodeURIComponent(id)}&colid=${LIST_ID}`, ...(image ? { image } : {}), ...(price ? { price } : {}) });
