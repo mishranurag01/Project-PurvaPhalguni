@@ -10,6 +10,7 @@ type Snapshot = { items: Item[]; updatedAt: string; source: string };
 let snapshot: Snapshot | null = null;
 let lastAttempt = 0;
 let pending: Promise<void> | null = null;
+let refreshFailed = false;
 
 function decode(value: string): string {
   return value.replace(/&(?:amp|quot|#39|lt|gt|#(\d+));/g, (match, decimal: string | undefined) => {
@@ -89,6 +90,7 @@ async function refresh(): Promise<void> {
     // A zero-item result is ambiguous: do not erase a previously verified catalog.
     if (!items.length) throw new Error('No verified wishlist items extracted');
     snapshot = { items, updatedAt: new Date().toISOString(), source: 'amazon-wishlist' };
+    refreshFailed = false;
   } finally {
     clearTimeout(timeout);
   }
@@ -97,6 +99,7 @@ async function refresh(): Promise<void> {
 founderWishlistRouter.get('/', async (_req, res) => {
   if (!snapshot || Date.now() - lastAttempt > TTL_MS) {
     if (!pending) pending = refresh().catch(error => {
+      refreshFailed = true;
       console.warn('[founder-wishlist] Refresh failed:', error instanceof Error ? error.message : 'unknown error');
     }).finally(() => { pending = null; });
     await pending;
@@ -105,5 +108,13 @@ founderWishlistRouter.get('/', async (_req, res) => {
     res.status(503).json({ items: [], error: 'Wishlist catalog temporarily unavailable' });
     return;
   }
-  res.json({ ...snapshot, stale: Date.now() - new Date(snapshot.updatedAt).getTime() > TTL_MS });
+  // Retain verified product links when Amazon is unavailable, but never present
+  // previously cached amounts as if the latest prices were confirmed.
+  const stale = refreshFailed || Date.now() - new Date(snapshot.updatedAt).getTime() > TTL_MS;
+  res.json({
+    ...snapshot,
+    items: stale ? snapshot.items.map(({ price: _price, ...item }) => item) : snapshot.items,
+    stale,
+    priceFetchFailed: refreshFailed
+  });
 });
