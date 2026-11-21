@@ -1,17 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { wakeRender } from '../../services/renderWake';
 import { dailyAffirmation } from '../../utils/dailyAffirmation';
 
 export function DailyAffirmation() {
   const [text, setText] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (text === null) return;
-    const day = 86400000;
-    const untilRollover = day - ((Date.now() + 90 * 60000) % day);
-    const timer = setTimeout(() => setText(dailyAffirmation()), untilRollover + 1);
-    return () => clearTimeout(timer);
-  }, [text]);
 
   const cardClass = 'w-full rounded-2xl border-2 border-[#D9A87B] bg-[#111827] px-5 py-5 text-left text-white';
 
