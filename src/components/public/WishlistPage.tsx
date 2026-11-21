@@ -24,7 +24,8 @@ function parseCatalog(value: unknown): CatalogResponse {
     if (!url || typeof p.id !== 'string' || typeof p.title !== 'string' || !p.title.trim()) return [];
     return [{ id: p.id, title: p.title, url, image: typeof p.image === 'string' && /^https:\/\//.test(p.image) ? p.image : undefined, price: typeof p.price === 'string' ? p.price : undefined, availability: typeof p.availability === 'string' ? p.availability : undefined }];
   });
-  return { items, updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : undefined };
+  const metadata = value as { updatedAt?: unknown };
+  return { items, updatedAt: typeof metadata.updatedAt === 'string' ? metadata.updatedAt : undefined };
 }
 
 export default function WishlistPage() {
