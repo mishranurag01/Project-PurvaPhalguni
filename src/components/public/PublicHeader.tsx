@@ -437,7 +437,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>{invitation.mobile ? "Read About" : "Read me"}</span>
         </div>
       )}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C59B4B]/25 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full h-12 bg-gradient-to-b from-[#FAF8F5] via-[#FAF8F5]/55 to-transparent" />
       <div className="w-full mx-auto px-5 sm:px-7 lg:px-9 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-6">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <button
