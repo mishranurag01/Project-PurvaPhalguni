@@ -276,7 +276,7 @@ function MainSanctuaryLayout() {
   return (
     <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
-      {currentRoute !== '/login' && <CelestialBackdrop reducedMotion={reducedMotion} />}
+      {!['/login', '/refund-policy'].includes(currentRoute) && <CelestialBackdrop reducedMotion={reducedMotion} />}
       {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
@@ -334,10 +334,10 @@ function MainSanctuaryLayout() {
       {currentRoute === '/refund-policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
           <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
-          <Suspense fallback={<main role="status" className="min-h-[180px] bg-[#090909] p-12 text-center text-[#D9A87B]">Loading refund policy…</main>}>
+          <Suspense fallback={<main role="status" className="flex-1 bg-[#090909] p-12 text-center text-[#D9A87B]">Loading refund policy…</main>}>
             <RefundPolicyPage />
+            <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
           </Suspense>
-          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
         </div>
       )}
 
