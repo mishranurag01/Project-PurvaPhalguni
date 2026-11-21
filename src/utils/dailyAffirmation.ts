@@ -112,16 +112,35 @@ const affirmations = [
 'You are tending to your mind and spirit with patience, respect, and daily care.',
 'The horizon ahead of you is wide open, full of quiet victories waiting to unfold.'  
 ];
-/** One independent selection per tab session; no 04:00 rollover. */
-const SESSION_KEY = 'purvaphalguni:affirmation:session:v1';
+/** An IST day starts at 04:00, regardless of the visitor's timezone. */
+const STORAGE_KEY = 'purvaphalguni:affirmation:daily:v2';
+const DAY_MS = 86400000;
+const IST_OFFSET_MS = 330 * 60000;
+const ROLLOVER_HOUR_MS = 4 * 3600000;
 
-export function dailyAffirmation() {
+export function affirmationDay(date = new Date()): number {
+  return Math.floor((date.getTime() + IST_OFFSET_MS - ROLLOVER_HOUR_MS) / DAY_MS);
+}
+
+export function millisecondsUntilNextAffirmation(date = new Date()): number {
+  const shifted = date.getTime() + IST_OFFSET_MS - ROLLOVER_HOUR_MS;
+  return DAY_MS - ((shifted % DAY_MS + DAY_MS) % DAY_MS);
+}
+
+export function dailyAffirmation(date = new Date()): string {
+  const day = affirmationDay(date);
   if (typeof window !== 'undefined') {
     try {
-      const saved = window.sessionStorage.getItem(SESSION_KEY);
-      if (saved && affirmations.includes(saved)) return saved;
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object' && 'day' in parsed && 'text' in parsed &&
+            parsed.day === day && typeof parsed.text === 'string' && affirmations.includes(parsed.text)) {
+          return parsed.text;
+        }
+      }
     } catch {
-      // Storage may be blocked; still show an affirmation.
+      // Invalid or blocked storage must not prevent an affirmation.
     }
   }
 
@@ -131,9 +150,9 @@ export function dailyAffirmation() {
   const selected = affirmations[Math.floor(random * affirmations.length)];
   if (typeof window !== 'undefined') {
     try {
-      window.sessionStorage.setItem(SESSION_KEY, selected);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ day, text: selected }));
     } catch {
-      // Private browsing or restricted storage must not block the feature.
+      // Storage may be unavailable in restricted browsing contexts.
     }
   }
   return selected;
