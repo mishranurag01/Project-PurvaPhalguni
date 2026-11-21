@@ -181,3 +181,6 @@ pnpm-debug.log*
 dist-studio/
 
 /security-reports/
+
+# Local Cloudflare Wrangler state
+.wrangler/
