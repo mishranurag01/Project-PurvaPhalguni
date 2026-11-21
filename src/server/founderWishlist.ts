@@ -48,19 +48,22 @@ function extract(html: string): Item[] {
     } catch { /* Missing image is preferable to an unverified URL. */ }
     const title = img.alt.trim().slice(0, 500);
     if (!title) continue;
-    // Prefer the wishlist item's own numeric price; never borrow a neighbouring item's price.
+    // Price must come from this item's own markup, never a neighbouring item.
+    // Amazon wishlist pages commonly use <span class="a-price a-text-price">
+    // containing <span class="a-offscreen">₹1,234.00</span>.
     const numericPrice = itemAttributes['data-price'];
     let price: string | undefined;
-    if (numericPrice && /^\\d+(?:\\.\\d{1,2})?$/.test(numericPrice)) {
+    if (numericPrice && /^\d+(?:\.\d{1,2})?$/.test(numericPrice)) {
       const amount = Number(numericPrice);
       if (Number.isFinite(amount) && amount > 0) {
         price = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(amount);
       }
     }
-    // Fallback to a visibly rendered Amazon price only inside this wishlist item.
     if (!price) {
-      const priceElement = segment.match(/<span\\b[^>]*class=["'][^"']*\\ba-offscreen\\b[^"']*["'][^>]*>\\s*(₹\\s*[\\d,]+(?:\\.\\d{1,2})?)\\s*<\\/span>/i);
-      if (priceElement) price = priceElement[1].replace(/\\s+/g, '');
+      const priceContainer = segment.match(/<span\b[^>]*class=["'][^"']*\ba-price\b[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/i);
+      const priceMarkup = priceContainer?.[1] ?? segment;
+      const priceElement = priceMarkup.match(/<span\b[^>]*class=["'][^"']*\ba-offscreen\b[^"']*["'][^>]*>\s*(₹\s*[\d,]+(?:\.\d{1,2})?)\s*<\/span>/i);
+      if (priceElement) price = priceElement[1].replace(/\s+/g, '');
     }
     found.set(id, { id, title, url: `https://www.amazon.in/dp/${asin}/?coliid=${encodeURIComponent(id)}&colid=${LIST_ID}`, ...(image ? { image } : {}), ...(price ? { price } : {}) });
   }
