@@ -2,6 +2,7 @@ import { API_SECURITY_HEADERS } from '../shared/browserSecurity';
 import { messagesRouter } from './messages';
 import { ApiRequestBudget, DEFAULT_API_LIMITS, apiBudget, type ApiLimits } from './apiRateLimit';
 import { adminPublicRouter } from './adminPublic';
+import { founderWishlistRouter } from './founderWishlist';
 /**
  * Express Application Factory for PurvaPhalguni Backend
  *
@@ -89,6 +90,7 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   app.use(express.urlencoded({ extended: true, limit: '1mb', parameterLimit: 100 }));
 
   // Public feedback, validated and rate-limited server-side.
+  app.use('/api/public/founder-wishlist', founderWishlistRouter);
   app.use('/api/feedback', feedbackRouter);
   app.use('/api/client-profile', clientProfileRouter);
   app.use('/api/messages', messagesRouter);

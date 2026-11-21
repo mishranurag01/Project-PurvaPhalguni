@@ -181,3 +181,9 @@ pnpm-debug.log*
 dist-studio/
 
 /security-reports/
+
+# Local Cloudflare Wrangler state
+.wrangler/
+
+# Local Codex session attachments
+.codex-attachments/

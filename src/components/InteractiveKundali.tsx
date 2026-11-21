@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { type ChartResult, type ChartError } from '../services/currentSkyChartService';
 import { Sparkles, Maximize2, RefreshCw, AlertTriangle } from 'lucide-react';
 import { buildPlanetDetails } from '../utils/planetPosition';
+import { getPlanetStatusSymbols, isVargottamFromCharts, ASTRO_SYMBOL_LEGEND } from '../utils/planetStatusSymbols';
 import { normalizeJHoraResponse, type NormalizedHoroscope } from '../services/jhoraNormalizer';
 import { HOUSE_DETAILS, ZODIAC_SIGNS } from '../utils/vedicCalculations';
 import type { ChartType as DivisionalChartType } from './public/ChartTypeSelector';
@@ -20,7 +21,65 @@ interface InteractiveKundaliProps {
   chartType?: DivisionalChartType | 'north' | 'south' | string;
 }
 
-const HOUSE_PLANET_LIMIT = 5; // Max planets to display per house
+type ChartPoint = { x: number; y: number };
+type PlanetLabel = { text: string; x: number; y: number; fontSize: number };
+
+function insidePolygon(point: ChartPoint, polygon: ChartPoint[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i], b = polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Centred, deterministic planet constellations. No labels are discarded. */
+function arrangeHouseBodies(points: string, sign: ChartPoint, bodies: any[], _houseNumber: number): PlanetLabel[] {
+  const polygon = points.split(' ').map(pair => { const [x, y] = pair.split(',').map(Number); return { x, y }; });
+  const centre = {
+    x: polygon.reduce((sum, p) => sum + p.x, 0) / polygon.length,
+    y: polygon.reduce((sum, p) => sum + p.y, 0) / polygon.length,
+  };
+  const names = bodies.map(body => (body.shortCode || body.name.slice(0, 2)) + (body.statusSymbols || ''));
+  const count = names.length;
+  if (!count) return [];
+
+  // The centroid is the geometric centre of each convex house (triangles and diamonds).
+  // With two bodies, their midpoint is the centroid; three form a triangle, etc.
+  const orientations = count === 2 ? [0, Math.PI / 2] : [-Math.PI / 2, 0, Math.PI / 4, Math.PI / 2];
+  for (const fontSize of [11, 10, 9, 8, 7, 6]) {
+    const dimensions = names.map(name => ({ w: Math.max(12, name.length * fontSize * 0.7 + 4), h: fontSize + 5 }));
+    const fits = (p: ChartPoint, size: { w: number; h: number }) => {
+      const halfW = size.w / 2 + 3, halfH = size.h / 2 + 3;
+      return [
+        { x: p.x - halfW, y: p.y - halfH }, { x: p.x + halfW, y: p.y - halfH },
+        { x: p.x - halfW, y: p.y + halfH }, { x: p.x + halfW, y: p.y + halfH },
+      ].every(corner => insidePolygon(corner, polygon));
+    };
+    const noCollision = (positions: ChartPoint[]) => positions.every((p, i) => {
+      const a = dimensions[i];
+      const signClear = Math.abs(p.x - sign.x) >= (a.w + 16) / 2 + 2 || Math.abs(p.y - sign.y) >= (a.h + 16) / 2 + 2;
+      return signClear && positions.every((q, j) => j <= i || Math.abs(p.x - q.x) >= (a.w + dimensions[j].w) / 2 + 3 || Math.abs(p.y - q.y) >= (a.h + dimensions[j].h) / 2 + 3);
+    });
+    for (const orientation of orientations) {
+      // Try a compact regular n-gon first, expanding only until labels no longer overlap.
+      // Every candidate is centred on the house centroid and stays well within its edges.
+      for (let radius = count === 1 ? 0 : 13; radius <= 75; radius += 2) {
+        const positions = names.map((_, i) => count === 1 ? centre : ({
+          x: centre.x + radius * Math.cos(orientation + 2 * Math.PI * i / count),
+          y: centre.y + radius * Math.sin(orientation + 2 * Math.PI * i / count),
+        }));
+        if (positions.every((p, i) => fits(p, dimensions[i])) && noCollision(positions)) {
+          return positions.map((p, i) => ({ ...p, text: names[i], fontSize }));
+        }
+        if (count === 1) break;
+      }
+    }
+  }
+  // Extremely dense combinations are rendered at their actual house centre;
+  // the chart never substitutes a +N indicator for a celestial body.
+  return names.map((text, i) => ({ text, x: centre.x, y: centre.y + (i - (count - 1) / 2) * 7, fontSize: 6 }));
+}
 
 export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
   data,
@@ -64,6 +123,9 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
     [currentDiv, ascendant, activePlanets]
   );
   const planetDetails = useMemo(() => buildPlanetDetails(allBodies), [allBodies]);
+  const d1Bodies = normalized.divisionalCharts.d1?.planets || [];
+  const d9Bodies = normalized.divisionalCharts.d9?.planets || [];
+  const symbolsFor = (body: any) => getPlanetStatusSymbols(body, isVargottamFromCharts(body, d1Bodies, d9Bodies));
   const orderedPlanetDetails = useMemo(() => {
     const order = ['Ascendant', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
     return [...planetDetails].sort((a, b) => {
@@ -195,6 +257,10 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-[10px] text-[#64748B]" aria-label="Planet status symbols legend">
+        {ASTRO_SYMBOL_LEGEND.map(item => <span key={item.meaning}><strong className="text-[#A77A2C]">{item.symbol}</strong> {item.meaning}</span>)}
+      </div>
+
       {/* Main Chart Canvas with subtle drawing animation */}
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-x-10 lg:gap-y-5 items-start">
         {/* SVG Chart Graphic */}
@@ -286,33 +352,11 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                         {signNum}
                       </text>
 
-                      {/* Resident Planets Badges */}
-                      {housePlanets.length > 0 && (
-                        <text
-                          x={house.px}
-                          y={house.py}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          className="font-serif text-[11px] font-semibold fill-[#0F172A] pointer-events-none select-none"
-                        >
-                          {housePlanets.slice(0, 3).map((p: any, idx: number) => {
-                            const code = p.shortCode || p.name.slice(0, 2);
-                            const retro = p.isRetrograde ? '℞' : '';
-                            return (
-                              <tspan
-                                key={p.name + idx}
-                                fill={p.isRetrograde ? '#DC2626' : p.name === 'Ascendant' ? '#C59B4B' : '#0F172A'}
-                                dx={idx > 0 ? 4 : 0}
-                              >
-                                {code}{retro}
-                              </tspan>
-                            );
-                          })}
-                          {housePlanets.length > 3 && (
-                            <tspan fill="#64748B" dx={2}>+{housePlanets.length - 3}</tspan>
-                          )}
-                        </text>
-                      )}
+                      {/* Constellation-style placement: every body inside its own house. */}
+                      {arrangeHouseBodies(house.points, { x: house.signX, y: house.signY }, housePlanets.map((body: any) => ({ ...body, statusSymbols: symbolsFor(body) })), house.h).map((label, idx) => {
+                        const body = housePlanets[idx];
+                        return <text key={body.name + idx} x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize={label.fontSize} fontWeight="600" fontFamily="Georgia, serif" fill={body.isRetrograde ? '#B91C1C' : body.name === 'Ascendant' ? '#A77A2C' : '#0F172A'} className="pointer-events-none select-none">{body.shortCode || body.name.slice(0, 2)}<tspan fontSize="70%" baselineShift="super">{symbolsFor(body)}</tspan></text>;
+                      })}
                     </g>
                   );
                 })}
@@ -372,7 +416,7 @@ export const InteractiveKundali: React.FC<InteractiveKundaliProps> = ({
                               p.isRetrograde ? 'text-red-600' : p.name === 'Ascendant' ? 'text-[#C59B4B]' : 'text-[#0F172A]'
                             }`}
                           >
-                            {p.shortCode || p.name.slice(0, 2)}{p.isRetrograde ? '℞' : ''}
+                            {p.shortCode || p.name.slice(0, 2)}<sup className="ml-px text-[8px] leading-none">{symbolsFor(p)}</sup>
                           </span>
                         ))}
                       </div>

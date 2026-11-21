@@ -1,8 +1,7 @@
 import { appHref } from '../../shared/appNavigation';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
-import { MagneticButton } from '../MagneticButton';
-import { Sparkles, Lock, Menu, X, Compass } from 'lucide-react';
+import { Sparkles, Lock, Menu, X, Gift } from 'lucide-react';
 
 interface PublicHeaderProps {
   settings: WebsiteSettings;
@@ -404,7 +403,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <>
       <style>{`@font-face { font-family: "Reenie Beanie"; src: url("/fonts/ReenieBeanie.ttf") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }`}</style>
       <style>{`@keyframes pf-readme-rock { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-3deg); } } .pf-readme-rock { transform-origin: center center; animation: pf-readme-rock 3.4s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-readme-rock { animation: none; transform: rotate(-6deg); } } @keyframes pf-mobile-about-pulse { 0%, 38%, 100% { opacity: 1; } 48%, 63% { opacity: .35; } } .pf-mobile-about-pulse { display: inline-block; animation: pf-mobile-about-pulse 3.8s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .pf-mobile-about-pulse { animation: none; } } @keyframes pf-readme-ink { 0%, 12% { stroke-dashoffset: -87; opacity: 0; } 16% { opacity: .85; } 48% { stroke-dashoffset: 0; opacity: .85; } 55%, 100% { stroke-dashoffset: 13; opacity: 0; } } @keyframes pf-readme-sparkle { 0%, 46%, 60%, 100% { opacity: 0; transform: scale(.6); } 51%, 55% { opacity: .9; transform: scale(1); } } @keyframes pf-readme-sparkle-ring { 0%, 46%, 61%, 100% { opacity: 0; transform: scale(.5); } 51% { opacity: .55; transform: scale(1); } 59% { opacity: 0; transform: scale(1.55); } }`}</style>
-    <header ref={headerRef} className="sticky top-0 z-40 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#E8E2D8]">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-transparent">
       {invitationEligible && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
           <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" aria-hidden="true">
@@ -438,7 +437,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>{invitation.mobile ? "Read About" : "Read me"}</span>
         </div>
       )}
-      <div className="w-full mx-auto px-5 sm:px-8 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-5">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-[#FAF8F5] via-[#FAF8F5]/95 to-transparent" />
+      <div className="w-full mx-auto px-5 sm:px-7 lg:px-9 2xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-6">
         {/* Left: EXACT BRAND NAME — PURVAPHALGUNI */}
         <button
           type="button"
@@ -479,7 +479,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </button>
 
         {/* Desktop primary navigation */}
-        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-center gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[13px] xl:text-sm tracking-normal font-medium text-[#526071]">
+        <nav ref={navRef} aria-label="Primary navigation" className="public-header-nav relative hidden 2xl:flex flex-1 min-w-0 items-center justify-end gap-1 xl:gap-2 2xl:gap-3 rounded-2xl p-1 text-[15px] tracking-normal font-medium text-[#526071]">
           <span aria-hidden="true" className={`pointer-events-none absolute top-1 bottom-1 rounded-xl border border-[#C59B4B]/70 bg-[#FAF3E3] shadow-sm ${reducedMotion ? '' : 'transition-[left,width,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'}`} style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }} />
           <button
             data-nav="observatory"
@@ -569,28 +569,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             </button>
           )}
 
+          <a href={appHref('/wishlist')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D9A87B]/70 bg-[#FAF3E3] px-4 py-2 text-sm font-semibold text-[#7A5B20] transition-colors hover:bg-[#F4E3C4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A5B20]" aria-label="Founder's Wishlist"><Gift className="h-4 w-4" aria-hidden="true" /><span>Wishlist</span></a>
+
           {/* Discreet Sign In Action */}
           <button
             onClick={onOpenSignIn}
-            className="px-3 py-2 rounded-xl border border-[#E8E2D8] bg-white text-xs font-medium text-[#526071] hover:text-[#0F172A] hover:border-[#C59B4B] hover:scale-105 active:scale-95 flex items-center gap-1.5 transition-all duration-200 shadow-2xs cursor-pointer"
+            className="min-h-10 px-4 py-2 rounded-xl border border-[#E8E2D8] bg-white text-sm font-medium text-[#526071] hover:text-[#0F172A] hover:border-[#C59B4B] hover:scale-105 active:scale-95 flex items-center gap-1.5 transition-all duration-200 shadow-2xs cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5 text-[#7A5B20]" />
             <span>Sign In</span>
           </button>
 
-          {/* Primary CTA: Enter Observatory */}
-          <MagneticButton
-            variant="primary"
-            onClick={() => {
-              onNavigate('booking');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            reducedMotion={reducedMotion}
-            className="text-xs py-2.5 px-4.5 shadow-xs hover:scale-105 active:scale-95 transition-transform"
-          >
-            <Compass className="w-3.5 h-3.5 text-[#7A5B20]" />
-            <span>Enter Observatory</span>
-          </MagneticButton>
+
         </div>
 
         {/* Mobile menu trigger */}
@@ -644,18 +634,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <span className={reducedMotion ? '' : 'pf-mobile-about-pulse'}>Read About <span className="ml-1 text-[10px] uppercase tracking-wider">New</span></span>
           </button>
 
-          <div className="pt-3 border-t border-[#E8E2D8] space-y-2">
-            <MagneticButton
-              variant="primary"
-              onClick={() => {
-                onNavigate('booking');
-                setMobileOpen(false);
-              }}
-              className="w-full text-xs py-3"
-            >
-              Enter Observatory
-            </MagneticButton>
+          <a href={appHref('/wishlist')} onClick={() => setMobileOpen(false)} className="flex w-full items-center gap-2 rounded-lg border border-[#D9A87B]/50 bg-[#FAF3E3] px-3 py-3 text-sm font-semibold text-[#7A5B20] focus-visible:outline-2 focus-visible:outline-[#7A5B20]"><Gift className="h-4 w-4" aria-hidden="true" /> Founder's Wishlist</a>
 
+          <div className="pt-3 border-t border-[#E8E2D8] space-y-2">
             <button
               onClick={() => {
                 onOpenSignIn();

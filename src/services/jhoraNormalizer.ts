@@ -476,6 +476,9 @@ export function normalizePlanetPosition(
     );
   }
 
+  // Rahu and Ketu are represented as retrograde by convention in all charts.
+  if (normalizedName === 'Rahu' || normalizedName === 'Ketu') isRetrograde = true;
+
   // 7. Dignity
   let dignity: PlanetPosition['dignity'] = 'Neutral';
   if (planetaryStates) {

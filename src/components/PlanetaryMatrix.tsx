@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PlanetPosition } from '../types/astrology';
+import { getPlanetStatusSymbols, ASTRO_SYMBOL_LEGEND } from '../utils/planetStatusSymbols';
 import { Compass, Sparkles, Shield, Gem } from 'lucide-react';
 
 interface PlanetaryMatrixProps {
@@ -67,6 +68,8 @@ export const PlanetaryMatrix: React.FC<PlanetaryMatrixProps> = ({
         </div>
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#64748B]" aria-label="Planet status legend">{ASTRO_SYMBOL_LEGEND.map(item => <span key={item.meaning}><strong className="text-[#A77A2C]">{item.symbol}</strong> {item.meaning}</span>)}</div>
+
       {viewMode === 'cards' ? (
         /* Cards Grid with cursor-reactive highlight and smooth staggered look */
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -83,13 +86,8 @@ export const PlanetaryMatrix: React.FC<PlanetaryMatrixProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="text-lg font-serif font-semibold text-[#0F172A] group-hover:text-[#C59B4B] transition-colors">
-                      {p.name}
+                      {p.name}<sup className="ml-0.5 text-xs text-[#A77A2C]">{getPlanetStatusSymbols(p)}</sup>
                     </span>
-                    {p.isRetrograde && (
-                      <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-1 rounded">
-                        ℞
-                      </span>
-                    )}
                   </div>
                   <span className="text-xs font-serif text-[#78716C] italic">{p.sanskrit}</span>
                 </div>
