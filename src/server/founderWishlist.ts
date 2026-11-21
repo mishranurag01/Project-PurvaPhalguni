@@ -31,6 +31,7 @@ function extract(html: string): Item[] {
     const match = starts[i];
     const id = match[1] || match[2];
     const segment = html.slice(match.index, Math.min(match.index + 45000, starts[i + 1]?.index ?? html.length));
+    const itemAttributes = attributes(match[0]);
     const anchor = [...segment.matchAll(/<a\b[^>]*>/gi)].map(m => attributes(m[0]))
       .find(a => /\/(?:dp|gp\/product)\/[A-Z0-9]{10}/i.test(a.href ?? ''));
     if (!anchor?.href) continue;
@@ -47,7 +48,21 @@ function extract(html: string): Item[] {
     } catch { /* Missing image is preferable to an unverified URL. */ }
     const title = img.alt.trim().slice(0, 500);
     if (!title) continue;
-    found.set(id, { id, title, url: `https://www.amazon.in/dp/${asin}/?coliid=${encodeURIComponent(id)}&colid=${LIST_ID}`, ...(image ? { image } : {}) });
+    // Prefer the wishlist item's own numeric price; never borrow a neighbouring item's price.
+    const numericPrice = itemAttributes['data-price'];
+    let price: string | undefined;
+    if (numericPrice && /^\\d+(?:\\.\\d{1,2})?$/.test(numericPrice)) {
+      const amount = Number(numericPrice);
+      if (Number.isFinite(amount) && amount > 0) {
+        price = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(amount);
+      }
+    }
+    // Fallback to a visibly rendered Amazon price only inside this wishlist item.
+    if (!price) {
+      const priceElement = segment.match(/<span\\b[^>]*class=["'][^"']*\\ba-offscreen\\b[^"']*["'][^>]*>\\s*(₹\\s*[\\d,]+(?:\\.\\d{1,2})?)\\s*<\\/span>/i);
+      if (priceElement) price = priceElement[1].replace(/\\s+/g, '');
+    }
+    found.set(id, { id, title, url: `https://www.amazon.in/dp/${asin}/?coliid=${encodeURIComponent(id)}&colid=${LIST_ID}`, ...(image ? { image } : {}), ...(price ? { price } : {}) });
   }
   return [...found.values()];
 }
