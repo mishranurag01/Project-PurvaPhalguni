@@ -112,8 +112,29 @@ const affirmations = [
 'You are tending to your mind and spirit with patience, respect, and daily care.',
 'The horizon ahead of you is wide open, full of quiet victories waiting to unfold.'  
 ];
-/** Shared calendar: 04:00 Asia/Kolkata (UTC+05:30), independent of visitor timezone. */
-export function dailyAffirmation(date = new Date()) {
-  const day = Math.floor((date.getTime() + 90 * 60000) / 86400000);
-  return affirmations[((day % affirmations.length) + affirmations.length) % affirmations.length];
+/** One independent selection per tab session; no 04:00 rollover. */
+const SESSION_KEY = 'purvaphalguni:affirmation:session:v1';
+
+export function dailyAffirmation() {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_KEY);
+      if (saved && affirmations.includes(saved)) return saved;
+    } catch {
+      // Storage may be blocked; still show an affirmation.
+    }
+  }
+
+  const random = typeof globalThis.crypto?.getRandomValues === 'function'
+    ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000
+    : Math.random();
+  const selected = affirmations[Math.floor(random * affirmations.length)];
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(SESSION_KEY, selected);
+    } catch {
+      // Private browsing or restricted storage must not block the feature.
+    }
+  }
+  return selected;
 }
