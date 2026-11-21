@@ -296,6 +296,16 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     return () => { disposed = true; cancel(); };
   }, []);
 
+  // Prepare the Observatory and daily astrology even when the visitor never scrolls.
+  // Intersection observers below retain immediate activation for visitors who arrive sooner.
+  useEffect(() => {
+    if (observatoryActive && dailyActive) return;
+    const timer = window.setTimeout(() => {
+      activateDaily(); // Also activates the Observatory; location resolution gates Panchang requests.
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [activateDaily, observatoryActive, dailyActive]);
+
   useEffect(() => {
     const activateFromHash = () => {
       let section = '';
