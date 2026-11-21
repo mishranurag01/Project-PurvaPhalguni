@@ -8,16 +8,10 @@ import { appHref } from './shared/appNavigation';
 const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
-import { ObservatorySystemSection } from './components/public/ObservatorySystemSection';
 const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
-import { AboutSection } from './components/public/AboutSection';
-import { HowItWorksSection } from './components/public/HowItWorksSection';
-import { ReviewsSection } from './components/public/ReviewsSection';
-import { FaqSection } from './components/public/FaqSection';
 import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
-const SixfoldJourney = lazy(() => import('./components/public/SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const AudioLibraryPage = lazy(() => import('./components/public/AudioLibraryPage'));
 const GalleryPage = lazy(() => import('./components/public/GalleryPage'));
@@ -26,6 +20,20 @@ const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const RefundPolicyPage = lazy(() => import('./components/public/RefundPolicyPage'));
 import CosmicErrorPage from './components/public/CosmicErrorPage';
+const loadHomeBelowFoldSections = () => import('./components/public/HomeBelowFoldSections').then(module => ({ default: module.HomeBelowFoldSections }));
+const HomeBelowFoldSections = lazy(loadHomeBelowFoldSections);
+const loadIntroSequence = () => import('./components/intro/IntroSequence').then(module => ({ default: module.IntroSequence }));
+const IntroSequence = lazy(loadIntroSequence);
+
+// Preload the cinematic intro only when an initial home visit can display it.
+const initialPublicRoute = typeof window === 'undefined' ? null : stripAppBase(window.location.pathname, import.meta.env.BASE_URL);
+if (initialPublicRoute === '/') {
+  try {
+    if (sessionStorage.getItem('purvaphalguni:intro-seen') !== '1') void loadIntroSequence();
+  } catch {
+    void loadIntroSequence();
+  }
+}
 // Share one import promise between Services prefetch and React.lazy navigation.
 const loadBookingWizard = () => import('./components/public/BookingWizard').then(module => ({ default: module.BookingWizard }));
 const BookingWizard = lazy(loadBookingWizard);
@@ -94,7 +102,6 @@ import { CosmicNotFound } from './components/common/CosmicNotFound';
 import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
-import { IntroSequence } from './components/intro/IntroSequence';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
 import { ServicePlan } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
@@ -106,6 +113,8 @@ function MainSanctuaryLayout() {
     catch { return true; }
   });
   const [loadSixfold, setLoadSixfold] = useState(false);
+  const [loadHomeSections, setLoadHomeSections] = useState(false);
+  const [homeSectionsReady, setHomeSectionsReady] = useState(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   useEffect(() => {
     const syncConnectivity = () => setIsOffline(!navigator.onLine);
@@ -159,6 +168,7 @@ function MainSanctuaryLayout() {
   },[currentRoute,setPublicTab]);
 
   const completeIntro = useCallback(() => setShowIntro(false), []);
+  const revealHomeSections = useCallback(() => setHomeSectionsReady(true), []);
   useEffect(() => {
     if (showIntro && currentRoute === '/') {
       // Mark on display so refresh or navigation during the sequence cannot replay it.
@@ -174,6 +184,12 @@ function MainSanctuaryLayout() {
     if (currentRoute !== '/' || publicTab !== 'home') return;
     const timer = window.setTimeout(() => setLoadSixfold(true), 1500);
     return () => window.clearTimeout(timer);
+  }, [currentRoute, publicTab]);
+
+  // Let the Hero paint, then fetch the complete below-fold experience. The
+  // Observatory still mounts early and retains its own chart-module preloads.
+  useEffect(() => {
+    if (currentRoute === '/' && publicTab === 'home') setLoadHomeSections(true);
   }, [currentRoute, publicTab]);
 
   // Restore section anchors after a full navigation from a standalone policy page.
@@ -276,7 +292,7 @@ function MainSanctuaryLayout() {
   return (
     <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
-      {!['/login', '/refund-policy'].includes(currentRoute) && <CelestialBackdrop reducedMotion={reducedMotion} />}
+      {!['/login', '/refund-policy'].includes(currentRoute) && (currentRoute !== '/' || publicTab !== 'home' || homeSectionsReady) && <CelestialBackdrop reducedMotion={reducedMotion} />}
       {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
@@ -388,33 +404,19 @@ function MainSanctuaryLayout() {
                   reducedMotion={reducedMotion}
                 />
 
-                {/* 2. Medical Astrology, Observatory, Ram Shalaka, and Cartomancy */}
-                <ObservatorySystemSection
-                  onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
-                  onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
-                  reducedMotion={reducedMotion}
-                />
-
-                {/* 3. Animated six-service portrait gallery on the homepage */}
-                <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
-                  {services.length === 0 && <p role="status" className="py-4 text-center text-sm text-[#776f64]">{catalogStatus === 'loading' ? 'Loading current service prices…' : 'Service prices are temporarily unavailable.'}</p>}
-                  {loadSixfold ? (
-                    <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
-                      <SixfoldJourney services={services} onBookService={handleBookService} reducedMotion={reducedMotion} />
-                    </Suspense>
-                  ) : (
-                    <div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />
-                  )}
-                </div>
-
-                {/* 4. How It Works */}
-                <HowItWorksSection />
-
-                {/* 5. Client Reviews */}
-                <ReviewsSection reviews={reviews} />
-
-                {/* 6. FAQ */}
-                <FaqSection />
+                <Suspense fallback={null}>
+                  {loadHomeSections && <HomeBelowFoldSections
+                    services={services}
+                    catalogStatus={catalogStatus}
+                    reviews={reviews}
+                    loadSixfold={loadSixfold}
+                    reducedMotion={reducedMotion}
+                    onBookService={handleBookService}
+                    onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
+                    onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
+                    onReady={revealHomeSections}
+                  />}
+                </Suspense>
               </>
             )}
 
@@ -453,11 +455,13 @@ function MainSanctuaryLayout() {
           </main>
 
           {/* Footer */}
-          <PublicFooter
-            settings={settings}
-            onOpenSignIn={openSignIn}
-            onNavigate={navigatePublic}
-          />
+          {(publicTab !== 'home' || homeSectionsReady) && (
+            <PublicFooter
+              settings={settings}
+              onOpenSignIn={openSignIn}
+              onNavigate={navigatePublic}
+            />
+          )}
         </div>
       )}
 
@@ -539,10 +543,12 @@ function MainSanctuaryLayout() {
 
       {/* Cinematic Celestial Ignition Opening Sequence */}
       {showIntro && currentRoute === '/' && (
-        <IntroSequence
-          onComplete={completeIntro}
-          reducedMotion={reducedMotion}
-        />
+        <Suspense fallback={null}>
+          <IntroSequence
+            onComplete={completeIntro}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
       )}
 
       {/* Cookie Consent System */}
