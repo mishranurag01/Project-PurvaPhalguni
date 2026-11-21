@@ -196,6 +196,7 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<stri
 export async function getIPLocation(): Promise<LocationResult> {
   if (!canUseFunctional()) throw new Error('Functional consent is required for IP location.');
   const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   const revoke = () => { if (!canUseFunctional()) controller.abort(); };
   const unsubscribe = onConsentUpdate(revoke);
   // Native storage events cover withdrawal in another tab of this origin.
@@ -249,6 +250,7 @@ export async function getIPLocation(): Promise<LocationResult> {
       `IP geolocation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
   } finally {
+    clearTimeout(timeout);
     unsubscribe();
     window.removeEventListener('storage', revoke);
   }

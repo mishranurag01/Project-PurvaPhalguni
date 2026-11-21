@@ -79,6 +79,11 @@ export interface CurrentSkyChartError {
   code?: string;
 }
 
+export interface CurrentSkyChartOptions extends LocationResolutionOptions {
+  /** Reports the location decision before the potentially slower JHora request. */
+  onLocationResolved?: (location: LocationResult) => void;
+}
+
 // ============================================================================
 // Main Service Function
 // ============================================================================
@@ -97,7 +102,7 @@ export interface CurrentSkyChartError {
  * @throws {CurrentSkyChartError} On any failure
  */
 export async function generateCurrentSkyChart(
-  options?: LocationResolutionOptions
+  options?: CurrentSkyChartOptions
 ): Promise<CurrentSkyChartResult> {
   let location: LocationResult;
   let timestamp: Date;
@@ -107,6 +112,7 @@ export async function generateCurrentSkyChart(
     // Step 1: Resolve location
     try {
       location = await resolveLocation(options);
+      options?.onLocationResolved?.(location);
     } catch (error: any) {
       if (error.code === 'LOCATION_REQUIRED') {
         throw createError(

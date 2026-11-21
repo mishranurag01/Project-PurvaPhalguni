@@ -197,7 +197,7 @@ function MainSanctuaryLayout() {
   useEffect(() => {
     if (currentRoute !== '/' || publicTab !== 'home' || !window.location.hash) return;
     const sectionId = decodeURIComponent(window.location.hash.slice(1));
-    if (!['medical-astrology', 'observatory', 'cartomancy', 'sixfold-journey'].includes(sectionId)) return;
+    if (!['medical-astrology', 'observatory', 'daily-astrology', 'cartomancy', 'sixfold-journey'].includes(sectionId)) return;
     let frame = 0;
     let attempts = 0;
     const scrollWhenReady = () => {

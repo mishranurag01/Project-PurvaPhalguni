@@ -1,17 +1,34 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 
-// Keep the Observatory high-priority: begin fetching both chart modules on mount.
-const loadKundali = () => import('../InteractiveKundali').then(m => ({ default: m.InteractiveKundali }));
-const loadDasha = () => import('../DashaTransitTimeline').then(m => ({ default: m.DashaTransitTimeline }));
+let kundaliModule: ReturnType<typeof importKundali> | null = null;
+let dashaModule: ReturnType<typeof importDasha> | null = null;
+let dailyModule: ReturnType<typeof importDailyAstrology> | null = null;
+
+function importKundali() {
+  return import('../InteractiveKundali').then(module => ({ default: module.InteractiveKundali }));
+}
+
+function importDasha() {
+  return import('../DashaTransitTimeline').then(module => ({ default: module.DashaTransitTimeline }));
+}
+
+function importDailyAstrology() {
+  return import('./DailyAstrologySections');
+}
+
+const loadKundali = () => kundaliModule ??= importKundali();
+const loadDasha = () => dashaModule ??= importDasha();
+const loadDailyAstrology = () => dailyModule ??= importDailyAstrology();
 const InteractiveKundali = lazy(loadKundali);
 const DashaTransitTimeline = lazy(loadDasha);
-const DailyAstrologySections = lazy(() => import('./DailyAstrologySections'));
+const DailyAstrologySections = lazy(loadDailyAstrology);
 import { LocationSelector } from './LocationSelector';
 import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
 import { getBrowserLocation, type LocationResult } from '../../services/locationService';
 import { tarotReflection } from '../../utils/tarotReflection';
+import { scheduleBackgroundTask } from '../../utils/backgroundTaskScheduler';
 import {
   Sparkles,
   ShieldCheck,
@@ -95,6 +112,18 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   reducedMotion = false,
   onOpenDosha
 }) => {
+  const observatoryRef = useRef<HTMLElement>(null);
+  const dailyRef = useRef<HTMLDivElement>(null);
+  const chartRequestId = useRef(0);
+  const mountedRef = useRef(true);
+  const [observatoryActive, setObservatoryActive] = useState(false);
+  const [dailyActive, setDailyActive] = useState(false);
+  const [dailyModuleReady, setDailyModuleReady] = useState(false);
+  const [locationDecision, setLocationDecision] = useState<{
+    complete: boolean;
+    location?: LocationResult;
+  }>({ complete: false });
+
   // Current Sky Chart State
   const [chartState, setChartState] = useState<{
     loading: boolean;
@@ -106,6 +135,28 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const [showLocationPermission, setShowLocationPermission] = useState(false);
   const [locationPermissionState, setLocationPermissionState] = useState<'prompt' | 'denied' | 'unavailable'>('prompt');
   const [requestingLocation, setRequestingLocation] = useState(false);
+
+  const activateObservatory = useCallback(() => {
+    setObservatoryActive(true);
+    // A visible or explicitly requested Observatory outranks queued background work.
+    void Promise.allSettled([loadKundali(), loadDasha()]);
+  }, []);
+  const activateDaily = useCallback(() => {
+    setDailyActive(true);
+    activateObservatory();
+    void loadDailyAstrology().then(() => {
+      if (mountedRef.current) setDailyModuleReady(true);
+    }).catch(() => undefined);
+  }, [activateObservatory]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // Invalidate any location/JHora work that cannot itself be aborted.
+      chartRequestId.current += 1;
+    };
+  }, []);
 
   // Traditional four-hour dosha windows, interpreted in the visitor's local time.
   // The classical source establishes the sequence; clock boundaries are conventional.
@@ -193,44 +244,122 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
   const cardMeaning = tarotReflection(cardIndex, reversed);
 
-  // Preload the chart UI immediately, in parallel with current-sky calculation.
-  useEffect(() => {
-    void Promise.allSettled([loadKundali(), loadDasha()]);
-    loadCurrentSkyChart();
-  }, []);
-
-  // Load chart function
-  async function loadCurrentSkyChart(preferredLocation?: LocationResult) {
+  const loadCurrentSkyChart = useCallback(async (preferredLocation?: LocationResult) => {
+    const requestId = ++chartRequestId.current;
+    let locationResolved = false;
     setChartState({ loading: true, error: null, result: null });
+    setLocationDecision(preferredLocation
+      ? { complete: true, location: preferredLocation }
+      : { complete: false });
 
     try {
       const result = await generateCurrentSkyChart(
         preferredLocation
-          ? { preferredLocation, skipBrowserLocation: true, skipIPLocation: true }
-          : undefined
+          ? {
+              preferredLocation,
+              skipBrowserLocation: true,
+              skipIPLocation: true,
+              onLocationResolved: location => {
+                locationResolved = true;
+                if (requestId === chartRequestId.current) setLocationDecision({ complete: true, location });
+              },
+            }
+          : {
+              onLocationResolved: location => {
+                locationResolved = true;
+                if (requestId === chartRequestId.current) setLocationDecision({ complete: true, location });
+              },
+            }
       );
+      if (requestId !== chartRequestId.current) return;
       setChartState({ loading: false, error: null, result });
     } catch (error: any) {
+      if (requestId !== chartRequestId.current) return;
+      if (!locationResolved) setLocationDecision({ complete: true });
       setChartState({ loading: false, error, result: null });
     }
-  }
+  }, []);
+
+  // Keep code warm without allowing imports to trigger location or API work.
+  // Loading one chunk at a time avoids a burst of competing background requests.
+  useEffect(() => {
+    let disposed = false;
+    const cancel = scheduleBackgroundTask(async isCancelled => {
+      await loadKundali().catch(() => undefined);
+      if (disposed || isCancelled()) return;
+      await loadDasha().catch(() => undefined);
+      if (disposed || isCancelled()) return;
+      await loadDailyAstrology().then(() => {
+        if (!disposed && !isCancelled() && mountedRef.current) setDailyModuleReady(true);
+      }).catch(() => undefined);
+    });
+    return () => { disposed = true; cancel(); };
+  }, []);
+
+  useEffect(() => {
+    const activateFromHash = () => {
+      let section = '';
+      try { section = decodeURIComponent(window.location.hash.slice(1)); }
+      catch { section = window.location.hash.slice(1); }
+      if (section === 'observatory') activateObservatory();
+      if (section === 'daily-astrology') activateDaily();
+    };
+    activateFromHash();
+    window.addEventListener('hashchange', activateFromHash);
+    return () => window.removeEventListener('hashchange', activateFromHash);
+  }, [activateDaily, activateObservatory]);
+
+  useEffect(() => {
+    const target = observatoryRef.current;
+    if (!target || observatoryActive) return;
+    if (!('IntersectionObserver' in window)) { activateObservatory(); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        activateObservatory();
+        observer.disconnect();
+      }
+    }, { rootMargin: `${window.innerHeight}px 0px`, threshold: 0 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [activateObservatory, observatoryActive]);
+
+  useEffect(() => {
+    const target = dailyRef.current;
+    if (!target || dailyActive) return;
+    if (!('IntersectionObserver' in window)) { activateDaily(); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        activateDaily();
+        observer.disconnect();
+      }
+    }, { rootMargin: `${window.innerHeight}px 0px`, threshold: 0 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [activateDaily, dailyActive]);
+
+  useEffect(() => {
+    if (observatoryActive && chartRequestId.current === 0) void loadCurrentSkyChart();
+  }, [loadCurrentSkyChart, observatoryActive]);
 
   // Handle location change
   const handleLocationChange = (location: LocationResult) => {
+    activateObservatory();
     // Honor the visitor's explicit city selection instead of resolving location again.
-    loadCurrentSkyChart(location);
+    void loadCurrentSkyChart(location);
   };
 
   // Handle chart refresh
   const handleRefresh = () => {
+    activateObservatory();
     // Refresh the same selected location instead of silently switching back to
     // browser/IP detection after a visitor has chosen a city.
-    loadCurrentSkyChart(chartState.result?.location);
+    void loadCurrentSkyChart(chartState.result?.location);
   };
 
   // Permission APIs vary by browser. Never pretend a site dialog can bypass
   // a browser-level block: only the browser can grant access.
   const handleLocationRetry = async () => {
+    activateObservatory();
     if (chartState.error?.type !== 'location') { handleRefresh(); return; }
     try {
       if (!navigator.geolocation || !window.isSecureContext) {
@@ -441,7 +570,12 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       {/*
         SECTION 2: THE OBSERVATORY INSTRUMENT (#observatory)
       */}
-      <section id="observatory" className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+      <section
+        ref={observatoryRef}
+        id="observatory"
+        onFocusCapture={activateObservatory}
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+      >
         <div className="text-center max-w-4xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
             <Orbit className="w-3.5 h-3.5 text-[#7A5B20]" />
@@ -529,9 +663,19 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
       </section>
 
       {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
-      <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
-        <DailyAstrologySections location={chartState.result?.location} />
-      </Suspense>
+      <div ref={dailyRef} id="daily-astrology" className="scroll-mt-24" onFocusCapture={activateDaily}>
+        {dailyModuleReady ? (
+          <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>}>
+            <DailyAstrologySections
+              active={dailyActive}
+              location={locationDecision.location}
+              locationDecisionComplete={locationDecision.complete}
+            />
+          </Suspense>
+        ) : (
+          <div className="mx-auto max-w-7xl px-4 py-10 text-sm text-slate-600" role="status">Loading daily astrology…</div>
+        )}
+      </div>
 
       {showLocationPermission && createPortal(
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-[#03050B]/85 p-4" onMouseDown={event => { if (event.target === event.currentTarget && !requestingLocation) setShowLocationPermission(false); }}>

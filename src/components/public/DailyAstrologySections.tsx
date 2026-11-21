@@ -65,14 +65,22 @@ function Attribution() {
   return <a className="text-xs underline underline-offset-4 text-amber-700" href={FREE_HOROSCOPE_ATTRIBUTION.url} target="_blank" rel="noopener noreferrer">{FREE_HOROSCOPE_ATTRIBUTION.label}</a>;
 }
 
-export default function DailyAstrologySections({ location }: { location?: LocationResult }) {
+export default function DailyAstrologySections({
+  active,
+  location,
+  locationDecisionComplete,
+}: {
+  active: boolean;
+  location?: LocationResult;
+  locationDecisionComplete: boolean;
+}) {
   const activeLocation = location ?? fallbackLocation;
   const [resolvedPlace, setResolvedPlace] = useState<string | null>(null);
   const coordinateLabel = /^[-+]?\d/.test(activeLocation.place.trim()) || /°\s*[NS]/i.test(activeLocation.place);
   const locationLabel = resolvedPlace ?? (coordinateLabel ? 'Locating…' : activeLocation.place);
   useEffect(() => {
     setResolvedPlace(null);
-    if (!coordinateLabel) return;
+    if (!active || !locationDecisionComplete || !coordinateLabel) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ latitude: String(activeLocation.latitude), longitude: String(activeLocation.longitude), localityLanguage: 'en' });
     fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, { signal: controller.signal })
@@ -84,7 +92,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
       })
       .catch(() => { if (!controller.signal.aborted) setResolvedPlace('Location unavailable'); });
     return () => controller.abort();
-  }, [activeLocation.latitude, activeLocation.longitude, coordinateLabel]);
+  }, [active, locationDecisionComplete, activeLocation.latitude, activeLocation.longitude, coordinateLabel]);
   const [sign, setSign] = useState<ZodiacSign>('aries');
   const [reading, setReading] = useState<string | null>(null);
   const [horoscopeError, setHoroscopeError] = useState('');
@@ -97,6 +105,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     setHoroscopeLoading(true);
     setHoroscopeError('');
@@ -106,9 +115,10 @@ export default function DailyAstrologySections({ location }: { location?: Locati
       .catch(error => { if (!controller.signal.aborted) setHoroscopeError(error instanceof Error ? error.message : 'Horoscope unavailable'); })
       .finally(() => { if (!controller.signal.aborted) setHoroscopeLoading(false); });
     return () => controller.abort();
-  }, [sign, retry]);
+  }, [active, sign, retry]);
 
   useEffect(() => {
+    if (!active || !locationDecisionComplete) return;
     const controller = new AbortController();
     setPanchangLoading(true);
     setPanchangError('');
@@ -126,7 +136,7 @@ export default function DailyAstrologySections({ location }: { location?: Locati
       .catch(error => { if (!controller.signal.aborted) setPanchangError(error instanceof Error ? error.message : 'Panchang unavailable'); })
       .finally(() => { if (!controller.signal.aborted) setPanchangLoading(false); });
     return () => controller.abort();
-  }, [retry, activeLocation.latitude, activeLocation.longitude]);
+  }, [active, locationDecisionComplete, retry, activeLocation.latitude, activeLocation.longitude]);
 
   const panchangRoot = asObject(panchang);
   const panchangData = asObject(panchangRoot?.data) ?? panchangRoot;
