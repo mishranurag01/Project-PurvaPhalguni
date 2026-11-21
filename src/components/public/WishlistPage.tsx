@@ -47,7 +47,14 @@ export default function WishlistPage() {
       const data = parseCatalog(await response.json());
       if (!signal?.aborted) { setCatalog(data); setCatalogError(false); }
     } catch {
-      if (!signal?.aborted) setCatalogError(true);
+      if (!signal?.aborted) {
+        setCatalogError(true);
+        setCatalog(previous => previous ? {
+          ...previous,
+          stale: true,
+          items: previous.items.map(({ price: _price, ...item }) => item)
+        } : null);
+      }
     } finally {
       if (!signal?.aborted) { setLoading(false); setRefreshing(false); }
     }
