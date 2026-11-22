@@ -8,6 +8,18 @@ import { execFileSync } from 'node:child_process';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createPepperpottsRuntime } from '../server/pepperpottsRuntime';
+import { createHash } from 'node:crypto';
+const bookingId='pepperpotts-runtime-booking'; const reference='PF26-ABCDEFGH';
+const bankId=createHash('sha256').update(reference).digest('hex'); const auditId='a'.repeat(64);
+
+async function seedEligible(db:any, overrides:Record<string,unknown>={}) {
+  process.env.STUDIO_UPI_ACCOUNT_IDS='test-account';
+  await db.doc(`bookingPublicReferences/${reference}`).set({bookingId});
+  await db.doc(`bookings/${bookingId}`).set({clientId:'client-uid',publicReference:reference,clientName:'Test Customer',clientEmail:'test@example.invalid',serviceName:'Consultation',serviceCategory:'Test',deliveryMode:'Online',amount:900,currency:'INR',status:'confirmed',paymentStatus:'paid',paymentVerification:{method:'manual_upi_reconciled',bankTransactionId:bankId,verifiedAt:'2026-11-20T10:00:00.000Z'},serviceAcceptance:{status:'accepted',actorUid:'admin-uid',decidedAt:'2026-11-20T10:01:00.000Z',eventId:auditId},...overrides});
+  await db.doc(`manualPaymentClaims/${bookingId}`).set({status:'reconciled',bankTransactionId:bankId,reference:'UTR-TEST-ONLY',amountPaise:90000,paymentDate:'2026-11-20'});
+  await db.doc(`bankTransactions/${bankId}`).set({source:'bank_statement_import',beneficiaryAccountId:'test-account',direction:'credit',status:'settled',currency:'INR',reference:'UTR-TEST-ONLY',amountPaise:90000,paymentDate:'2026-11-20',statementSha256:'b'.repeat(64),sourceRecordId:'test-row',matchedBookingId:bookingId,ledgerDate:'2026-11-20'});
+  await db.doc(`bookingEvents/${auditId}`).set({bookingId,action:'service_acceptance_decided',decision:'accept',actorUid:'admin-uid',createdAt:'2026-11-20T10:01:00.000Z'});
+}
 
 test('runtime fails closed by default and accepts complete temporary test configuration', async () => {
   assert.throws(() => createPepperpottsRuntime({} as any, {} as NodeJS.ProcessEnv), /disabled/);
@@ -18,8 +30,18 @@ test('runtime fails closed by default and accepts complete temporary test config
     await fs.chmod(key,0o600);
     const fingerprint=execFileSync('openssl',['x509','-in',cert,'-noout','-fingerprint','-sha256'],{encoding:'utf8'}).trim().split('=').at(-1)!;
     const env={PEPPERPOTTS_ISSUANCE_ENABLED:'true',PEPPERPOTTS_VERIFICATION_ORIGIN:'https://example.invalid',PEPPERPOTTS_TOKEN_KEY_ACTIVE:'v1',PEPPERPOTTS_TOKEN_KEYS_JSON:JSON.stringify({v1:crypto.randomBytes(32).toString('base64url')}),PEPPERPOTTS_SIGNING_KEY_FILE:key,PEPPERPOTTS_SIGNING_CERT_FILE:cert,PEPPERPOTTS_SIGNING_CERT_SHA256:fingerprint} as NodeJS.ProcessEnv;
-    const runtime=createPepperpottsRuntime(getFirestore(app),env);
+    const db=getFirestore(app); const runtime=createPepperpottsRuntime(db,env);
     assert.equal(typeof runtime.issue,'function'); assert.equal(typeof runtime.adapter.getOrCreateIssuance,'function');
     await assert.rejects(runtime.issue('missing-booking-ref'), /Authoritative booking not found/);
+    await seedEligible(db);
+    const [first,second]=await Promise.all([runtime.issue(reference),runtime.issue(reference)]);
+    assert.equal(first.status,'ISSUED'); assert.equal(second.status,'ISSUED');
+    assert.equal(first.pdf?.length! > 0,true); assert.equal(second.pdf?.length! > 0,true);
+    const saved=await runtime.adapter.getIssuanceForRendering(reference);
+    assert.equal(saved?.record.receiptIdentity,reference);
+    assert.ok(saved?.verificationToken); assert.equal((await db.collection('pepperpottsTokenHashes').get()).docs.length,1);
+    const badRef='PF26-BCDEFGHI'; await db.doc(`bookingPublicReferences/${badRef}`).set({bookingId:'bad-booking'});
+    await db.doc('bookings/bad-booking').set({clientName:'x',clientEmail:'x',serviceName:'x',amount:900,currency:'INR',paymentStatus:'pending'});
+    assert.notEqual((await runtime.issue(badRef)).status,'ISSUED');
   } finally { await deleteApp(app); await fs.rm(dir,{recursive:true,force:true}); }
 });
