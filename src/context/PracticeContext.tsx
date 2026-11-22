@@ -1,4 +1,3 @@
-import { subscribeVisionCatalog, getPublicCatalogState } from '../services/visionServiceCatalog';
 import type { CatalogState } from '../services/sharedCatalogSubscription';
 import { navigateAfterPublicLogin } from '../shared/publicAuthNavigation';
 import { bookingReferenceQuery } from '../shared/bookingPayment';
@@ -7,12 +6,9 @@ import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
-import { subscribeAdminPublic } from '../services/adminPublic';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
-import { auth } from '../services/firebase';
-import { authService } from '../services/api/authService';
 import { ToastMessage, ToastContainer } from '../components/ui/Toast';
 import { logError } from '../errors/errorHandler';
 import { UI_TIMINGS } from '../config/constants';
@@ -65,6 +61,8 @@ interface PracticeContextType {
 
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
+const loadAuthService = () => import('../services/api/authService');
+
 const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
 function resolveRoute(pathname: string): string {
   const normalized = pathname.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
@@ -77,6 +75,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const activeUserIdRef = useRef<string | null>(null);
   activeUserIdRef.current = activeUserId;
+  const startAuthRestoreRef = useRef<(() => void) | null>(null);
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
       return resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL);
@@ -88,7 +87,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     return ['home','services','booking'].includes(tab) ? tab : 'home';
   });
   const [settings, setSettings] = useState<WebsiteSettings>(() => PracticeStore.getSettings());
-  const [services, setServices] = useState<ServicePlan[]>(() => getPublicCatalogState().catalog?.services ?? []);
+  const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [users, setUsers] = useState<UserProfile[]>(() => PracticeStore.getUsers());
   const [reviews, setReviews] = useState<ReviewItem[]>(() => PracticeStore.getReviews());
   const [bookings, setBookings] = useState<BookingSession[]>(() => PracticeStore.getBookings());
@@ -96,10 +95,39 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const [catalogStatus,setCatalogStatus]=useState<CatalogState['status']>(()=>getPublicCatalogState().status);
-  useEffect(()=>subscribeVisionCatalog(error=>logError(error,'public service catalog'),state=>setCatalogStatus(state.status)),[]);
-
-  useEffect(() => subscribeAdminPublic(error => logError(error, 'public administration subscription')), []);
+  const [catalogStatus,setCatalogStatus]=useState<CatalogState['status']>('loading');
+  const catalogServicesRef = useRef<CatalogState['catalog']>(null);
+  useEffect(() => {
+    let disposed = false;
+    let stopCatalog: (() => void) | undefined;
+    let stopAdministration: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        import('../services/visionServiceCatalog'),
+        import('../services/adminPublic'),
+      ]).then(([catalog, administration]) => {
+        if (disposed) return;
+        stopCatalog = catalog.subscribeVisionCatalog(
+          error => logError(error, 'public service catalog'),
+          state => {
+            catalogServicesRef.current = state.catalog;
+            setCatalogStatus(state.status);
+          },
+        );
+        stopAdministration = administration.subscribeAdminPublic(
+          error => logError(error, 'public administration subscription'),
+        );
+      }).catch(error => {
+        if (!disposed) logError(error, 'Public data module loading');
+      });
+    }, 350);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      stopCatalog?.();
+      stopAdministration?.();
+    };
+  }, []);
 
   // Browser navigation and URL synchronization
   const navigateTo = useCallback((path: string) => {
@@ -151,7 +179,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // The complete public projection now owns contact fields as well; keeping
       // the previous footer fields would hide trusted cross-device updates.
       setSettings({ ...PracticeStore.getSettings() });
-      setServices(getPublicCatalogState().catalog || PracticeStore.hasAdministrationConnection ? PracticeStore.getServices() : []);
+      setServices(catalogServicesRef.current?.services ?? (PracticeStore.hasAdministrationConnection ? PracticeStore.getServices() : []));
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
         // Keep the Firebase-resolved identity available to the UI when demo data refreshes.
@@ -182,29 +210,60 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     const unsubscribeStore = PracticeStore.subscribe(() => {
       refreshState();
     });
-    const unsubscribeAuth = authService.subscribeToAuthChanges(
-      (session) => {
-        if (!session.user || !session.isAuthenticated) {
-          setCurrentRole('public');
-          setActiveUserId(null);
-          setUsers((previous) => previous.filter((user) => user.id !== activeUserId));
-          return;
-        }
-        setCurrentRole(session.user.role);
-        setActiveUserId(session.user.id);
-        setUsers((previous) => [
-          ...previous.filter((user) => user.id !== session.user!.id),
-          session.user!,
-        ]);
-      },
-      (error) => logError(error, 'Firebase auth session restoration')
-    );
-
     return () => {
       unsubscribeStore();
-      unsubscribeAuth();
     };
   }, [refreshState]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unsubscribeAuth: (() => void) | undefined;
+    let timer: number | undefined;
+    let restorePromise: Promise<void> | null = null;
+    const restoreSession = () => {
+      if (restorePromise) return;
+      restorePromise = (async () => {
+        try {
+          const { authService } = await loadAuthService();
+          if (disposed) return;
+          unsubscribeAuth = authService.subscribeToAuthChanges(
+            (session) => {
+              if (!session.user || !session.isAuthenticated) {
+                setCurrentRole('public');
+                setActiveUserId(null);
+                setUsers((previous) => previous.filter((user) => user.id !== activeUserIdRef.current));
+                return;
+              }
+              setCurrentRole(session.user.role);
+              setActiveUserId(session.user.id);
+              setUsers((previous) => [
+                ...previous.filter((user) => user.id !== session.user!.id),
+                session.user!,
+              ]);
+            },
+            (error) => logError(error, 'Firebase auth session restoration')
+          );
+        } catch (error) {
+          logError(error, 'Firebase auth module loading');
+        }
+      })();
+    };
+    startAuthRestoreRef.current = restoreSession;
+    if (currentRoute !== '/' && currentRoute !== '/about') restoreSession();
+    else timer = window.setTimeout(restoreSession, 1500);
+    return () => {
+      disposed = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      unsubscribeAuth?.();
+      startAuthRestoreRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if ((currentRoute !== '/' && currentRoute !== '/about') || publicTab === 'booking') {
+      startAuthRestoreRef.current?.();
+    }
+  }, [currentRoute, publicTab]);
 
   // Toast dispatchers
   const dismissToast = useCallback((id: string) => {
@@ -232,6 +291,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const signIn = useCallback(
     async (email: string, passwordCandidate: string): Promise<UserProfile> => {
+      const { authService } = await loadAuthService();
       const session = await authService.signInWithCredentials(email, passwordCandidate);
       if (!session.user) {
         throw new Error('Authentication succeeded but user identity could not be resolved.');
@@ -253,6 +313,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   );
 
   const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
+    const { authService } = await loadAuthService();
     const session = await authService.signInWithGoogle(consentAccepted);
     if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
     setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
@@ -280,6 +341,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       primaryIntention?: string;
       consentAccepted: boolean;
     }): Promise<UserProfile> => {
+      const { authService } = await loadAuthService();
       const session = await authService.registerClient(data);
       if (!session.user) {
         throw new Error('Registration failed.');
@@ -308,7 +370,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // UI role selection must never grant privileges. Only Firebase's resolved
       // profile can determine the active role.
       if (role === 'public') {
-        void authService.signOut();
+        void loadAuthService().then(({ authService }) => authService.signOut());
         setCurrentRole('public');
         setActiveUserId(null);
         navigateTo('/');
@@ -331,7 +393,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // This legacy API can navigate only to the already authenticated identity;
       // it cannot create or change a Firebase session or role.
       if (role === 'public' || userId === null) {
-        void authService.signOut();
+        void loadAuthService().then(({ authService }) => authService.signOut());
         setCurrentRole('public');
         setActiveUserId(null);
         navigateTo('/');
@@ -350,7 +412,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    * Clears authenticated session and returns to public role.
    */
   const signOut = useCallback(() => {
-    void authService.signOut();
+    void loadAuthService().then(({ authService }) => authService.signOut());
     PracticeStore.clearSession();
     setCurrentRole('public');
     setActiveUserId(null);
@@ -379,6 +441,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const updateSettings = useCallback(async (newSettings: Partial<WebsiteSettings>) => {
     try {
+      const { auth } = await import('../services/firebase');
       if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
       // Compatibility action uses the same backend as the unified workspace.
       const state = await studioRequest<AdminState>('administration?resources=settings');

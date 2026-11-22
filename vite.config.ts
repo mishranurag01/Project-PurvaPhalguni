@@ -46,6 +46,24 @@ export default defineConfig(() => {
       outDir: 'dist',
       assetsDir: 'assets',
       sourcemap: false,
+      modulePreload: {
+        resolveDependencies: (_file, dependencies, { hostType }) =>
+          hostType === 'html'
+            ? dependencies.filter(dependency => !/firebase-[^/]+\.js$/.test(dependency))
+            : dependencies,
+      },
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{
+              name: 'firebase',
+              test: id =>
+                /node_modules[\\/](?:@firebase|firebase)[\\/]/.test(id) &&
+                !/node_modules[\\/](?:@firebase[\\/]messaging|firebase[\\/]messaging)[\\/]/.test(id),
+            }],
+          },
+        },
+      },
     },
     server: {
       host: access.host,
