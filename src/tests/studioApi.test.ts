@@ -643,6 +643,9 @@ test('service acceptance is independent of payment and completion; only assigned
   const accepted = await decide(affiliateToken, 'accept', operationId);
   assert.equal(accepted.status, 200);
   assert.equal((await decide(affiliateToken, 'accept', operationId)).status, 200, 'same request replays idempotently');
+  await db.doc('users/studio-affiliate').update({ activeStatus: 'disabled' });
+  assert.equal((await decide(affiliateToken, 'accept', operationId)).status, 403, 'replay still requires current authorization');
+  await db.doc('users/studio-affiliate').update({ activeStatus: 'active' });
   assert.equal((await decide(affiliateToken, 'decline')).status, 409, 'a second transition is rejected');
   const saved = await db.doc('bookings/' + id).get();
   assert.equal(saved.get('serviceAcceptance.status'), 'accepted');
@@ -664,4 +667,8 @@ test('service acceptance is independent of payment and completion; only assigned
   });
   assert.equal(adminResponse.status, 200);
   assert.equal((await db.doc('bookings/' + adminId).get()).get('serviceAcceptance.status'), 'declined');
+  const declined = await request('/bookings/' + adminId + '/confirm', adminToken, 'POST', {
+    version: 2, slotId: 'no-slot-needed', operationId: randomUUID(), notes: 'Confirmation must remain blocked after decline.',
+  });
+  assert.equal(declined.status, 409);
 });

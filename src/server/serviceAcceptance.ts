@@ -10,6 +10,19 @@ import { Router } from 'express';
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/;
 const operationPattern = /^[a-zA-Z0-9_-]{16,80}$/;
 
+export async function readServiceDecisionAudit(db: Firestore, booking: Record<string, any>) {
+  const decision = booking.serviceAcceptance;
+  if (!decision || !['accepted', 'declined'].includes(decision.status) || typeof decision.actorUid !== 'string' ||
+      !idPattern.test(decision.eventId || '') || typeof decision.decidedAt !== 'string') return null;
+  const event = await db.doc(`bookingEvents/${decision.eventId}`).get();
+  const expectedDecision = decision.status === 'accepted' ? 'accept' : 'decline';
+  return event.exists && event.get('bookingId') === booking.id && event.get('action') === 'service_acceptance_decided' &&
+      event.get('decision') === expectedDecision && event.get('actorUid') === decision.actorUid &&
+      event.get('createdAt') === decision.decidedAt
+    ? { status: decision.status as 'accepted' | 'declined', actorUid: decision.actorUid, decidedAt: decision.decidedAt }
+    : null;
+}
+
 export async function recordServiceAcceptance(db: Firestore, uid: string, id: string, input: unknown) {
   if (!idPattern.test(id) || !input || typeof input !== 'object' || Array.isArray(input)) throw new RequestError(400, 'Invalid service decision.');
   const body = input as Record<string, unknown>;
@@ -28,15 +41,15 @@ export async function recordServiceAcceptance(db: Firestore, uid: string, id: st
     const [booking, event, profile, membership] = await Promise.all([
       tx.get(bookingRef), tx.get(eventRef), tx.get(db.doc(`users/${uid}`)), tx.get(db.doc(`admins/${uid}`)),
     ]);
-    if (event.exists) {
-      if (event.get('digest') !== digest || event.get('actorUid') !== uid) throw new RequestError(409, 'Operation ID already used.');
-      return { success: true, acceptance: event.get('decision'), decidedAt: event.get('createdAt'), replay: true };
-    }
     if (!booking.exists) throw new RequestError(404, 'Booking not found.');
     if (!profile.exists || profile.get('id') !== uid || !isActiveStatus(profile.get('activeStatus'))) throw new RequestError(403, 'Active practitioner or Studio administrator access required.');
     const admin = membership.exists && isActiveAdminMembership(membership.data());
     const practitioner = profile.get('role') === 'affiliate' && booking.get('affiliateId') === uid;
     if (!admin && !practitioner) throw new RequestError(403, 'Assigned practitioner or active Studio administrator access required.');
+    if (event.exists) {
+      if (event.get('digest') !== digest || event.get('actorUid') !== uid) throw new RequestError(409, 'Operation ID already used.');
+      return { success: true, acceptance: event.get('decision'), decidedAt: event.get('createdAt'), replay: true };
+    }
     if (booking.get('version') !== body.version || booking.get('status') === 'cancelled') throw new RequestError(409, 'Booking changed or is no longer reviewable.');
     if (booking.get('serviceAcceptance')?.status !== undefined) throw new RequestError(409, 'A service decision has already been recorded.');
 

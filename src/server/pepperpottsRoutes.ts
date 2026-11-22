@@ -12,6 +12,7 @@ import { authenticatedApiBudget } from "./apiRateLimit";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { isActiveStatus } from "../shared/accountStatus";
 import { isPublicBookingReference } from "../shared/bookingPayment";
+import { readServiceDecisionAudit } from "./serviceAcceptance";
 
 type PepperpottsAdapter = {
   getAuthoritativeBooking: (reference: string) => Promise<any | null>;
@@ -40,13 +41,8 @@ const unavailableControls = [
  */
 export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapter {
   const acceptanceFromAudit = async ({ booking, bookingId }: { booking: Record<string, any>; bookingId: string }) => {
-    const acceptance = booking.serviceAcceptance;
-    if (acceptance?.status !== "accepted" || acceptance.actorUid === undefined ||
-        typeof acceptance.eventId !== "string" || !/^[a-f0-9]{64}$/.test(acceptance.eventId)) return null;
-    const event = await db.doc(`bookingEvents/${acceptance.eventId}`).get();
-    return event.exists && event.get("bookingId") === bookingId && event.get("action") === "service_acceptance_decided" &&
-      event.get("decision") === "accept" && event.get("actorUid") === acceptance.actorUid && event.get("createdAt") === acceptance.decidedAt
-      ? acceptance.decidedAt : null;
+    const decision = await readServiceDecisionAudit(db, { ...booking, id: bookingId });
+    return decision?.status === "accepted" ? decision.decidedAt : null;
   };
   const ledgerDateFromBankEvidence = async ({ bankEvidence }: { bankEvidence?: Record<string, any> }) => {
     const value = bankEvidence?.ledgerDate;
@@ -183,20 +179,32 @@ export function createPepperpottsRouter(options: {
         res.status(404).json({ error: "Acknowledgement unavailable." });
         return null;
       }
-      return { services, booking: owned as Record<string, any>, uid };
+      return { services, booking: owned as Record<string, any>, bookingId: req.params.id, uid };
     } catch {
       res.status(503).json({ error: "Acknowledgement status is unavailable." });
       return null;
     }
   }
 
+  async function ownedPublicReference(owner: { services: Services; booking: Record<string, any>; bookingId: string }) {
+    const reference = owner.booking.publicReference;
+    if (!isPublicBookingReference(reference)) return null;
+    try {
+      const mapping = await owner.services.db.doc(`bookingPublicReferences/${reference}`).get();
+      return mapping.exists && mapping.get("bookingId") === owner.bookingId ? reference : null;
+    } catch { return null; }
+  }
+
   router.get("/:id/pepperpotts/status", async (req, res) => {
     const owner = await authorizeOwner(req, res);
     if (!owner) return;
-    const reference = owner.booking.publicReference;
-    if (!isPublicBookingReference(reference)) {
+    let auditedDecision: Awaited<ReturnType<typeof readServiceDecisionAudit>> = null;
+    try { auditedDecision = await readServiceDecisionAudit(owner.services.db, { ...owner.booking, id: owner.bookingId }); }
+    catch { /* Missing audit evidence keeps approval pending in this projection. */ }
+    const reference = await ownedPublicReference(owner);
+    if (!reference) {
       res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_reference_unavailable", ...unavailableControls],
-        booking: statusSummary(owner.booking, false) });
+        booking: statusSummary(owner.booking, false, auditedDecision?.status || null) });
       return;
     }
     try {
@@ -212,17 +220,16 @@ export function createPepperpottsRouter(options: {
         if (!booking.payment?.ledgerDate) blockers.unshift("ledger_date_not_recorded");
       }
       if (booking?.payment?.status !== "VERIFIED" && !blockers.includes("service_acceptance_not_recorded") && owner.booking.serviceAcceptance?.status !== "accepted") blockers.push("service_acceptance_not_recorded");
-      const acceptance = owner.booking.serviceAcceptance?.status;
       const payment = booking?.payment?.status === "VERIFIED" ? "verified" : "pending_verification";
       const summary = {
-        approval: acceptance === "accepted" || acceptance === "declined" ? acceptance : "pending",
+        approval: auditedDecision?.status || "pending",
         payment: payment === "verified" ? "verified" : owner.booking.paymentStatus === "not_required" ? "not_required" : payment,
         completion: owner.booking.status === "completed" ? "completed" : "not_completed",
       };
       res.status(200).json({ enabled: false, status: "disabled", eligibility, blockers, booking: summary });
     } catch {
       res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_status_unavailable", ...unavailableControls],
-        booking: statusSummary(owner.booking, false) });
+        booking: statusSummary(owner.booking, false, auditedDecision?.status || null) });
     }
   });
 
@@ -235,12 +242,13 @@ export function createPepperpottsRouter(options: {
     }
     // No production issuance runtime is configured in VISION. This handler is
     // injectable for isolated tests and future approved key/policy adapters.
-    if (options.issuanceEnabled !== true || !options.issue || !isPublicBookingReference(owner.booking.publicReference)) {
+    const reference = await ownedPublicReference(owner);
+    if (options.issuanceEnabled !== true || !options.issue || !reference) {
       res.status(503).json({ enabled: false, status: "disabled" });
       return;
     }
     try {
-      const issued = await options.issue(owner.booking.publicReference);
+      const issued = await options.issue(reference);
       if (issued.status !== "ISSUED" || !Buffer.isBuffer(issued.pdf)) {
         res.status(409).json({ enabled: false, status: issued.status });
         return;
@@ -256,10 +264,9 @@ export function createPepperpottsRouter(options: {
   return router;
 }
 
-function statusSummary(booking: Record<string, any>, verified: boolean) {
-  const acceptance = booking.serviceAcceptance?.status;
+function statusSummary(booking: Record<string, any>, verified: boolean, auditedDecision: 'accepted'|'declined'|null) {
   return {
-    approval: acceptance === "accepted" || acceptance === "declined" ? acceptance : "pending",
+    approval: auditedDecision || "pending",
     payment: verified ? "verified" : booking.paymentStatus === "not_required" ? "not_required" : "pending_verification",
     completion: booking.status === "completed" ? "completed" : "not_completed",
   };

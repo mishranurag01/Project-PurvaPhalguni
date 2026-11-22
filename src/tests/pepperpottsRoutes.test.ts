@@ -8,6 +8,7 @@ const ownerUid = "pepperpotts-route-owner";
 const bookingId = "pepperpotts-route-booking";
 const publicReference = "PF26-ABCDEFGH";
 const documents = new Map<string, Record<string, unknown>>([
+  [`bookingPublicReferences/${publicReference}`, { bookingId }],
   [`bookings/${bookingId}`, {
     clientId: ownerUid,
     publicReference,
@@ -27,7 +28,7 @@ const snapshot = (path: string) => {
   };
 };
 const db = {
-  doc: (path: string) => ({ path }),
+  doc: (path: string) => ({ path, get: async () => snapshot(path) }),
   runTransaction: (fn: (tx: any) => unknown) => fn({
     get: async (ref: { path: string }) => snapshot(ref.path),
   }),
@@ -108,10 +109,12 @@ test("issuance remains disabled after owner authorization and rejects client-sup
 });
 
 test("customer status reflects server acceptance, verified payment and completion independently while issuance stays disabled", async () => {
+  const decisionEventId = "c".repeat(64);
   documents.set(`bookings/${bookingId}`, {
     clientId: ownerUid, publicReference, paymentStatus: "paid", status: "completed",
-    serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer" },
+    serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-21T10:00:00.000Z", eventId: decisionEventId },
   });
+  documents.set(`bookingEvents/${decisionEventId}`, { bookingId, action: "service_acceptance_decided", decision: "accept", actorUid: "trusted-reviewer", createdAt: "2026-11-21T10:00:00.000Z" });
   authoritativeBooking = {
     reference: publicReference,
     payment: { status: "VERIFIED", ledgerDate: "2026-11-21" },
@@ -125,4 +128,13 @@ test("customer status reflects server acceptance, verified payment and completio
   assert.ok(status.blockers.includes("managed_signing_key_not_configured"));
   assert.doesNotMatch(JSON.stringify(status), /clientId|Private Customer|private@example/);
   authoritativeBooking = { reference: publicReference, payment: { status: "UNDER_REVIEW" } };
+});
+
+test("owner-authorized routes fail closed when the public reference maps to another booking", async () => {
+  documents.set(`bookingPublicReferences/${publicReference}`, { bookingId: "another-booking" });
+  const response = await request(`/${bookingId}/pepperpotts/status`, "owner-token");
+  const status = await response.json();
+  assert.equal(status.enabled, false);
+  assert.ok(status.blockers.includes("authoritative_reference_unavailable"));
+  documents.set(`bookingPublicReferences/${publicReference}`, { bookingId });
 });
