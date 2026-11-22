@@ -27,6 +27,12 @@ The module is deliberately not mounted in VISION's Node API, Worker, browser app
 - Studio admin authorization for issuing or revoking an acknowledgement is not specified by P4's local demo and needs a least-privilege policy plus audited server enforcement.
 - Existing Render configuration is documented as development-only and feature-disabled. It is not evidence of a production backend or payment readiness.
 
+## Final-stage receipt UI and backend contract
+
+The final booking stage may show **Download PDF** and **Print** for the existing payment receipt only when `GET /api/bookings/:id/payment` returns `status: "verified"`, `receiptReady: true`, positive safe-integer `amountPaise`, and `currency: "INR"`. A customer UTR claim remains `status: "pending"` with `receiptReady: false`; it never enables receipt actions. The receipt endpoint remains `GET /api/bookings/:id/payment-receipt?format=pdf|html`, with a fresh Firebase identity, owner authorization, a new bank-evidence check, `Cache-Control: private, no-store`, and `X-Purva-Receipt: verified-v1` on successful output. This is a payment receipt, not a Pepperpotts acknowledgement.
+
+Pepperpotts is not exposed in the final-stage UI. Before a future acknowledgement action is considered, implement a distinct owner-authenticated `GET /api/bookings/:id/pepperpotts/status` route. Its disabled response must be `{ "enabled": false, "status": "disabled" }`; it must reveal no booking data and use `Cache-Control: private, no-store`. Once separately approved and implemented, its status vocabulary should be `disabled`, `payment_pending`, `service_acceptance_pending`, `ledger_date_pending`, `eligible`, `issued`, `refunded`, and `revoked`. `eligible` may enable an issue action only after all trusted backend gates pass; `issued` requires an existing transactional issuance record. The UI must never infer these states from a submitted claim, appointment confirmation, or client fields. No status route, issue action, or acknowledgement issuance is implemented by this change.
+
 ## P4 contract references
 
 - `packages/pepperpotts/pepperpotts-authoritative-adapter.mjs`

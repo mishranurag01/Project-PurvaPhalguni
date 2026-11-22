@@ -6,6 +6,8 @@ This directory contains an isolated acknowledgement engine integrated from Lemon
 
 This is a review candidate only. It is not mounted in the PurvaPhalguni API, Cloudflare Worker, browser application, or deployment configuration. Production issuance and lifecycle changes are unavailable because no route is connected. The local development adapter exists only to support isolated tests. The Lemonade demo HTTP server, its issuance UI, local JSON state, and development signing credentials were not copied. The QR verification page is included under `packages/pepperpotts/verification/` for review, but is not served by VISION.
 
+The booking wizard's final stage continues to use the existing bank-verified payment receipt workflow. Its compact Download PDF / Print controls are shown only from the server payment view when a verified receipt is ready. They do not issue or imply a Pepperpotts acknowledgement.
+
 The Firestore adapter is an injected boundary and is not yet a safe PurvaPhalguni production adapter. It cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
 
 ## Tests

@@ -2,11 +2,15 @@ import React, { useState } from "react";
 import { auth } from "../../services/firebase";
 /** Both actions fetch an owner-authorized, freshly verified server receipt. */
 export function PaymentReceiptActions({ bookingId }: { bookingId: string }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"pdf" | "html" | null>(null);
   const [error, setError] = useState("");
   const openReceipt = async (format: "pdf" | "html") => {
-    if (busy || !auth.currentUser) return;
-    setBusy(true);
+    if (busy) return;
+    if (!auth.currentUser) {
+      setError("Sign in to retrieve your verified payment receipt.");
+      return;
+    }
+    setBusy(format);
     setError("");
     // Open synchronously from the user gesture; no token or private data enters a URL.
     const printWindow = format === "html" ? window.open("", "_blank") : null;
@@ -64,34 +68,32 @@ export function PaymentReceiptActions({ bookingId }: { bookingId: string }) {
       printWindow?.close();
       setError(e instanceof Error ? e.message : "Receipt unavailable.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Verified payment receipt actions" className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={() => void openReceipt("pdf")}
-          className="min-h-11 rounded-xl border border-[#D9A87B] bg-white px-4 text-sm text-[#303030] disabled:opacity-50"
+          aria-label="Download verified payment receipt PDF"
+          className="min-h-11 rounded-lg border border-[#D9A87B] bg-white px-3 text-sm text-[#303030] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#754515] disabled:opacity-50"
         >
-          Download payment receipt PDF
+          {busy === "pdf" ? "Preparing PDF…" : "Download PDF"}
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={() => void openReceipt("html")}
-          className="min-h-11 rounded-xl border border-[#D9A87B] bg-white px-4 text-sm text-[#303030] disabled:opacity-50"
+          aria-label="Print verified payment receipt"
+          className="min-h-11 rounded-lg border border-[#D9A87B] bg-white px-3 text-sm text-[#303030] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#754515] disabled:opacity-50"
         >
-          Print payment receipt
+          {busy === "html" ? "Preparing print…" : "Print"}
         </button>
       </div>
-      {busy && (
-        <p role="status" className="text-xs">
-          Checking payment evidence…
-        </p>
-      )}
+      {busy && <p role="status" className="text-xs">Retrieving the verified payment receipt…</p>}
       {error && (
         <p role="alert" className="text-sm text-red-800">
           {error}
