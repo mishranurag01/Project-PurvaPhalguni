@@ -145,6 +145,27 @@
   animation: celestialRotate 160s linear reverse infinite;
 }
 
+/* Infinite visual regions keep their phase while offscreen instead of
+   continuing to consume style, layout and paint work. */
+.pp-animation-owner[data-animation-paused="true"],
+.pp-animation-owner[data-animation-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* Promote only celestial layers that are close enough to be animated. */
+.pp-celestial-rotation-layer {
+  transform-origin: center;
+}
+.pp-celestial-rotation-active {
+  contain: layout paint;
+}
+.pp-celestial-rotation-active:not([data-animation-paused="true"]) {
+  will-change: transform;
+}
+.pp-animation-owner[data-animation-paused="true"] .pp-celestial-rotation-active {
+  will-change: auto;
+}
+
 .animate-fade-in-up {
   animation: fadeInSlideUp 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

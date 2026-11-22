@@ -1,8 +1,9 @@
 import { DailyAffirmation } from './DailyAffirmation';
-import React from 'react';
+import React, { useRef } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
 import { ArrowRight, Compass, Orbit } from 'lucide-react';
+import { useOffscreenAnimationPause } from '../../hooks/useOffscreenAnimationPause';
 
 interface HeroSectionProps {
   settings: WebsiteSettings;
@@ -35,14 +36,15 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <div data-hero-instrument className="relative mx-auto w-full max-w-[520px] aspect-square select-none" role="img" aria-label="Rotating celestial zodiac wheel with twelve signs">
-      <svg
-        className={`block h-full w-full ${reducedMotion ? '' : 'animate-celestial-spin'}`}
-        viewBox="0 0 440 440"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        style={{ color: '#D9B99F', ['--wheel-bg' as string]: '#090909', ['--wheel-ink' as string]: '#E7C5AC' }}
-      >
+      <div className={`pp-celestial-rotation-layer h-full w-full ${reducedMotion ? '' : 'pp-celestial-rotation-active animate-celestial-spin'}`}>
+        <svg
+          className="block h-full w-full"
+          viewBox="0 0 440 440"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          style={{ color: '#D9B99F', ['--wheel-bg' as string]: '#090909', ['--wheel-ink' as string]: '#E7C5AC' }}
+        >
         <circle cx="220" cy="220" r="200" fill="var(--wheel-bg)" />
         <g stroke="currentColor" strokeWidth=".7">
           {[195, 184, 146, 139].map(r => <circle key={r} cx="220" cy="220" r={r} />)}
@@ -70,7 +72,8 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
           <circle cx="140" cy="279" r="2" />
           <path d="M255 204 l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" />
         </g>
-      </svg>
+        </svg>
+      </div>
       <div className="pointer-events-none absolute left-1/2 top-[5%] -translate-x-1/2 whitespace-nowrap bg-[#FAF8F5] px-3 py-1 font-mono text-[10px] uppercase tracking-[.28em] text-[#8B5E38]">The celestial atlas</div>
       <div className="pointer-events-none absolute bottom-[8%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#090909] px-4 py-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#D9C6B7]">Twelve houses · One perspective</div>
     </div>
@@ -81,8 +84,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onBookClick,
   onExploreServices,
   reducedMotion = false
-}) => (
-  <section className="relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
+}) => {
+  const animationRef = useRef<HTMLElement>(null);
+  useOffscreenAnimationPause(animationRef, reducedMotion);
+
+  return <section ref={animationRef} className="pp-animation-owner relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
     <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
       {backgroundStars.map((star, i) => (
         <span key={i} className="absolute rounded-full bg-[#F8E8CD]" style={{
@@ -118,5 +124,5 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
       </div>
     </div>
-  </section>
-);
+  </section>;
+};

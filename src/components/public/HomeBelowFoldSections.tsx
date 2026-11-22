@@ -54,7 +54,7 @@ export function HomeBelowFoldSections({
     </div>
 
     <HowItWorksSection />
-    <ReviewsSection reviews={reviews} />
+    <ReviewsSection reviews={reviews} reducedMotion={reducedMotion} />
     <FaqSection />
   </>;
 }

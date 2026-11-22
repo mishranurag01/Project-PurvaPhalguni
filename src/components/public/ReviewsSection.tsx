@@ -1,19 +1,24 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ReviewItem } from '../../types/practice';
 import { Star, Quote } from 'lucide-react';
+import { useOffscreenAnimationPause } from '../../hooks/useOffscreenAnimationPause';
 
 interface ReviewsSectionProps {
   reviews: ReviewItem[];
+  reducedMotion?: boolean;
 }
 
-export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews }) => {
+export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews, reducedMotion = false }) => {
+  const animationRef = useRef<HTMLElement>(null);
+  useOffscreenAnimationPause(animationRef, reducedMotion);
+
   // Filter only approved reviews that have no medical claims
   const approvedReviews = reviews
     .filter((r) => r.isApproved && !r.hasMedicalClaims)
     .sort((a, b) => a.order - b.order);
 
   return (
-    <section id="reviews" className="py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
+    <section ref={animationRef} id="reviews" className="pp-animation-owner py-20 px-4 sm:px-6 lg:px-8 xl:px-12 max-w-[1440px] mx-auto border-t border-[#E8E2D8]">
       <div className="text-center max-w-3xl mx-auto mb-16">
         <span className="text-xs uppercase tracking-widest text-[#7A5B20] font-semibold">
           Client Reflections

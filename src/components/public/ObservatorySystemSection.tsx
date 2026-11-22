@@ -29,6 +29,7 @@ import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../.
 import { getBrowserLocation, type LocationResult } from '../../services/locationService';
 import { tarotReflection } from '../../utils/tarotReflection';
 import { scheduleBackgroundTask } from '../../utils/backgroundTaskScheduler';
+import { useOffscreenAnimationPause } from '../../hooks/useOffscreenAnimationPause';
 import {
   Sparkles,
   ShieldCheck,
@@ -112,6 +113,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   reducedMotion = false,
   onOpenDosha
 }) => {
+  const medicalAnimationRef = useRef<HTMLElement>(null);
   const observatoryRef = useRef<HTMLElement>(null);
   const dailyRef = useRef<HTMLDivElement>(null);
   const chartRequestId = useRef(0);
@@ -136,6 +138,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const [showLocationPermission, setShowLocationPermission] = useState(false);
   const [locationPermissionState, setLocationPermissionState] = useState<'prompt' | 'denied' | 'unavailable'>('prompt');
   const [requestingLocation, setRequestingLocation] = useState(false);
+
+  useOffscreenAnimationPause(medicalAnimationRef, reducedMotion);
+  useOffscreenAnimationPause(observatoryRef, reducedMotion);
 
   const activateObservatory = useCallback(() => {
     setObservatoryActive(true);
@@ -408,8 +413,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         SECTION 1: MEDICAL ASTROLOGY & IATROMATHEMATICS (#medical-astrology)
       */}
       <section
+        ref={medicalAnimationRef}
         id="medical-astrology"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-8 sm:pt-10"
+        className="pp-animation-owner scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-4! sm:mt-6! pt-8 sm:pt-10"
       >
         <div className="text-center max-w-4xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
@@ -587,7 +593,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         ref={observatoryRef}
         id="observatory"
         onFocusCapture={activateObservatory}
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+        className="pp-animation-owner scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
       >
         <div className="text-center max-w-4xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF3E3] border border-[#EBDAB5] text-xs font-mono text-[#7A5B20] mb-4">
