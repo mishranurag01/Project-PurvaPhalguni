@@ -20,7 +20,11 @@ export function createPepperpottsRuntime(db: Firestore, env: NodeJS.ProcessEnv =
   if (verificationOrigin.protocol !== 'https:' || verificationOrigin.username || verificationOrigin.password || verificationOrigin.search || verificationOrigin.hash)
     throw new Error('Pepperpotts verification origin must be approved HTTPS');
   const protector = createPepperpottsTokenProtector({ activeVersion, keys: keyMap });
-  const signer = createPepperpottsProductionSigner();
+  const signer = createPepperpottsProductionSigner({
+    keyPath: env.PEPPERPOTTS_SIGNING_KEY_FILE,
+    certPath: env.PEPPERPOTTS_SIGNING_CERT_FILE,
+    trustedFingerprint: env.PEPPERPOTTS_SIGNING_CERT_SHA256,
+  });
   const adapter = createPepperpottsFirestoreAdapter({
     db,
     assertBankEvidence,
