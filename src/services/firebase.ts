@@ -125,8 +125,3 @@ export async function testConnection(): Promise<boolean> {
     return true;
   }
 }
-
-// Proactively run connection test in browser environment
-if (typeof window !== 'undefined') {
-  testConnection().catch(() => {});
-}

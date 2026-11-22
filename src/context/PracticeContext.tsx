@@ -8,7 +8,7 @@ import {resolveAppRoute} from '../shared/appRoutes';
 import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
 import { subscribeAdminPublic } from '../services/adminPublic';
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
 import { PracticeStore } from '../services/store';
 import { auth } from '../services/firebase';
@@ -75,6 +75,8 @@ function resolveRoute(pathname: string): string {
 export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentRole, setCurrentRole] = useState<UserRole>('public');
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
+  activeUserIdRef.current = activeUserId;
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location?.pathname) {
       return resolveAppRoute(window.location.pathname, import.meta.env.BASE_URL);
@@ -153,8 +155,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
         // Keep the Firebase-resolved identity available to the UI when demo data refreshes.
-        const authenticatedProfile = activeUserId
-          ? previous.find((user) => user.id === activeUserId)
+        const authenticatedProfile = activeUserIdRef.current
+          ? previous.find((user) => user.id === activeUserIdRef.current)
           : undefined;
         if (authenticatedProfile && !storeUsers.some((user) => user.id === authenticatedProfile.id)) {
           return [...storeUsers, authenticatedProfile];
@@ -167,7 +169,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     } catch (err) {
       logError(err, 'PracticeProvider.refreshState');
     }
-  }, [activeUserId]);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
