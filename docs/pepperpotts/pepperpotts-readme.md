@@ -10,6 +10,12 @@ The booking wizard's final stage continues to use the existing bank-verified pay
 
 The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads a ledger date only from the imported bank evidence row. Existing rows without ledger dates remain ineligible. The acknowledgement carries no added tax charge. Token protection and signing must be supplied by approved managed services. Issuance cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
 
+## Shared rate-limit component (not yet wired to Pepperpotts routes)
+
+`src/server/pepperpottsDistributedRateLimit.ts` exports a Firestore transaction-backed rolling-window store and route helper. Policies are fixed at 15/minute for verification and 3/minute for PDF operations; keys are HMAC digests and each bucket expires after its window. Supply `PEPPERPOTTS_RATE_LIMIT_HMAC_KEY` through protected server configuration (minimum 32 characters) when constructing the store. Missing/failed shared storage denies the operation. Callers must pass a Firebase-verified UID plus booking ID for PDF operations.
+
+IP policy intentionally ignores forwarded headers by default and uses the socket peer. To honor a proxy-supplied `X-Forwarded-For`, configure exact trusted ingress peer addresses in `PEPPERPOTTS_TRUSTED_PROXY_CIDRS` and the correct `trustedProxyHops`; do not configure broad/unverified peers. Cloudflare/Render ingress addresses and header behavior must be confirmed for the deployed topology before use. This code is not mounted and does not change current route behavior.
+
 ## Tests
 
 Install the package's dependencies, then run:
