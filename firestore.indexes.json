@@ -35,6 +35,7 @@
   ],
   "fieldOverrides": [
     { "collectionGroup": "bookingDrafts", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "pepperpottsRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "bookingDrafts", "fieldPath": "fields", "indexes": [] }
   ]
 }

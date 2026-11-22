@@ -4,11 +4,17 @@ This directory contains an isolated acknowledgement engine integrated from Lemon
 
 ## Status
 
-This remains a review candidate, not production issuance. The Node API mounts owner-authenticated acknowledgement status/issuance and active admin/assigned practitioner service-decision routes. The application provides no approved signing/token runtime, so issuance remains disabled. The client account uses its existing owner-scoped history with server refresh; acknowledgement actions appear only when a server status response explicitly enables an eligible PDF. No route is added to the Cloudflare Worker. The local development adapter exists only for isolated tests. Lemonade's demo HTTP server, local JSON state, and development signing credentials were not copied; the verification page is not served by VISION.
+The Node API mounts owner-authenticated status/issuance and public token verification. Issuance remains disabled unless `PEPPERPOTTS_ISSUANCE_ENABLED=true` and every required configuration value is valid. The final booking stage and owner-scoped customer booking history show acknowledgement controls only after authoritative status confirms eligibility. The static `/pepperpotts-verification.html` page calls the public privacy-limited endpoint. No route is added to the Cloudflare Worker; existing API proxy policy must explicitly forward `/api/pepperpotts/verify` to Node before deployed QR use.
 
 The booking wizard's final stage continues to use the existing bank-verified payment receipt workflow. Its compact Download PDF / Print controls are shown only from the server payment view when a verified receipt is ready. They do not issue or imply a Pepperpotts acknowledgement.
 
-The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads a ledger date only from the imported bank evidence row. Existing rows without ledger dates remain ineligible. The acknowledgement carries no added tax charge. Token protection and signing must be supplied by approved managed services. Issuance cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
+The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads ledger dates only from imported bank evidence. Missing evidence remains ineligible. The acknowledgement carries no added tax charge. The backend runtime uses the configured OpenSSL certificate and AES-GCM token key ring; issuance is still an explicit deployment feature gate.
+
+### Node runtime configuration
+
+Required protected environment: `PEPPERPOTTS_ISSUANCE_ENABLED` (must be `true` to activate), `PEPPERPOTTS_VERIFICATION_ORIGIN` (approved HTTPS origin), `PEPPERPOTTS_SIGNING_KEY_FILE`, `PEPPERPOTTS_SIGNING_CERT_FILE`, `PEPPERPOTTS_SIGNING_CERT_SHA256`, `PEPPERPOTTS_TOKEN_KEY_ACTIVE`, `PEPPERPOTTS_TOKEN_KEYS_JSON` (version to base64url 32-byte key map), and `PEPPERPOTTS_RATE_LIMIT_HMAC_KEY` (32+ random bytes). Configure `PEPPERPOTTS_TRUSTED_PROXY_PEERS` as exact direct peer IPs and `PEPPERPOTTS_TRUSTED_PROXY_HOPS` from the verified ingress chain; absent peers means socket IP only, and an untrusted peer/invalid chain is rejected. Never use wildcard peers. Configure Firestore TTL on `pepperpottsRateLimits.expiresAt` using `firestore.indexes.json`.
+
+The deployed Cloudflare/Render proxy must be verified to replace `X-Forwarded-For`, preserve the actual client chain, and route the verification path before trusted peer values are configured. Do not enable issuance until these values, certificate pin, secret rotation, API proxy path, and customer-facing disclosure have been reviewed. No production values are included here.
 
 ## Shared rate-limit component (not yet wired to Pepperpotts routes)
 

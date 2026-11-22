@@ -13,6 +13,10 @@ import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { isActiveStatus } from "../shared/accountStatus";
 import { isPublicBookingReference } from "../shared/bookingPayment";
 import { readServiceDecisionAudit } from "./serviceAcceptance";
+import { createPepperpottsRuntime } from "./pepperpottsRuntime";
+import { enforcePepperpottsLimit, createFirestorePepperpottsLimitStore } from "./pepperpottsDistributedRateLimit";
+import { createHash } from 'node:crypto';
+import { trustedClientIp } from './pepperpottsDistributedRateLimit';
 
 type PepperpottsAdapter = {
   getAuthoritativeBooking: (reference: string) => Promise<any | null>;
@@ -142,6 +146,12 @@ export function createPepperpottsRouter(options: {
   const router = Router();
   const getServices = options.getServices || getFirebaseAdminServices;
   const statusAdapter = options.createStatusAdapter || createPepperpottsStatusAdapter;
+  let runtime: ReturnType<typeof createPepperpottsRuntime> | null = null;
+  function configuredRuntime(db: Firestore) {
+    if (options.issue && options.issuanceEnabled) return { issue: options.issue };
+    if (process.env.PEPPERPOTTS_ISSUANCE_ENABLED !== 'true') return null;
+    try { return runtime || (runtime = createPepperpottsRuntime(db)); } catch { return null; }
+  }
 
   async function authorizeOwner(req: Request, res: Response) {
     privateNoStore(res);
@@ -226,7 +236,9 @@ export function createPepperpottsRouter(options: {
         payment: payment === "verified" ? "verified" : owner.booking.paymentStatus === "not_required" ? "not_required" : payment,
         completion: owner.booking.status === "completed" ? "completed" : "not_completed",
       };
-      res.status(200).json({ enabled: false, status: "disabled", eligibility, blockers, booking: summary });
+      const configured = configuredRuntime(owner.services.db);
+      const ready = eligibility === 'ELIGIBLE' && !!configured;
+      res.status(200).json({ enabled: ready, status: ready ? 'eligible' : 'disabled', eligibility, blockers: ready ? [] : blockers, booking: summary });
     } catch {
       res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_status_unavailable", ...unavailableControls],
         booking: statusSummary(owner.booking, false, auditedDecision?.status || null) });
@@ -243,12 +255,18 @@ export function createPepperpottsRouter(options: {
     // No production issuance runtime is configured in VISION. This handler is
     // injectable for isolated tests and future approved key/policy adapters.
     const reference = await ownedPublicReference(owner);
-    if (options.issuanceEnabled !== true || !options.issue || !reference) {
+    const active = configuredRuntime(owner.services.db);
+    if (!active || !reference) {
       res.status(503).json({ enabled: false, status: "disabled" });
       return;
     }
     try {
-      const issued = await options.issue(reference);
+      const limiterKey = process.env.PEPPERPOTTS_RATE_LIMIT_HMAC_KEY;
+      if (!limiterKey) throw new Error('limiter unavailable');
+      if (!await enforcePepperpottsLimit(createFirestorePepperpottsLimitStore(owner.services.db, limiterKey), 'pdf', `${owner.uid}:${owner.bookingId}`, res)) return;
+    } catch { res.setHeader('Cache-Control','no-store').status(503).json({error:'Acknowledgement is temporarily unavailable.'}); return; }
+    try {
+      const issued = await active.issue(reference);
       if (issued.status !== "ISSUED" || !Buffer.isBuffer(issued.pdf)) {
         res.status(409).json({ enabled: false, status: issued.status });
         return;
@@ -261,6 +279,30 @@ export function createPepperpottsRouter(options: {
     }
   });
 
+  return router;
+}
+
+/** Public QR lookup returns the adapter's allowlisted projection only. */
+export function createPepperpottsVerificationRouter() {
+  const router = Router();
+  router.get('/verify', async (req, res) => {
+    res.setHeader('Cache-Control','no-store').setHeader('Referrer-Policy','no-referrer');
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    if (!/^[a-f0-9]{64}$/.test(token)) { res.status(404).json({error:'No acknowledgement record found.'}); return; }
+    try {
+      if (process.env.PEPPERPOTTS_ISSUANCE_ENABLED !== 'true') throw new Error('disabled');
+      const services=getFirebaseAdminServices();
+      const key=process.env.PEPPERPOTTS_RATE_LIMIT_HMAC_KEY;
+      if (!key) throw new Error('limiter unavailable');
+      const ip=trustedClientIp(req, Number(process.env.PEPPERPOTTS_TRUSTED_PROXY_HOPS || 0));
+      if (!await enforcePepperpottsLimit(createFirestorePepperpottsLimitStore(services.db,key),'verification',ip,res)) return;
+      const runtime=createPepperpottsRuntime(services.db);
+      const hash=createHash('sha256').update(token).digest('hex');
+      const record=await runtime.adapter.findIssuanceByTokenHash(hash);
+      if (!record) { res.status(404).json({error:'No acknowledgement record found.'}); return; }
+      res.json({reference:record.reference,status:record.status,issuedAt:record.issuedAt,service:record.service,amount:record.amount,currency:record.currency});
+    } catch { if (!res.headersSent) res.status(503).json({error:'Verification is temporarily unavailable.'}); }
+  });
   return router;
 }
 

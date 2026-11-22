@@ -40,19 +40,17 @@ export function trustedClientIp(req: Request, trustedProxyHops = 1): string {
   const socketIp = req.socket.remoteAddress;
   if (!socketIp) throw new Error("Client IP unavailable");
   // Ignore forwarded headers unless the direct peer is a configured trusted ingress.
-  const trustedCidrs = (process.env.PEPPERPOTTS_TRUSTED_PROXY_CIDRS || "").split(",").map(s => s.trim()).filter(Boolean);
-  if (!trustedCidrs.some(cidr => ipMatchesCidr(socketIp, cidr))) return socketIp;
+  const trustedPeers = (process.env.PEPPERPOTTS_TRUSTED_PROXY_PEERS || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!trustedPeers.length) return socketIp;
+  if (!trustedPeers.includes(socketIp)) throw new Error("Untrusted proxy peer");
   const chain = String(req.headers["x-forwarded-for"] || "").split(",").map(s => s.trim()).filter(Boolean);
-  if (chain.length < trustedProxyHops) throw new Error("Trusted proxy chain is incomplete");
-  const candidate = chain[Math.max(0, chain.length - trustedProxyHops) - 1] || socketIp;
-  if (!/^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/.test(candidate)) throw new Error("Invalid client IP");
+  if (chain.length < trustedProxyHops || trustedProxyHops < 1) throw new Error("Trusted proxy chain is incomplete");
+  const candidate = chain[Math.max(0, chain.length - trustedProxyHops)];
+  if (!candidate || !isIp(candidate)) throw new Error("Invalid client IP");
   return candidate;
 }
 
-function ipMatchesCidr(ip: string, cidr: string): boolean {
-  // Exact address matching intentionally keeps trust narrow without an IPv6/CIDR parser dependency.
-  return ip === cidr;
-}
+function isIp(value: string) { return /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/.test(value); }
 
 export async function enforcePepperpottsLimit(store: SharedLimitStore, kind: PepperpottsLimitKind,
   identity: string, res: Response, now = Date.now): Promise<boolean> {

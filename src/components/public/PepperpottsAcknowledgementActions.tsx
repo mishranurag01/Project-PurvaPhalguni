@@ -67,9 +67,13 @@ export function PepperpottsAcknowledgementActions({ bookingId, refreshKey = 0 }:
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: '{}', cache: 'no-store', signal: AbortSignal.timeout(20000),
       });
+      if (response.status === 429) {
+        const wait = Math.max(1, Number(response.headers.get('Retry-After')) || 60);
+        throw new Error(`Too many PDF requests. Please try again in ${wait} seconds.`);
+      }
       if (!response.ok || response.headers.get('X-Purva-Acknowledgement') !== 'issued-v1' ||
           response.headers.get('Content-Type')?.split(';')[0] !== 'application/pdf')
-        throw new Error('The signed acknowledgement is not available.');
+        throw new Error(response.status === 503 ? 'Acknowledgement issuance is currently disabled or unavailable.' : 'The signed acknowledgement is not available.');
       const url = URL.createObjectURL(await response.blob());
       if (format === 'download') {
         const link = document.createElement('a');
