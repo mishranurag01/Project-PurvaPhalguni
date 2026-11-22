@@ -41,10 +41,7 @@ test("both shells expose the complete single feature registry through the same w
       "settings",
     ].sort(),
   );
-  for (const path of [
-    "studio/src/App.tsx",
-  ])
-    assert.match(readFileSync(path, "utf8"), /UnifiedAdminWorkspace/);
+  assert.match(readFileSync("studio/src/StudioWorkspace.tsx", "utf8"), /UnifiedAdminWorkspace/);
   const portal = readFileSync("src/components/admin/AdminPortal.tsx", "utf8");
   for (const feature of ADMIN_FEATURES)
     assert.match(portal, new RegExp(`activeTab === '${feature.id}'`));

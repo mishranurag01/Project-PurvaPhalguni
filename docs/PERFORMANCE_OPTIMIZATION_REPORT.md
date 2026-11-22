@@ -15,15 +15,15 @@ Build duration is wall time for `npm run build:admin` (public and Studio), with 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
 | Public output directory | 23,807,757 bytes | 23,808,508 bytes | +751 bytes |
-| Studio output directory | 1,458,014 bytes | 1,458,014 bytes | unchanged |
+| Studio output directory | 1,458,014 bytes | 1,458,704 bytes | +690 bytes |
 | Public initial JavaScript | 986,680 bytes / 299,522 gzip | 395,975 bytes / 124,347 gzip | −590,705 bytes / −175,175 gzip |
 | Public initial JavaScript files | 7 | 6 | −1 request |
 | Public generated CSS | 145,263 bytes / 26,971 gzip | 145,263 bytes / 26,971 gzip | unchanged |
-| Studio initial JavaScript | 887,710 bytes / 267,825 gzip | 887,710 bytes / 267,825 gzip | unchanged |
+| Studio initial JavaScript | 887,710 bytes / 267,825 gzip | 808,364 bytes / 243,703 gzip | −79,346 bytes / −24,122 gzip |
 | Studio generated CSS | 229,891 bytes / 112,597 gzip | 229,891 bytes / 112,597 gzip | unchanged |
-| Combined build wall time, median | 3.71 s | 3.65 s | −0.06 s |
+| Combined build wall time, median | 3.71 s | 3.71 s | unchanged |
 
-Warm build ranges were 3.56–3.71 seconds before and 3.39–3.79 seconds after. The build-time difference is within run variance; the optimization target was the browser's initial transfer, not build speed.
+Warm build ranges were 3.56–3.71 seconds before and 3.70–3.74 seconds after. The build-time difference is within run variance; the optimization target was the browser's initial transfer, not build speed.
 
 ## Public website
 
@@ -37,19 +37,30 @@ The Observatory implementation was not changed. Its independent two-second start
 
 ## Studio
 
-Studio's initial entry remains 887,710 bytes (267,825 gzip). Its administration workspace (248,860 bytes, 56,630 gzip), management panel (35,920 bytes, 10,830 gzip), and push-notification code (27,990 bytes, 8,610 gzip) already load as separate chunks. Studio's initial route needs Firebase Auth and Firestore-backed administrator verification/live access checks. A trial that moved Firestore initialization behind the authenticated callback enlarged the initial dependency set in this build setup, so it was reverted. No Studio auth, authorization, listener, or dashboard behavior was changed.
+The initial Studio entry fell from 887,710 bytes (267,825 gzip) to 808,364 bytes (243,703 gzip). `StudioWorkspace` and its dashboard/feed code are now loaded only after `AuthGate` returns its authorized child. That workspace chunk is 79,921 bytes (25,585 gzip). The Administration workspace (248,910 bytes, 56,520 gzip), Management panel (35,950 bytes, 10,820 gzip), and push-notification code (27,990 bytes, 8,620 gzip) remain separate chunks. Initial Studio HTML still references only one JS entry and one CSS file. AuthGate, Firebase Auth and Firestore membership listeners, session verification, and revocation checks stay on the initial access path and keep their current order.
+
+A trial that moved Firestore initialization behind the authenticated callback enlarged the initial dependency set in this build setup, so it was reverted. Deferring the existing workspace shell after successful authorization yielded a measured initial transfer reduction without changing the authorization gate.
 
 ## Startup dependency and request notes
 
 - Public baseline HTML referenced the entry script, six module-preload scripts (including Firebase), app CSS, and the public font stylesheet. Afterward it references the entry script, five small support scripts, app CSS, and the same font stylesheet. The initial Firebase transfer is deferred until the public data modules start.
 - Public public-data listeners read the catalog and allowlisted public settings/reviews. The existing single API fallback still runs when a public publication is unavailable by its deadline. Auth restoration remains one subscription per mounted provider.
-- Studio HTML references one JavaScript entry and one generated CSS file, along with its existing manifest and icon links. The app verifies identity and administrator access before rendering private workspace content.
+- Studio HTML references one JavaScript entry and one generated CSS file, along with its existing manifest and icon links. The app verifies identity and administrator access before downloading and rendering the private workspace module.
 - The public HTML font stylesheet still uses `font-display: swap`; its stylesheet and font assets are unchanged. Build HTML resolves that existing `/fonts/public-fonts.css` reference under the configured base path. Current builds did not report the earlier public-font path warning.
 - No browser waterfall was collected. Resource counts above are generated HTML requests, not a claim about browser cache hits, font-face selection, or image requests.
+
+## Validation
+
+- `npm run lint`: passed.
+- Focused Studio navigation, PWA, authorization, dashboard, and admin suites: 50 passed.
+- Focused RenderWake status and public-activation guards: 2 passed.
+- Three `npm run build:admin` runs: all passed; wall times 3.70, 3.71, and 3.74 seconds.
+- `git diff --check`: passed.
+- A full `src/tests/renderWake.test.tsx` run has two failures in unchanged public affirmation assertions: the test expects no `aria-label` where the current component has one, and its fixed-date rotation expectation disagrees with the current utility result. The Studio change does not modify either source file or those assertions.
 
 ## Remaining bottlenecks and deferred work
 
 - The largest public output chunk remains Firebase at 581,290 bytes (174,220 gzip). It is still needed by public data, auth, booking, and protected features; this pass defers its first transfer but does not remove it.
-- Studio's initial JavaScript remains large because the private shell initializes Firebase Auth and administrator verification at startup. Further reduction needs a browser acceptance run against existing-auth restoration and revocation behavior.
+- Studio's initial JavaScript remains substantial because Firebase Auth and administrator verification start with the access shell. Further reduction needs a browser acceptance run against existing-auth restoration and revocation behavior.
 - Public font CSS and generated app CSS remain unchanged. Public build still reports a Firebase chunk over Vite's 500 kB advisory threshold and extensionless Vite config-loader migration warnings.
 - Manual browser acceptance and comprehensive backend integration/security checks are deferred to J.A.R.V.I.S. In particular, verify that the short public homepage auth delay has no visible account-state flicker and that catalog/publication content appears within acceptable time.

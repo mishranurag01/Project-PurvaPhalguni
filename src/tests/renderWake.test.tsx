@@ -118,7 +118,7 @@ test('public activation wiring is fire-and-forget and preserves disabled-service
   assert.match(context, /if \(!service.isActive\) return;\s*setPreselectedService\(service\);\s*navigateTo\('\/booking'\)/);
   assert.match(context, /if \(target === '\/login' \|\| target === '\/booking'\) void wakeRender\(\)/);
   for (const file of ['src/components/public/ServicesPage.tsx', 'src/components/public/SixfoldJourney.tsx']) assert.match(read(file), /service.isActive/);
-  assert.match(read('studio/src/App.tsx'), /<RenderWakeControl/);
+  assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
   assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
 });
 
