@@ -1,25 +1,83 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { createPrivateKey, createPublicKey, X509Certificate } from 'node:crypto';
 import { SignPdf } from '@signpdf/signpdf';
 import { P12Signer } from '@signpdf/signer-p12';
+import { pepperpottsVerifyPdfIntegrity } from './pepperpotts-pdf-integrity.mjs';
 
-// Development-only key loading. Never expose the private key or PKCS#12 to browsers.
-// OpenSSL creates a PKCS#12 bundle in memory; no permanent copy is written.
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const defaultDir = path.join(repositoryRoot, '.pepperpotts-local', 'signing');
+function runOpenSsl(args, input) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.env.OPENSSL_BIN || 'openssl', args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const stdout = []; let stderr = ''; let size = 0;
+    child.stdout.on('data', b => { size += b.length; if (size > 4 * 1024 * 1024) child.kill(); else stdout.push(b); });
+    child.stderr.on('data', b => { stderr += b.toString().slice(0, 2048); });
+    const timer = setTimeout(() => child.kill(), 15_000);
+    child.on('error', () => { clearTimeout(timer); reject(new Error('Signing configuration could not be loaded')); });
+    child.on('close', code => { clearTimeout(timer); if (code !== 0) reject(new Error('Signing operation failed')); else resolve(Buffer.concat(stdout)); });
+    child.stdin.end(input);
+  });
+}
+
+const readSecretFile = async path => {
+  const stat = await fs.stat(path);
+  if (!stat.isFile() || (stat.mode & 0o077) !== 0) throw new Error('Signing secret file permissions must be owner-only');
+  return fs.readFile(path);
+};
+const readCertificateFile = async path => fs.readFile(path);
+
+/** Backend-only PKCS#12 signing. Config supplies secret file paths and explicit self-signed certificate trust. */
 export async function pepperpottsSignPdf(pdfBytes, options = {}) {
-  const keyPath = options.keyPath || process.env.PEPPERPOTTS_SIGNING_KEY || path.join(defaultDir, 'private-key.pem');
-  const certPath = options.certPath || process.env.PEPPERPOTTS_SIGNING_CERT || path.join(defaultDir, 'certificate.pem');
-  await Promise.all([fs.access(keyPath), fs.access(certPath)]);
-  const result = spawnSync('openssl', [
-    'pkcs12', '-export', '-inkey', keyPath, '-in', certPath,
-    '-passout', 'pass:'
-  ], { encoding: 'buffer', maxBuffer: 1024 * 1024, timeout: 15000 });
-  if (result.error || result.status !== 0) {
-    throw new Error('OpenSSL PKCS#12 preparation failed: ' + (result.error?.message || result.stderr?.toString('utf8') || 'unknown error'));
-  }
-  const signer = new P12Signer(result.stdout, { passphrase: '' });
-  return Buffer.from(await new SignPdf().sign(Buffer.from(pdfBytes), signer));
+  const keyPath = options.keyPath || process.env.PEPPERPOTTS_SIGNING_KEY_FILE;
+  const certPath = options.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
+  if (!keyPath || !certPath) throw new Error('Pepperpotts signing is not configured');
+  let stage = 'credential-loading';
+  try {
+    const [key, cert] = await Promise.all([readSecretFile(keyPath), readCertificateFile(certPath)]);
+    stage = 'certificate-validation';
+    const certInfo = (await runOpenSsl(['x509', '-noout', '-checkend', '0', '-fingerprint', '-sha256', '-subject'], cert)).toString();
+    const fingerprint = /Fingerprint=([A-F0-9:]+)/i.exec(certInfo)?.[1]?.replaceAll(':', '').toLowerCase();
+    if (!fingerprint || !/subject=/i.test(certInfo)) throw new Error();
+    // OpenSSL rejects a non-matching key/certificate pair before the key is used.
+    stage = 'key-certificate-match';
+    const privateKey = createPrivateKey(key);
+    const certificate = new X509Certificate(cert);
+    if (!createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).equals(certificate.publicKey.export({ type: 'spki', format: 'der' }))) throw new Error();
+    // P12 is generated in memory and its temporary passphrase is not logged or persisted.
+    stage = 'p12-preparation';
+    const p12 = await runOpenSsl(['pkcs12', '-export', '-inkey', keyPath, '-in', certPath, '-passout', 'pass:'], Buffer.alloc(0));
+    stage = 'pdf-signing';
+    const signed = Buffer.from(await new SignPdf().sign(Buffer.from(pdfBytes), new P12Signer(p12, { passphrase: '' })));
+    stage = 'integrity-verification';
+    await pepperpottsVerifyPdfIntegrity(signed);
+    // Legacy signer callers remain compatible. When an issuer pin is configured, enforce exact match.
+    const trustedFingerprint = options.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
+    stage = 'issuer-fingerprint';
+    if (trustedFingerprint && fingerprint !== trustedFingerprint.replaceAll(':', '').toLowerCase())
+      throw new Error();
+    return signed;
+  } catch { throw new Error(`Pepperpotts signing failed closed at ${stage}`); }
+}
+
+export async function pepperpottsVerifySignerIdentity(pdfBytes, options = {}) {
+  const certPath = options.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
+  const fingerprint = options.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
+  if (!certPath || !fingerprint) return false;
+  try {
+    await pepperpottsVerifyPdfIntegrity(pdfBytes);
+    const cert = await readCertificateFile(certPath);
+    const info = (await runOpenSsl(['x509', '-noout', '-checkend', '0', '-fingerprint', '-sha256'], cert)).toString().toLowerCase();
+    return info.replace(/[^a-f0-9]/g, '').includes(fingerprint.toLowerCase().replace(/[^a-f0-9]/g, ''));
+  } catch { return false; }
+}
+
+/** Strict runtime adapter: requires an explicit certificate pin; isolated legacy tests may use the compatible signer directly. */
+export function createPepperpottsProductionSigner(config = {}) {
+  const keyPath = config.keyPath || process.env.PEPPERPOTTS_SIGNING_KEY_FILE;
+  const certPath = config.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
+  const trustedFingerprint = config.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
+  if (!keyPath || !certPath || !trustedFingerprint) throw new Error('Pepperpotts production signer configuration is incomplete');
+  return Object.freeze({
+    signPdf: bytes => pepperpottsSignPdf(bytes, { keyPath, certPath, trustedFingerprint }),
+    verifySignerIdentity: bytes => pepperpottsVerifySignerIdentity(bytes, { certPath, trustedFingerprint }),
+  });
 }

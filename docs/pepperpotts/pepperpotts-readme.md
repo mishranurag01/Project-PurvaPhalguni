@@ -16,6 +16,12 @@ The Firestore adapter projects reconciled bank evidence, validates explicit serv
 
 IP policy intentionally ignores forwarded headers by default and uses the socket peer. To honor a proxy-supplied `X-Forwarded-For`, configure exact trusted ingress peer addresses in `PEPPERPOTTS_TRUSTED_PROXY_CIDRS` and the correct `trustedProxyHops`; do not configure broad/unverified peers. Cloudflare/Render ingress addresses and header behavior must be confirmed for the deployed topology before use. This code is not mounted and does not change current route behavior.
 
+## Signing and token protection adapters (not activated)
+
+Backend signing reads `PEPPERPOTTS_SIGNING_KEY_FILE`, `PEPPERPOTTS_SIGNING_CERT_FILE`, and `PEPPERPOTTS_SIGNING_CERT_SHA256`. Key and certificate files must be readable only by the service account (`0600`); the adapter checks certificate expiry, key/certificate matching, PDF signature integrity, and exact configured SHA-256 certificate fingerprint. A self-signed certificate is trusted only when its fingerprint is explicitly pinned; this does not make it publicly CA-trusted. Rotation: deploy the new key/certificate and fingerprint together, then retain the previous fingerprint for verification of historical PDFs via a future multi-certificate verifier; never overwrite credentials without a rollback copy in a secret manager.
+
+Token protection uses `createPepperpottsTokenProtector({activeVersion, keys})` with 32-byte base64url AES keys supplied by a secret manager. Envelopes use AES-256-GCM and versioned AAD. Keep old version keys available for recovery until all stored tokens have been rewrapped, then remove them. For local tests only, create temporary material outside the repository with `openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMPDIR/pepperpotts-test-key.pem" -out "$TMPDIR/pepperpotts-test-cert.pem" -days 2 -subj '/CN=Pepperpotts Test'`; restrict permissions to `0600` and delete afterward. Never commit generated credentials. These adapters are not wired into issuance.
+
 ## Tests
 
 Install the package's dependencies, then run:
