@@ -5,10 +5,10 @@ Date: 2026-11-23
 ## Branch and comparison
 
 - Working branch: `clean-code`.
-- Application commit under final validation: `cb82cace92975a496ca686168cb5637c54fa80b0`.
+- Starting commit for this regression pass: `c87cccdefd9c822ab392b0b4509374e4db769032`. The final verification commit is the `clean-code` HEAD containing this report.
 - `origin/VISION`: `1b834a2450dd9fe87a50277e1785f4a830830c18`; the merge base is `origin/VISION`.
-- The application commit under validation was five commits ahead and zero commits behind `origin/VISION`; this pass adds one test-runner/report commit.
-- This verification pass changed only the `test:all` Firebase CLI pin and this readiness report; no product code changes were necessary after the emulator-backed tests passed.
+- The starting commit was six commits ahead and zero commits behind `origin/VISION` after fetching remote references.
+- The previous READY assessment was superseded by a manually observed public pricing regression. This pass changes the catalog-to-React handoff, the Sixfold presentation fallback, focused tests, and this report.
 - No changes were made to `VISION`, `J.A.R.V.I.S`, `main`, `public/`, `.agents/`, or `skills-lock.json`.
 
 ## Cleanup and performance work already on the branch
@@ -26,6 +26,13 @@ Date: 2026-11-23
 - The accessibility test expected no `aria-label` and the obsolete phrase “Your Daily Affirmation”. The component already provided the named “Reveal your Affirmation of the Day” button, visible current copy, and a polite status region after reveal. The test now checks that existing accessibility contract.
 - `dailyAffirmation()` randomized again on each call when browser storage was absent, so it did not guarantee a stable affirmation throughout an IST day. It now retains the selected text in memory for the current affirmation day while preserving storage persistence and the 04:00 IST rollover.
 - The test now checks the exact 04:00 IST boundary, time remaining before/at rollover, stable selection during a day, and a different deterministic selection after rollover without browser storage.
+
+## Public Services and pricing regression
+
+- Manual testing reported “Service prices are temporarily unavailable” and missing six-card gallery content. The configured live `publicCatalog/vision` document was independently read and parsed successfully: it contains six valid services and their published prices. This ruled out a missing publication in that environment.
+- Confirmed root cause: `subscribeVisionCatalog` hydrated `PracticeStore` before invoking the provider's catalog callback. The synchronous store notification ran `refreshState` while `catalogServicesRef.current` was still null, setting `services` to an empty array. The later callback updated only the ref and status. No subsequent store notification was guaranteed, so the empty Services UI persisted.
+- `PracticeContext.tsx` now commits each ready catalog snapshot to React `services` state directly. It starts with an empty service array rather than showing bundled demo prices before authority is established, and clears payable prices during loading or transport failure. Store refreshes use the current catalog status and snapshot.
+- `SixfoldJourney.tsx` now keeps the six stable presentation cards from existing bundled identities, artwork and descriptions. A card uses Studio-published data only when a matching ready catalog record exists. Without it the card shows “Price temporarily unavailable” and cannot book; navigation and carousel behavior remain available. The card keys and count stay stable as live prices arrive. No payment, quote, rule, Firebase initialization, or `public/` file changed.
 
 ## Automated validation
 
@@ -48,22 +55,25 @@ Date: 2026-11-23
 
 ## Builds and performance regression checks
 
-- Final public build output: 23,812,782 bytes across 175 files. Final Studio output: 1,458,704 bytes across 21 files.
+- Current public build output: 23,813,040 bytes. Current Studio output: 1,458,704 bytes. The earlier 23,812,782-byte public figure was measured before this carousel fix.
 - Public initial JavaScript, computed from the HTML entry, modulepreloads, and static ESM graph: 394,025 bytes (123,495 gzip), across seven JS assets. The 581,290-byte Firebase chunk is not statically reachable from the homepage entry.
 - Public initial CSS including the existing font stylesheet: 181,229 bytes (28,728 gzip). Studio initial JS: 808,364 bytes (243,701 gzip); Studio initial CSS: 229,891 bytes (112,597 gzip).
 - HTTP preview smoke check: public index and all nine referenced JS/CSS assets returned HTTP 200; Studio index and both referenced assets returned HTTP 200. This verified document and asset serving, not rendered interactions.
-- Final public and Studio builds passed after the complete emulator test run. They took 15.98 seconds and 15.08 seconds respectively. Builds retain the existing Vite extensionless config-import warnings and the Firebase chunk advisory above 500 kB; the Firebase chunk remains out of the public homepage's static entry graph.
+- Public and Studio builds passed after this fix. The public build took 43.26 seconds while other checks were active; the prior isolated build times were 15.98 and 15.08 seconds. Builds retain the existing Vite extensionless config-import warnings and the Firebase chunk advisory above 500 kB; the Firebase chunk remains out of the public homepage's static entry graph.
 - Source review confirmed the 350 ms public-data start, 1.5 s homepage auth delay, immediate auth on protected/booking routes, Observatory two-second and scroll/hash activation, and Studio authorization-before-workspace rendering. Existing focused navigation, PWA, server-auth authorization, and public-data tests passed.
 
 ## Browser checks, warnings, and risks
 
-- No browser was available to the computer-use environment, so a visual browser smoke test and network waterfall could not be performed. HTTP preview checks and automated route/access tests were completed. Manual browser acceptance remains with J.A.R.V.I.S.
+- A Chromium check against the local public development server rendered the configured live six-service Firestore publication after asynchronous startup. A subsequent check against the production preview verified six prices and an active booking action in the homepage carousel, plus six prices in Services view. With Firestore requests blocked in a fresh browser context, all six cards remained visible, showed “Price temporarily unavailable”, exposed no booking action, and responded to autoplay, wheel navigation, dragging, and swiping. This is an automated browser check, not a complete manual acceptance pass.
+- This regression pass ran `npx tsx --test src/tests/servicePrice.test.tsx src/tests/publicCatalog.test.ts src/tests/visionPricing.test.ts`: 31 passed, 0 failed. New cases cover six offline cards, absence of fabricated prices and booking actions, and the ready publication rendering active price and booking eligibility. `npx tsx --test src/tests/publicCatalog.test.ts src/tests/visionPricing.test.ts src/tests/servicePrice.test.tsx src/tests/bookingPayment.test.ts` also passed: 36 passed, 0 failed.
+- `FIREBASE_CLI_DISABLE_UPDATE_CHECK=1 CI=true timeout 360s firebase emulators:exec --only auth,firestore --project demo-purvaphalguni "npx tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/publicCatalogFirestore.test.ts"`: 8 passed, 0 failed. It covered anonymous catalog reads, Studio publication, revision updates, subscription cleanup, stale quote rejection, and preservation of issued quote amounts. An earlier 180-second attempt was interrupted during test execution and is not counted as a pass.
+- `npm run lint`, `npm run build`, `npm run build:studio`, and `git diff --check` passed. The new browser regression script passed against the production preview. No file under `public/` changed.
 - Public and Studio builds retain Vite config-loader warnings about extensionless imports. The public Firebase vendor chunk remains above Vite's 500 kB advisory threshold, but it is excluded from the homepage's static entry graph. These are non-blocking warnings.
 - Emulator-backed Auth, booking/payment persistence, Studio persistence, and Firestore rules checks passed. The Firestore rules runner emits expected permission-denied logs for negative authorization assertions; the test result is 121 passed, 0 failed.
 - Comprehensive integration/security and manual browser acceptance remain deferred to J.A.R.V.I.S.
 
 ## Verdict
 
-READY FOR MERGE INTO VISION
+The public pricing regression and offline six-card behavior are resolved in source, component tests, emulator publication tests, and Chromium checks. Previously completed full Auth, booking/payment persistence, and Firestore rules suites remain valid because this pass did not change those modules. Manual browser acceptance remains deferred to J.A.R.V.I.S.
 
-The required emulator-backed Auth, booking/payment persistence, and Firestore rules checks passed. TypeScript validation and both production builds passed, with no introduced release-blocking regressions identified. Visual browser acceptance remains deferred to J.A.R.V.I.S.
+READY FOR MERGE INTO VISION

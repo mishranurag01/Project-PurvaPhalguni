@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
+import type { CatalogState } from '../../services/sharedCatalogSubscription';
+import { DEMO_SERVICES } from '../../services/demoData';
 import { ServicePrice } from './ServicePrice';
 
 const motifs: Record<string, { glyph: string; caption: string; gradient: string }> = {
@@ -18,10 +20,11 @@ interface Props {
   services: ServicePlan[];
   onBookService: (service: ServicePlan) => void;
   reducedMotion?: boolean;
+  catalogStatus?: CatalogState['status'];
 }
 
 /** Portrait-card carousel inspired by the user's reference video; original CSS artwork, not a copied asset. */
-export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reducedMotion = false }) => {
+export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reducedMotion = false, catalogStatus = 'ready' }) => {
   const systemReduced = useReducedMotion();
   const still = reducedMotion || !!systemReduced;
   const [active, setActive] = useState(0);
@@ -32,7 +35,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const suppressClick = useRef(false);
   const mouseStart = useRef<{ x: number; y: number } | null>(null);
   const lastWheelAt = useRef(0);
-  const count = services.length;
+  const count = DEMO_SERVICES.length;
 
   useEffect(() => {
     if (still || hovered || count < 2) return;
@@ -47,7 +50,6 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   }, [still, hovered, count, lastInteraction, active]);
 
   useEffect(() => { setActive(index => count ? index % count : 0); }, [count]);
-  if (!count) return null;
 
   const offset = (index: number) => {
     const raw = (index - active + count) % count;
@@ -115,7 +117,9 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
       <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
-        {services.map((service, index) => {
+        {DEMO_SERVICES.map((presentation, index) => {
+          const published = catalogStatus === 'ready' ? services.find(service => service.id === presentation.id) : undefined;
+          const service = published ?? presentation;
           const delta = offset(index);
           const distance = Math.abs(delta);
           const focus = delta === 0;
@@ -139,8 +143,8 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
               className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border ${premium ? 'border-[#b58b40] bg-gradient-to-b from-[#fff9e9] via-[#fffdfa] to-[#f4e8cc] shadow-[0_26px_75px_rgba(142,103,36,.30)]' : 'border-[#c7b695] bg-[#fffdfa] shadow-[0_24px_65px_rgba(87,70,40,.16)]'} text-[#263149] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && service.isActive ? onBookService(service) : setActive(index); }} data-service-action={focus && service.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
-                <span className="sr-only">{focus && service.isActive ? "Book service: " : "Focus service: "}</span>
+              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && published?.isActive ? onBookService(published) : setActive(index); }} data-service-action={focus && published?.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+                <span className="sr-only">{focus && published?.isActive ? "Book service: " : "Focus service: "}</span>
                 <div className="w-full">
                   {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#7A5B20]">{motif.caption}</p>}
                   {service.code !== "C" && <div className="mx-auto mt-3 h-px w-16 bg-[#c9a86d]/70" />}
@@ -177,15 +181,15 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                 <div className="w-full">
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
-                  <div className={`relative z-30 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${!service.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
-                    <span className={`text-xl sm:text-2xl ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
-                      <ServicePrice service={service} />
+                  <div className={`relative z-30 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
+                    <span className={`${published ? 'text-xl sm:text-2xl' : 'text-xs sm:text-sm'} ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
+                      {published ? <ServicePrice service={published} /> : 'Price temporarily unavailable'}
                     </span>
                     <ArrowRight size={17} aria-hidden="true"/>
                   </div>
                 </div>
               </button>
-              {!service.isActive && (
+              {published && !published.isActive && (
                 <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#080c16]/55 backdrop-blur-[5px]" aria-label="Locked — coming soon">
                   <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/25 bg-[#111827]/70 px-7 py-6 text-white shadow-[0_15px_45px_rgba(0,0,0,.35)] backdrop-blur-xl">
                     <LockKeyhole size={29} strokeWidth={1.5} aria-hidden="true" />

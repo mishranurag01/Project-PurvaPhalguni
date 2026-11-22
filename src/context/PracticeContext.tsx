@@ -86,7 +86,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     return ['home','services','booking'].includes(tab) ? tab : 'home';
   });
   const [settings, setSettings] = useState<WebsiteSettings>(() => PracticeStore.getSettings());
-  const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
+  const [services, setServices] = useState<ServicePlan[]>([]);
   const [users, setUsers] = useState<UserProfile[]>(() => PracticeStore.getUsers());
   const [reviews, setReviews] = useState<ReviewItem[]>(() => PracticeStore.getReviews());
   const [bookings, setBookings] = useState<BookingSession[]>(() => PracticeStore.getBookings());
@@ -95,6 +95,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const [catalogStatus,setCatalogStatus]=useState<CatalogState['status']>('loading');
+  const catalogStatusRef = useRef<CatalogState['status']>('loading');
   const catalogServicesRef = useRef<CatalogState['catalog']>(null);
   useEffect(() => {
     let disposed = false;
@@ -110,7 +111,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
           error => logError(error, 'public service catalog'),
           state => {
             catalogServicesRef.current = state.catalog;
+            catalogStatusRef.current = state.status;
             setCatalogStatus(state.status);
+            setServices(state.status === 'ready' ? state.catalog?.services ?? [] : []);
           },
         );
         stopAdministration = administration.subscribeAdminPublic(
@@ -178,7 +181,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // The complete public projection now owns contact fields as well; keeping
       // the previous footer fields would hide trusted cross-device updates.
       setSettings({ ...PracticeStore.getSettings() });
-      setServices(catalogServicesRef.current?.services ?? (PracticeStore.hasAdministrationConnection ? PracticeStore.getServices() : []));
+      setServices(catalogStatusRef.current === 'ready' ? catalogServicesRef.current?.services ?? [] : (PracticeStore.hasAdministrationConnection ? PracticeStore.getServices() : []));
       const storeUsers = PracticeStore.getUsers();
       setUsers((previous) => {
         // Keep the Firebase-resolved identity available to the UI when demo data refreshes.

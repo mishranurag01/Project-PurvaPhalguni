@@ -46,7 +46,7 @@ export function HomeBelowFoldSections({
       {services.length === 0 && <p role="status" className="py-4 text-center text-sm text-[#776f64]">{catalogStatus === 'loading' ? 'Loading current service prices…' : 'Service prices are temporarily unavailable.'}</p>}
       {loadSixfold ? (
         <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
-          <SixfoldJourney services={services} onBookService={onBookService} reducedMotion={reducedMotion} />
+          <SixfoldJourney services={services} catalogStatus={catalogStatus} onBookService={onBookService} reducedMotion={reducedMotion} />
         </Suspense>
       ) : (
         <div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />
