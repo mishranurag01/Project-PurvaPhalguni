@@ -93,7 +93,7 @@ The existing Gender control and review row were backed only by local component s
 - `scripts/testBookingNavigationBrowser.ts`: actual built-App navigation/history/recovery checks.
 - `package.json`: runnable navigation browser check.
 - `docs/BOOKING_WIZARD_COMPREHENSIVE_AUDIT.md`: root causes, results, limits and delivery information.
-- `docs/booking-audit/GALLERY.md`, `verification.json`, `MANIFEST.sha256`, `logs/*`, `pdf/*`, `screenshots/*`: 104 screenshots, six logs, two PDFs and review metadata. The manifest lists every evidence filename and checksum.
+- `docs/booking-audit/GALLERY.md`, `verification.json`, `MANIFEST.sha256`, `logs/*`, `pdf/*`, `screenshots/*`: the original 104-capture matrix, six logs, two PDFs and review metadata. Fourteen representative screenshots are retained; the manifest lists every current gallery artifact and checksum.
 
 Payment handlers, receipt authorization/PDF implementation, gateway scaffolding and Firestore rules were **not modified**. Existing trusted-price, owner, admin, bank-evidence, idempotency and replay controls are tested as part of the full suite.
 
@@ -124,7 +124,7 @@ All final commands completed successfully. Counts below are from archived logs, 
 
 ## D. Screenshots
 
-[Open the screenshot gallery](booking-audit/GALLERY.md). Images use fictional emulator customers and synthetic bank evidence. No real transaction was made. The baseline theme image is an explicit replay of the `3f730ac` stylesheet; baseline clock focus was captured before its functional repair. Repaired captures cover every stage and all seven widths, plus the landscape clock. Raw local captures are in `/tmp/booking-wizard-browser/`.
+[Open the curated screenshot gallery](booking-audit/GALLERY.md). The original Chromium run generated 104 captures covering every stage and all seven widths, plus the landscape clock. Fourteen representative images remain; redundant viewport/state PNGs were removed while the original verification counts and logs were retained. Images use fictional emulator customers and synthetic bank evidence. No real transaction was made. The baseline theme image replays the `3f730ac` stylesheet; baseline clock focus was captured before its functional repair. Raw local captures are in `/tmp/booking-wizard-browser/`.
 
 ## E. Outstanding operational risks
 
