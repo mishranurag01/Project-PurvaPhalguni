@@ -7,7 +7,6 @@ import { pepperpottsIssueAuthoritative } from "../../packages/pepperpotts/pepper
 import { pepperpottsRenderPdf } from "../../packages/pepperpotts/pepperpotts-pdf-renderer.mjs";
 import { pepperpottsVerifyPdfIntegrity } from "../../packages/pepperpotts/pepperpotts-pdf-integrity.mjs";
 import { assertBankEvidence } from "./manualReconciliation";
-import { receiptFromEvidence } from "./paymentReceipt";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget } from "./apiRateLimit";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
@@ -27,11 +26,11 @@ type Services = { db: Firestore; auth: Auth };
 
 const privateNoStore = (res: Response) => res.setHeader("Cache-Control", "private, no-store");
 const unavailableControls = [
-  "service_acceptance_not_configured",
-  "ledger_date_not_configured",
   "managed_signing_key_not_configured",
+  "managed_token_protection_not_configured",
   "distributed_rate_limit_not_configured",
   "public_disclosure_policy_not_approved",
+  "production_issuance_not_approved",
 ];
 
 /**
@@ -40,7 +39,32 @@ const unavailableControls = [
  * produce an issueable booking while the acceptance and ledger resolvers return null.
  */
 export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapter {
-  const unavailable = async () => null;
+  const acceptanceFromAudit = async ({ booking, bookingId }: { booking: Record<string, any>; bookingId: string }) => {
+    const acceptance = booking.serviceAcceptance;
+    if (acceptance?.status !== "accepted" || acceptance.actorUid === undefined ||
+        typeof acceptance.eventId !== "string" || !/^[a-f0-9]{64}$/.test(acceptance.eventId)) return null;
+    const event = await db.doc(`bookingEvents/${acceptance.eventId}`).get();
+    return event.exists && event.get("bookingId") === bookingId && event.get("action") === "service_acceptance_decided" &&
+      event.get("decision") === "accept" && event.get("actorUid") === acceptance.actorUid && event.get("createdAt") === acceptance.decidedAt
+      ? acceptance.decidedAt : null;
+  };
+  const ledgerDateFromBankEvidence = async ({ bankEvidence }: { bankEvidence?: Record<string, any> }) => {
+    const value = bankEvidence?.ledgerDate;
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
+  };
+  const pepperpottsReceipt = (bookingId: string, booking: Record<string, any>, claim: Record<string, any> | undefined, bank: Record<string, any> | undefined) => {
+    const verification = booking.paymentVerification;
+    assertBankEvidence(bank, claim || {}, bookingId);
+    if (booking.paymentStatus !== "paid" || verification?.method !== "manual_upi_reconciled" ||
+        !claim || claim.status !== "reconciled" || claim.bankTransactionId !== verification.bankTransactionId ||
+        bank?.matchedBookingId !== bookingId || !Number.isSafeInteger(booking.amount) || booking.amount <= 0 ||
+        booking.currency !== "INR" || claim.amountPaise !== booking.amount * 100 ||
+        typeof booking.clientName !== "string" || !booking.clientName.trim() || typeof booking.clientEmail !== "string" ||
+        typeof booking.serviceName !== "string" || typeof verification.verifiedAt !== "string" || !Number.isFinite(Date.parse(verification.verifiedAt)))
+      throw new Error("Verified payment acknowledgement evidence is incomplete");
+    return { customer: booking.clientName, service: booking.serviceName, method: "UPI", transactionReference: claim.reference };
+  };
   const unavailableKeyProtection = async (): Promise<never> => {
     throw new Error("Pepperpotts managed token protection is not configured");
   };
@@ -48,12 +72,12 @@ export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapte
   return createAdapter({
     db,
     assertBankEvidence,
-    receiptFromEvidence,
-    resolveServiceAcceptance: unavailable,
-    resolveLedgerDate: unavailable,
-    resolveTaxBreakdown: () => {
-      throw new Error("Pepperpotts tax breakdown policy is not configured");
-    },
+    receiptFromEvidence: pepperpottsReceipt,
+    resolveServiceAcceptance: acceptanceFromAudit,
+    resolveLedgerDate: ledgerDateFromBankEvidence,
+    // Existing booking prices contain no separate tax charge. Preserve the
+    // paid amount as the subtotal and add no GST or other charge.
+    resolveTaxBreakdown: ({ amountMinor }: { amountMinor: number }) => ({ subtotalMinor: amountMinor, discountMinor: 0, taxMinor: 0 }),
     protectToken: unavailableKeyProtection,
     recoverToken: unavailableKeyProtection,
   });
@@ -171,7 +195,8 @@ export function createPepperpottsRouter(options: {
     if (!owner) return;
     const reference = owner.booking.publicReference;
     if (!isPublicBookingReference(reference)) {
-      res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_reference_unavailable", ...unavailableControls] });
+      res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_reference_unavailable", ...unavailableControls],
+        booking: statusSummary(owner.booking, false) });
       return;
     }
     try {
@@ -186,9 +211,18 @@ export function createPepperpottsRouter(options: {
         if (booking.service?.status !== "ACCEPTED") blockers.unshift("service_acceptance_not_recorded");
         if (!booking.payment?.ledgerDate) blockers.unshift("ledger_date_not_recorded");
       }
-      res.status(200).json({ enabled: false, status: "disabled", eligibility, blockers });
+      if (booking?.payment?.status !== "VERIFIED" && !blockers.includes("service_acceptance_not_recorded") && owner.booking.serviceAcceptance?.status !== "accepted") blockers.push("service_acceptance_not_recorded");
+      const acceptance = owner.booking.serviceAcceptance?.status;
+      const payment = booking?.payment?.status === "VERIFIED" ? "verified" : "pending_verification";
+      const summary = {
+        approval: acceptance === "accepted" || acceptance === "declined" ? acceptance : "pending",
+        payment: payment === "verified" ? "verified" : owner.booking.paymentStatus === "not_required" ? "not_required" : payment,
+        completion: owner.booking.status === "completed" ? "completed" : "not_completed",
+      };
+      res.status(200).json({ enabled: false, status: "disabled", eligibility, blockers, booking: summary });
     } catch {
-      res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_status_unavailable", ...unavailableControls] });
+      res.status(200).json({ enabled: false, status: "disabled", blockers: ["authoritative_status_unavailable", ...unavailableControls],
+        booking: statusSummary(owner.booking, false) });
     }
   });
 
@@ -220,4 +254,13 @@ export function createPepperpottsRouter(options: {
   });
 
   return router;
+}
+
+function statusSummary(booking: Record<string, any>, verified: boolean) {
+  const acceptance = booking.serviceAcceptance?.status;
+  return {
+    approval: acceptance === "accepted" || acceptance === "declined" ? acceptance : "pending",
+    payment: verified ? "verified" : booking.paymentStatus === "not_required" ? "not_required" : "pending_verification",
+    completion: booking.status === "completed" ? "completed" : "not_completed",
+  };
 }

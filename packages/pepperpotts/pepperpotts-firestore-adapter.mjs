@@ -3,6 +3,7 @@ import { pepperpottsValidateBooking } from './pepperpotts-contracts.mjs';
 
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const validInstant = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+const validLedgerDate = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
 /**
  * Server-only Firebase Admin adapter. Inject the VISION reconciliation validator and
@@ -45,9 +46,9 @@ export function createPepperpottsFirestoreAdapter({ db, assertBankEvidence, rece
     if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !Number.isFinite(booking.amount) || Number((amountMinor / 100).toFixed(2)) !== booking.amount)
       throw new Error('Authoritative booking amount is invalid');
     const acceptedAt = await resolveServiceAcceptance({ booking, bookingId: id });
-    const ledgerDate = await resolveLedgerDate({ booking, bookingId: id, receipt });
+    const ledgerDate = await resolveLedgerDate({ booking, bookingId: id, receipt, bankEvidence: bankSnap.data() });
     const accepted = acceptedAt && validInstant(acceptedAt);
-    const ledgerDateValid = ledgerDate && validInstant(ledgerDate);
+    const ledgerDateValid = ledgerDate && validLedgerDate(ledgerDate);
     const verifiedAt = booking.paymentVerification.verifiedAt;
     // A status-only projection remains useful while acceptance or ledger date is
     // missing. Do not silently choose zero tax; an issueable projection requires

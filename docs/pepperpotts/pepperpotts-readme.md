@@ -4,11 +4,11 @@ This directory contains an isolated acknowledgement engine integrated from Lemon
 
 ## Status
 
-This remains a review candidate, not production issuance. The Node API now mounts owner-authenticated status and issuance routes, but the application provides no issuance runtime and the routes report disabled. No route is added to the Cloudflare Worker or browser application. The local development adapter exists only for isolated tests. The Lemonade demo HTTP server, issuance UI, local JSON state, and development signing credentials were not copied. The QR verification page is included under `packages/pepperpotts/verification/` for review, but is not served by VISION.
+This remains a review candidate, not production issuance. The Node API mounts owner-authenticated acknowledgement status/issuance and active admin/assigned practitioner service-decision routes. The application provides no approved signing/token runtime, so issuance remains disabled. The client account uses its existing owner-scoped history with server refresh; acknowledgement actions appear only when a server status response explicitly enables an eligible PDF. No route is added to the Cloudflare Worker. The local development adapter exists only for isolated tests. Lemonade's demo HTTP server, local JSON state, and development signing credentials were not copied; the verification page is not served by VISION.
 
 The booking wizard's final stage continues to use the existing bank-verified payment receipt workflow. Its compact Download PDF / Print controls are shown only from the server payment view when a verified receipt is ready. They do not issue or imply a Pepperpotts acknowledgement.
 
-The Firestore adapter now projects VISION's reconciled bank evidence but leaves service acceptance and ledger date unresolved. It refuses to invent a tax breakdown, and its token protection functions must be supplied by an approved managed key service. The issuance route cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
+The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads a ledger date only from the imported bank evidence row. Existing rows without ledger dates remain ineligible. The acknowledgement carries no added tax charge. Token protection and signing must be supplied by approved managed services. Issuance cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
 
 ## Tests
 

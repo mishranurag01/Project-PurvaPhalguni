@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { pdflibAddPlaceholder } from '@signpdf/placeholder-pdf-lib';
-import { pepperpottsDate, pepperpottsValidateBooking } from './pepperpotts-contracts.mjs';
+import { pepperpottsDate, pepperpottsLedgerDate, pepperpottsValidateBooking } from './pepperpotts-contracts.mjs';
 
 // Resolve from this module, not process.cwd() (npm --prefix changes the working directory).
 const TEMPLATE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', 'PurvaPhalguni Letterhead.pdf');
@@ -124,7 +124,7 @@ export async function pepperpottsRenderPdf(booking, { verificationUrl, issueDate
   section('Payment & ledger');
   line('Payment Date', pepperpottsDate(booking.payment.paymentDate));
   line('Confirmation Date', pepperpottsDate(booking.payment.confirmationDate));
-  line('Ledger Date', pepperpottsDate(booking.payment.ledgerDate));
+  line('Ledger Date', pepperpottsLedgerDate(booking.payment.ledgerDate));
   line('Payment Method', booking.payment.method || 'Not specified');
   line('Transaction Reference', booking.payment.transactionReference);
   line('Payment Status', 'Verified');

@@ -4,12 +4,13 @@ import { createPepperpottsFirestoreAdapter } from "../../packages/pepperpotts/pe
 import { pepperpottsValidateBooking } from "../../packages/pepperpotts/pepperpotts-contracts.mjs";
 import { assertBankEvidence } from "../server/manualReconciliation";
 import { receiptFromEvidence } from "../server/paymentReceipt";
+import { createPepperpottsStatusAdapter } from "../server/pepperpottsRoutes";
 
 const reference = "PF26-ABCDEFGH";
 const bookingId = "booking_1";
 const bankId = "a".repeat(64);
 
-function fixture(bankOverrides: Record<string, unknown> = {}) {
+function fixture(bankOverrides: Record<string, unknown> = {}, bookingOverrides: Record<string, unknown> = {}) {
   const docs = new Map<string, Record<string, unknown>>([
     [`bookingPublicReferences/${reference}`, { bookingId }],
     [`bookings/${bookingId}`, {
@@ -25,6 +26,7 @@ function fixture(bankOverrides: Record<string, unknown> = {}) {
       clientEmail: "ada@example.invalid",
       serviceName: "Consultation",
       status: "confirmed",
+      ...bookingOverrides,
     }],
     [`manualPaymentClaims/${bookingId}`, {
       status: "reconciled",
@@ -33,6 +35,7 @@ function fixture(bankOverrides: Record<string, unknown> = {}) {
       amountPaise: 12500,
       paymentDate: "2026-11-18",
     }],
+    [`bookingEvents/${"c".repeat(64)}`, { bookingId, action: "service_acceptance_decided", decision: "accept", actorUid: "trusted-reviewer", createdAt: "2026-11-19T10:00:00.000Z" }],
     [`bankTransactions/${bankId}`, {
       source: "bank_statement_import",
       beneficiaryAccountId: "studio-account",
@@ -42,6 +45,7 @@ function fixture(bankOverrides: Record<string, unknown> = {}) {
       reference: "BANK-123456",
       amountPaise: 12500,
       paymentDate: "2026-11-18",
+      ledgerDate: "2026-11-19",
       statementSha256: "b".repeat(64),
       sourceRecordId: "statement-row-1",
       matchedBookingId: bookingId,
@@ -102,7 +106,7 @@ test("Pepperpotts accepts only PurvaPhalguni's reconciled bank evidence contract
     const mapped = adapter(
       fixture(),
       "2026-11-19T10:00:00.000Z",
-      "2026-11-19T10:01:00.000Z",
+      "2026-11-19",
     );
     const authoritative = await mapped.getAuthoritativeBooking(reference);
     assert.equal(authoritative.payment.status, "VERIFIED");
@@ -117,7 +121,7 @@ test("Pepperpotts accepts only PurvaPhalguni's reconciled bank evidence contract
     const mismatchedEvidence = adapter(
       fixture({ amountPaise: 12499 }),
       "2026-11-19T10:00:00.000Z",
-      "2026-11-19T10:01:00.000Z",
+      "2026-11-19",
     );
     await assert.rejects(mismatchedEvidence.getAuthoritativeBooking(reference));
   } finally {
@@ -128,5 +132,27 @@ test("Pepperpotts accepts only PurvaPhalguni's reconciled bank evidence contract
       if (previousReceiptSettings[index] === undefined) delete process.env[key];
       else process.env[key] = previousReceiptSettings[index];
     });
+  }
+});
+
+test("VISION adapter requires an audited explicit acceptance and a statement-backed ledger date", async () => {
+  const previousAccounts = process.env.STUDIO_UPI_ACCOUNT_IDS;
+  process.env.STUDIO_UPI_ACCOUNT_IDS = "studio-account";
+  try {
+    const db = fixture({}, { serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-19T10:00:00.000Z", eventId: "c".repeat(64) } });
+    const adapter = createPepperpottsStatusAdapter(db as never);
+    const accepted = await adapter.getAuthoritativeBooking(reference);
+    assert.equal(accepted?.payment.status, "VERIFIED");
+    assert.equal(accepted?.payment.ledgerDate, "2026-11-19");
+    assert.equal(accepted?.service.status, "ACCEPTED");
+    assert.equal(pepperpottsValidateBooking(accepted), true);
+
+    const missingLedger = createPepperpottsStatusAdapter(fixture({ ledgerDate: undefined }, { serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-19T10:00:00.000Z", eventId: "c".repeat(64) } }) as never);
+    const blocked = await missingLedger.getAuthoritativeBooking(reference);
+    assert.equal(blocked?.payment.ledgerDate, null);
+    assert.throws(() => pepperpottsValidateBooking(blocked), /Missing required/);
+  } finally {
+    if (previousAccounts === undefined) delete process.env.STUDIO_UPI_ACCOUNT_IDS;
+    else process.env.STUDIO_UPI_ACCOUNT_IDS = previousAccounts;
   }
 });

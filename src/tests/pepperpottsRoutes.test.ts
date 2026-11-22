@@ -36,6 +36,7 @@ const db = {
 let server: Server;
 let base: string;
 let issueCalls = 0;
+let authoritativeBooking: Record<string, any> = { reference: publicReference, payment: { status: "UNDER_REVIEW" } };
 before(async () => {
   const app = express();
   app.use(express.json());
@@ -50,12 +51,7 @@ before(async () => {
         },
       } as any,
     }),
-    createStatusAdapter: () => ({
-      getAuthoritativeBooking: async () => ({
-        reference: publicReference,
-        payment: { status: "UNDER_REVIEW" },
-      }),
-    }) as any,
+    createStatusAdapter: () => ({ getAuthoritativeBooking: async () => authoritativeBooking }) as any,
     issue: async () => {
       issueCalls += 1;
       return { status: "ISSUED", pdf: Buffer.from("should remain disabled") };
@@ -109,4 +105,24 @@ test("issuance remains disabled after owner authorization and rejects client-sup
   assert.equal(disabled.status, 503);
   assert.deepEqual(await disabled.json(), { enabled: false, status: "disabled" });
   assert.equal(issueCalls, 0);
+});
+
+test("customer status reflects server acceptance, verified payment and completion independently while issuance stays disabled", async () => {
+  documents.set(`bookings/${bookingId}`, {
+    clientId: ownerUid, publicReference, paymentStatus: "paid", status: "completed",
+    serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer" },
+  });
+  authoritativeBooking = {
+    reference: publicReference,
+    payment: { status: "VERIFIED", ledgerDate: "2026-11-21" },
+    service: { status: "ACCEPTED" },
+  };
+  const response = await request(`/${bookingId}/pepperpotts/status`, "owner-token");
+  const status = await response.json();
+  assert.equal(status.enabled, false);
+  assert.equal(status.eligibility, "ELIGIBLE");
+  assert.deepEqual(status.booking, { approval: "accepted", payment: "verified", completion: "completed" });
+  assert.ok(status.blockers.includes("managed_signing_key_not_configured"));
+  assert.doesNotMatch(JSON.stringify(status), /clientId|Private Customer|private@example/);
+  authoritativeBooking = { reference: publicReference, payment: { status: "UNDER_REVIEW" } };
 });

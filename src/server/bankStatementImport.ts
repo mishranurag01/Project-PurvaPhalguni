@@ -7,10 +7,12 @@ export async function importBankStatement(db: Firestore, operatorId: string, acc
   const accounts = (process.env.STUDIO_UPI_ACCOUNT_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!accounts.includes(accountId) || !/^[a-f0-9]{64}$/.test(statementSha256) || !operatorId.trim() || operatorId.length > 128 || !Array.isArray(rows) || rows.length === 0 || rows.length > 200) throw new RequestError(400, 'Invalid statement provenance, receiving account or transaction batch (1–200 rows).');
   const records = rows.map(raw => {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).some(k => !['reference','amount','paymentDate','sourceRecordId','direction','status'].includes(k)) ||
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).some(k => !['reference','amount','paymentDate','ledgerDate','sourceRecordId','direction','status'].includes(k)) ||
         typeof raw.sourceRecordId !== 'string' || !raw.sourceRecordId.trim() || raw.sourceRecordId.length > 128 || !validPaymentDate(raw.paymentDate) ||
+        (raw.ledgerDate !== undefined && !validPaymentDate(raw.ledgerDate)) ||
         raw.direction !== 'credit' || raw.status !== 'settled') throw new RequestError(400, 'Only settled bank credit rows with a statement row ID and valid date can be imported.');
     return { reference:normalizePaymentReference(raw.reference), amountPaise:rupeesToPaise(raw.amount), paymentDate:raw.paymentDate,
+      ...(raw.ledgerDate !== undefined ? { ledgerDate: raw.ledgerDate } : {}),
       sourceRecordId:raw.sourceRecordId.trim(), direction:'credit', status:'settled', currency:'INR', beneficiaryAccountId:accountId,
       source:'bank_statement_import', statementSha256 };
   });

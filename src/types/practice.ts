@@ -169,6 +169,7 @@ export interface ServicePlan {
 export interface BookingSession {
   pricingSnapshot?: { amount: number; currency: 'INR'; activeTier: string; source: 'publicCatalog/vision'; recordedAt: string };
   confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled'; checkedAt: string };
+  serviceAcceptance?: { status: 'accepted' | 'declined'; actorUid: string; decidedAt: string; eventId: string };
   paymentMethod?: 'manual_upi' | 'razorpay';
   paymentReconciliationStatus?: 'pending' | 'reconciled';
   paymentVerification?: { method: 'manual_upi_reconciled' | 'razorpay_verified'; bankTransactionId?: string; verifiedBy: string; verifiedAt: string };

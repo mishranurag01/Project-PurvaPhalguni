@@ -4,7 +4,8 @@ import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
-import { subscribeClientBookings } from '../../services/studio/bookingRepository';
+import { refreshClientBookings, subscribeClientBookings } from '../../services/studio/bookingRepository';
+import { PepperpottsAcknowledgementActions } from '../public/PepperpottsAcknowledgementActions';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -58,6 +59,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [client, setClient] = useState<UserProfile>(initialClient);
   const [bookingFeedState, setBookingFeedState] = useState('Loading consultation requests…');
   const [bookings, setBookings] = useState<BookingSession[]>([]);
+  const [bookingRefreshBusy, setBookingRefreshBusy] = useState(false);
+  const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
   const [summaries, setSummaries] = useState<ReadingSummary[]>([]);
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [rateUpdateBanner, setRateUpdateBanner] = useState<string | null>(null);
@@ -155,6 +158,19 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     try { await saveClientConsent(client.id,!consentActive); }
     catch { setConsentError('Consent was not saved. Check connection and permissions.'); }
     finally { setConsentBusy(false); }
+  };
+
+  const handleRefreshBookings = async () => {
+    if (bookingRefreshBusy) return;
+    setBookingRefreshBusy(true);
+    setBookingFeedState('Refreshing your bookings from the server…');
+    try {
+      setBookings(await refreshClientBookings(client.id));
+      setBookingRefreshKey(key => key + 1);
+      setBookingFeedState('Booking status refreshed.');
+    } catch {
+      setBookingFeedState('Refresh failed. Your existing booking view is unchanged.');
+    } finally { setBookingRefreshBusy(false); }
   };
 
   const handleExportData = () => {
@@ -530,6 +546,10 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
               <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
                 Your Consultation Requests &amp; Sessions
               </h3>
+              <button type="button" onClick={() => void handleRefreshBookings()} disabled={bookingRefreshBusy}
+                className="min-h-11 rounded-lg border border-[#D9A87B] px-4 py-2 text-sm disabled:opacity-50">
+                {bookingRefreshBusy ? 'Refreshing…' : 'Refresh'}
+              </button>
 
               {bookingFeedState && <p role="status" className="text-sm">{bookingFeedState}</p>}
               {!bookingFeedState && bookings.length === 0 && <p>No consultation requests recorded.</p>}
@@ -559,6 +579,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                         </div>
                         <div className="text-xs text-[#526071] mt-1">
                           Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : b.paymentStatus === 'not_required' ? 'No payment required (free service)' : b.paymentStatus === 'pending' && b.amount === 0 && b.pricingSnapshot?.amount === 0 ? '₹0 quote — awaiting free-service review' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
+                          Service approval: {b.serviceAcceptance?.status === 'accepted' ? 'Accepted' : b.serviceAcceptance?.status === 'declined' ? 'Declined' : 'Pending review'} · Completion: {b.status === 'completed' ? 'Completed' : 'Not completed'}<br />
                           Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>
                         <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium flex items-center gap-1.5">
@@ -575,6 +596,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       <div className="space-y-3">
                         {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
                         {b.paymentStatus === 'paid' && b.paymentVerification?.method === 'manual_upi_reconciled' && <PaymentReceiptActions bookingId={b.id} />}
+                        <PepperpottsAcknowledgementActions bookingId={b.id} refreshKey={bookingRefreshKey} />
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>

@@ -32,9 +32,13 @@ export function pepperpottsValidateBooking(booking) {
     throw new Error('Payment breakdown does not equal verified amount');
   }
   if (!/^[A-Z]{3}$/.test(booking.payment.currency)) throw new Error('Invalid currency');
-  for (const key of ['paymentDate', 'confirmationDate', 'ledgerDate']) {
+  for (const key of ['paymentDate', 'confirmationDate']) {
     if (!Number.isFinite(Date.parse(booking.payment[key]))) throw new Error('Invalid '+key);
   }
+  if (typeof booking.payment.ledgerDate !== 'string' || !Number.isFinite(Date.parse(booking.payment.ledgerDate)) ||
+      (!/^\d{4}-\d{2}-\d{2}$/.test(booking.payment.ledgerDate) && !/^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(booking.payment.ledgerDate)) ||
+      (/^\d{4}-\d{2}-\d{2}$/.test(booking.payment.ledgerDate) && new Date(booking.payment.ledgerDate).toISOString().slice(0, 10) !== booking.payment.ledgerDate))
+    throw new Error('Invalid ledger date');
   if (booking.payment.status !== 'VERIFIED' || booking.service.status !== 'ACCEPTED') throw new Error('Acknowledgement is not eligible');
   return true;
 }
@@ -43,4 +47,8 @@ export function pepperpottsMoney(amountMinor, currency='INR') {
 }
 export function pepperpottsDate(value) {
   return new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(value))+' IST';
+}
+export function pepperpottsLedgerDate(value) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00+05:30`) : new Date(value);
+  return new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',...(value.includes('T') ? { timeStyle:'short' } : {}),timeZone:'Asia/Kolkata'}).format(date) + (value.includes('T') ? ' IST' : '');
 }

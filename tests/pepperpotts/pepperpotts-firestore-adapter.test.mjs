@@ -8,7 +8,7 @@ function fixture() {
     ['bookingPublicReferences/PF26-ABCDEFGH', { bookingId: 'book_1' }],
     ['bookings/book_1', { paymentStatus: 'paid', paymentVerification: { method: 'manual_upi_reconciled', bankTransactionId: 'a'.repeat(64), verifiedAt: '2026-11-18T10:00:00.000Z' }, amount: 125, currency: 'INR', clientName: 'Ada Example', clientEmail: 'ada@example.invalid', serviceName: 'Consultation', status: 'confirmed' }],
     ['manualPaymentClaims/book_1', { status: 'reconciled', bankTransactionId: 'a'.repeat(64), reference: 'BANK-123456', amountPaise: 12500, paymentDate: '2026-11-18' }],
-    ['bankTransactions/' + 'a'.repeat(64), { source: 'bank_statement_import' }]
+    ['bankTransactions/' + 'a'.repeat(64), { source: 'bank_statement_import', ledgerDate: '2026-11-19' }]
   ]);
   const ref = path => ({ path, get: async () => snap(path), collection: name => ({ doc: id => ref(`${path}/${name}/${id}`) }) });
   const snap = path => { const data = docs.get(path); return { exists: !!data, id: path.split('/').at(-1), get: key => key.split('.').reduce((value, part) => value?.[part], data), data: () => data }; };
@@ -16,7 +16,7 @@ function fixture() {
   return { db };
 }
 
-const baseOptions = ({ db, resolveServiceAcceptance = async () => '2026-11-19T10:00:00.000Z', resolveLedgerDate = async () => '2026-11-19T10:01:00.000Z' }) => ({
+const baseOptions = ({ db, resolveServiceAcceptance = async () => '2026-11-19T10:00:00.000Z', resolveLedgerDate = async ({ bankEvidence }) => bankEvidence.ledgerDate }) => ({
   db,
   assertBankEvidence: (bank, claim, id) => { assert.equal(bank.source, 'bank_statement_import'); assert.equal(claim.status, 'reconciled'); assert.equal(id, 'book_1'); },
   receiptFromEvidence: () => ({ customer: 'Ada Example', service: 'Consultation', method: 'UPI reconciled', transactionReference: 'BANK-123456' }),
@@ -33,6 +33,7 @@ test('projects VERIFIED only from reconciled claim and bank evidence, with expli
   assert.equal(booking.service.status, 'ACCEPTED');
   assert.equal(booking.payment.amountMinor, 12500);
   assert.equal(booking.payment.paymentDate, '2026-11-18');
+  assert.equal(booking.payment.ledgerDate, '2026-11-19');
   assert.equal(pepperpottsValidateBooking(booking), true);
 });
 
@@ -57,4 +58,15 @@ test('does not invent a zero-tax acknowledgement breakdown when review policy is
     adapter.getAuthoritativeBooking('PF26-ABCDEFGH'),
     /Reviewed acknowledgement tax breakdown is not configured/
   );
+});
+
+test('ledger date must be a genuine date value resolved from bank evidence', async () => {
+  const { db } = fixture();
+  const missing = createPepperpottsFirestoreAdapter(baseOptions({ db, resolveLedgerDate: async ({ bankEvidence }) => bankEvidence.missingLedgerDate || null }));
+  const booking = await missing.getAuthoritativeBooking('PF26-ABCDEFGH');
+  assert.equal(booking.payment.ledgerDate, null);
+  assert.throws(() => pepperpottsValidateBooking(booking), /Missing required/);
+  const invalid = createPepperpottsFirestoreAdapter(baseOptions({ db, resolveLedgerDate: async () => '2026-02-30' }));
+  const invalidBooking = await invalid.getAuthoritativeBooking('PF26-ABCDEFGH');
+  assert.throws(() => pepperpottsValidateBooking(invalidBooking), /Invalid ledger date/);
 });

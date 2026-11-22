@@ -1,5 +1,5 @@
 /** Firestore-backed read model. Booking writes must go through a trusted server. */
-import { collection, onSnapshot, query, orderBy, limit, where, getDocFromServer, doc, type Unsubscribe } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, limit, where, getDocFromServer, getDocsFromServer, doc, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { bookingFromRecord } from './bookingModel';
 import type { BookingSession } from '../../types/practice';
@@ -40,4 +40,9 @@ export function subscribeClientBookings(uid: string, onData: (feed: BookingFeed)
       bookings: snapshot.docs.map(item => bookingFromRecord(item.id, item.data())).sort((a,b) => b.createdAt.localeCompare(a.createdAt)) }); }
     catch (error) { onError(error instanceof Error ? error : new Error('Booking schema requires review.')); }
   }, onError);
+}
+export async function refreshClientBookings(uid: string): Promise<BookingSession[]> {
+  if (auth.currentUser?.uid !== uid) throw new Error('Client sign-in required.');
+  const snapshot = await getDocsFromServer(query(collection(db, 'bookings'), where('clientId', '==', uid)));
+  return snapshot.docs.map(item => bookingFromRecord(item.id, item.data())).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
