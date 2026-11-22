@@ -45,26 +45,32 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
 
   const select = (key: NavKey | null) => {
+    if (selectedRef.current === key) return;
     selectedRef.current = key;
     setSelected(key);
   };
 
-  const visibleSection = (): SectionKey | null => {
-    const sections: SectionKey[] = ['medical-astrology', 'observatory', 'cartomancy', 'sixfold-journey'];
-    const cutoff = 140;
-    let visible: SectionKey | null = null;
-    for (const id of sections) {
-      const element = document.getElementById(id);
-      if (element && element.getBoundingClientRect().top <= cutoff) visible = id;
-    }
-    return visible;
-  };
-
   useEffect(() => {
-    const syncSelection = () => {
-      if (Date.now() < navigationLock.current) return;
-      if (activeTab !== 'home') return;
-      const section = visibleSection();
+    if (activeTab !== 'home') return;
+
+    const sectionIds: SectionKey[] = ['medical-astrology', 'observatory', 'cartomancy', 'sixfold-journey'];
+    const cutoff = 140;
+    let boundaries: { id: SectionKey; top: number }[] = [];
+    let measureFrame = 0;
+    let disposed = false;
+    const observedSections = new Set<Element>();
+
+    const activeSection = (): SectionKey | null => {
+      const position = window.scrollY + cutoff;
+      let visible: SectionKey | null = null;
+      for (const boundary of boundaries) {
+        if (boundary.top > position) break;
+        visible = boundary.id;
+      }
+      return visible;
+    };
+
+    const selectSection = (section: SectionKey | null) => {
       if (section === 'observatory') {
         select(selectedRef.current === 'astrology' ? 'astrology' : 'observatory');
       } else if (section === 'medical-astrology') {
@@ -77,12 +83,62 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         select(null);
       }
     };
-    syncSelection();
+    const syncSelection = () => {
+      if (Date.now() < navigationLock.current) return;
+      selectSection(activeSection());
+    };
+    const syncHashTarget = () => {
+      let hash = window.location.hash.slice(1);
+      try { hash = decodeURIComponent(hash); } catch { /* Keep the literal hash. */ }
+      if (!sectionIds.includes(hash as SectionKey)) return;
+      // App may repeat the anchor scroll when delayed homepage sections mount.
+      // Keep the explicit destination selected through that initialization only.
+      navigationLock.current = Date.now() + 2400;
+      selectSection(hash as SectionKey);
+    };
+
+    let resizeObserver: ResizeObserver | null = null;
+    const measure = () => {
+      measureFrame = 0;
+      boundaries = sectionIds.flatMap(id => {
+        const element = document.getElementById(id);
+        if (!element) return [];
+        if (resizeObserver && !observedSections.has(element)) {
+          observedSections.add(element);
+          resizeObserver.observe(element);
+        }
+        return [{ id, top: element.getBoundingClientRect().top + window.scrollY }];
+      }).sort((a, b) => a.top - b.top);
+      syncSelection();
+    };
+    const scheduleMeasure = () => {
+      if (disposed || measureFrame) return;
+      measureFrame = window.requestAnimationFrame(measure);
+    };
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleMeasure);
+      if (document.body) resizeObserver.observe(document.body);
+    }
+    const mutationObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(scheduleMeasure)
+      : null;
+    if (document.body) mutationObserver?.observe(document.body, { childList: true, subtree: true });
+
+    scheduleMeasure();
+    syncHashTarget();
     window.addEventListener('scroll', syncSelection, { passive: true });
-    window.addEventListener('resize', syncSelection);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('hashchange', syncHashTarget);
+    document.fonts?.ready.then(scheduleMeasure).catch(() => {});
     return () => {
+      disposed = true;
+      window.cancelAnimationFrame(measureFrame);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
       window.removeEventListener('scroll', syncSelection);
-      window.removeEventListener('resize', syncSelection);
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('hashchange', syncHashTarget);
     };
   }, [activeTab]);
 
