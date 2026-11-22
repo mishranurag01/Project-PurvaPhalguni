@@ -4,7 +4,6 @@ import { bookingReferenceQuery } from '../shared/bookingPayment';
 import { wakeRender } from '../services/renderWake';
 import { appHref, stripAppBase } from '../shared/appNavigation';
 import {resolveAppRoute} from '../shared/appRoutes';
-import { studioRequest } from '../services/studio/studioApi';
 import type { AdminState, ResourceRecord } from '../shared/adminResources';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { UserRole, WebsiteSettings, ServicePlan, UserProfile, BookingSession, ReviewItem } from '../types/practice';
@@ -441,6 +440,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const updateSettings = useCallback(async (newSettings: Partial<WebsiteSettings>) => {
     try {
+      const { studioRequest } = await import('../services/studio/studioApi');
       const { auth } = await import('../services/firebase');
       if (!auth.currentUser) throw new Error('Sign in as an administrator to publish public contact details.');
       // Compatibility action uses the same backend as the unified workspace.
