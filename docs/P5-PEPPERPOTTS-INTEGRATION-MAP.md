@@ -1,6 +1,8 @@
 # P5 Pepperpotts integration map
 
-Read-only comparison of VISION (`~/Project-PurvaPhalguni`) with Lemonade's P4 contract (`~/Lemonade`). No production integration is implemented by this document.
+This branch carries Lemonade `Pepperpotts` source commit `1165604fb7f98e69199a73585080c90f67b1c0a1` into an isolated `packages/pepperpotts` module. It includes the original letterhead, PDF renderer/signer/integrity verifier, QR verification interface and contracts, the injected Firestore adapter, receipt access controls, test-only development adapter, and regression/integration tests. The Lemonade demo HTTP server, local state, and development signing credentials are excluded.
+
+The module is deliberately not mounted in VISION's Node API, Worker, browser application, or deployment configuration. Existing payment receipt and booking systems remain unchanged. This is a review candidate, not production issuance. The integration map below records the host contracts and blockers that must be resolved before connecting a route.
 
 ## Proposed data path
 
