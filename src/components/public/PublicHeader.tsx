@@ -165,24 +165,58 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       setHeroVisible(false);
       return;
     }
-    const updateHeroVisibility = () => {
+    if (typeof IntersectionObserver === 'undefined') {
+      const update = () => {
+        const heading = document.getElementById('pp-hero-heading');
+        const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
+        setHeroVisible(Boolean(heading && heading.getBoundingClientRect().bottom > headerBottom + 24));
+      };
+      update();
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+      return () => {
+        window.removeEventListener('scroll', update);
+        window.removeEventListener('resize', update);
+      };
+    }
+    let observer: IntersectionObserver | null = null;
+    let frame = 0;
+    let visibilityTimer = 0;
+    const observe = () => {
       const heading = document.getElementById('pp-hero-heading');
-      const hero = heading?.closest('section');
-      if (!heading || !hero) { setHeroVisible(false); return; }
-      const bounds = hero.getBoundingClientRect();
+      if (!heading) { setHeroVisible(false); return; }
+      observer?.disconnect();
       const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
-      // Hide when the first screen has moved beyond the header; show again on return.
-      const heroHeading = heading.getBoundingClientRect();
-      // Keep the invitation tied to the first screen, not the entire tall hero.
-      // It returns as soon as the opening heading is back in view.
-      setHeroVisible(bounds.top < window.innerHeight && heroHeading.bottom > headerBottom + 24);
+      observer = new IntersectionObserver(([entry]) => {
+        window.clearTimeout(visibilityTimer);
+        if (!entry?.isIntersecting) { setHeroVisible(false); return; }
+        // Let programmatic and touch scrolling settle before the pointer measures
+        // its one eligible hero position.
+        visibilityTimer = window.setTimeout(() => setHeroVisible(true), 120);
+      }, {
+        rootMargin: `-${Math.ceil(headerBottom + 24)}px 0px 0px 0px`,
+        // A small positive threshold guarantees a callback when Chromium moves
+        // the heading from a zero-area intersection back into the hero viewport.
+        threshold: 0.01,
+      });
+      observer.observe(heading);
     };
-    updateHeroVisibility();
-    window.addEventListener('scroll', updateHeroVisibility, { passive: true });
-    window.addEventListener('resize', updateHeroVisibility);
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(observe);
+    };
+    schedule();
+    window.addEventListener('resize', schedule);
+    const headerObserver = typeof ResizeObserver !== 'undefined' && headerRef.current
+      ? new ResizeObserver(schedule)
+      : null;
+    if (headerObserver && headerRef.current) headerObserver.observe(headerRef.current);
     return () => {
-      window.removeEventListener('scroll', updateHeroVisibility);
-      window.removeEventListener('resize', updateHeroVisibility);
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(visibilityTimer);
+      observer?.disconnect();
+      headerObserver?.disconnect();
+      window.removeEventListener('resize', schedule);
     };
   }, [showAboutInvitation, activeTab]);
 
@@ -236,7 +270,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     }
     const header = headerRef.current;
     if (!header) return;
+    const hero = document.getElementById('pp-hero-heading')?.closest('section');
     let frame = 0;
+    let disposed = false;
     const measure = () => {
       const mobile = window.innerWidth < 1536;
       const about = Array.from(header.querySelectorAll<HTMLButtonElement>(mobile ? 'button[data-menu-target]' : 'button[data-about-target]'))
@@ -257,13 +293,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const textWidth = fontSize * (width < 480 ? 3.35 : mobile ? 3.6 : 2.65);
       const textHeight = fontSize * 1.3;
       const padding = 16;
-      const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
-        'main h1, main h2, main h3, main p, main button, main a, main input, main img, main video, main [role="button"], section h1, section h2, section p, section button, section a, [data-hero-instrument]'
-      )).filter(element => {
+      const obstacleElements = hero ? Array.from(hero.querySelectorAll<HTMLElement>(
+        'h1, h2, h3, p, button, a, input, img, video, [role="button"], [data-hero-instrument]'
+      )) : [];
+      const obstacles = obstacleElements.filter(element => {
         const rect = element.getBoundingClientRect();
-        const style = window.getComputedStyle(element);
-        return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
-          && rect.top < height && rect.bottom > headerBox.bottom;
+        return rect.width > 0 && rect.height > 0 && rect.top < height && rect.bottom > headerBox.bottom;
       }).flatMap(element => {
         // A multi-line heading's bounding box includes large empty areas beside its text.
         // Inspect its rendered line fragments instead of treating the whole block as occupied.
@@ -272,37 +307,20 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           // heading also selects its block-level span, whose rectangle spans the
           // full row even when the words occupy only the left half.
           const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-          const lines: { left: number; right: number; top: number; bottom: number }[] = [];
+          const lines: DOMRect[] = [];
           while (walker.nextNode()) {
             const node = walker.currentNode as Text;
-            const value = node.textContent ?? '';
-            if (!value.trim()) continue;
-            // Per-character ranges reveal actual wrapping inside text nodes.
-            for (let i = 0; i < value.length; i++) {
-              if (/\s/.test(value[i])) continue;
-              const range = document.createRange();
-              range.setStart(node, i);
-              range.setEnd(node, i + 1);
-              const rect = range.getBoundingClientRect();
-              if (!rect.width || !rect.height) continue;
-              const line = lines.find(item => Math.abs(item.top - rect.top) < 4);
-              if (line) {
-                line.left = Math.min(line.left, rect.left);
-                line.right = Math.max(line.right, rect.right);
-                line.bottom = Math.max(line.bottom, rect.bottom);
-              } else {
-                lines.push({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
-              }
-            }
+            if (!node.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            lines.push(...Array.from(range.getClientRects()).filter(rect => rect.width && rect.height));
           }
-          if (lines.length) return lines.map(line => ({
-            ...line, width: line.right - line.left, height: line.bottom - line.top
-          }));
+          if (lines.length) return lines;
         }
         return [element.getBoundingClientRect()];
       });
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
-      const protectedInstrument = document.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
+      const protectedInstrument = hero?.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
       const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
       const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 460));
       for (let y = topLimit; y <= bottomLimit; y += width < 480 ? 12 : 24) {
@@ -337,7 +355,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           if (blocked) continue;
           // On phones prefer the unused right-hand space beside the wrapped
           // heading, not the thin strip between the header and the first line.
-          const heading = document.getElementById('pp-hero-heading')?.getBoundingClientRect();
+          const heading = hero?.querySelector('#pp-hero-heading')?.getBoundingClientRect();
           const besideHeading = width < 480 && heading
             && y >= heading.top && y + textHeight <= heading.bottom
             && x > width * .47;
@@ -384,12 +402,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       }
     };
     const schedule = () => {
+      if (disposed) return;
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(measure);
     };
     schedule();
     window.addEventListener('resize', schedule);
-    window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('load', schedule);
     document.fonts?.ready.then(schedule).catch(() => {});
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
@@ -401,11 +419,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const instrument = document.querySelector('[data-hero-instrument]');
       if (instrument) observer.observe(instrument);
     }
+    const mutationObserver = hero && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(schedule)
+      : null;
+    if (mutationObserver && hero) mutationObserver.observe(hero, { childList: true, subtree: true, characterData: true });
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
+      mutationObserver?.disconnect();
       window.removeEventListener('resize', schedule);
-      window.removeEventListener('scroll', schedule);
       window.removeEventListener('load', schedule);
     };
   }, [invitationEligible, mobileOpen]);

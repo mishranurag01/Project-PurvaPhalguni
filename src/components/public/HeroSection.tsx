@@ -15,8 +15,6 @@ interface HeroSectionProps {
 const backgroundStars = Array.from({ length: 76 }, (_, i) => ({
   x: ((i * 73 + 17) % 997) / 9.97,
   y: ((i * 137 + 43) % 991) / 9.91,
-  delay: `${(i % 17) * -0.37}s`,
-  duration: `${3 + (i % 7) * 0.7}s`,
 }));
 const zodiacSigns = ['♈︎', '♉︎', '♊︎', '♋︎', '♌︎', '♍︎', '♎︎', '♏︎', '♐︎', '♑︎', '♒︎', '♓︎'];
 
@@ -89,16 +87,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   useOffscreenAnimationPause(animationRef, reducedMotion);
 
   return <section ref={animationRef} className="pp-animation-owner relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
-    <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+    <div className={`absolute inset-0 pointer-events-none overflow-hidden ${reducedMotion ? '' : 'pp-hero-stars--animated'}`} aria-hidden="true">
       {backgroundStars.map((star, i) => (
-        <span key={i} className="absolute rounded-full bg-[#F8E8CD]" style={{
-          left: `${star.x}%`, top: `${star.y}%`, width: i % 9 === 0 ? 2 : 1,
-          height: i % 9 === 0 ? 2 : 1, opacity: 0.55,
-          animation: reducedMotion ? undefined : `vision-star-twinkle ${star.duration} ease-in-out ${star.delay} infinite alternate`,
-        }} />
+        <span key={i} className={`pp-hero-star absolute rounded-full bg-[#F8E8CD] opacity-[.55] ${i % 9 === 0 ? 'size-0.5' : 'size-px'}`} style={{ left: `${star.x}%`, top: `${star.y}%` }} />
       ))}
     </div>
-    <style>{`@keyframes vision-star-twinkle { from { opacity: .18; transform: scale(.8); } to { opacity: .85; transform: scale(1.3); } }`}</style>
     <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
     <div className="w-full max-w-[1920px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
       <div className="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-8 xl:gap-10 2xl:gap-14 text-left">

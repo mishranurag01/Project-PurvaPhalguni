@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Instagram, Facebook, Mail, MessageSquareText, X } from 'lucide-react';
 
 const WHATSAPP_URL = "https://wa.me/918857887874?text=Namaste!%F0%9F%99%8F%20I've%20been%20exploring%20PurvaPhalguni%20and%20would%20like%20to%20know%20more%20about%20your%20services.%20Could%20you%20please%20guide%20me%3F%F0%9F%AA%B7";
@@ -32,6 +32,7 @@ const readPosition=():Point=>{
  return defaultPoint();
 };
 const ICON_SIZE = 48;
+const ICON_INSET = 4; // Tailwind's left-1/top-1 origin for each satellite.
 const ICON_GAP = 8;
 const MIN_SEPARATION = ICON_SIZE + ICON_GAP;
 const degrees = (value:number) => value * Math.PI / 180;
@@ -58,6 +59,8 @@ function chooseOrbit(point:Point):Point[] {
      return {x:center.x+radius*Math.cos(angle)-ICON_SIZE/2,
              y:center.y+radius*Math.sin(angle)-ICON_SIZE/2};
     });
+    if(positions.some((a,index)=>positions.slice(index+1).some(b=>
+      Math.abs(a.x-b.x)<ICON_SIZE&&Math.abs(a.y-b.y)<ICON_SIZE)))continue;
     const overflow=positions.reduce((sum,p)=>{
      const left=Math.max(0,PAD-p.x),right=Math.max(0,p.x+ICON_SIZE-(width-PAD));
      const top=Math.max(0,PAD-p.y),bottom=Math.max(0,p.y+ICON_SIZE-(height-PAD));
@@ -73,7 +76,7 @@ function chooseOrbit(point:Point):Point[] {
  // Tiny viewports cannot physically fit five 48px targets on a single arc.
  // Preserve a true circular arc rather than collapsing icons onto each other.
  const selected:Point[]=best.current?.positions??[];
- return selected.map(p=>({x:p.x-point.x,y:p.y-point.y}));
+ return selected.map(p=>({x:p.x-point.x-ICON_INSET,y:p.y-point.y-ICON_INSET}));
 }
 export function FloatingSocialConstellation() {
  const [open,setOpen]=useState(false);
@@ -121,7 +124,7 @@ export function FloatingSocialConstellation() {
   if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
  };
  const point=position??{x:0,y:0};
- const offsets=position?chooseOrbit(point):[];
+ const offsets=useMemo(()=>open&&position?chooseOrbit(position):[],[open,position,windowSize]);
  const {width}=windowSize;
  const bubbleRight=position ? point.x+SIZE/2>width/2 : true;
  return <div ref={root} className="fixed z-[90] isolate" style={{left:point.x,top:point.y,width:SIZE,height:SIZE,visibility:position?'visible':'hidden'}} aria-label="Connect with PurvaPhalguni">
