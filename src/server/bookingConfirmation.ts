@@ -60,6 +60,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     }
     if (!booking.exists) throw new RequestError(404, 'Booking not found.');
     if (booking.get('version') !== b.version || booking.get('status') !== 'pending_verification') throw new RequestError(409, 'Booking changed or is not pending.');
+    if (booking.get('serviceAcceptance.status') === 'declined') throw new RequestError(409, 'Service review declined this booking; appointment confirmation is blocked.');
     const verification = booking.get('paymentVerification');
     const free = booking.get('amount') === 0;
     const quote = booking.get('pricingSnapshot');

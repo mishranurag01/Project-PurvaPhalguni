@@ -4,6 +4,7 @@ import { useId } from "react";
 import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
 import { NotificationControls } from './NotificationControls';
 import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
+import { submitServiceDecision } from '../../services/studio/serviceAcceptance';
 import React, { useEffect, useState, useRef } from 'react';
 import { loadAdminBooking, subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import { subscribeStudioNotifications, type StudioNotification } from '../../services/studio/notificationRepository';
@@ -28,6 +29,9 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState('');
   const [pendingAction, setPendingAction] = useState<{bookingId: string; action: string; version: number; reason: string; operationId: string} | null>(null);
+  const [pendingServiceDecision, setPendingServiceDecision] = useState<{ bookingId: string; decision: 'accept'|'decline'; version: number; reason: string; operationId: string } | null>(null);
+  const [serviceDecisionBusy, setServiceDecisionBusy] = useState(false);
+  const [serviceDecisionError, setServiceDecisionError] = useState('');
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateError, setTemplateError] = useState('');
   const [notice, setNotice] = useState('');
@@ -111,13 +115,29 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
   const phone = booking && 'clientPhone' in booking && typeof booking.clientPhone === 'string' ? booking.clientPhone : '';
   const contactConsent = booking && 'whatsappConsent' in booking && booking.whatsappConsent === true;
   const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && booking.paymentVerification?.method === 'manual_upi_reconciled') || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
+  const pendingServiceReviews = bookings.filter(item => item.status !== 'cancelled' && !item.serviceAcceptance?.status).length;
+  const decideService = async (decision?: 'accept'|'decline') => {
+    if (serviceDecisionBusy || cached) return;
+    const action = pendingServiceDecision || (decision && booking?.version ? {
+      bookingId: booking.id, decision, version: booking.version, reason, operationId: crypto.randomUUID(),
+    } : null);
+    if (!action || !action.reason.trim()) return;
+    setPendingServiceDecision(action); setServiceDecisionBusy(true); setServiceDecisionError('');
+    try {
+      await submitServiceDecision(action);
+      const latest = await loadAdminBooking(action.bookingId);
+      setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item));
+      setPendingServiceDecision(null);
+    } catch (error) { setServiceDecisionError(error instanceof Error ? error.message : 'Service decision could not be saved.'); }
+    finally { setServiceDecisionBusy(false); }
+  };
   const url = phone && contactConsent && messageEligible && !/{{[^}]+}}/.test(message) ? whatsappClickToChat(phone, message) : null;
   return <section className="studio-management space-y-5" aria-label="Message Studio and notifications">
     {mode==='all' && !contextual && <header><h2 className="text-xl font-bold text-[#183039]">Message Studio</h2><p className="text-xs text-[#607982]">Private administrator workspace. Messages are prepared for manual sending only.</p></header>}
     {hasContextTabs && <ContextTabs id={tabsId} label="Communication studio sections" tabs={[{ id: 'bookings', label: 'Booking desk' }, { id: 'messages', label: 'Compose & templates' }, { id: 'notifications', label: 'Notifications' }]} active={activePanel} onSelect={setActivePanel} />}
     <div className={mode === 'all' && !contextual ? "grid gap-4 lg:grid-cols-2" : "management-grid"}>
       {mode!=='notifications' && <section className="booking-desk bg-white border rounded-2xl p-5 space-y-3" hidden={hasContextTabs && activePanel === 'notifications'}>
-        <header className="panel-heading"><div><p className="eyebrow">{mode === 'messages' || (hasContextTabs && activePanel === 'messages') ? 'Message context' : 'Booking desk'}</p><h3 className="font-bold">Persistent booking inbox</h3></div></header>
+        <header className="panel-heading"><div><p className="eyebrow">{mode === 'messages' || (hasContextTabs && activePanel === 'messages') ? 'Message context' : 'Booking desk'}</p><h3 className="font-bold">Persistent booking inbox</h3><p role="status" className="text-xs">Pending service review: {pendingServiceReviews}</p></div></header>
         {bookingError && <p role="alert" className="text-sm text-red-700">Booking feed unavailable: {bookingError}</p>}
         {cached && <p role="status">Offline or synchronizing: showing cached records. Changes require the backend.</p>}
         {loading && <WorkspaceState kind="loading" title="Loading bookings…">Retrieving the latest authorized records.</WorkspaceState>}
@@ -135,6 +155,16 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
         <div id={hasContextTabs ? `${tabsId}-panel-bookings` : undefined} role={hasContextTabs ? 'tabpanel' : undefined} aria-labelledby={hasContextTabs ? `${tabsId}-tab-bookings` : undefined} tabIndex={hasContextTabs ? 0 : undefined} hidden={hasContextTabs && activePanel !== 'bookings'}>
         {!booking && mode !== 'messages' && <WorkspaceState title="Choose a booking">Select a request above to review its record, payment evidence and appointment options.</WorkspaceState>}
         {booking && mode!=='messages' && <div className="text-sm space-y-1"><p>Reference: {booking.id}</p><p>Client: {booking.clientName} — {booking.clientEmail}</p><p>Phone: {phone || 'Not recorded'}</p><p>Amount: {'currency' in booking && booking.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(booking.amount) : 'Currency not verified — review legacy record'}</p><p>Submitted: {booking.createdAt}</p><p>Requested: {booking.date} {booking.timeSlot} {booking.appointmentTimezone || '(timezone not recorded)'}</p><p>Preference: {booking.practitionerPreference || 'Not recorded'}</p><p>Practitioner: {booking.affiliateName || 'Unassigned'}</p><p>Consent: {booking.consentSnapshot?.version || 'Not recorded'} {booking.consentSnapshot?.agreedAt}</p><p>Payment record: {booking.paymentStatus}</p><p>Status: {booking.status}</p></div>}
+        {booking && mode!=='messages' && <div className="space-y-2 text-sm">
+          <p>Service approval is separate from payment verification and appointment completion.</p>
+          {booking.serviceAcceptance?.status ? <p>Decision: {booking.serviceAcceptance.status} by {booking.serviceAcceptance.actorUid} at {booking.serviceAcceptance.decidedAt}</p> : <p>Decision: Pending review</p>}
+          {!booking.serviceAcceptance?.status && booking.status !== 'cancelled' && <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={cached || serviceDecisionBusy || !!pendingServiceDecision || !reason.trim() || !booking.version} className="min-h-11 border rounded px-3 py-2 disabled:opacity-50" onClick={() => void decideService('accept')}>{serviceDecisionBusy && pendingServiceDecision?.decision === 'accept' ? 'Saving…' : 'Approve service'}</button>
+            <button type="button" disabled={cached || serviceDecisionBusy || !!pendingServiceDecision || !reason.trim() || !booking.version} className="min-h-11 border rounded px-3 py-2 disabled:opacity-50" onClick={() => void decideService('decline')}>{serviceDecisionBusy && pendingServiceDecision?.decision === 'decline' ? 'Saving…' : 'Decline service'}</button>
+          </div>}
+          {pendingServiceDecision && !serviceDecisionBusy && <button type="button" className="underline" onClick={() => void decideService()}>Retry saved {pendingServiceDecision.decision} for {pendingServiceDecision.bookingId}</button>}
+          {serviceDecisionError && <p role="alert">{serviceDecisionError}</p>}
+        </div>}
         {booking && mode!=='messages' && <div hidden={hasContextTabs && activePanel !== 'bookings'}><ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} /></div>}
         {booking && mode!=='messages' && <div className="space-y-2 text-sm">
           <p>Use the reconciliation workflow below for payment evidence and scheduling. A review or cancellation action never verifies payment.</p>

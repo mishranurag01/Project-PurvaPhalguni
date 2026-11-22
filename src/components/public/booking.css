@@ -787,13 +787,6 @@
 .booking-payment-flow .payment-receipt-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .booking-payment-flow .payment-receipt-heading-row h3 { margin: 0; font-size: clamp(20px, 2.4vw, 26px); }
 .booking-payment-flow .payment-receipt-heading p { margin: 0; color: #655d53; }
-.booking-payment-flow button.payment-receipt-print {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  width: auto; min-height: 36px; padding: 6px 10px; border: 0;
-  background: transparent; color: #806d57; border-radius: 4px;
-  font-size: 12px;
-}
-.booking-payment-flow button.payment-receipt-print:disabled { opacity: .55; cursor: not-allowed; }
 .booking-payment-flow .payment-receipt-service {
   display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
   padding: 16px 0; border-block: 1px solid #e6e5e1;

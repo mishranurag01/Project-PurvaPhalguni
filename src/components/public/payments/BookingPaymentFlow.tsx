@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { paymentBankToday } from "../../../shared/bookingPayment";
+import { paymentBankToday, verifiedPaymentReceiptAvailable } from "../../../shared/bookingPayment";
 import type { BookingPaymentView } from "../../../shared/bookingPayment";
 import {
   CustomerPaymentError,
@@ -249,17 +249,9 @@ export function BookingPaymentFlow({
               <section aria-label="Receipt and confirmation" className="payment-receipt-heading">
                 <div className="payment-receipt-heading-row">
                   <h3>{receiptHeading}</h3>
-                  <button type="button" disabled aria-label="Print receipt (coming soon)" title="Print layout coming soon" className="payment-receipt-print">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01" />
-                    </svg>
-                    <span>Print</span>
-                  </button>
+                  {verifiedPaymentReceiptAvailable(view) && <PaymentReceiptActions bookingId={bookingId} />}
                 </div>
                 <p>{receiptDescription}</p>
-                {view.status === "verified" && view.receiptReady && (
-                  <PaymentReceiptActions bookingId={bookingId} />
-                )}
               </section>
             )}
             {stage === 6 ? (

@@ -33,6 +33,13 @@ export interface BookingPaymentView {
   receiptReady: boolean;
   message: string;
 }
+/** Receipt actions require the server's reconciled status and explicit readiness flag. */
+export function verifiedPaymentReceiptAvailable(
+  view: Pick<BookingPaymentView, "status" | "receiptReady" | "amountPaise" | "currency"> | null | undefined,
+): boolean {
+  return !!view && view.status === "verified" && view.receiptReady === true &&
+    view.currency === "INR" && Number.isSafeInteger(view.amountPaise) && view.amountPaise > 0;
+}
 /** Audited QR payload; its destination is public payment information, never a credential. */
 export const EXISTING_UPI_QR = {
   asset: "vision-astrology-9-upi.svg",

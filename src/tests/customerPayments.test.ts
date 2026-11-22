@@ -5,7 +5,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { createApp } from "../server/app";
 import { getFirebaseAdminServices } from "../server/firebaseAdmin";
 import { importBankStatement } from "../server/bankStatementImport";
-import { EXISTING_UPI_QR } from "../shared/bookingPayment";
+import { EXISTING_UPI_QR, verifiedPaymentReceiptAvailable } from "../shared/bookingPayment";
 import { evidenceId } from "../server/manualReconciliation";
 import { FirestoreGatewayWebhookStore } from "../server/payments/gateway/firestoreWebhookStore";
 let server: Server,
@@ -211,6 +211,9 @@ test("customer claims stay pending; retries do not duplicate events; forged evid
   const first = await request(path, clientToken, claim);
   assert.equal(first.status, 200);
   assert.equal((await first.json()).status, "pending");
+  const pendingView = await (await request("/bookings/" + bookingId + "/payment")).json();
+  assert.equal(pendingView.receiptReady, false);
+  assert.equal(verifiedPaymentReceiptAvailable(pendingView), false);
   assert.equal((await request(path, clientToken, claim)).status, 200);
   assert.equal(
     (await request(path, clientToken, { ...claim, reference: "DIFFERENT-UTR" }))
@@ -317,6 +320,7 @@ test("independent matching bank evidence unlocks one stable owner receipt, never
   ).json();
   assert.equal(view.status, "verified");
   assert.equal(view.receiptReady, true);
+  assert.equal(verifiedPaymentReceiptAvailable(view), true);
   assert.equal(view.appointmentStatus, "pending_verification");
   for (const format of ["pdf", "html"]) {
     const response = await request(
@@ -346,11 +350,9 @@ test("independent matching bank evidence unlocks one stable owner receipt, never
   await db
     .doc("bankTransactions/" + evidenceId(ref))
     .update({ status: "reversed" });
-  assert.equal(
-    (await (await request("/bookings/" + bookingId + "/payment")).json())
-      .status,
-    "review_required",
-  );
+  const reversedView = await (await request("/bookings/" + bookingId + "/payment")).json();
+  assert.equal(reversedView.status, "review_required");
+  assert.equal(verifiedPaymentReceiptAvailable(reversedView), false);
   assert.equal(
     (await request("/bookings/" + bookingId + "/payment-receipt?format=pdf"))
       .status,

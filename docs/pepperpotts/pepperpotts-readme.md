@@ -1,0 +1,34 @@
+# Pepperpotts integration candidate
+
+This directory contains an isolated acknowledgement engine integrated from Lemonade's `Pepperpotts` branch. The package preserves the original `PurvaPhalguni Letterhead.pdf`, A4 PDF rendering, embedded CMS signing and byte-integrity verification, QR token verification contracts, authoritative booking adapters, and receipt access controls.
+
+## Status
+
+This remains a review candidate, not production issuance. The Node API mounts owner-authenticated acknowledgement status/issuance and active admin/assigned practitioner service-decision routes. The application provides no approved signing/token runtime, so issuance remains disabled. The client account uses its existing owner-scoped history with server refresh; acknowledgement actions appear only when a server status response explicitly enables an eligible PDF. No route is added to the Cloudflare Worker. The local development adapter exists only for isolated tests. Lemonade's demo HTTP server, local JSON state, and development signing credentials were not copied; the verification page is not served by VISION.
+
+The booking wizard's final stage continues to use the existing bank-verified payment receipt workflow. Its compact Download PDF / Print controls are shown only from the server payment view when a verified receipt is ready. They do not issue or imply a Pepperpotts acknowledgement.
+
+The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads a ledger date only from the imported bank evidence row. Existing rows without ledger dates remain ineligible. The acknowledgement carries no added tax charge. Token protection and signing must be supplied by approved managed services. Issuance cannot be activated until the blockers in [the integration map](../P5-PEPPERPOTTS-INTEGRATION-MAP.md) are resolved and reviewed.
+
+## Tests
+
+Install the package's dependencies, then run:
+
+```sh
+npm --prefix packages/pepperpotts install
+npm --prefix packages/pepperpotts test
+```
+
+The test suite covers contract validation, authoritative eligibility, server-evidence projection, access authorization, QR privacy and lifecycle records, PDF signing integrity, and tamper detection. Test keys are generated in temporary directories and are not stored in the repository.
+
+## Production gate
+
+Do not enable issuance until all of these are established and reviewed:
+
+- Fresh Firebase identity verification and explicit owner/admin authorization policy.
+- Independently reconciled payment evidence plus an explicit service-acceptance event and authoritative ledger date.
+- Transactional issuance/token-hash persistence, protected token recovery, append-only audit history, and distributed abuse controls.
+- Managed signing key and certificate trust/rotation policy, with operational monitoring.
+- Approved acknowledgement wording, public QR disclosure, retention policy, and safe HTTPS routes.
+
+Never use a customer-submitted payment reference as payment evidence, infer acceptance or ledger dates, expose signing material, or use the development adapter/certificate for production.

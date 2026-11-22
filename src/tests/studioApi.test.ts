@@ -1,6 +1,7 @@
 import { servicePriceAcknowledgement } from '../shared/publicServiceCatalog';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { createApp } from '../server/app';
 import { getFirebaseAdminServices } from '../server/firebaseAdmin';
@@ -192,13 +193,15 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   const reconcile = {action:'reconcile',version:2,operationId:'reconcile-operation-001',notes:'Compared with independently obtained bank statement'};
   assert.equal((await payment('recon-book-1',{...reconcile,screenshotVerified:true})).status,400);
   assert.equal((await payment('recon-book-1',reconcile)).status,409); // absent bank record
-  const row = {reference:record.reference,amount:'499.00',paymentDate:record.paymentDate,sourceRecordId:'bank-row-001',direction:'credit',status:'settled'};
+  const row = {reference:record.reference,amount:'499.00',paymentDate:record.paymentDate,ledgerDate:'2026-11-21',sourceRecordId:'bank-row-001',direction:'credit',status:'settled'};
   const statementHash = 'a'.repeat(64);
   assert.deepEqual(await importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[row]),{imported:1,replayed:0});
   assert.deepEqual(await importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[row]),{imported:0,replayed:1});
   await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,amount:'1.00'}]));
   await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,reference:'ALTERED-ROW-REFERENCE'}]));
   const bankRef=db.doc('bankTransactions/'+evidenceId(record.reference));
+  assert.equal((await bankRef.get()).get('ledgerDate'), '2026-11-21');
+  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account','d'.repeat(64),[{...row,ledgerDate:'2026-02-30',sourceRecordId:'bad-ledger-date'}]));
   process.env.STUDIO_UPI_ACCOUNT_IDS='';
   assert.equal((await payment('recon-book-1',reconcile)).status,409);
   process.env.STUDIO_UPI_ACCOUNT_IDS='studio-receiving-account';
@@ -621,4 +624,51 @@ test('active appointment query retains every conflict candidate including invali
   assert.equal(old.size, 22); assert.equal(optimized.size, 2);
   assert.deepEqual(optimized.docs.map(record => record.id).sort(), old.docs.filter(record => ['confirmed', 'rescheduled'].includes(record.get('status'))).map(record => record.id).sort());
   assert.ok(optimized.docs.some(record => record.get('appointmentStartAt') === undefined), 'legacy active appointments must reach the fail-closed validator');
+});
+
+test('service acceptance is independent of payment and completion; only assigned practitioner/admin may decide once', async () => {
+  const { db } = getFirebaseAdminServices();
+  const id = 'acceptance-' + randomUUID().replaceAll('-', '');
+  await db.doc('users/studio-admin').set({ id: 'studio-admin', role: 'admin', activeStatus: 'active' });
+  await db.doc('users/studio-affiliate').set({ id: 'studio-affiliate', role: 'affiliate', activeStatus: 'active' });
+  await db.doc('bookings/' + id).set({ id, clientId: 'studio-client', affiliateId: 'studio-affiliate', status: 'pending_verification', paymentStatus: 'pending', version: 1 });
+  const origin = base.replace(/\/api\/studio$/, '');
+  const decide = (token: string, decision: 'accept'|'decline', operationId = randomUUID()) => fetch(`${origin}/api/bookings/${id}/service-acceptance`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, version: 1, operationId, reason: 'Explicit authorized service review.' }),
+  });
+
+  assert.equal((await decide(clientToken, 'accept')).status, 403);
+  const operationId = randomUUID();
+  const accepted = await decide(affiliateToken, 'accept', operationId);
+  assert.equal(accepted.status, 200);
+  assert.equal((await decide(affiliateToken, 'accept', operationId)).status, 200, 'same request replays idempotently');
+  await db.doc('users/studio-affiliate').update({ activeStatus: 'disabled' });
+  assert.equal((await decide(affiliateToken, 'accept', operationId)).status, 403, 'replay still requires current authorization');
+  await db.doc('users/studio-affiliate').update({ activeStatus: 'active' });
+  assert.equal((await decide(affiliateToken, 'decline')).status, 409, 'a second transition is rejected');
+  const saved = await db.doc('bookings/' + id).get();
+  assert.equal(saved.get('serviceAcceptance.status'), 'accepted');
+  assert.equal(saved.get('serviceAcceptance.actorUid'), 'studio-affiliate');
+  assert.ok(saved.get('serviceAcceptance.decidedAt'));
+  assert.equal(saved.get('paymentStatus'), 'pending');
+  assert.equal(saved.get('status'), 'pending_verification');
+  assert.equal(saved.get('completedAt'), undefined);
+  const event = await db.doc('bookingEvents/' + evidenceId(`service-acceptance:${id}:${operationId}`)).get();
+  assert.equal(event.get('action'), 'service_acceptance_decided');
+  assert.equal(event.get('actorUid'), 'studio-affiliate');
+  assert.equal((await db.collection('adminNotifications').where('bookingId', '==', id).get()).size, 1);
+
+  const adminId = id + '-admin';
+  await db.doc('bookings/' + adminId).set({ id: adminId, clientId: 'studio-client', affiliateId: 'other-practitioner', status: 'pending_verification', paymentStatus: 'pending', version: 1 });
+  const adminResponse = await fetch(`${origin}/api/bookings/${adminId}/service-acceptance`, {
+    method: 'POST', headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision: 'decline', version: 1, operationId: randomUUID(), reason: 'Explicit Studio decision.' }),
+  });
+  assert.equal(adminResponse.status, 200);
+  assert.equal((await db.doc('bookings/' + adminId).get()).get('serviceAcceptance.status'), 'declined');
+  const declined = await request('/bookings/' + adminId + '/confirm', adminToken, 'POST', {
+    version: 2, slotId: 'no-slot-needed', operationId: randomUUID(), notes: 'Confirmation must remain blocked after decline.',
+  });
+  assert.equal(declined.status, 409);
 });
