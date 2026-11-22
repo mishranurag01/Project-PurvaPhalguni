@@ -21,6 +21,7 @@ const baseOptions = ({ db, resolveServiceAcceptance = async () => '2026-11-19T10
   assertBankEvidence: (bank, claim, id) => { assert.equal(bank.source, 'bank_statement_import'); assert.equal(claim.status, 'reconciled'); assert.equal(id, 'book_1'); },
   receiptFromEvidence: () => ({ customer: 'Ada Example', service: 'Consultation', method: 'UPI reconciled', transactionReference: 'BANK-123456' }),
   resolveServiceAcceptance, resolveLedgerDate,
+  resolveTaxBreakdown: ({ amountMinor }) => ({ subtotalMinor: amountMinor, discountMinor: 0, taxMinor: 0 }),
   protectToken: async token => `protected:${token}`, recoverToken: async protectedValue => protectedValue.slice('protected:'.length)
 });
 
@@ -45,4 +46,15 @@ test('leaves service pending without an explicit acceptance event and blocks mis
 
 test('requires server evidence and protected token dependencies at construction', () => {
   assert.throws(() => createPepperpottsFirestoreAdapter({}), /dependency db is required/);
+});
+
+test('does not invent a zero-tax acknowledgement breakdown when review policy is missing', async () => {
+  const { db } = fixture();
+  const options = baseOptions({ db });
+  delete options.resolveTaxBreakdown;
+  const adapter = createPepperpottsFirestoreAdapter(options);
+  await assert.rejects(
+    adapter.getAuthoritativeBooking('PF26-ABCDEFGH'),
+    /Reviewed acknowledgement tax breakdown is not configured/
+  );
 });

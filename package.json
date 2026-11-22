@@ -23,6 +23,7 @@
     "verify:admin": "npm run lint && npm run build:admin && npm run test:all",
     "test:security": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/unifiedAdminSecurity.test.ts src/tests/apiRateLimit.test.ts src/tests/apiRequestBudgets.test.ts src/tests/functionalConsent.test.ts",
     "test:receipt-ui": "tsx --test src/tests/paymentReceiptActions.test.tsx",
+    "test:pepperpotts-routes": "tsx --test src/tests/pepperpottsRoutes.test.ts",
     "test:pepperpotts": "npm --prefix packages/pepperpotts test && tsx --test src/tests/pepperpottsIntegration.test.ts",
     "test:admin:browser": "tsx scripts/testUnifiedAdminBrowser.ts",
     "test:studio:qa:browser": "tsx scripts/testStudioQaBrowser.ts",

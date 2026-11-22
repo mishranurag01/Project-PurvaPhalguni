@@ -52,10 +52,16 @@ function trustedIssuanceRecord(booking, issuedAt, tokenHash) {
   };
 }
 
-/** Issue solely from records returned by the server-side adapter. Client fields are never accepted. */
-export async function pepperpottsIssueAuthoritative(adapter, reference, { now = () => new Date(), randomBytes = crypto.randomBytes } = {}) {
+/**
+ * Issue solely from records returned by the server-side adapter. An optional
+ * prepare callback creates and verifies the signed artifact before the adapter
+ * commits its issuance/token records. This keeps signer failures from creating
+ * a new ISSUED record and lets concurrent retries render with the winning token.
+ */
+export async function pepperpottsIssueAuthoritative(adapter, reference, { now = () => new Date(), randomBytes = crypto.randomBytes, prepare } = {}) {
   pepperpottsAssertAuthoritativeAdapter(adapter);
   assertReference(reference);
+  if (prepare !== undefined && typeof prepare !== 'function') throw new TypeError('Issuance prepare callback must be a function');
   const booking = await adapter.getAuthoritativeBooking(reference);
   if (!booking) throw new PepperpottsRecordNotFoundError(reference);
   const eligibility = pepperpottsEligibility(booking);
@@ -63,9 +69,13 @@ export async function pepperpottsIssueAuthoritative(adapter, reference, { now = 
   pepperpottsValidateBooking(booking);
   const verificationToken = randomBytes(32).toString('hex');
   const record = trustedIssuanceRecord(booking, now().toISOString(), crypto.createHash('sha256').update(verificationToken).digest('hex'));
+  let artifact = prepare ? await prepare(record, verificationToken) : undefined;
   const issued = await adapter.getOrCreateIssuance({ record, verificationToken });
   const status = issued.record.status === 'VALID' ? PEPPERPOTTS_STATES.ISSUED : issued.record.status;
-  return { status, reference, receiptIdentity: issued.record.receiptIdentity };
+  if (status === PEPPERPOTTS_STATES.ISSUED && prepare && issued.verificationToken !== verificationToken) {
+    artifact = await prepare(issued.record, issued.verificationToken);
+  }
+  return { status, reference, receiptIdentity: issued.record.receiptIdentity, ...(prepare && status === PEPPERPOTTS_STATES.ISSUED ? { artifact } : {}) };
 }
 
 export async function pepperpottsLoadAuthoritativeReceipt(adapter, reference) {

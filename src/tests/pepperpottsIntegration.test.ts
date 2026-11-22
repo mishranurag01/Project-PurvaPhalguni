@@ -81,6 +81,7 @@ function adapter(db: ReturnType<typeof fixture>, acceptance: string | null, ledg
     receiptFromEvidence,
     resolveServiceAcceptance: async () => acceptance,
     resolveLedgerDate: async () => ledgerDate,
+    resolveTaxBreakdown: ({ amountMinor }: { amountMinor: number }) => ({ subtotalMinor: amountMinor, discountMinor: 0, taxMinor: 0 }),
     protectToken: async (token: string) => token,
     recoverToken: async (token: string) => token,
   });

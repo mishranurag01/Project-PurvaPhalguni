@@ -65,3 +65,26 @@ test('concurrent repeat issuance keeps one receipt identity and token', async ()
   const found = await pepperpottsFindVerification(adapter, issued.verificationToken);
   assert.equal(found.reference, 'PP-1001');
 });
+
+test('signed artifact preparation fails before persistence and duplicate preparation uses the winning token', async () => {
+  const adapter = createPepperpottsDevelopmentAdapter({ bookings: [booking()] });
+  await assert.rejects(
+    pepperpottsIssueAuthoritative(adapter, 'PP-1001', { ...fixedOptions, prepare: async () => { throw new Error('signer unavailable'); } }),
+    /signer unavailable/
+  );
+  await assert.rejects(pepperpottsLoadAuthoritativeReceipt(adapter, 'PP-1001'), PepperpottsRecordNotFoundError);
+
+  const first = await pepperpottsIssueAuthoritative(adapter, 'PP-1001', {
+    ...fixedOptions,
+    prepare: async (_record, token) => Buffer.from(token),
+  });
+  const retry = await pepperpottsIssueAuthoritative(adapter, 'PP-1001', {
+    ...fixedOptions,
+    randomBytes: () => Buffer.alloc(32, 9),
+    prepare: async (_record, token) => Buffer.from(token),
+  });
+  const saved = await pepperpottsLoadAuthoritativeReceipt(adapter, 'PP-1001');
+  assert.equal(first.status, 'ISSUED');
+  assert.equal(retry.status, 'ISSUED');
+  assert.equal(retry.artifact.toString(), saved.verificationToken);
+});

@@ -10,7 +10,8 @@ const validInstant = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\
  * `protectToken`/`recoverToken` must use a managed key service in production.
  */
 export function createPepperpottsFirestoreAdapter({ db, assertBankEvidence, receiptFromEvidence,
-  resolveServiceAcceptance, resolveLedgerDate, resolveTaxBreakdown = ({ amountMinor }) => ({ subtotalMinor: amountMinor, discountMinor: 0, taxMinor: 0 }),
+  resolveServiceAcceptance, resolveLedgerDate,
+  resolveTaxBreakdown = () => { throw new Error('Reviewed acknowledgement tax breakdown is not configured'); },
   protectToken, recoverToken, now = () => new Date() } = {}) {
   for (const [name, fn] of Object.entries({ db, assertBankEvidence, receiptFromEvidence, resolveServiceAcceptance, resolveLedgerDate, resolveTaxBreakdown, protectToken, recoverToken })) {
     if (!fn || (name !== 'db' && typeof fn !== 'function')) throw new TypeError(`Pepperpotts production dependency ${name} is required`);
@@ -46,17 +47,21 @@ export function createPepperpottsFirestoreAdapter({ db, assertBankEvidence, rece
     const acceptedAt = await resolveServiceAcceptance({ booking, bookingId: id });
     const ledgerDate = await resolveLedgerDate({ booking, bookingId: id, receipt });
     const accepted = acceptedAt && validInstant(acceptedAt);
+    const ledgerDateValid = ledgerDate && validInstant(ledgerDate);
     const verifiedAt = booking.paymentVerification.verifiedAt;
-    const tax = await resolveTaxBreakdown({ booking, bookingId: id, amountMinor });
-    if (!tax || !Number.isSafeInteger(tax.subtotalMinor) || !Number.isSafeInteger(tax.discountMinor) ||
+    // A status-only projection remains useful while acceptance or ledger date is
+    // missing. Do not silently choose zero tax; an issueable projection requires
+    // an explicitly reviewed, balanced breakdown.
+    const tax = accepted && ledgerDateValid ? await resolveTaxBreakdown({ booking, bookingId: id, amountMinor }) : undefined;
+    if (accepted && ledgerDateValid && (!tax || !Number.isSafeInteger(tax.subtotalMinor) || !Number.isSafeInteger(tax.discountMinor) ||
         !Number.isSafeInteger(tax.taxMinor) || tax.subtotalMinor < 0 || tax.discountMinor < 0 || tax.taxMinor < 0 ||
-        tax.subtotalMinor - tax.discountMinor + tax.taxMinor !== amountMinor) throw new Error('Configured tax breakdown does not match the paid amount');
+        tax.subtotalMinor - tax.discountMinor + tax.taxMinor !== amountMinor)) throw new Error('Configured tax breakdown does not match the paid amount');
     return {
       reference,
       customer: { fullName: receipt.customer, email: booking.clientEmail },
       service: { status: accepted ? 'ACCEPTED' : 'PENDING', name: receipt.service, category: booking.serviceCategory, deliveryMode: booking.deliveryMode, schedulingStatus: booking.status },
       payment: {
-        status: 'VERIFIED', amountMinor, ...tax, currency: booking.currency, method: receipt.method,
+        status: 'VERIFIED', amountMinor, ...(tax || {}), currency: booking.currency, method: receipt.method,
         transactionReference: receipt.transactionReference,
         paymentDate: (typeof claim.paymentDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(claim.paymentDate) && Number.isFinite(Date.parse(claim.paymentDate))) ? claim.paymentDate : '',
         confirmationDate: verifiedAt, ledgerDate

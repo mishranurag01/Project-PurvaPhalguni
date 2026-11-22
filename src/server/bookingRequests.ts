@@ -1,6 +1,7 @@
 import { validateBookingQuote, CatalogChangedError } from './bookingQuote';
 import { ensurePublicReference } from "./payments/manual/customerPayments";
 import { customerPaymentsRouter } from "./payments/manual/routes";
+import { createPepperpottsRouter } from "./pepperpottsRoutes";
 import { bookingDraftRouter } from "./bookingDrafts";
 import {
   loadPaymentReceipt,
@@ -25,6 +26,7 @@ import {
 export const bookingRequestsRouter = Router();
 bookingRequestsRouter.use("/draft", bookingDraftRouter);
 bookingRequestsRouter.use(customerPaymentsRouter);
+bookingRequestsRouter.use(createPepperpottsRouter());
 bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
