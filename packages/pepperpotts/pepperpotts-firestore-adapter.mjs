@@ -10,6 +10,13 @@ const validLedgerDate = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$
  * approved policy/date resolvers from the Node API; absent policy fails closed.
  * `protectToken`/`recoverToken` must use a managed key service in production.
  */
+/** @typedef {{subtotalMinor:number, discountMinor:number, taxMinor:number}} PepperpottsTaxBreakdown */
+/** @typedef {{booking:Record<string, any>, bookingId:string, amountMinor:number}} PepperpottsTaxContext */
+/** @typedef {(context:PepperpottsTaxContext) => Promise<PepperpottsTaxBreakdown>|PepperpottsTaxBreakdown} PepperpottsTaxResolver */
+
+/** @param {{db: import('firebase-admin/firestore').Firestore, assertBankEvidence:Function, receiptFromEvidence:Function,
+ * resolveServiceAcceptance:Function, resolveLedgerDate:Function, resolveTaxBreakdown?:PepperpottsTaxResolver,
+ * protectToken:Function, recoverToken:Function, now?:()=>Date}} options */
 export function createPepperpottsFirestoreAdapter({ db, assertBankEvidence, receiptFromEvidence,
   resolveServiceAcceptance, resolveLedgerDate,
   resolveTaxBreakdown = () => { throw new Error('Reviewed acknowledgement tax breakdown is not configured'); },
