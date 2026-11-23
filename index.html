@@ -29,14 +29,18 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="stylesheet" href="/fonts/public-fonts.css" />
     <style>
-      #testing-phase-compact, #testing-phase-popup { display: none; pointer-events: none; background: #14193a; color: #e9d9b0; text-align: center; font-family: Inter, system-ui, sans-serif; }
-      .pf-testing-seen #testing-phase-compact, .pf-testing-first #testing-phase-compact { display: block; position: fixed; z-index: 50; top: 0; left: 50%; transform: translateX(-50%); padding: 3px 14px; border-radius: 0 0 10px 10px; white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 1.6; letter-spacing: .035em; }
-      .pf-testing-first #testing-phase-compact { opacity: 0; animation: pf-testing-settle 3.8s ease-out forwards; }
-      .pf-testing-first #testing-phase-popup { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; position: fixed; z-index: 51; top: 0; left: 50%; box-sizing: border-box; width: min(540px, calc(100vw - 32px)); padding: 26px 30px; border: 1px solid #d9a87b; border-radius: 18px; box-shadow: 0 18px 60px rgba(0,0,0,.3); animation: pf-testing-arrive 3.8s cubic-bezier(.22,1,.36,1) forwards; }
-      #testing-phase-popup strong { font: 600 20px/1.3 Georgia, serif; letter-spacing: .03em; }
-      #testing-phase-popup span { font-size: 13px; line-height: 1.7; max-width: 440px; }
-      @keyframes pf-testing-arrive { 0%, 60% { opacity: 1; transform: translate(-50%, calc(50vh - 50%)) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0) scale(.28); } }
-      @keyframes pf-testing-settle { 0%, 90% { opacity: 0; } 100% { opacity: 1; } }
+      /* Self-contained, sharp typography for the once-per-session testing notice. */
+      #testing-phase-compact, #testing-phase-popup { display: none; pointer-events: none; box-sizing: border-box; background: #11131c; color: #f4eee5; text-align: center; }
+      .pf-testing-seen #testing-phase-compact, .pf-testing-first #testing-phase-compact { display: block; position: fixed; z-index: 50; top: 0; left: 50%; transform: translateX(-50%); padding: 5px 16px 6px; border: 1px solid rgba(217,168,123,.55); border-top: 0; border-radius: 0 0 11px 11px; white-space: nowrap; font: 600 11px/1.45 Inter, system-ui, sans-serif; letter-spacing: .08em; color: #f2d8b9; }
+      .pf-testing-first #testing-phase-compact { opacity: 0; animation: pf-testing-settle 5.2s ease-out forwards; }
+      .pf-testing-first #testing-phase-popup { display: flex; flex-direction: column; align-items: center; justify-content: center; position: fixed; z-index: 51; top: 0; left: 50%; width: min(510px, calc(100vw - 32px)); padding: clamp(30px, 5vw, 46px) clamp(24px, 5vw, 48px) 38px; border: 1px solid rgba(217,168,123,.72); border-radius: 22px; background: #11131c; box-shadow: 0 26px 85px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,255,255,.035); animation: pf-testing-arrive 5.2s cubic-bezier(.22,1,.36,1) forwards; }
+      #testing-phase-popup::before { content: ""; display: block; width: 42px; height: 1px; margin-bottom: 22px; background: #d9a87b; box-shadow: 0 0 12px rgba(217,168,123,.38); }
+      #testing-phase-popup::after { content: "PURVAPHALGUNI  ·  PREVIEW EXPERIENCE"; display: block; margin-top: 24px; color: #c6a98c; font: 600 9px/1.5 Inter, system-ui, sans-serif; letter-spacing: .18em; }
+      #testing-phase-popup strong { display: block; color: #f8ebd9; font: 500 clamp(29px, 5vw, 39px)/1.18 "Cormorant Garamond", Georgia, serif; letter-spacing: .012em; text-wrap: balance; }
+      #testing-phase-popup span { display: block; max-width: 390px; margin-top: 15px; color: #ded8d1; font: 400 clamp(14px, 2.4vw, 15px)/1.75 Inter, system-ui, sans-serif; letter-spacing: .005em; text-wrap: pretty; }
+      @keyframes pf-testing-arrive { 0%, 72% { opacity: 1; transform: translate(-50%, calc(50vh - 50%)); } 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0); } }
+      @keyframes pf-testing-settle { 0%, 94% { opacity: 0; } 100% { opacity: 1; } }
+      @media (max-width: 420px) { #testing-phase-popup::after { letter-spacing: .12em; font-size: 8px; } }
       @media (prefers-reduced-motion: reduce) {
         .pf-testing-first #testing-phase-popup { display: none; animation: none; }
         .pf-testing-first #testing-phase-compact { animation: none; opacity: 1; }
