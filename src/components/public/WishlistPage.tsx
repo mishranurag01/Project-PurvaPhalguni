@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Gift, ShieldCheck, ArrowLeft, ExternalLink, RefreshCw, ShoppingBag, LockKeyhole, Info } from 'lucide-react';
+import { Gift, ArrowLeft, ExternalLink, RefreshCw, ShoppingBag, Info } from 'lucide-react';
 import { appHref } from '../../shared/appNavigation';
 
 const AMAZON_WISHLIST_URL = 'https://www.amazon.in/hz/wishlist/ls/1JRSYVO79M3BF?ref_=wl_share';
@@ -66,7 +66,7 @@ export default function WishlistPage() {
     return () => controller.abort();
   }, []);
 
-  return <main className="w-full px-4 pb-24 pt-10 text-[#F4EDE3] sm:px-6 lg:px-8 xl:px-10">
+  return <main className="w-full px-4 pb-8 pt-10 text-[#F4EDE3] sm:px-6 lg:px-8 xl:px-10">
     <a href={appHref('/')} className="inline-flex items-center gap-2 text-xs text-[#D9A87B] hover:text-[#F3D5AA]"><ArrowLeft size={15} aria-hidden="true" /> Return home</a>
     <header className="mx-auto mt-9 max-w-3xl text-center">
       <span className="inline-flex items-center gap-2 rounded-full border border-[#D9A87B]/40 bg-[#D9A87B]/10 px-4 py-2 text-[11px] uppercase tracking-[.2em] text-[#D9A87B]"><Gift size={14} aria-hidden="true" /> A personal corner</span>
@@ -119,10 +119,6 @@ export default function WishlistPage() {
       <p className="mt-3 flex items-center gap-2 text-xs text-[#AFA69B]"><Info size={14} aria-hidden="true" /> {catalogError || catalog?.priceFetchFailed ? 'Unable to refresh Amazon prices right now. Check current prices on Amazon.' : catalog?.stale ? 'The catalog is out of date. Check current prices on Amazon.' : catalog?.updatedAt ? 'Prices last checked: ' + catalog.updatedAt : 'Amazon is the authoritative source for the current wishlist.'}</p>
     </section>
 
-    <section aria-labelledby="privacy-heading" className="mt-10 rounded-xl border border-[#D9A87B]/20 bg-[#100F0D] p-6 sm:p-8">
-      <div className="flex items-center gap-3"><ShieldCheck size={21} className="text-[#D9A87B]" aria-hidden="true" /><h2 id="privacy-heading" className="font-serif text-2xl text-[#F3D5AA]">A gift, never an obligation</h2></div>
-      <p className="mt-3 text-sm leading-7 text-[#C9C0B6]">Gifts do not affect appointment availability, priority, advice, or outcomes. Purchases and delivery are handled by Amazon, not PurvaPhalguni.</p>
-      <p className="mt-3 flex items-start gap-2 text-sm leading-7 text-[#C9C0B6]"><LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-[#D9A87B]" aria-hidden="true" /> No private delivery address is published on this page. Review the delivery information shown by Amazon before ordering.</p>
-    </section>
+    <p className="mt-10 text-xs text-[#AFA69B]">A gift is never an obligation. Gifts do not affect appointment availability, priority, advice, or outcomes. No private delivery address is published on this page. Please review the delivery information provided by Amazon before ordering.</p>
   </main>;
 }

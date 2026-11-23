@@ -25,8 +25,8 @@ const fixture = renderToStaticMarkup(React.createElement(React.Fragment, null,
 ));
 
 try {
-  for (const [width, expectedSkeletons] of [[390, 2], [1280, 8]] as const) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+  for (const [width, expectedSkeletons] of [[390, 2], [1600, 8]] as const) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'no-preference' });
     const display = await context.newPage();
     await display.setContent(`<link rel="stylesheet" href="${stylesheet}"><div class="bg-white">${fixture}</div>`);
     await display.locator('[aria-label="Current sky observation"]').waitFor();
@@ -54,10 +54,49 @@ try {
     assert.equal(values.length, 3);
     assert.deepEqual(values[0], values[1]);
     assert.deepEqual(values[1], values[2]);
-    assert.ok(values[0].family.toLowerCase().includes('serif'));
+    assert.ok(values[0].family.startsWith('"Liberation Serif"'));
     const overflow = await display.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert.equal(overflow, false, `Observation values overflow at ${width}px.`);
     await display.close();
+
+    const home = await context.newPage();
+    await home.addInitScript(() => {
+      sessionStorage.setItem('purvaphalguni:intro-seen', '1');
+      localStorage.setItem('purva_cookie_consent', JSON.stringify({ version: '1.0', timestamp: Date.now(), preferences: { necessary: true, functional: false, analytics: false, marketing: false } }));
+    });
+    await home.goto(origin + base, { waitUntil: 'commit' });
+    await home.waitForFunction(() => document.documentElement.classList.contains('pf-testing-first'));
+    const popup = home.locator('#testing-phase-popup');
+    assert.equal(await popup.isVisible(), true);
+    assert.equal(await popup.evaluate((node: Element) => getComputedStyle(node).pointerEvents), 'none');
+    assert.match(await popup.evaluate((node: Element) => getComputedStyle(node).animationName), /pf-testing-arrive/);
+    if (width < 1536) {
+      await home.locator('[data-menu-target]').click();
+      assert.equal(await home.locator('.public-header-mobile-menu').isVisible(), true);
+      await home.locator('[data-menu-target]').click();
+    } else {
+      assert.equal(await home.locator('[data-nav="services"]').isVisible(), true);
+    }
+    await home.waitForTimeout(1500);
+    assert.equal(await popup.isVisible(), false);
+    assert.equal(await home.locator('#testing-phase-compact').isVisible(), true);
+    const header = home.locator('header.sticky').first();
+    const inspectHeader = async () => header.evaluate((node: Element) => {
+      const style = getComputedStyle(node);
+      const bounds = node.getBoundingClientRect();
+      return { background: style.backgroundColor, image: style.backgroundImage, blur: style.backdropFilter,
+        blend: style.mixBlendMode, position: style.position, top: bounds.top, height: bounds.height };
+    });
+    const heroHeader = await inspectHeader();
+    assert.deepEqual(heroHeader, { background: 'rgb(250, 248, 245)', image: 'none', blur: 'none', blend: 'normal', position: 'sticky', top: 0, height: 80 });
+    await home.locator('#sixfold-journey').scrollIntoViewIfNeeded({ timeout: 45000 });
+    assert.deepEqual(await inspectHeader(), heroHeader);
+    await home.reload({ waitUntil: 'domcontentloaded' });
+    await home.waitForFunction(() => document.documentElement.classList.contains('pf-testing-seen'));
+    assert.equal(await popup.isVisible(), false);
+    assert.equal(await home.locator('#testing-phase-compact').isVisible(), true);
+    assert.equal(await home.evaluate(() => sessionStorage.getItem('purvaphalguni:testing-phase-notice-seen')), '1');
+    await home.close();
 
     const wishlist = await context.newPage();
     let pending: any;
@@ -65,6 +104,7 @@ try {
     await wishlist.goto(origin + base + 'wishlist', { waitUntil: 'domcontentloaded' });
     const skeletons = wishlist.locator('[data-wishlist-skeleton-card]');
     await skeletons.first().waitFor();
+    await wishlist.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await skeletons.count(), 8);
     assert.equal(await skeletons.evaluateAll((nodes: Element[]) => nodes.filter(node => getComputedStyle(node).display !== 'none').length), expectedSkeletons);
     assert.equal(await wishlist.getByText('No products to display yet').count(), 0);
@@ -75,14 +115,38 @@ try {
     const requestDeadline = Date.now() + 10000;
     while (!pending && Date.now() < requestDeadline) await new Promise(resolve => setTimeout(resolve, 25));
     assert.ok(pending, 'Wishlist request was not made.');
-    await pending.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ id: 'test-gift', title: 'Sample gift', url: 'https://www.amazon.in/dp/B000000000', price: '₹1,234' }] }) });
+    await pending.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ updatedAt: '2026-11-23T00:00:00Z', items: [{ id: 'test-gift', title: 'Sample gift', url: 'https://www.amazon.in/dp/B000000000', price: '₹1,234' }] }) });
     await wishlist.getByText('Sample gift').waitFor();
     assert.equal(await skeletons.count(), 0);
     assert.equal(await wishlist.getByText('No products to display yet').count(), 0);
+    const message = 'A gift is never an obligation. Gifts do not affect appointment availability, priority, advice, or outcomes. No private delivery address is published on this page. Please review the delivery information provided by Amazon before ordering.';
+    const footerMessage = wishlist.getByText(message, { exact: true });
+    await footerMessage.waitFor();
+    const textStyles = await wishlist.locator('main p').evaluateAll((nodes: Element[]) => nodes.map(node => {
+      const style = getComputedStyle(node);
+      return { text: node.textContent, family: style.fontFamily, size: style.fontSize, weight: style.fontWeight, color: style.color };
+    }));
+    const timestampStyle = textStyles.find((value: { text: string | null }) => value.text?.includes('Prices last checked:'));
+    const messageStyle = textStyles.find((value: { text: string | null }) => value.text === message);
+    assert.ok(timestampStyle && messageStyle);
+    const metrics = (value: { family: string; size: string; weight: string; color: string }) =>
+      ({ family: value.family, size: value.size, weight: value.weight, color: value.color });
+    assert.deepEqual(metrics(messageStyle), metrics(timestampStyle));
+    const placement = await footerMessage.evaluate((node: Element) => ({ messageBottom: node.getBoundingClientRect().bottom, footerTop: document.querySelector('footer')?.getBoundingClientRect().top }));
+    assert.ok(placement.footerTop !== undefined && placement.messageBottom < placement.footerTop && placement.footerTop - placement.messageBottom < 80);
     await wishlist.close();
     await context.close();
     console.log(`Public UI checks passed at ${width}px: overlay, observation typography, ${expectedSkeletons} visible skeletons, loaded gift.`);
   }
+
+  const reducedContext = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  const reducedPage = await reducedContext.newPage();
+  await reducedPage.goto(origin + base, { waitUntil: 'commit' });
+  await reducedPage.waitForFunction(() => document.documentElement.classList.contains('pf-testing-first'));
+  const reducedPopup = reducedPage.locator('#testing-phase-popup');
+  assert.equal(await reducedPopup.isVisible(), false);
+  assert.equal(await reducedPage.locator('#testing-phase-compact').isVisible(), true);
+  await reducedContext.close();
 
   for (const [status, expected] of [[200, 'No products to display yet'], [503, 'Product gallery is temporarily unavailable']] as const) {
     const page = await browser.newPage();

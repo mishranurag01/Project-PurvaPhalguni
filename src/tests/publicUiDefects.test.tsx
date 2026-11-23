@@ -6,6 +6,7 @@ import { SixfoldJourney } from '../components/public/SixfoldJourney';
 import { ChartStatusDisplay } from '../components/public/ChartStatusDisplay';
 import WishlistPage from '../components/public/WishlistPage';
 import { DEMO_SERVICES } from '../services/demoData';
+import { readFileSync } from 'node:fs';
 
 test('locked Sixfold cards hide prices and arrows beneath the full-card overlay', () => {
   const markup = renderToStaticMarkup(<SixfoldJourney services={DEMO_SERVICES} onBookService={() => {}} reducedMotion />);
@@ -36,7 +37,8 @@ test('observation time, date and location share a readable serif value style', (
   assert.ok(time);
   assert.equal(valueFor(/23 November/), time);
   assert.equal(valueFor(/New Delhi, Delhi/), time);
-  assert.match(time, /font-serif.*text-2xl.*font-semibold.*leading-tight.*tabular-nums.*sm:text-3xl/);
+  assert.match(time, /text-2xl.*font-semibold.*leading-tight.*tabular-nums.*sm:text-3xl/);
+  assert.equal((markup.match(/Liberation Serif/g) || []).length, 3);
   assert.match(markup, /UTC\+05:30/);
 });
 
@@ -46,4 +48,18 @@ test('wishlist starts with eight responsive skeleton slots and no premature empt
   assert.match(markup, /aria-label="Loading gift collection"/);
   assert.match(markup, /motion-safe:animate-pulse/);
   assert.doesNotMatch(markup, /No products to display yet|Product gallery is temporarily unavailable/);
+  const message = 'A gift is never an obligation. Gifts do not affect appointment availability, priority, advice, or outcomes. No private delivery address is published on this page. Please review the delivery information provided by Amazon before ordering.';
+  assert.ok(markup.endsWith(`<p class="mt-10 text-xs text-[#AFA69B]">${message}</p></main>`));
+  assert.doesNotMatch(markup, /id="privacy-heading"/);
+});
+
+test('header uses a solid background and the existing testing notice is session scoped', () => {
+  const header = readFileSync('src/components/public/PublicHeader.tsx', 'utf8');
+  const html = readFileSync('index.html', 'utf8');
+  const notice = readFileSync('src/testingNotice.ts', 'utf8');
+  assert.match(header, /sticky top-0 z-40 w-full bg-\[#FAF8F5\]/);
+  assert.doesNotMatch(header, /bg-gradient-to-b from-\[#FAF8F5\]/);
+  assert.match(html, /Testing Phase — This website is under development\. Features and responses are for testing and may not reflect expected behaviour\./);
+  assert.match(notice, /sessionStorage\.getItem\(key\)/);
+  assert.match(notice, /sessionStorage\.setItem\(key, '1'\)/);
 });

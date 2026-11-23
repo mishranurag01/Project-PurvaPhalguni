@@ -28,9 +28,22 @@
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="stylesheet" href="/fonts/public-fonts.css" />
+    <style>
+      #testing-phase-compact, #testing-phase-popup { display: none; pointer-events: none; background: #14193a; color: #e9d9b0; text-align: center; font: 500 11px/1.6 Inter, system-ui, sans-serif; letter-spacing: .035em; }
+      .pf-testing-seen #testing-phase-compact, .pf-testing-first #testing-phase-compact { display: block; position: fixed; z-index: 50; top: 0; left: 50%; transform: translateX(-50%); padding: 3px 14px; border-radius: 0 0 10px 10px; white-space: nowrap; }
+      .pf-testing-first #testing-phase-compact { opacity: 0; animation: pf-testing-settle 1.35s ease-out forwards; }
+      .pf-testing-first #testing-phase-popup { display: block; position: fixed; z-index: 51; top: 0; left: 50%; width: min(520px, calc(100vw - 32px)); padding: 20px 24px; border-radius: 16px; box-shadow: 0 18px 60px rgba(0,0,0,.3); animation: pf-testing-arrive 1.35s cubic-bezier(.22,1,.36,1) forwards; }
+      @keyframes pf-testing-arrive { 0%, 22% { opacity: 1; transform: translate(-50%, calc(50vh - 50%)) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0) scale(.4); } }
+      @keyframes pf-testing-settle { 0%, 78% { opacity: 0; } 100% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        .pf-testing-first #testing-phase-popup { display: none; animation: none; }
+        .pf-testing-first #testing-phase-compact { animation: none; opacity: 1; }
+      }
+    </style>
   </head>
   <body class="bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#EBDAB5] selection:text-[#0F172A]">
-    <div role="status" style="position:relative;z-index:1;padding:7px 16px;background:#14193a;color:#e9d9b0;text-align:center;font:500 11px/1.6 Inter,system-ui,sans-serif;letter-spacing:.035em;"> Testing Phase — This website is under development. Features and responses are for testing and may not reflect expected behaviour.</div>
+    <div id="testing-phase-compact" title="Testing Phase — This website is under development. Features and responses are for testing and may not reflect expected behaviour.">Testing Phase</div>
+    <div id="testing-phase-popup" role="status">Testing Phase — This website is under development. Features and responses are for testing and may not reflect expected behaviour.</div>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
