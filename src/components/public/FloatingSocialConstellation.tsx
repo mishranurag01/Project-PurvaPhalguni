@@ -18,7 +18,6 @@ const contacts = [
 /** Draggable, viewport-bound contact constellation with space-aware orbit. */
 const SIZE = 52;
 const PAD = 16;
-const STORAGE_KEY = 'pf-contact-position-v3'; // Discard previously persisted center-screen coordinates; each new visit starts bottom-right.
 type Point = { x: number; y: number };
 const clamp = (value:number,min:number,max:number) => Math.max(min,Math.min(max,value));
 const viewport = () => ({ width:window.innerWidth,height:window.innerHeight });
@@ -90,10 +89,6 @@ export function FloatingSocialConstellation() {
   window.addEventListener('resize',resize);
   return ()=>window.removeEventListener('resize',resize);
  },[]);
- useEffect(()=>{
-  if(!position)return;
-  // Position is intentionally session-local: reload always restores the bottom-right anchor.
- },[position]);
  useEffect(()=>{
   if(!open)return;
   const outside=(event:PointerEvent)=>{if(root.current&&!root.current.contains(event.target as Node))setOpen(false);};
