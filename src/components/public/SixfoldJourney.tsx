@@ -181,16 +181,16 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
                 <div className="w-full">
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
-                  <div className={`relative z-30 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
+                  <div className={`relative z-10 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
                     <span className={`${published ? 'text-xl sm:text-2xl' : 'text-xs sm:text-sm'} ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
-                      {published ? <ServicePrice service={published} /> : 'Price temporarily unavailable'}
+                      {published?.isActive ? <ServicePrice service={published} /> : published ? null : 'Price temporarily unavailable'}
                     </span>
-                    <ArrowRight size={17} aria-hidden="true"/>
+                    {(!published || published.isActive) && <ArrowRight size={17} aria-hidden="true"/>}
                   </div>
                 </div>
               </button>
               {published && !published.isActive && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#080c16]/55 backdrop-blur-[5px]" aria-label="Locked — coming soon">
+                <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#080c16]/55 backdrop-blur-[5px]" aria-label="Locked — coming soon">
                   <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/25 bg-[#111827]/70 px-7 py-6 text-white shadow-[0_15px_45px_rgba(0,0,0,.35)] backdrop-blur-xl">
                     <LockKeyhole size={29} strokeWidth={1.5} aria-hidden="true" />
                     <span className="text-xs font-semibold uppercase tracking-[.25em]">Coming Soon</span>

@@ -86,7 +86,17 @@ export default function WishlistPage() {
         </div>
       </div>
 
-      {catalog && catalog.items.length > 0 ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-live="polite">
+      {loading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Loading gift collection">
+        {Array.from({ length: 8 }, (_, index) => <article key={index} data-wishlist-skeleton-card aria-hidden="true" className={`${index >= 6 ? 'hidden xl:flex' : index >= 4 ? 'hidden lg:flex' : index >= 2 ? 'hidden sm:flex' : 'flex'} min-w-0 flex-col overflow-hidden rounded-xl border border-[#D9A87B]/25 bg-[#15120F] motion-safe:animate-pulse`}>
+          <div className="aspect-[4/3] bg-[#2A2621]" />
+          <div className="flex flex-1 flex-col gap-3 p-5">
+            <div className="h-4 w-5/6 rounded bg-[#39332C]" />
+            <div className="h-4 w-2/3 rounded bg-[#39332C]" />
+            <div className="mt-4 h-7 w-1/3 rounded bg-[#39332C]" />
+            <div className="mt-3 h-11 w-full rounded-lg bg-[#39332C]" />
+          </div>
+        </article>)}
+      </div> : catalog && catalog.items.length > 0 ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-live="polite">
         {catalog.items.map(product => <article key={product.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#D9A87B]/25 bg-[#15120F]">
           <div className="flex aspect-[4/3] items-center justify-center bg-[#F8F6F2] p-4">
             {product.image ? <img src={product.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" /> : <ShoppingBag size={42} className="text-[#8A7966]" aria-hidden="true" />}
@@ -102,8 +112,8 @@ export default function WishlistPage() {
         </article>)}
       </div> : <div className="rounded-xl border border-[#D9A87B]/25 bg-[#15120F] px-6 py-12 text-center" role="status">
         <ShoppingBag size={36} className="mx-auto text-[#D9A87B]" aria-hidden="true" />
-        <h3 className="mt-5 font-serif text-2xl text-[#F3D5AA]">{loading ? 'Loading the gift collection' : catalogError ? 'Product gallery is temporarily unavailable' : 'No products to display yet'}</h3>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#C9C0B6]">{loading ? 'Checking for the latest catalog.' : 'The current wishlist is available directly on Amazon. You can browse and gift there while the on-site catalog is being connected.'}</p>
+        <h3 className="mt-5 font-serif text-2xl text-[#F3D5AA]">{catalogError ? 'Product gallery is temporarily unavailable' : 'No products to display yet'}</h3>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#C9C0B6]">{catalogError ? 'We could not load the gift collection. You can view the current wishlist directly on Amazon.' : 'The current wishlist is available directly on Amazon. You can browse and gift there while the on-site catalog is being connected.'}</p>
         <a href={AMAZON_WISHLIST_URL} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#D9A87B] px-5 py-3 text-sm font-semibold text-[#17110D]">Browse current Amazon wishlist <ExternalLink size={16} aria-hidden="true" /></a>
       </div>}
       <p className="mt-3 flex items-center gap-2 text-xs text-[#AFA69B]"><Info size={14} aria-hidden="true" /> {catalogError || catalog?.priceFetchFailed ? 'Unable to refresh Amazon prices right now. Check current prices on Amazon.' : catalog?.stale ? 'The catalog is out of date. Check current prices on Amazon.' : catalog?.updatedAt ? 'Prices last checked: ' + catalog.updatedAt : 'Amazon is the authoritative source for the current wishlist.'}</p>
