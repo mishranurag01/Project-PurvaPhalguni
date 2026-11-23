@@ -18,7 +18,7 @@ const backgroundStars = Array.from({ length: 76 }, (_, i) => ({
 }));
 const zodiacSigns = ['♈︎', '♉︎', '♊︎', '♋︎', '♌︎', '♍︎', '♎︎', '♏︎', '♐︎', '♑︎', '♒︎', '♓︎'];
 
-function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
+const CelestialInstrument = React.memo(function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
   const tickMarks = Array.from({ length: 60 }, (_, i) => {
     const angle = (i * 6 + 90) * Math.PI / 180;
     const major = i % 5 === 0;
@@ -76,7 +76,7 @@ function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
       <div className="pointer-events-none absolute bottom-[8%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#090909] px-4 py-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#D9C6B7]">Twelve houses · One perspective</div>
     </div>
   );
-}
+});
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onBookClick,

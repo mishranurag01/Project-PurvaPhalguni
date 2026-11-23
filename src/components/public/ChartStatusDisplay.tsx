@@ -39,6 +39,8 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
   const year = localDate && Number.isFinite(localDate.getTime()) ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', year: 'numeric' }).format(localDate) : '';
   const panelClass = 'min-w-0 rounded-xl border border-[#E8E2D8]/80 bg-white/80 px-4 py-4 sm:px-5 sm:py-5';
   const labelClass = 'flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#64748B]';
+  const valueClass = 'mt-3 break-words text-2xl font-semibold leading-tight tabular-nums text-[#0F172A] sm:text-3xl';
+  const valueStyle = { fontFamily: '"Liberation Serif", "Times New Roman", "Nimbus Roman", Georgia, serif' };
   return (
     <section className="mb-5 rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 sm:p-6" aria-label="Current sky observation">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -51,17 +53,17 @@ export const ChartStatusDisplay: React.FC<ChartStatusDisplayProps> = ({
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className={panelClass}>
           <p className={labelClass}><Clock3 className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Local time</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-[#0F172A] sm:text-4xl">{localClock}</p>
+          <p className={valueClass} style={valueStyle}>{localClock}</p>
           <p className="mt-2 text-sm text-[#526071]">{timezoneLabel}</p>
         </div>
         <div className={panelClass}>
           <p className={labelClass}><CalendarDays className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Local date</p>
-          <p className="mt-3 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">{dateTitle}</p>
+          <p className={valueClass} style={valueStyle}>{dateTitle}</p>
           <p className="mt-2 text-sm text-[#526071]">{day}{year ? ' · ' + year : ''}</p>
         </div>
         <div className={panelClass + ' sm:col-span-2 lg:col-span-1'}>
           <p className={labelClass}><MapPin className="h-4 w-4 text-[#7A5B20]" aria-hidden="true" />Observation location</p>
-          <p className="mt-3 break-words font-serif text-xl font-semibold text-[#0F172A] sm:text-2xl">{location.place}</p>
+          <p className={valueClass} style={valueStyle}>{location.place}</p>
           <p className="mt-2 text-sm text-[#526071]">{sourceLabel} · {timezoneLabel}</p>
         </div>
       </div>

@@ -69,6 +69,22 @@ test('actual homepage carousel, service details and wizard selection use the sam
  for(const html of [carousel,details,wizard]){assert.match(html,/Original price:.*₹799/);assert.match(html,/Discounted reference price:.*₹499/);assert.match(html,/Payable price:.*₹9/);assert.match(html,/99% OFF/);}
  assert.match(carousel,/Services .*We Offer/);
 });
+test('six presentation cards remain visible without a catalog and cannot offer a booking or a bundled price',()=>{
+ const html=renderToStaticMarkup(<SixfoldJourney services={[]} catalogStatus="error" onBookService={()=>{}} reducedMotion />);
+ assert.equal((html.match(/<article\b/g)||[]).length,6);
+ assert.equal((html.match(/Price temporarily unavailable/g)||[]).length,6);
+ assert.doesNotMatch(html,/data-service-action="Book|Payable price:|Original price:|Discounted reference price:/);
+});
+test('a ready publication replaces placeholders with its active prices and booking eligibility',()=>{
+ const published=DEMO_SERVICES.map(item=>item.id==='service-c'?{...item,price:17,visionPricing:{...item.visionPricing!,festive:17,activeTier:'festive' as const}}:item);
+ const loading=renderToStaticMarkup(<SixfoldJourney services={published} catalogStatus="loading" onBookService={()=>{}} reducedMotion />);
+ const ready=renderToStaticMarkup(<SixfoldJourney services={published} catalogStatus="ready" onBookService={()=>{}} reducedMotion />);
+ assert.match(loading,/Price temporarily unavailable/);
+ assert.doesNotMatch(loading,/Payable price:/);
+ assert.match(ready,/Payable price: <\/span>₹17/);
+ assert.match(ready,/data-service-action="Book Cartomancy"/);
+ assert.equal((ready.match(/<article\b/g)||[]).length,6);
+});
 test('Studio publication hydration and active-tier changes update rendered price without changing saved tiers',()=>{
  try{for(const tier of ['original','discounted','festive'] as const){const s=service(tier);const projected=publicAdminProjection('services',[s,...DEMO_SERVICES.filter(item=>item.id!==s.id)]);PracticeStore.hydrateAdministration('services',projected);const current=PracticeStore.getServices()[0];assert.match(render(current),new RegExp(`Payable price: </span>₹${config[tier]}`));assert.equal(requestPrice(s.id,projected).amount,config[tier]);assert.deepEqual([current.visionPricing!.original,current.visionPricing!.discounted,current.visionPricing!.festive],[799,499,9]);}}finally{PracticeStore.resetStore();}
 });

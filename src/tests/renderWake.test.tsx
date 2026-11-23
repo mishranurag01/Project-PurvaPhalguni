@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { createRenderWake, wakeElapsed, wakeStatusLabel } from '../services/renderWake';
-import { dailyAffirmation } from '../utils/dailyAffirmation';
+import { affirmationDay, dailyAffirmation, millisecondsUntilNextAffirmation } from '../utils/dailyAffirmation';
 import { DailyAffirmation } from '../components/public/DailyAffirmation';
 import { RenderWakeControl, renderWakeTimerStyle } from '../../studio/src/RenderWakeControl';
 import { wakeRequest } from '../../deploy/staging/wake';
@@ -63,16 +63,48 @@ test('timer clamps at thirty seconds independently of backend status; initial UI
   const affirmation = renderToStaticMarkup(<DailyAffirmation />);
   assert.match(affirmation, /<button\b/);
   assert.match(affirmation, /type="button"/);
-  // Let the visible button contents provide the name; an override can diverge.
-  assert.doesNotMatch(affirmation, /aria-label=/);
+  assert.match(affirmation, /aria-label="Reveal your Affirmation of the Day"/);
+  assert.match(affirmation, /aria-label="Affirmation of the Day"/);
   assert.match(affirmation, /A message waiting for you/);
-  assert.match(affirmation, /Your Daily Affirmation/);
+  assert.match(affirmation, /Affirmation of the Day/);
   assert.doesNotMatch(affirmation, /role="status"/);
+  const component = readFileSync('src/components/public/DailyAffirmation.tsx', 'utf8');
+  assert.match(component, /role="status" aria-live="polite"/);
+  assert.match(component, /A little reminder, just for you\./);
 });
-test('affirmations rotate exactly at 04:00 IST and remain stable during that day', () => {
-  assert.equal(dailyAffirmation(new Date('2026-11-09T22:29:59Z')), dailyAffirmation(new Date('2026-11-09T00:00:00Z')));
-  assert.notEqual(dailyAffirmation(new Date('2026-11-09T22:29:59Z')), dailyAffirmation(new Date('2026-11-09T22:30:00Z')));
-  assert.equal(dailyAffirmation(new Date('2026-11-09T22:30:00Z')), dailyAffirmation(new Date('2026-11-10T22:29:59Z')));
+test('affirmations rotate exactly at 04:00 IST and remain stable without browser storage', () => {
+  const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  let randomCalls = 0;
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: {
+      getRandomValues: (values: Uint32Array) => {
+        values[0] = randomCalls++ === 0 ? 0 : 0xffffffff;
+        return values;
+      },
+    } as unknown as Crypto,
+  });
+  if (windowDescriptor?.configurable) Reflect.deleteProperty(globalThis, 'window');
+
+  try {
+    const beforeRollover = new Date('2026-11-09T22:29:59Z');
+    const rollover = new Date('2026-11-09T22:30:00Z');
+    const laterThatDay = new Date('2026-11-10T22:29:59Z');
+    assert.equal(affirmationDay(rollover), affirmationDay(beforeRollover) + 1);
+    assert.equal(millisecondsUntilNextAffirmation(beforeRollover), 1000);
+    assert.equal(millisecondsUntilNextAffirmation(rollover), 86400000);
+    const currentDayText = dailyAffirmation(new Date('2026-11-09T00:00:00Z'));
+    assert.equal(dailyAffirmation(beforeRollover), currentDayText);
+    const nextDayText = dailyAffirmation(rollover);
+    assert.notEqual(nextDayText, currentDayText);
+    assert.equal(dailyAffirmation(laterThatDay), nextDayText);
+    assert.equal(randomCalls, 2);
+  } finally {
+    if (cryptoDescriptor) Object.defineProperty(globalThis, 'crypto', cryptoDescriptor);
+    else Reflect.deleteProperty(globalThis, 'crypto');
+    if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
+  }
 });
 test('edge reaches only pinned healthz, drops credentials and strips release metadata under concurrent load', async () => {
   let calls = 0;
@@ -117,8 +149,9 @@ test('public activation wiring is fire-and-forget and preserves disabled-service
   const context = read('src/context/PracticeContext.tsx');
   assert.match(context, /if \(!service.isActive\) return;\s*setPreselectedService\(service\);\s*navigateTo\('\/booking'\)/);
   assert.match(context, /if \(target === '\/login' \|\| target === '\/booking'\) void wakeRender\(\)/);
-  for (const file of ['src/components/public/ServicesPage.tsx', 'src/components/public/SixfoldJourney.tsx']) assert.match(read(file), /service.isActive/);
-  assert.match(read('studio/src/App.tsx'), /<RenderWakeControl/);
+  assert.match(read('src/components/public/ServicesPage.tsx'), /service.isActive/);
+  assert.match(read('src/components/public/SixfoldJourney.tsx'), /published\?\.isActive/);
+  assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
   assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
 });
 

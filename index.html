@@ -27,10 +27,32 @@
 <meta name="twitter:image" content="https://purvaphalguni.com/og-cover.png" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <link rel="stylesheet" href="%BASE_URL%fonts/public-fonts.css" />
+    <link rel="stylesheet" href="/fonts/public-fonts.css" />
+    <style>
+      /* Non-interactive, session-scoped development notice with a light frosted-glass surface. */
+      #testing-phase-compact, #testing-phase-popup, #testing-phase-backdrop { display: none; pointer-events: none; box-sizing: border-box; }
+      .pf-testing-seen #testing-phase-compact, .pf-testing-first #testing-phase-compact { display: block; position: fixed; z-index: 50; top: 0; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 20px); padding: 5px 12px 6px; border: 1px solid rgba(217,168,123,.55); border-top: 0; border-radius: 0 0 11px 11px; white-space: normal; background: #141927; color: #f2d8b9; text-align: center; font: 500 clamp(9px, 1vw, 11px)/1.45 Inter, system-ui, sans-serif; letter-spacing: .005em; }
+      .pf-testing-first #testing-phase-compact { opacity: 0; animation: pf-testing-settle 5.6s ease-out forwards; }
+      .pf-testing-first #testing-phase-backdrop { display: block; position: fixed; z-index: 49; inset: 0; background: rgba(15,19,31,.38); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); animation: pf-testing-backdrop 5.6s ease-in-out forwards; }
+      .pf-testing-first #testing-phase-popup { display: flex; flex-direction: column; align-items: center; justify-content: center; position: fixed; z-index: 51; top: 0; left: 50%; width: min(1080px, calc(100vw - 48px)); padding: clamp(26px, 3vw, 36px) clamp(28px, 4vw, 58px) clamp(24px, 3vw, 34px); border: 1px solid rgba(255,255,255,.95); border-radius: 16px; background: rgba(255,255,255,.91); -webkit-backdrop-filter: blur(18px) saturate(125%); backdrop-filter: blur(18px) saturate(125%); box-shadow: 0 24px 85px rgba(9,15,26,.22), inset 0 1px 0 rgba(255,255,255,.95); text-align: center; animation: pf-testing-arrive 5.6s cubic-bezier(.22,1,.36,1) forwards; }
+      #testing-phase-popup::before { content: ""; width: 46px; height: 2px; margin-bottom: 15px; border-radius: 2px; background: #b88d62; }
+      #testing-phase-popup::after { content: "PURVAPHALGUNI  ·  EARLY ACCESS"; margin-top: 17px; color: #8c725b; font: 600 10px/1.5 Inter, system-ui, sans-serif; letter-spacing: .16em; }
+      #testing-phase-popup strong { display: block; color: #242735; font: 600 clamp(31px, 5vw, 40px)/1.15 "Cormorant Garamond", Georgia, serif; letter-spacing: .005em; text-wrap: balance; }
+      #testing-phase-popup span { display: block; max-width: 960px; margin-top: 14px; color: #414550; font: 400 clamp(15px, 2.4vw, 16px)/1.75 Inter, system-ui, sans-serif; letter-spacing: 0; text-wrap: pretty; }
+      @keyframes pf-testing-arrive { 0%, 72% { opacity: 1; transform: translate(-50%, calc(50vh - 50%)); } 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0); } }
+      @keyframes pf-testing-backdrop { 0%, 74% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+      @keyframes pf-testing-settle { 0%, 94% { opacity: 0; } 100% { opacity: 1; } }
+      @media (max-width: 600px) { .pf-testing-first #testing-phase-popup { width: calc(100vw - 28px); padding: 28px 22px; } #testing-phase-popup::after { font-size: 9px; letter-spacing: .11em; } }
+      @media (prefers-reduced-motion: reduce) {
+        .pf-testing-first #testing-phase-backdrop, .pf-testing-first #testing-phase-popup { display: none; animation: none; }
+        .pf-testing-first #testing-phase-compact { animation: none; opacity: 1; }
+      }
+    </style>
   </head>
   <body class="bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#EBDAB5] selection:text-[#0F172A]">
-    <div role="status" style="position:relative;z-index:1;padding:7px 16px;background:#14193a;color:#e9d9b0;text-align:center;font:500 11px/1.6 Inter,system-ui,sans-serif;letter-spacing:.035em;"> Testing Phase — This website is under development. Features and responses are for testing and may not reflect expected behaviour.</div>
+    <div id="testing-phase-compact" role="status" title="Testing Phase — PurvaPhalguni is under development and may not yet behave as expected.">Testing Phase — PurvaPhalguni is under development and may not yet behave as expected.</div>
+    <div id="testing-phase-backdrop" aria-hidden="true"></div>
+    <div id="testing-phase-popup" role="status"><strong>A Note Before You Explore</strong><span>PurvaPhalguni is currently in its development and testing phase. As you explore this website, please understand that some features, services, and responses may be incomplete or may not yet behave as expected.</span></div>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

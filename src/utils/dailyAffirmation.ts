@@ -117,6 +117,7 @@ const STORAGE_KEY = 'purvaphalguni:affirmation:daily:v2';
 const DAY_MS = 86400000;
 const IST_OFFSET_MS = 330 * 60000;
 const ROLLOVER_HOUR_MS = 4 * 3600000;
+let memorySaved: { day: number; text: string } | null = null;
 
 export function affirmationDay(date = new Date()): number {
   return Math.floor((date.getTime() + IST_OFFSET_MS - ROLLOVER_HOUR_MS) / DAY_MS);
@@ -136,6 +137,7 @@ export function dailyAffirmation(date = new Date()): string {
         const parsed: unknown = JSON.parse(stored);
         if (parsed && typeof parsed === 'object' && 'day' in parsed && 'text' in parsed &&
             parsed.day === day && typeof parsed.text === 'string' && affirmations.includes(parsed.text)) {
+          memorySaved = { day, text: parsed.text };
           return parsed.text;
         }
       }
@@ -143,11 +145,13 @@ export function dailyAffirmation(date = new Date()): string {
       // Invalid or blocked storage must not prevent an affirmation.
     }
   }
+  if (memorySaved?.day === day) return memorySaved.text;
 
   const random = typeof globalThis.crypto?.getRandomValues === 'function'
     ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000
     : Math.random();
   const selected = affirmations[Math.floor(random * affirmations.length)];
+  memorySaved = { day, text: selected };
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ day, text: selected }));

@@ -8,7 +8,7 @@ Fresh fetch: target `01f1a94d25d817cb1f6e64adce9d9f15223a6ac3`, source `7cf5712c
 
 The user approved D-001 and D-003 as progressive three-tier promotional pricing, superseding both proposed single-reference policies; approved D-002 as booking-only typography; and authorized a final merge only after all required checks pass and no new substantive discrepancies remain. No production Firebase configuration/data changes or deployment is authorized.
 
-Full histories and three-way file manifests are in `reconciliation-file-manifest.json`. The merge has one conflicted file, `PublicHeader.tsx`, containing three conflict regions. App.tsx and SixfoldJourney.tsx merge textually; their resulting behavior still requires review and tests.
+Full histories and three-way file manifests are in `reconciliation-file-manifest.json`. That manifest records the original 19 November merge snapshot, not the current asset inventory; subsequent screenshot curation is documented in `GALLERY.md` and `MANIFEST.sha256`. The merge has one conflicted file, `PublicHeader.tsx`, containing three conflict regions. App.tsx and SixfoldJourney.tsx merge textually; their resulting behavior still requires review and tests.
 
 ## Pricing investigation and policy
 

@@ -1,4 +1,5 @@
 import {StrictMode} from 'react';
+import './testingNotice';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/common/ErrorBoundary';

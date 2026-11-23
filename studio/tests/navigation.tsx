@@ -2,7 +2,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { PracticeStore } from '../../src/services/store';
-import { StudioWorkspace } from '../src/App';
+import { StudioWorkspace } from '../src/StudioWorkspace';
 import '../src/studio.css';
 import '../src/editorial.css';
 if (new URLSearchParams(location.search).has('pending')) PracticeStore.connectAdministration(() => {}, { version: () => undefined, flush: async () => {}, pending: () => true });
