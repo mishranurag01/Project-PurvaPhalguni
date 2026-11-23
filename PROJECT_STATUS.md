@@ -104,5 +104,6 @@ The public and Studio release builds exclude the fixture accounts, fixture crede
 - Working branch: `VISION`.
 - Remote target: `origin/VISION`.
 - Base before this changeset: `0763edcfb940afe006f1866afdd9f9e66117ebe4`.
-- Commit SHA and push verification are recorded here after final commit and push.
+- Local commit SHA: `37c405d` (`refactor: isolate release fixtures and standardize receipts`).
+- Push verification is recorded here after final push.
 - Excluded from the commit: the pre-existing untracked `.agents/` directory and `skills-lock.json`, temporary test tooling under `/tmp`, build outputs, and generated browser-audit evidence.
