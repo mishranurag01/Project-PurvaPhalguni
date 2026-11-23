@@ -4,7 +4,7 @@ import { createPepperpottsFirestoreAdapter } from "../../packages/pepperpotts/pe
 import { pepperpottsValidateBooking } from "../../packages/pepperpotts/pepperpotts-contracts.mjs";
 import { assertBankEvidence } from "../server/manualReconciliation";
 import { receiptFromEvidence } from "../server/paymentReceipt";
-import { createPepperpottsStatusAdapter } from "../server/pepperpottsRoutes";
+import { createReceiptStatusAdapter } from "../server/receiptServices";
 
 const reference = "PF26-ABCDEFGH";
 const bookingId = "booking_1";
@@ -140,14 +140,14 @@ test("VISION adapter requires an audited explicit acceptance and a statement-bac
   process.env.STUDIO_UPI_ACCOUNT_IDS = "studio-account";
   try {
     const db = fixture({}, { serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-19T10:00:00.000Z", eventId: "c".repeat(64) } });
-    const adapter = createPepperpottsStatusAdapter(db as never);
+    const adapter = createReceiptStatusAdapter(db as never);
     const accepted = await adapter.getAuthoritativeBooking(reference);
     assert.equal(accepted?.payment.status, "VERIFIED");
     assert.equal(accepted?.payment.ledgerDate, "2026-11-19");
     assert.equal(accepted?.service.status, "ACCEPTED");
     assert.equal(pepperpottsValidateBooking(accepted), true);
 
-    const missingLedger = createPepperpottsStatusAdapter(fixture({ ledgerDate: undefined }, { serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-19T10:00:00.000Z", eventId: "c".repeat(64) } }) as never);
+    const missingLedger = createReceiptStatusAdapter(fixture({ ledgerDate: undefined }, { serviceAcceptance: { status: "accepted", actorUid: "trusted-reviewer", decidedAt: "2026-11-19T10:00:00.000Z", eventId: "c".repeat(64) } }) as never);
     const blocked = await missingLedger.getAuthoritativeBooking(reference);
     assert.equal(blocked?.payment.ledgerDate, null);
     assert.throws(() => pepperpottsValidateBooking(blocked), /Missing required/);

@@ -63,7 +63,7 @@ test('timer clamps at thirty seconds independently of backend status; initial UI
   const affirmation = renderToStaticMarkup(<DailyAffirmation />);
   assert.match(affirmation, /<button\b/);
   assert.match(affirmation, /type="button"/);
-  assert.match(affirmation, /aria-label="Reveal your Affirmation of the Day"/);
+  assert.doesNotMatch(affirmation, /aria-label="Reveal your Affirmation of the Day"/);
   assert.match(affirmation, /aria-label="Affirmation of the Day"/);
   assert.match(affirmation, /A message waiting for you/);
   assert.match(affirmation, /Affirmation of the Day/);
@@ -150,7 +150,7 @@ test('public activation wiring is fire-and-forget and preserves disabled-service
   assert.match(context, /if \(!service.isActive\) return;\s*setPreselectedService\(service\);\s*navigateTo\('\/booking'\)/);
   assert.match(context, /if \(target === '\/login' \|\| target === '\/booking'\) void wakeRender\(\)/);
   assert.match(read('src/components/public/ServicesPage.tsx'), /service.isActive/);
-  assert.match(read('src/components/public/SixfoldJourney.tsx'), /published\?\.isActive/);
+  assert.match(read('src/components/public/ServicesSection.tsx'), /published\?\.isActive/);
   assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
   assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
 });

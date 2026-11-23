@@ -42,7 +42,6 @@ export function DailyAffirmation() {
             setText(dailyAffirmation());
             void wakeRender();
           }}
-          aria-label="Reveal your Affirmation of the Day"
           className="group block w-full cursor-pointer rounded-md py-3 text-left text-white transition-colors duration-300 hover:text-[#F0C59D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] motion-reduce:transition-none"
         >
           <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-[#D9A87B]">Affirmation of the Day</span>

@@ -51,7 +51,7 @@ test('unsaved Studio service drafts are registered for route and reload protecti
   assert.equal(hasStudioDraftsPending(), false);
 });
 
-test('service publication reuses audit history with the authenticated administrator and writes no booking records', () => {
+test('service publication delegates audit history to the trusted backend and writes no booking records', () => {
   const writes: string[] = [];
   PracticeStore.resetStore();
   const disconnect = PracticeStore.connectAdministration(key => writes.push(key), { version: () => 'v1', flush: async () => {} });
@@ -59,9 +59,8 @@ test('service publication reuses audit history with the authenticated administra
     const services = PracticeStore.getServices();
     PracticeStore.saveServices(services, 'v1', { id: 'phase4-admin', name: 'Phase Four Admin' });
     const event = PracticeStore.getAuditLogs().find(log => log.action === 'SERVICES_CHANGED');
-    assert.equal(event?.actorId, 'phase4-admin');
-    assert.equal(event?.actorName, 'Phase Four Admin');
-    assert.deepEqual(writes, ['services', 'audit_logs']);
+    assert.equal(event, undefined);
+    assert.deepEqual(writes, ['services']);
   } finally {
     disconnect();
     PracticeStore.resetStore();

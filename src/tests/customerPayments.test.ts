@@ -20,7 +20,7 @@ const bookingId = "payment-booking-" + tag,
   otherId = "payment-other-" + tag,
   ref = "UTR-" + tag.toUpperCase();
 const bankDate = new Date().toISOString().slice(0, 10);
-const authServices = () => getFirebaseAdminServices();
+const IdentityAccessServices = () => getFirebaseAdminServices();
 before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST);
   assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);
@@ -32,7 +32,7 @@ before(async () => {
   process.env.RECEIPT_BUSINESS_NAME = "FICTIONAL QA";
   process.env.RECEIPT_BUSINESS_ADDRESS = "QA address";
   process.env.RECEIPT_TAX_DETAILS = "QA only - not valid for tax";
-  const { auth, db } = authServices();
+  const { auth, db } = IdentityAccessServices();
   async function token(id: string) {
     await auth.createUser({
       uid: id,
@@ -157,7 +157,7 @@ test("manual initialization is durable and idempotent; only exact nine-rupee boo
   const a = await (await request(path, clientToken, {})).json();
   const b = await (await request(path, clientToken, {})).json();
   const alias = "request-alias-" + tag;
-  await authServices()
+  await IdentityAccessServices()
     .db.doc("bookingRequestKeys/" + alias)
     .set({ bookingId });
   const recovered = await (
@@ -180,7 +180,7 @@ test("manual initialization is durable and idempotent; only exact nine-rupee boo
   ).json();
   assert.equal(other.amountPaise, 49900);
   assert.equal(other.qrAsset, null);
-  const persisted = await authServices()
+  const persisted = await IdentityAccessServices()
     .db.doc("bookingPaymentAttempts/" + bookingId)
     .get();
   assert.equal(persisted.get("ownerUid"), uid);
@@ -231,7 +231,7 @@ test("customer claims stay pending; retries do not duplicate events; forged evid
     ).status,
     409,
   );
-  const stored = await authServices()
+  const stored = await IdentityAccessServices()
     .db.doc("manualPaymentClaims/" + bookingId)
     .get();
   assert.equal(stored.get("amountPaise"), 900);
@@ -274,7 +274,7 @@ test("customer claims stay pending; retries do not duplicate events; forged evid
   );
   assert.equal(
     (
-      await authServices()
+      await IdentityAccessServices()
         .db.doc("bookings/" + bookingId)
         .get()
     ).get("paymentStatus"),
@@ -282,7 +282,7 @@ test("customer claims stay pending; retries do not duplicate events; forged evid
   );
 });
 test("independent matching bank evidence unlocks one stable owner receipt, never appointment confirmation", async () => {
-  const { db } = authServices();
+  const { db } = IdentityAccessServices();
   await importBankStatement(db, admin, "payment-qa-account", "a".repeat(64), [
     {
       reference: ref,
@@ -360,7 +360,7 @@ test("independent matching bank evidence unlocks one stable owner receipt, never
   );
 });
 test("free, expired, rejected and missing merchant states remain recoverable without fabricated success", async () => {
-  const { db } = authServices();
+  const { db } = IdentityAccessServices();
   const original = (await db.doc("bookings/" + otherId).get()).data()!;
   delete original.publicReference; // Each independently seeded booking needs its own reference.
   for (const [suffix, changes, expected] of [
@@ -438,7 +438,7 @@ test("free, expired, rejected and missing merchant states remain recoverable wit
   );
 });
 test("disabled gateway persistence foundation atomically deduplicates verified events and rejects conflicting replays and attempt rebinding", async () => {
-  const { db } = authServices();
+  const { db } = IdentityAccessServices();
   const id = "gateway-" + tag,
     store = new FirestoreGatewayWebhookStore(db);
   const identity = {

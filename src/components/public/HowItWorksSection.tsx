@@ -45,7 +45,7 @@ export const HowItWorksSection: React.FC = () => {
                 <span className="sr-only">Step {step.num}</span>
               </div>
               <div className={`col-start-2 row-start-1 max-w-md sm:col-span-1 ${left ? 'sm:col-start-1 sm:row-start-1 sm:justify-self-end sm:text-right' : 'sm:col-start-3 sm:row-start-1 sm:justify-self-start sm:text-left'} md:landscape:mt-7 lg:mt-7 md:landscape:w-full lg:w-full md:landscape:max-w-none lg:max-w-none md:landscape:text-center lg:text-center`}>
-                <span className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#9B793D]">Step {step.num}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#80602E]">Step {step.num}</span>
                 <h3 className="mt-1 font-serif text-xl font-semibold leading-snug text-[#0F172A] sm:text-2xl md:landscape:text-xl lg:text-xl xl:text-2xl">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#526071]">{step.desc}</p>
               </div>
@@ -53,7 +53,7 @@ export const HowItWorksSection: React.FC = () => {
           );
         })}
       </ol>
-      <p className="mx-auto mt-7 max-w-lg text-center text-xs leading-relaxed text-[#64748B]">A thoughtful path from choosing a service to receiving your consultation summary.</p>
+      <p className="mx-auto mt-7 max-w-lg text-center text-xs leading-relaxed text-[#5F6F83]">A thoughtful path from choosing a service to receiving your consultation summary.</p>
     </div>
   </section>
   );

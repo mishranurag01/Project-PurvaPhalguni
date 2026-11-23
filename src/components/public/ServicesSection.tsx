@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
 import type { CatalogState } from '../../services/sharedCatalogSubscription';
-import { DEMO_SERVICES } from '../../services/demoData';
+import { SERVICE_PRESENTATION } from '../../services/serviceCatalog';
 import { ServicePrice } from './ServicePrice';
 
 const motifs: Record<string, { glyph: string; caption: string; gradient: string }> = {
@@ -24,7 +24,7 @@ interface Props {
 }
 
 /** Portrait-card carousel inspired by the user's reference video; original CSS artwork, not a copied asset. */
-export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reducedMotion = false, catalogStatus = 'ready' }) => {
+export const ServicesSection: React.FC<Props> = ({ services, onBookService, reducedMotion = false, catalogStatus = 'ready' }) => {
   const systemReduced = useReducedMotion();
   const still = reducedMotion || !!systemReduced;
   const [active, setActive] = useState(0);
@@ -35,7 +35,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
   const suppressClick = useRef(false);
   const mouseStart = useRef<{ x: number; y: number } | null>(null);
   const lastWheelAt = useRef(0);
-  const count = DEMO_SERVICES.length;
+  const count = SERVICE_PRESENTATION.length;
 
   useEffect(() => {
     if (still || hovered || count < 2) return;
@@ -117,7 +117,7 @@ export const SixfoldJourney: React.FC<Props> = ({ services, onBookService, reduc
         <p className="mx-auto mt-3 max-w-xl text-sm text-[#746b5e]">Discover our disciplines through a continuously unfolding gallery.</p>
       </header>
       <div className="relative mt-9 h-[480px] overflow-hidden sm:h-[620px] touch-pan-y" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={markInteraction} onWheel={onWheel} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { setHovered(false); mouseStart.current = null; }} onMouseEnter={() => setHovered(true)}>
-        {DEMO_SERVICES.map((presentation, index) => {
+        {SERVICE_PRESENTATION.map((presentation, index) => {
           const published = catalogStatus === 'ready' ? services.find(service => service.id === presentation.id) : undefined;
           const service = published ?? presentation;
           const delta = offset(index);

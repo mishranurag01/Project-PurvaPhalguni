@@ -8,7 +8,7 @@ import {
   paymentRequest,
 } from "../../../services/studio/customerPayments";
 import { PaymentReceiptActions } from "../PaymentReceiptActions";
-import { PepperpottsAcknowledgementActions } from "../PepperpottsAcknowledgementActions";
+import { ReceiptAcknowledgementActions } from "../ReceiptAcknowledgementActions";
 export function BookingPaymentFlow({
   bookingId,
   issuedPublicReference,
@@ -251,7 +251,7 @@ export function BookingPaymentFlow({
                 <div className="payment-receipt-heading-row">
                   <h3>{receiptHeading}</h3>
                   {verifiedPaymentReceiptAvailable(view) && <PaymentReceiptActions bookingId={bookingId} />}
-                  <PepperpottsAcknowledgementActions bookingId={bookingId} />
+                  <ReceiptAcknowledgementActions bookingId={bookingId} />
                 </div>
                 <p>{receiptDescription}</p>
               </section>

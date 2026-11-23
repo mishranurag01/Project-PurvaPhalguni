@@ -379,6 +379,8 @@ test('template validation bounds content and rejects forged fields', () => {
 
 test('unified administration uses shared persistent records, guarded saves and public projections', async () => {
   const { db } = getFirebaseAdminServices();
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
   await db.doc('admins/studio-admin').set({});
   for (const token of [undefined,clientToken,affiliateToken]) {
     assert.equal((await request('/administration',token)).status,token ? 403 : 401);
@@ -433,7 +435,16 @@ test('shared service configuration persists price tiers, strike-through, locks a
   assert.equal(record.price,300); assert.equal(record.isActive,false); assert.equal(record.visionPricing.showOriginal,true);
   for (const id of ['service-m','service-ma','service-mca','service-mac']) {
     const before = DEMO_SERVICES.find(s=>s.id===id);
-    if (before) assert.deepEqual(refreshed.services.value.find((s:any)=>s.id===id),before);
+    const after = refreshed.services.value.find((s:any)=>s.id===id);
+    if (before) {
+      assert.equal(after.price,before.price);
+      assert.equal(after.isActive,before.isActive);
+      assert.equal(after.durationMinutes,before.durationMinutes);
+      assert.equal(after.visionPricing.original,before.visionPricing?.original);
+      assert.equal(after.visionPricing.discounted,before.visionPricing?.discounted);
+      assert.equal(after.visionPricing.festive,before.visionPricing?.festive);
+      assert.equal(after.visionPricing.serviceEnabled,before.visionPricing?.serviceEnabled);
+    }
   }
 });
 

@@ -13,7 +13,11 @@ const TEMPLATE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 // Prefer fonts shipped with Pepperpotts. A fontconfig lookup is only a local-development fallback.
 const BUNDLED_FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'fonts');
 async function loadLiberationSerif(style) {
-  const override = process.env['PEPPERPOTTS_LIBERATION_SERIF_' + style.toUpperCase()];
+  const current = process.env['RECEIPT_LIBERATION_SERIF_' + style.toUpperCase()];
+  const legacy = process.env['PEPPERPOTTS_LIBERATION_SERIF_' + style.toUpperCase()];
+  if (current !== undefined && legacy !== undefined && current !== legacy)
+    throw new Error('Conflicting receipt font configuration');
+  const override = current ?? legacy;
   if (override) return fs.readFile(override);
   const bundled = path.join(BUNDLED_FONTS, 'LiberationSerif-' + style + '.ttf');
   try {

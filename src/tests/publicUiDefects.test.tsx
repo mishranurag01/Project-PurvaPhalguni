@@ -2,14 +2,14 @@ import React from 'react';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SixfoldJourney } from '../components/public/SixfoldJourney';
+import { ServicesSection } from '../components/public/ServicesSection';
 import { ChartStatusDisplay } from '../components/public/ChartStatusDisplay';
 import WishlistPage from '../components/public/WishlistPage';
 import { DEMO_SERVICES } from '../services/demoData';
 import { readFileSync } from 'node:fs';
 
-test('locked Sixfold cards hide prices and arrows beneath the full-card overlay', () => {
-  const markup = renderToStaticMarkup(<SixfoldJourney services={DEMO_SERVICES} onBookService={() => {}} reducedMotion />);
+test('locked service cards hide prices and arrows beneath the full-card overlay', () => {
+  const markup = renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} onBookService={() => {}} reducedMotion />);
   const cards = [...markup.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(match => match[0]);
   assert.equal(cards.length, 6);
   for (const card of cards) {
@@ -21,6 +21,14 @@ test('locked Sixfold cards hide prices and arrows beneath the full-card overlay'
   }
   assert.ok(cards.some(card => card.includes('Locked — coming soon')));
   assert.ok(cards.some(card => card.includes('Payable price:')));
+});
+
+test('services gallery shows only non-transactional cards without a published catalog', () => {
+  const unavailable = renderToStaticMarkup(<ServicesSection services={[]} catalogStatus="error" onBookService={() => {}} reducedMotion />);
+  const loading = renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} catalogStatus="loading" onBookService={() => {}} reducedMotion />);
+  assert.equal((unavailable.match(/<article\b/g) || []).length, 6);
+  assert.equal((loading.match(/<article\b/g) || []).length, 6);
+  assert.doesNotMatch(unavailable + loading, /Payable price:|data-service-action="Book/);
 });
 
 test('observation time, date and location share a readable serif value style', () => {
@@ -59,7 +67,7 @@ test('header uses a solid background and the existing testing notice is session 
   const notice = readFileSync('src/testingNotice.ts', 'utf8');
   assert.match(header, /sticky top-0 z-40 w-full bg-\[#FAF8F5\]/);
   assert.doesNotMatch(header, /bg-gradient-to-b from-\[#FAF8F5\]/);
-  assert.match(html, /Testing Phase — This website is under development\. Features and responses are for testing and may not reflect expected behaviour\./);
+  assert.match(html, /Testing Phase — PurvaPhalguni is under development and may not yet behave as expected\./);
   assert.match(notice, /sessionStorage\.getItem\(key\)/);
   assert.match(notice, /sessionStorage\.setItem\(key, '1'\)/);
 });

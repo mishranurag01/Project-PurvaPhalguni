@@ -1,5 +1,7 @@
 import { prepareServicePublication } from './publicServiceCatalog';
-import { normalizeCatalogServices } from '../shared/publicServiceCatalog';
+import { normalizeCatalogServices, parsePublicServiceCatalog } from '../shared/publicServiceCatalog';
+import { SERVICE_PRESENTATION } from '../services/serviceCatalog';
+import { INITIAL_SETTINGS } from '../services/releaseStoreDefaults';
 import { isActiveStatus } from '../shared/accountStatus';
 import { signalChange } from './changeSignals';
 import { publicAdminProjection } from './adminPublicProjection';
@@ -18,7 +20,6 @@ import {
   type AdminResource,
   type ResourceRecord,
 } from "../shared/adminResources";
-import { DEMO_SERVICES, DEMO_SETTINGS } from "../services/demoData";
 import { RequestError } from "./bookingValidation";
 
 function version(value: unknown) {
@@ -27,7 +28,7 @@ function version(value: unknown) {
 const empty = (key: AdminResource): any =>
   key === "settings"
     ? {
-        ...DEMO_SETTINGS,
+        ...INITIAL_SETTINGS,
         contactEmail: "",
         contactPhone: "",
         officeLocation: "",
@@ -45,7 +46,7 @@ const empty = (key: AdminResource): any =>
           sampleSize: 0,
         }
       : key === "services"
-        ? DEMO_SERVICES
+        ? []
         : [];
 function cleanUser(data: any, id: string) {
   const {
@@ -106,9 +107,14 @@ export async function readAdminResource(
     }
     if (key === "services") {
       const catalog = await read(db.doc("publicCatalog/vision"));
+      if (!record.exists) {
+        if (!catalog.exists) throw new RequestError(503, "Published service catalog unavailable.");
+        try { value = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services; }
+        catch { throw new RequestError(503, "Published service catalog is invalid."); }
+      }
       // Only legacy unversioned catalogs supplied pre-administration pricing.
       // Revisioned publications are derived data, never an override of authority.
-      if (catalog.exists && catalog.get('schemaVersion') === undefined)
+      if (record.exists && catalog.exists && catalog.get('schemaVersion') === undefined)
         value = value.map((s: any) => ({
           ...s,
           ...catalog.get("services")?.find((r: any) => r.id === s.id),

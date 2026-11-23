@@ -52,7 +52,6 @@ interface PracticeContextType {
   selectServiceForBooking: (service: ServicePlan) => void;
   clearPreselectedService: () => void;
   updateSettings: (newSettings: Partial<WebsiteSettings>) => Promise<void>;
-  addBooking: (booking: BookingSession) => void;
   showToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
   refreshState: () => void;
@@ -60,7 +59,7 @@ interface PracticeContextType {
 
 const PracticeContext = createContext<PracticeContextType | undefined>(undefined);
 
-const loadAuthService = () => import('../services/api/authService');
+const loadIdentityAccessService = () => import('../services/identityAccessService');
 
 const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
 function resolveRoute(pathname: string): string {
@@ -226,9 +225,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (restorePromise) return;
       restorePromise = (async () => {
         try {
-          const { authService } = await loadAuthService();
+          const { IdentityAccessService } = await loadIdentityAccessService();
           if (disposed) return;
-          unsubscribeAuth = authService.subscribeToAuthChanges(
+          unsubscribeAuth = IdentityAccessService.subscribeToAuthChanges(
             (session) => {
               if (!session.user || !session.isAuthenticated) {
                 setCurrentRole('public');
@@ -293,8 +292,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const signIn = useCallback(
     async (email: string, passwordCandidate: string): Promise<UserProfile> => {
-      const { authService } = await loadAuthService();
-      const session = await authService.signInWithCredentials(email, passwordCandidate);
+      const { IdentityAccessService } = await loadIdentityAccessService();
+      const session = await IdentityAccessService.signInWithCredentials(email, passwordCandidate);
       if (!session.user) {
         throw new Error('Authentication succeeded but user identity could not be resolved.');
       }
@@ -315,8 +314,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   );
 
   const signInWithGoogle = useCallback(async (consentAccepted: boolean): Promise<UserProfile> => {
-    const { authService } = await loadAuthService();
-    const session = await authService.signInWithGoogle(consentAccepted);
+    const { IdentityAccessService } = await loadIdentityAccessService();
+    const session = await IdentityAccessService.signInWithGoogle(consentAccepted);
     if (!session.user) throw new Error('Google authentication succeeded but the client profile could not be resolved.');
     setUsers((previous) => [...previous.filter((user) => user.id !== session.user!.id), session.user!]);
     setCurrentRole(session.user.role);
@@ -343,8 +342,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       primaryIntention?: string;
       consentAccepted: boolean;
     }): Promise<UserProfile> => {
-      const { authService } = await loadAuthService();
-      const session = await authService.registerClient(data);
+      const { IdentityAccessService } = await loadIdentityAccessService();
+      const session = await IdentityAccessService.registerClient(data);
       if (!session.user) {
         throw new Error('Registration failed.');
       }
@@ -372,7 +371,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // UI role selection must never grant privileges. Only Firebase's resolved
       // profile can determine the active role.
       if (role === 'public') {
-        void loadAuthService().then(({ authService }) => authService.signOut());
+        void loadIdentityAccessService().then(({ IdentityAccessService }) => IdentityAccessService.signOut());
         setCurrentRole('public');
         setActiveUserId(null);
         navigateTo('/');
@@ -395,7 +394,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
       // This legacy API can navigate only to the already authenticated identity;
       // it cannot create or change a Firebase session or role.
       if (role === 'public' || userId === null) {
-        void loadAuthService().then(({ authService }) => authService.signOut());
+        void loadIdentityAccessService().then(({ IdentityAccessService }) => IdentityAccessService.signOut());
         setCurrentRole('public');
         setActiveUserId(null);
         navigateTo('/');
@@ -414,7 +413,7 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
    * Clears authenticated session and returns to public role.
    */
   const signOut = useCallback(() => {
-    void loadAuthService().then(({ authService }) => authService.signOut());
+    void loadIdentityAccessService().then(({ IdentityAccessService }) => IdentityAccessService.signOut());
     PracticeStore.clearSession();
     setCurrentRole('public');
     setActiveUserId(null);
@@ -464,27 +463,6 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
         message: 'Website settings were not saved. Check administrator permissions and the shared backend.'
       });
       throw err;
-    }
-  }, [showToast]);
-
-  const addBooking = useCallback((booking: BookingSession) => {
-    try {
-      const current = PracticeStore.getBookings();
-      const updated = [booking, ...current];
-      PracticeStore.saveBookings(updated);
-      setBookings(updated);
-      showToast({
-        type: 'success',
-        title: 'Consultation Confirmed',
-        message: `Reserved ${booking.serviceName} with ${booking.affiliateName}.`
-      });
-    } catch (err) {
-      logError(err, 'addBooking');
-      showToast({
-        type: 'error',
-        title: 'Booking Failure',
-        message: 'Could not schedule consultation.'
-      });
     }
   }, [showToast]);
 
@@ -556,7 +534,6 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     selectServiceForBooking,
     clearPreselectedService,
     updateSettings,
-    addBooking,
     showToast,
     dismissToast,
     refreshState

@@ -112,7 +112,7 @@ function MainSanctuaryLayout() {
     try { return sessionStorage.getItem('purvaphalguni:intro-seen') !== '1'; }
     catch { return true; }
   });
-  const [loadSixfold, setLoadSixfold] = useState(false);
+  const [loadServices, setLoadServices] = useState(false);
   const [loadHomeSections, setLoadHomeSections] = useState(false);
   const [homeSectionsReady, setHomeSectionsReady] = useState(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
@@ -179,10 +179,10 @@ function MainSanctuaryLayout() {
   }, [showIntro, currentRoute]);
 
   // Allow the initial homepage render and Observatory work to start first.
-  // Begin fetching Sixfold Journey after a short delay, regardless of scroll position.
+  // Begin fetching services section after a short delay, regardless of scroll position.
   useEffect(() => {
     if (currentRoute !== '/' || publicTab !== 'home') return;
-    const timer = window.setTimeout(() => setLoadSixfold(true), 1500);
+    const timer = window.setTimeout(() => setLoadServices(true), 1500);
     return () => window.clearTimeout(timer);
   }, [currentRoute, publicTab]);
 
@@ -207,7 +207,7 @@ function MainSanctuaryLayout() {
     };
     frame = window.requestAnimationFrame(scrollWhenReady);
     return () => window.cancelAnimationFrame(frame);
-  }, [currentRoute, publicTab, loadSixfold]);
+  }, [currentRoute, publicTab, loadServices]);
 
   // Retire the public administration URL without adding a history-loop entry.
   useEffect(() => {
@@ -409,7 +409,7 @@ function MainSanctuaryLayout() {
                     services={services}
                     catalogStatus={catalogStatus}
                     reviews={reviews}
-                    loadSixfold={loadSixfold}
+                    loadServices={loadServices}
                     reducedMotion={reducedMotion}
                     onBookService={handleBookService}
                     onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}

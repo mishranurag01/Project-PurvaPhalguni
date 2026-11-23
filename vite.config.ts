@@ -11,7 +11,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   const access = developmentAccess();
   const releaseEnvironment = process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : (process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true') ? (process.env.CF_PAGES_BRANCH === 'main' ? 'production' : 'preview') : 'local';
   const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
@@ -38,6 +38,7 @@ export default defineConfig(() => {
     } }, releaseMetadata('website', releaseEnvironment, previewConfig?.projectId || websiteFirebaseConfig.projectId)],
     resolve: {
       alias: {
+        ...(command === 'build' ? { './practiceStoreDefaults': path.resolve(import.meta.dirname, './src/services/releaseStoreDefaults.ts') } : {}),
         '@': path.resolve(import.meta.dirname, '.'),
         '@src': path.resolve(import.meta.dirname, './src'),
       },

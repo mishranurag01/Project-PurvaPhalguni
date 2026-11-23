@@ -49,6 +49,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
   const [payoutDetails, setPayoutDetails] = useState('');
   const [workCapacity, setWorkCapacity] = useState('8 sessions / week');
   const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Role Tier & Role-Based Permissions
   const [roleTier, setRoleTier] = useState<PractitionerRoleTier>('associate_astrologer');
@@ -83,9 +84,14 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (saving) return;
+    if (!PracticeStore.hasAdministrationConnection) {
+      setErrorMsg('Connect to the authorized administration service before adding a practitioner.');
+      return;
+    }
 
     if (!name.trim()) {
       setErrorMsg('Please specify the partner practitioner\'s full legal or professional name.');
@@ -102,25 +108,32 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
 
     const rate = Math.max(0.05, Math.min(0.9, (parseFloat(commissionRatePercent) || 25) / 100));
 
+    setSaving(true);
+    try {
     const newPartner = PracticeStore.addAffiliate({
       name: name.trim(),
       email: email.trim().toLowerCase(),
-      phone: phone.trim() || '+1 (555) 000-0000',
+      phone: phone.trim() || undefined,
       specialty: specialty.trim(),
-      bio: bio.trim() || 'Accredited Medical Astrology and contemplative Cartomancy practitioner.',
+      bio: bio.trim() || undefined,
       affiliateCode: affiliateCode.trim().toUpperCase(),
       commissionRate: rate,
       activeStatus: 'active',
       practitionerRole: roleTier,
       permissions,
       payoutMethodPreference: payoutMethod,
-      payoutAccountDetails: payoutDetails.trim() || `${email.trim()} (${payoutMethod})`,
+      payoutAccountDetails: payoutDetails.trim() || undefined,
       workCapacity: workCapacity.trim()
     });
 
+    await PracticeStore.waitForAdministration();
+    if (PracticeStore.hasPendingAdministration) throw new Error('Save is pending.');
     soundSynth.playCelestialChime();
     onAdded(newPartner);
     onClose();
+    } catch {
+      setErrorMsg('Practitioner profile was not confirmed saved. Review the administration status before retrying.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -142,13 +155,13 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
               Add New Affiliate Practitioner
             </h3>
             <p className="text-xs text-[#64748B]">
-              Onboard a practitioner and configure practice scope and role-based permissions.
+              Save a practitioner profile and configure practice scope and role-based permissions.
             </p>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+          <div role="alert" className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
             {errorMsg}
           </div>
         )}
@@ -165,7 +178,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
                 required
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="e.g. Demo Practitioner"
+                placeholder="Practitioner name"
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
               />
             </div>
@@ -179,7 +192,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. demo.practitioner@example.com"
+                placeholder="name@example.org"
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
               />
             </div>
@@ -194,7 +207,7 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1 (555) 010-0000"
+                placeholder="Phone number with country code"
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] focus:outline-none focus:border-[#C59B4B]"
               />
             </div>
@@ -462,13 +475,13 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
 
               <div>
                 <label htmlFor="addaffiliatemodal-field-9" className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-1 text-[10px]">
-                  Demonstration Payout Reference (Fictional)
+                  Payout Reference (Optional)
                 </label>
                 <input id="addaffiliatemodal-field-9"
                   type="text"
                   value={payoutDetails}
                   onChange={(e) => setPayoutDetails(e.target.value)}
-                  placeholder="e.g. Demo Payout Reference (Fictional)"
+                  placeholder="Record only an approved reference"
                   className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-mono text-xs focus:outline-none focus:border-[#C59B4B]"
                 />
               </div>
@@ -478,13 +491,14 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
           <div className="p-3 bg-[#FAF8F5] rounded-xl border border-[#E8E2D8] text-[11px] text-[#78716C] flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <span>
-              Onboarding automatically syncs to the practitioner directory, provisions sidereal calculation access, generates demo consultation room links, and notifies partners via live broadcast.
+              This saves a practitioner profile to the authorized administration record. Firebase sign-in and any payout arrangements require separate approval and setup; no transfer or meeting room is created here.
             </span>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3">
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-[#E8E2D8] text-xs font-semibold text-[#64748B] hover:text-[#0F172A] hover:bg-[#FAF8F5]"
             >
@@ -492,10 +506,11 @@ export const AddAffiliateModal: React.FC<AddAffiliateModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 rounded-xl bg-[#0F172A] text-white text-xs font-bold hover:bg-[#C59B4B] hover:text-[#0F172A] transition-colors flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirm &amp; Onboard Partner</span>
+              <span>{saving ? 'Saving profile…' : 'Save practitioner profile'}</span>
             </button>
           </div>
         </form>

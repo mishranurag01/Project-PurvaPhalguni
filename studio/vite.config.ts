@@ -79,6 +79,7 @@ export default defineConfig(({ mode }) => {
     root,
     base: "/",
     publicDir: path.join(root, "public"),
+    resolve: { alias: release ? [{ find: './practiceStoreDefaults', replacement: path.resolve(root, '../src/services/releaseStoreDefaults.ts') }] : [] },
     plugins: [browserHeaders({apiBaseUrl:process.env.VITE_API_BASE_URL,studio:true,authDomain:config.authDomain,localEmulators:!release}), access.plugin, react(), tailwindcss(), publicShellManifest(renderBrowserHeaders({studio:true,authDomain:config.authDomain,localEmulators:!release,apiBaseUrl:process.env.VITE_API_BASE_URL})), releaseMetadata("studio", release ? (process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production") : "local", config.projectId)],
     define: {
       "import.meta.env.VITE_STUDIO_BUILD_ID": JSON.stringify(buildId),

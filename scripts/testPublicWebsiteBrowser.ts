@@ -119,21 +119,24 @@ try {
         // The product intentionally defers this chunk; audit its rendered state.
         await page.getByRole("region", { name: "Explore six PurvaPhalguni services" }).waitFor({ state: "visible" });
       }
+      // Consent is mounted after the first render. Wait for a decision or the
+      // dialog before deciding whether an interaction needs to be audited.
+      await page.waitForFunction(() => !!localStorage.getItem('purva_cookie_consent') || !!document.querySelector('[aria-labelledby="cookie-banner-title"]'));
       const consent = page.getByRole("button", {
-        name: "Necessary Only",
+        name: "No ×",
         exact: true,
       });
       if (await consent.count()) {
-        const dialog = page.getByRole("dialog", { name: "Cookie Preferences", exact: true });
+        const dialog = page.getByRole("dialog", { name: "Can we use cookies?", exact: true });
         assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
-        await page.getByRole("button", { name: "Accept All", exact: true }).focus();
+        await page.getByRole("button", { name: "Yes ✓", exact: true }).focus();
         await page.keyboard.press("Tab");
         assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
         await page.keyboard.press("Shift+Tab");
-        assert.equal(await page.getByRole("button", { name: "Accept All", exact: true }).evaluate((node: Element) => document.activeElement === node), true);
+        assert.equal(await page.getByRole("button", { name: "Yes ✓", exact: true }).evaluate((node: Element) => document.activeElement === node), true);
         await auditPublic(page, route + '#cookie-banner', width, '[aria-labelledby="cookie-banner-title"]');
-        await page.getByRole("button", { name: "Cookie Settings", exact: true }).click();
-        const settingsDialog = page.getByRole("dialog", { name: "Cookie Settings", exact: true });
+        await page.getByRole("button", { name: "Customise preferences →", exact: true }).click();
+        const settingsDialog = page.getByRole("dialog", { name: "Customise your preferences", exact: true });
         await settingsDialog.waitFor({ state: "visible" });
         await auditPublic(page, route + '#cookie-settings', width, '[aria-labelledby="cookie-settings-title"]');
         await page.keyboard.press("Escape");

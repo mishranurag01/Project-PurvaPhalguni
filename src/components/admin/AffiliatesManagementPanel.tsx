@@ -53,7 +53,6 @@ interface AffiliatesManagementPanelProps {
   onAddAffiliate: () => void;
   onEditAffiliate: (affiliate: UserProfile) => void;
   onDeactivateAffiliate: (affiliate: UserProfile) => void;
-  onReactivateAffiliate: (affiliate: UserProfile) => void;
   onSendPayout: (affiliateId?: string) => void;
   onBroadcast: () => void;
   onRefreshData: () => void;
@@ -69,7 +68,6 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
   onAddAffiliate,
   onEditAffiliate,
   onDeactivateAffiliate,
-  onReactivateAffiliate,
   onSendPayout,
   onBroadcast,
   onRefreshData,
@@ -85,6 +83,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
   // Workload table filter
   const [workloadFilter, setWorkloadFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [administrationBusy, setAdministrationBusy] = useState(false);
 
   const affiliates = users.filter((u) => u.role === 'affiliate');
   const activeAffiliates = affiliates.filter((u) => u.activeStatus === 'active' || !u.activeStatus);
@@ -130,12 +129,29 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
     return matchesSearch && matchesStatus && matchesRole;
   });
 
+  const confirmAdministrationWrite = async (successMessage: string) => {
+    setAdministrationBusy(true);
+    try {
+      await PracticeStore.waitForAdministration();
+      if (PracticeStore.hasPendingAdministration) throw new Error('Save is pending.');
+      soundSynth.playSoftTap();
+      onRefreshData();
+      onShowToast(successMessage);
+    } catch {
+      onShowToast('The administration server did not confirm this change. Refresh the account before retrying.');
+    } finally { setAdministrationBusy(false); }
+  };
+
   const handleTogglePermission = (
     affiliateId: string,
     permKey: keyof PractitionerPermissions
   ) => {
     const target = affiliates.find((a) => a.id === affiliateId);
-    if (!target) return;
+    if (!target || administrationBusy) return;
+    if (!PracticeStore.hasAdministrationConnection) {
+      onShowToast('Connect to the authorized administration service to change permissions.');
+      return;
+    }
 
     const currentPerms = effectivePractitionerPermissions(target.permissions);
     const enabling = !currentPerms[permKey];
@@ -146,22 +162,32 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
       [permKey]: !currentPerms[permKey]
     };
 
-    PracticeStore.updateAffiliatePermissions(affiliateId, updatedPerms, target.practitionerRole);
-    soundSynth.playSoftTap();
-    onRefreshData();
-    onShowToast(`Updated permission "${permKey}" for ${target.name}.`);
+    if (!PracticeStore.updateAffiliatePermissions(affiliateId, updatedPerms, target.practitionerRole)) return;
+    void confirmAdministrationWrite(`Updated permission "${permKey}" for ${target.name}.`);
   };
 
   const handleApplyRolePreset = (affiliateId: string, newRoleTier: PractitionerRoleTier) => {
     const target = affiliates.find((a) => a.id === affiliateId);
-    if (!target) return;
+    if (!target || administrationBusy) return;
+    if (!PracticeStore.hasAdministrationConnection) {
+      onShowToast('Connect to the authorized administration service to change role presets.');
+      return;
+    }
     if (!window.confirm(`Apply the ${PRACTITIONER_ROLE_LABELS[newRoleTier]} role preset to ${target.name}? This replaces their current role permissions.`)) return;
 
     const newPerms = { ...ROLE_PERMISSION_DEFAULTS[newRoleTier] };
-    PracticeStore.updateAffiliatePermissions(affiliateId, newPerms, newRoleTier);
-    soundSynth.playCelestialChime();
-    onRefreshData();
-    onShowToast(`Applied ${PRACTITIONER_ROLE_LABELS[newRoleTier]} role preset for ${target.name}.`);
+    if (!PracticeStore.updateAffiliatePermissions(affiliateId, newPerms, newRoleTier)) return;
+    void confirmAdministrationWrite(`Applied ${PRACTITIONER_ROLE_LABELS[newRoleTier]} role preset for ${target.name}.`);
+  };
+
+  const handleReactivate = (affiliate: UserProfile) => {
+    if (administrationBusy) return;
+    if (!PracticeStore.hasAdministrationConnection) {
+      onShowToast('Connect to the authorized administration service to reactivate a practitioner.');
+      return;
+    }
+    if (!PracticeStore.reactivateAffiliate(affiliate.id)) return;
+    void confirmAdministrationWrite(`Reactivated practitioner account for ${affiliate.name}.`);
   };
 
   const getRoleBadgeStyle = (tier?: PractitionerRoleTier) => {
@@ -527,12 +553,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                         </div>
 
                         <button
-                          onClick={() => {
-                            PracticeStore.reactivateAffiliate(aff.id);
-                            soundSynth.playCelestialChime();
-                            onRefreshData();
-                            onShowToast(`Reactivated practitioner account for ${aff.name}.`);
-                          }}
+                          onClick={() => handleReactivate(aff)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-bold hover:bg-emerald-900 transition-colors flex items-center gap-1.5 shrink-0 text-xs shadow-xs"
                         >
                           <PlayCircle className="w-3.5 h-3.5" />
@@ -723,12 +744,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
                         {isDeactivated ? (
                           <button
-                            onClick={() => {
-                              PracticeStore.reactivateAffiliate(aff.id);
-                              soundSynth.playCelestialChime();
-                              onRefreshData();
-                              onShowToast(`Reactivated practitioner account for ${aff.name}.`);
-                            }}
+                            onClick={() => handleReactivate(aff)}
                             className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition-colors flex items-center gap-1 text-xs shadow-xs"
                           >
                             <PlayCircle className="w-3.5 h-3.5" />
@@ -1190,28 +1206,7 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
 
                         <td className="py-3.5 px-3 text-right">
                           {!b.hasSummaryShared ? (
-                            <button
-                              onClick={() => {
-                                const updated = bookings.map((item) =>
-                                  item.id === b.id
-                                    ? {
-                                        ...item,
-                                        hasSummaryShared: true,
-                                        status: 'completed' as const
-                                      }
-                                    : item
-                                );
-                                PracticeStore.saveBookings(updated);
-                                soundSynth.playCelestialChime();
-                                onRefreshData();
-                                onShowToast(
-                                  `Summary for ${b.clientName} delivered to private sanctuary enclave.`
-                                );
-                              }}
-                              className="px-2.5 py-1 rounded bg-[#C59B4B] text-[#0F172A] font-bold text-[11px] hover:bg-[#FAF3E3] transition-colors"
-                            >
-                              Mark Delivered
-                            </button>
+                            <span className="text-xs text-amber-800">Publish through the protected summary workflow</span>
                           ) : (
                             <span className="text-[10px] text-[#78716C] font-mono">
                               Archived &amp; Shared

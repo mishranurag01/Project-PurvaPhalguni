@@ -5,6 +5,14 @@ import { SignPdf } from '@signpdf/signpdf';
 import { P12Signer } from '@signpdf/signer-p12';
 import { pepperpottsVerifyPdfIntegrity } from './pepperpotts-pdf-integrity.mjs';
 
+function signingEnvironmentValue(key) {
+  const current = process.env['RECEIPT_' + key];
+  const previous = process.env['PEPPERPOTTS_' + key];
+  if (current !== undefined && previous !== undefined && current !== previous)
+    throw new Error('Conflicting receipt signing configuration');
+  return current ?? previous;
+}
+
 function runOpenSsl(args, input) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.env.OPENSSL_BIN || 'openssl', args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -27,9 +35,9 @@ const readCertificateFile = async path => fs.readFile(path);
 
 /** Backend-only PKCS#12 signing. Config supplies secret file paths and explicit self-signed certificate trust. */
 export async function pepperpottsSignPdf(pdfBytes, options = {}) {
-  const keyPath = options.keyPath || process.env.PEPPERPOTTS_SIGNING_KEY_FILE;
-  const certPath = options.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
-  if (!keyPath || !certPath) throw new Error('Pepperpotts signing is not configured');
+  const keyPath = options.keyPath || signingEnvironmentValue('SIGNING_KEY_FILE');
+  const certPath = options.certPath || signingEnvironmentValue('SIGNING_CERT_FILE');
+  if (!keyPath || !certPath) throw new Error('Receipt signing is not configured');
   let stage = 'credential-loading';
   try {
     const [key, cert] = await Promise.all([readSecretFile(keyPath), readCertificateFile(certPath)]);
@@ -50,17 +58,17 @@ export async function pepperpottsSignPdf(pdfBytes, options = {}) {
     stage = 'integrity-verification';
     await pepperpottsVerifyPdfIntegrity(signed);
     // Legacy signer callers remain compatible. When an issuer pin is configured, enforce exact match.
-    const trustedFingerprint = options.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
+    const trustedFingerprint = options.trustedFingerprint || signingEnvironmentValue('SIGNING_CERT_SHA256');
     stage = 'issuer-fingerprint';
     if (trustedFingerprint && fingerprint !== trustedFingerprint.replaceAll(':', '').toLowerCase())
       throw new Error();
     return signed;
-  } catch { throw new Error(`Pepperpotts signing failed closed at ${stage}`); }
+  } catch { throw new Error(`Receipt signing failed closed at ${stage}`); }
 }
 
 export async function pepperpottsVerifySignerIdentity(pdfBytes, options = {}) {
-  const certPath = options.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
-  const fingerprint = options.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
+  const certPath = options.certPath || signingEnvironmentValue('SIGNING_CERT_FILE');
+  const fingerprint = options.trustedFingerprint || signingEnvironmentValue('SIGNING_CERT_SHA256');
   if (!certPath || !fingerprint) return false;
   try {
     await pepperpottsVerifyPdfIntegrity(pdfBytes);
@@ -72,10 +80,10 @@ export async function pepperpottsVerifySignerIdentity(pdfBytes, options = {}) {
 
 /** Strict runtime adapter: requires an explicit certificate pin; isolated legacy tests may use the compatible signer directly. */
 export function createPepperpottsProductionSigner(config = {}) {
-  const keyPath = config.keyPath || process.env.PEPPERPOTTS_SIGNING_KEY_FILE;
-  const certPath = config.certPath || process.env.PEPPERPOTTS_SIGNING_CERT_FILE;
-  const trustedFingerprint = config.trustedFingerprint || process.env.PEPPERPOTTS_SIGNING_CERT_SHA256;
-  if (!keyPath || !certPath || !trustedFingerprint) throw new Error('Pepperpotts production signer configuration is incomplete');
+  const keyPath = config.keyPath || signingEnvironmentValue('SIGNING_KEY_FILE');
+  const certPath = config.certPath || signingEnvironmentValue('SIGNING_CERT_FILE');
+  const trustedFingerprint = config.trustedFingerprint || signingEnvironmentValue('SIGNING_CERT_SHA256');
+  if (!keyPath || !certPath || !trustedFingerprint) throw new Error('Receipt production signer configuration is incomplete');
   return Object.freeze({
     signPdf: bytes => pepperpottsSignPdf(bytes, { keyPath, certPath, trustedFingerprint }),
     verifySignerIdentity: bytes => pepperpottsVerifySignerIdentity(bytes, { certPath, trustedFingerprint }),

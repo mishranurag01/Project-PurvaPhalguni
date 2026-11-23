@@ -13,7 +13,7 @@ import {
   SCRYPT_CONFIG
 } from '../utils/cryptoAuth';
 import { PracticeStore } from '../services/store';
-import { authService } from '../services/api/authService';
+import { IdentityAccessService } from '../services/identityAccessService';
 import { UserProfile } from '../types/practice';
 
 describe('Security & Authentication Suite', () => {
@@ -395,14 +395,14 @@ describe('Security & Authentication Suite', () => {
     });
   });
 
-  describe('6. authService Production Restrictions & Role Bypasses', () => {
+  describe('6. IdentityAccessService Production Restrictions & Role Bypasses', () => {
     test('signInAsRole throws and fails closed when in production', async () => {
       process.env.NODE_ENV = 'production';
       process.env.VITE_DEMO_MODE = 'true';
 
       await assert.rejects(
         async () => {
-          await authService.signInAsRole('admin');
+          await IdentityAccessService.signInAsRole('admin');
         },
         /Authentication bypass rejected/i,
         'Direct role sign-in without credentials must be blocked in production'

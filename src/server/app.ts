@@ -16,7 +16,7 @@ import { clientProfileRouter } from './clientProfile';
 import { feedbackRouter } from './feedback';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
-import { createPepperpottsVerificationRouter } from './pepperpottsRoutes';
+import { createReceiptVerificationService } from './receiptServices';
 
 export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Express {
   const app = express();
@@ -101,7 +101,7 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   app.use('/api/administration-public', adminPublicRouter);
   app.use('/api/studio', studioRouter);
   app.use('/api/bookings', bookingRequestsRouter);
-  app.use('/api/pepperpotts', createPepperpottsVerificationRouter());
+  app.use('/api/pepperpotts', createReceiptVerificationService());
   app.use('/api', apiRouter);
 
   // Fallback for unmatched /api routes

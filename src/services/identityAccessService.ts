@@ -1,4 +1,4 @@
-import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
+import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 /**
  * Firebase Authentication service for PurvaPhalguni.
  *
@@ -24,8 +24,8 @@ import {
   type Unsubscribe,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import type { UserProfile, UserRole } from '../../types/practice';
-import { auth, db } from '../firebase';
+import type { UserProfile, UserRole } from '../types/practice';
+import { auth, db } from './firebase';
 
 export interface AuthSession {
   user: UserProfile | null;
@@ -156,7 +156,7 @@ async function resolveProfile(firebaseUser: FirebaseUser): Promise<UserProfile> 
   throw Object.assign(new Error('Your Firebase account exists, but no authorized PurvaPhalguni profile was found. Contact the administrator.'), { code: 'profile/unauthorized' });
 }
 
-export const authService = {
+export const IdentityAccessService = {
   status: 'Firebase Authentication connected; role provisioning and backend verification must also be configured.',
 
   async signInWithGoogle(consentAccepted: boolean): Promise<AuthSession> {
@@ -229,7 +229,7 @@ export const authService = {
         if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
         onError?.(error);
         // Do not leave an authenticated Firebase identity with an unverified app role.
-        try { await (await import('../studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
+        try { await (await import('./studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
         await firebaseSignOut(auth);
         if (version === authChangeVersion) callback(publicSession());
       }
@@ -331,7 +331,7 @@ export const authService = {
   },
 
   async signOut(): Promise<void> {
-    try { await (await import('../studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
+    try { await (await import('./studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
     await firebaseSignOut(auth);
   },
 };

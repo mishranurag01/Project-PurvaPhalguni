@@ -5,10 +5,11 @@ import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { refreshClientBookings, subscribeClientBookings } from '../../services/studio/bookingRepository';
-import { PepperpottsAcknowledgementActions } from '../public/PepperpottsAcknowledgementActions';
+import { ReceiptAcknowledgementActions } from '../public/ReceiptAcknowledgementActions';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
+import { ConsultationRecordsService } from '../../services/consultationRecordsService';
 import { MagneticButton } from '../MagneticButton';
 import {
   Calendar,
@@ -62,6 +63,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   const [bookingRefreshBusy, setBookingRefreshBusy] = useState(false);
   const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
   const [summaries, setSummaries] = useState<ReadingSummary[]>([]);
+  const [summaryError, setSummaryError] = useState('');
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [rateUpdateBanner, setRateUpdateBanner] = useState<string | null>(null);
 
@@ -107,11 +109,12 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   useEffect(() => {
     // Load fresh data
 
-    const allSummaries = PracticeStore.getSummaries().filter(
-      (s) => s.clientId === client.id && s.isSharedWithClient
-    );
+    let summariesActive = true;
+    setSummaries([]); setSummaryError('');
+    ConsultationRecordsService.ownSummaries()
+      .then(records => { if (summariesActive) setSummaries(records); })
+      .catch(() => { if (summariesActive) setSummaryError('Shared summaries are unavailable. Check sign-in and connection.'); });
     setBookings([]);
-    setSummaries(allSummaries);
     setServices(PracticeStore.getServices());
 
     // Register event listener for real-time SERVICES_UPDATED events
@@ -134,6 +137,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     catch { setBookingFeedState('Client sign-in required to view consultation requests.'); }
 
     return () => {
+      summariesActive = false;
       unsubServices();
       unsubBookings();
     };
@@ -596,7 +600,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       <div className="space-y-3">
                         {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
                         {b.paymentStatus === 'paid' && b.paymentVerification?.method === 'manual_upi_reconciled' && <PaymentReceiptActions bookingId={b.id} />}
-                        <PepperpottsAcknowledgementActions bookingId={b.id} refreshKey={bookingRefreshKey} />
+                        <ReceiptAcknowledgementActions bookingId={b.id} refreshKey={bookingRefreshKey} />
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>
@@ -645,7 +649,9 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 Only folios explicitly finalized and shared by your practitioner appear in this private sanctuary archive.
               </p>
 
-              {summaries.length === 0 ? (
+              {summaryError ? (
+                <p role="alert" className="p-4 text-xs text-red-800">{summaryError}</p>
+              ) : summaries.length === 0 ? (
                 <div className="p-8 text-center text-xs text-[#78716C] bg-[#FAF8F5] rounded-2xl border border-[#E8E2D8]">
                   No reading summaries have been shared yet. Summaries are delivered following completed consultations.
                 </div>

@@ -1,4 +1,5 @@
 import type { ServicePlan } from '../types/practice';
+import type { ServicePresentation } from '../services/serviceCatalog';
 import { publicAdminProjection } from './publicProjection';
 import { canonicalValue } from './canonicalValue';
 import { visionPriceDisplay } from '../utils/visionPricing';
@@ -34,7 +35,7 @@ export function normalizeCatalogServices(value: unknown): ServicePlan[] {
   return services;
 }
 /** Read old publications without inventing prices. Only non-price metadata is filled. */
-export function parsePublicServiceCatalog(raw: unknown, metadata: ServicePlan[]): PublicServiceCatalog {
+export function parsePublicServiceCatalog(raw: unknown, metadata: readonly ServicePresentation[]): PublicServiceCatalog {
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) throw new Error('Public catalog unavailable.');
   const data=raw as Record<string,any>;
   const legacy=data.schemaVersion===undefined;

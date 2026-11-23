@@ -16,7 +16,7 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { auth, db } from '../services/firebase';
-import { authService } from '../services/api/authService';
+import { IdentityAccessService } from '../services/identityAccessService';
 
 type AccountRole = 'client' | 'affiliate' | 'admin';
 interface TestAccount {
@@ -102,7 +102,7 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   afterEach(async () => {
-    await authService.signOut();
+    await IdentityAccessService.signOut();
   });
 
   after(async () => {
@@ -110,7 +110,7 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   test('normalizes email addresses without altering passwords', async () => {
-    const session = await authService.signInWithCredentials(
+    const session = await IdentityAccessService.signInWithCredentials(
       `  ${accounts.client.email.toUpperCase()}  `,
       accounts.client.password,
       'client',
@@ -123,7 +123,7 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   test('authenticates an affiliate only as an affiliate', async () => {
-    const session = await authService.signInWithCredentials(
+    const session = await IdentityAccessService.signInWithCredentials(
       accounts.affiliate.email,
       accounts.affiliate.password,
       'affiliate',
@@ -134,7 +134,7 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   test('authenticates an administrator only when both user and admin records exist', async () => {
-    const session = await authService.signInWithCredentials(
+    const session = await IdentityAccessService.signInWithCredentials(
       accounts.admin.email,
       accounts.admin.password,
       'admin',
@@ -146,7 +146,7 @@ describe('Firebase unified login and role authorization', () => {
 
   test('rejects a role mismatch and clears the authenticated Firebase identity', async () => {
     await assert.rejects(
-      authService.signInWithCredentials(
+      IdentityAccessService.signInWithCredentials(
         accounts.client.email,
         accounts.client.password,
         'admin',
@@ -158,23 +158,23 @@ describe('Firebase unified login and role authorization', () => {
 
   test('returns a generic error for invalid passwords', async () => {
     await assert.rejects(
-      authService.signInWithCredentials(accounts.client.email, 'WrongPassword-Emulator!'),
+      IdentityAccessService.signInWithCredentials(accounts.client.email, 'WrongPassword-Emulator!'),
       /Invalid email or password/i,
     );
     assert.equal(auth.currentUser, null);
   });
 
   test('preserves leading and trailing password whitespace', async () => {
-    const session = await authService.signInWithCredentials(
+    const session = await IdentityAccessService.signInWithCredentials(
       whitespacePasswordAccount.email,
       whitespacePasswordAccount.password,
       'client',
     );
     assert.equal(session.isAuthenticated, true);
 
-    await authService.signOut();
+    await IdentityAccessService.signOut();
     await assert.rejects(
-      authService.signInWithCredentials(
+      IdentityAccessService.signInWithCredentials(
         whitespacePasswordAccount.email,
         'ExactPass123!',
         'client',
@@ -185,7 +185,7 @@ describe('Firebase unified login and role authorization', () => {
 
   test('rejects suspended accounts and clears their Firebase identity', async () => {
     await assert.rejects(
-      authService.signInWithCredentials(
+      IdentityAccessService.signInWithCredentials(
         suspendedAccount.email,
         suspendedAccount.password,
       ),
@@ -195,7 +195,7 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   test('deactivated profile denial stays controlled and clears Firebase identity', async () => {
-    await assert.rejects(authService.signInWithCredentials(deactivatedAccount.email, deactivatedAccount.password), error => {
+    await assert.rejects(IdentityAccessService.signInWithCredentials(deactivatedAccount.email, deactivatedAccount.password), error => {
       assert.equal((error as {code?:string}).code,'profile/restricted');
       assert.match((error as Error).message, /suspended, deactivated, or otherwise restricted/i);
       assert.doesNotMatch((error as Error).message, /evaluation error|@ L\d|permission-denied/);
@@ -206,29 +206,29 @@ describe('Firebase unified login and role authorization', () => {
 
   test('rejects role-only login regardless of environment or requested role', async () => {
     await assert.rejects(
-      authService.signInAsRole('admin'),
+      IdentityAccessService.signInAsRole('admin'),
       /Authentication bypass rejected/i,
     );
   });
 
   test('rejects empty and malformed credentials before making a network request', async () => {
     await assert.rejects(
-      authService.signInWithCredentials('  ', 'SomePassword123!'),
+      IdentityAccessService.signInWithCredentials('  ', 'SomePassword123!'),
       /Email and password are required/i,
     );
     await assert.rejects(
-      authService.signInWithCredentials('not-an-email', 'SomePassword123!'),
+      IdentityAccessService.signInWithCredentials('not-an-email', 'SomePassword123!'),
       /valid email address/i,
     );
     await assert.rejects(
-      authService.signInWithCredentials(accounts.client.email, ''),
+      IdentityAccessService.signInWithCredentials(accounts.client.email, ''),
       /Email and password are required/i,
     );
   });
 
   test('requires consent and a sufficiently long password for registration', async () => {
     await assert.rejects(
-      authService.registerClient({
+      IdentityAccessService.registerClient({
         name: 'Consent Test',
         email: `no-consent-${suffix}@example.test`,
         password: 'LongEnoughPass123!',
@@ -237,7 +237,7 @@ describe('Firebase unified login and role authorization', () => {
       /Consent is required/i,
     );
     await assert.rejects(
-      authService.registerClient({
+      IdentityAccessService.registerClient({
         name: 'Short Password Test',
         email: `short-password-${suffix}@example.test`,
         password: 'short',
@@ -249,7 +249,7 @@ describe('Firebase unified login and role authorization', () => {
 
   test('registers a client with a fixed client role and persisted consent', async () => {
     const email = `registered-${suffix}@example.test`;
-    const session = await authService.registerClient({
+    const session = await IdentityAccessService.registerClient({
       name: 'New Emulator Client',
       email: `  ${email.toUpperCase()}  `,
       password: 'NewClientPass-2026!',
@@ -271,13 +271,13 @@ describe('Firebase unified login and role authorization', () => {
   });
 
   test('sign-out clears the Firebase identity', async () => {
-    await authService.signInWithCredentials(
+    await IdentityAccessService.signInWithCredentials(
       accounts.client.email,
       accounts.client.password,
       'client',
     );
     assert.ok(auth.currentUser);
-    await authService.signOut();
+    await IdentityAccessService.signOut();
     assert.equal(auth.currentUser, null);
   });
 });

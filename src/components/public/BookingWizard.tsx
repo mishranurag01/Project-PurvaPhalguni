@@ -11,7 +11,7 @@ import {
 import { IndiaBirthLocation, type IndiaBirthPlace } from "./IndiaBirthLocation";
 import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
 import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
-import { authService } from "../../services/api/authService";
+import { IdentityAccessService } from "../../services/identityAccessService";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
@@ -749,14 +749,14 @@ export function BookingWizard({
     setError("");
     try {
       if (authMode === "register")
-        await authService.registerClient({
+        await IdentityAccessService.registerClient({
           name,
           email: accountEmail,
           password: accountPassword,
           consentAccepted: accountConsent,
         });
       else
-        await authService.signInWithCredentials(
+        await IdentityAccessService.signInWithCredentials(
           accountEmail,
           accountPassword,
           "client",
@@ -1222,7 +1222,7 @@ export function BookingWizard({
                             setAuthBusy(true);
                             setError("");
                             try {
-                              await authService.signInWithGoogle(
+                              await IdentityAccessService.signInWithGoogle(
                                 accountConsent,
                               );
                             } catch (e) {

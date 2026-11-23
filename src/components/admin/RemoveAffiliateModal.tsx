@@ -3,7 +3,6 @@ import { studioRequest } from '../../services/studio/studioApi';
 import React, { useState } from 'react';
 import { UserProfile } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
-import { soundSynth } from '../../utils/soundAmbience';
 import {
   X,
   AlertTriangle,
@@ -14,7 +13,6 @@ import {
   ShieldAlert,
   ArrowRight,
   PauseCircle,
-  Trash2
 } from 'lucide-react';
 
 interface RemoveAffiliateModalProps {
@@ -33,10 +31,8 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
   onRemoved
 }) => {
   const [reassignToId, setReassignToId] = useState<string>('');
-  const [actionType, setActionType] = useState<'deactivate' | 'permanent'>('deactivate');
   const [deactivationReason, setDeactivationReason] = useState('Sabbatical / Temporary Leave of Absence');
   const [customReason, setCustomReason] = useState('');
-  const [confirmText, setConfirmText] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen || !affiliate) return null;
@@ -59,42 +55,20 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
-    if (actionType === 'permanent' && confirmText.trim().toLowerCase() !== affiliate.name.toLowerCase()) {
-      setErrorMsg(`Please type "${affiliate.name}" to confirm permanent removal.`);
-      return;
-    }
-
     const finalReason =
       deactivationReason === 'Other (Custom reason)'
         ? customReason.trim() || 'Administrative pause'
         : deactivationReason;
 
-    if (PracticeStore.hasAdministrationConnection) {
-      try {
-        const result = await studioRequest<{ success: boolean; reassignedCount: number }>(`administration/affiliates/${affiliate.id}/remove`, 'POST', { reason: finalReason, targetId: reassignToId || '' });
-        window.dispatchEvent(new Event('admin-refresh'));
-        onRemoved(result); onClose();
-      } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Practitioner transfer failed.'); }
+    if (!PracticeStore.hasAdministrationConnection) {
+      setErrorMsg('Connect to the authorized administration service before changing practitioner access.');
       return;
     }
-
-    if (actionType === 'deactivate') {
-      const res = PracticeStore.deactivateAffiliate(
-        affiliate.id,
-        finalReason,
-        reassignToId || undefined
-      );
-      soundSynth.playSoftTap();
-      onRemoved(res);
-      onClose();
-      return;
-    }
-
-    // Permanent removal & reassignment
-    const res = PracticeStore.removeAffiliate(affiliate.id, reassignToId || undefined);
-    soundSynth.playSoftTap();
-    onRemoved(res);
-    onClose();
+    try {
+      const result = await studioRequest<{ success: boolean; reassignedCount: number }>(`administration/affiliates/${affiliate.id}/remove`, 'POST', { reason: finalReason, targetId: reassignToId || '' });
+      window.dispatchEvent(new Event('admin-refresh'));
+      onRemoved(result); onClose();
+    } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Practitioner transfer failed.'); }
   };
 
   return (
@@ -122,7 +96,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+          <div role="alert" className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
             {errorMsg}
           </div>
         )}
@@ -155,52 +129,10 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
         </div>
 
         <form onSubmit={handleExecute} className="mt-6 space-y-4 text-xs">
-          {/* Action Choice */}
-          <div>
-            <label className="block font-semibold uppercase tracking-wider text-[#0F172A] mb-2 text-[10px]">
-              Select Action
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setActionType('deactivate')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  actionType === 'deactivate'
-                    ? 'border-amber-400 bg-amber-50/70 text-[#0F172A] ring-1 ring-amber-400'
-                    : 'border-[#E8E2D8] bg-white text-[#64748B] hover:bg-[#FAF8F5]'
-                }`}
-              >
-                <div className="font-bold text-xs text-amber-900 flex items-center gap-1.5">
-                  <PauseCircle className="w-4 h-4 text-amber-700" />
-                  <span>Deactivate / Sabbatical</span>
-                </div>
-                <div className="text-[11px] text-[#78716C] mt-1">
-                  Pauses active bookings &amp; public listings. Preserves all natal charts and clinical notes. Account can be reactivated with 1 click.
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActionType('permanent')}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  actionType === 'permanent'
-                    ? 'border-red-400 bg-red-50/60 text-red-900 ring-1 ring-red-400'
-                    : 'border-[#E8E2D8] bg-white text-[#64748B] hover:bg-[#FAF8F5]'
-                }`}
-              >
-                <div className="font-bold text-xs text-red-700 flex items-center gap-1.5">
-                  <Trash2 className="w-4 h-4 text-red-600" />
-                  <span>Permanent Purge</span>
-                </div>
-                <div className="text-[11px] text-[#78716C] mt-1">
-                  Permanently deletes practitioner credentials and safely reassigns all active clients to another partner.
-                </div>
-              </button>
-            </div>
-          </div>
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900">This action deactivates practitioner access. Existing records are retained.</p>
 
           {/* Reason for Deactivation */}
-          {actionType === 'deactivate' && (
+          {(
             <div className="space-y-2">
               <label htmlFor="removeaffiliatemodal-field-1" className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
                 Reason for Deactivation
@@ -251,9 +183,7 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
                 className="w-full p-2.5 rounded-xl border border-[#E8E2D8] bg-[#FCFBF9] font-medium text-xs focus:outline-none focus:border-[#C59B4B]"
               >
                 <option value="">
-                  {actionType === 'deactivate'
-                    ? '-- Keep assigned to practitioner during pause --'
-                    : '-- Sanctuary Executive Roster (Unassigned) --'}
+                  -- Keep assigned to practitioner during pause --
                 </option>
                 {availablePartners.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -269,21 +199,6 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
             </div>
           )}
 
-          {actionType === 'permanent' && (
-            <div className="p-3 bg-red-50 rounded-xl border border-red-200 space-y-2">
-              <label className="block font-semibold text-red-800 text-xs">
-                To confirm permanent removal, please type: <strong>{affiliate.name}</strong>
-              </label>
-              <input
-                type="text"
-                value={confirmText}
-                onChange={(e) => setConfirmText(e.target.value)}
-                placeholder={affiliate.name}
-                className="w-full p-2.5 rounded-xl border border-red-300 bg-white font-medium text-xs focus:outline-none"
-              />
-            </div>
-          )}
-
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E8E2D8]">
             <button
               type="button"
@@ -294,15 +209,11 @@ export const RemoveAffiliateModal: React.FC<RemoveAffiliateModalProps> = ({
             </button>
             <button
               type="submit"
-              className={`px-5 py-2 rounded-xl text-xs font-bold text-white transition-colors flex items-center gap-2 ${
-                actionType === 'permanent'
-                  ? 'bg-red-600 hover:bg-red-700'
-                  : 'bg-amber-800 hover:bg-amber-900'
-              }`}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white transition-colors flex items-center gap-2 bg-amber-800 hover:bg-amber-900"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>
-                {actionType === 'permanent' ? 'Execute Permanent Purge' : 'Confirm Account Deactivation'}
+                Confirm Account Deactivation
               </span>
             </button>
           </div>

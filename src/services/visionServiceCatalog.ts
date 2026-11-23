@@ -3,7 +3,7 @@ import type { AdminState, ResourceRecord } from '../shared/adminResources';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { PracticeStore } from './store';
-import { DEMO_SERVICES } from './demoData';
+import { SERVICE_PRESENTATION } from './serviceCatalog';
 import type { ServicePlan } from '../types/practice';
 import { PUBLIC_SERVICE_CATALOG_PATH, parsePublicServiceCatalog } from '../shared/publicServiceCatalog';
 import { createSharedCatalogSubscription, type CatalogState } from './sharedCatalogSubscription';
@@ -12,7 +12,7 @@ const shared=createSharedCatalogSubscription((next,error)=>onSnapshot(doc(db,PUB
   if(snapshot.metadata.hasPendingWrites)return;
   try {
     if(!snapshot.exists())throw new Error('Public pricing has not been published.');
-    next(parsePublicServiceCatalog(snapshot.data(),DEMO_SERVICES));
+    next(parsePublicServiceCatalog(snapshot.data(),SERVICE_PRESENTATION));
   } catch(failure) {error(failure instanceof Error?failure:new Error('Invalid catalog.'));}
 },error));
 export const getPublicCatalogState=shared.getState;

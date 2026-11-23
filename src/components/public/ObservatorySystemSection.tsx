@@ -447,7 +447,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             {activeHumor === 'kapha' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
-              {activeHumor === 'kapha' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">KAPHA KAAL</span>}
+              {activeHumor === 'kapha' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">KAPHA KAAL</span>}
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
@@ -479,7 +479,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             {activeHumor === 'pitta' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
-              {activeHumor === 'pitta' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">PITTA KAAL</span>}
+              {activeHumor === 'pitta' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">PITTA KAAL</span>}
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#B45309] font-semibold">
@@ -512,7 +512,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           >
             {activeHumor === 'vata' && <div aria-hidden="true" className={`pointer-events-none absolute -inset-1 -z-10 rounded-[1.7rem] bg-[#C59B4B]/20 blur-xl ${reducedMotion ? '' : 'motion-safe:animate-pulse'}`} />}
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
-              {activeHumor === 'vata' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7A5B20]">VATA KAAL</span>}
+              {activeHumor === 'vata' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">VATA KAAL</span>}
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
@@ -534,7 +534,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           </div>
 
         </div>
-        <p className="-mt-8 mb-12 text-center text-xs leading-relaxed text-[#64748B]">Traditional sequence: अष्टाङ्गहृदय, सूत्रस्थान १/७ · Fixed four-hour periods are conventional approximations based on local clock time.</p>
+        <p className="-mt-8 mb-12 text-center text-xs leading-relaxed text-[#5F6F83]">Traditional sequence: अष्टाङ्गहृदय, सूत्रस्थान १/७ · Fixed four-hour periods are conventional approximations based on local clock time.</p>
 
         {/* The 12 Bhavas of Vitality Overview */}
         <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">

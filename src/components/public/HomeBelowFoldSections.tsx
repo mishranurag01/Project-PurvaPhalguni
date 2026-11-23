@@ -6,13 +6,13 @@ import { HowItWorksSection } from './HowItWorksSection';
 import { ReviewsSection } from './ReviewsSection';
 import { FaqSection } from './FaqSection';
 
-const SixfoldJourney = lazy(() => import('./SixfoldJourney').then(module => ({ default: module.SixfoldJourney })));
+const ServicesSection = lazy(() => import('./ServicesSection').then(module => ({ default: module.ServicesSection })));
 
 interface HomeBelowFoldSectionsProps {
   services: ServicePlan[];
   catalogStatus: CatalogState['status'];
   reviews: ReviewItem[];
-  loadSixfold: boolean;
+  loadServices: boolean;
   reducedMotion: boolean;
   onBookService: (service: ServicePlan) => void;
   onOpenDosha: (dosha: 'kapha' | 'pitta' | 'vata') => void;
@@ -24,7 +24,7 @@ export function HomeBelowFoldSections({
   services,
   catalogStatus,
   reviews,
-  loadSixfold,
+  loadServices,
   reducedMotion,
   onBookService,
   onOpenDosha,
@@ -44,9 +44,9 @@ export function HomeBelowFoldSections({
     {/* Animated six-service portrait gallery on the homepage */}
     <div id="sixfold-journey" className="scroll-mt-24 mx-auto w-full max-w-[1600px] px-3 py-12 sm:px-6 lg:px-10">
       {services.length === 0 && <p role="status" className="py-4 text-center text-sm text-[#776f64]">{catalogStatus === 'loading' ? 'Loading current service prices…' : 'Service prices are temporarily unavailable.'}</p>}
-      {loadSixfold ? (
+      {loadServices ? (
         <Suspense fallback={<div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />}>
-          <SixfoldJourney services={services} catalogStatus={catalogStatus} onBookService={onBookService} reducedMotion={reducedMotion} />
+          <ServicesSection services={services} catalogStatus={catalogStatus} onBookService={onBookService} reducedMotion={reducedMotion} />
         </Suspense>
       ) : (
         <div aria-hidden="true" className="min-h-[440px] rounded-[2rem] bg-[#f8f5ee]" />

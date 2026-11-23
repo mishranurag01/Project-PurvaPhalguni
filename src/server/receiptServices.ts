@@ -1,3 +1,4 @@
+import { receiptEnvironmentValue, receiptSigningEnabled } from './receiptEnvironment';
 import { Router, type Request, type Response } from "express";
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
@@ -13,12 +14,12 @@ import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { isActiveStatus } from "../shared/accountStatus";
 import { isPublicBookingReference } from "../shared/bookingPayment";
 import { readServiceDecisionAudit } from "./serviceAcceptance";
-import { createPepperpottsRuntime } from "./pepperpottsRuntime";
-import { enforcePepperpottsLimit, createFirestorePepperpottsLimitStore } from "./pepperpottsDistributedRateLimit";
+import { createReceiptSigningService } from "./receiptSigningService";
+import { enforceReceiptLimit, createFirestoreReceiptLimitStore } from "./receiptRateLimit";
 import { createHash } from 'node:crypto';
-import { trustedClientIp } from './pepperpottsDistributedRateLimit';
+import { trustedClientIp } from './receiptRateLimit';
 
-type PepperpottsAdapter = {
+type ReceiptAdapter = {
   getAuthoritativeBooking: (reference: string) => Promise<any | null>;
   getOrCreateIssuance: (candidate: { record: any; verificationToken: string }) => Promise<any>;
   getIssuanceForRendering: (reference: string) => Promise<any | null>;
@@ -43,7 +44,7 @@ const unavailableControls = [
  * or key-protection facts. This instance can report payment evidence, but cannot
  * produce an issueable booking while the acceptance and ledger resolvers return null.
  */
-export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapter {
+export function createReceiptStatusAdapter(db: Firestore): ReceiptAdapter {
   const acceptanceFromAudit = async ({ booking, bookingId }: { booking: Record<string, any>; bookingId: string }) => {
     const decision = await readServiceDecisionAudit(db, { ...booking, id: bookingId });
     return decision?.status === "accepted" ? decision.decidedAt : null;
@@ -53,7 +54,7 @@ export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapte
     return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
   };
-  const pepperpottsReceipt = (bookingId: string, booking: Record<string, any>, claim: Record<string, any> | undefined, bank: Record<string, any> | undefined) => {
+  const receiptFromEvidence = (bookingId: string, booking: Record<string, any>, claim: Record<string, any> | undefined, bank: Record<string, any> | undefined) => {
     const verification = booking.paymentVerification;
     assertBankEvidence(bank, claim || {}, bookingId);
     if (booking.paymentStatus !== "paid" || verification?.method !== "manual_upi_reconciled" ||
@@ -66,13 +67,13 @@ export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapte
     return { customer: booking.clientName, service: booking.serviceName, method: "UPI", transactionReference: claim.reference };
   };
   const unavailableKeyProtection = async (): Promise<never> => {
-    throw new Error("Pepperpotts managed token protection is not configured");
+    throw new Error("Receipt managed token protection is not configured");
   };
-  const createAdapter = createPepperpottsFirestoreAdapter as unknown as (options: Record<string, unknown>) => PepperpottsAdapter;
+  const createAdapter = createPepperpottsFirestoreAdapter as unknown as (options: Record<string, unknown>) => ReceiptAdapter;
   return createAdapter({
     db,
     assertBankEvidence,
-    receiptFromEvidence: pepperpottsReceipt,
+    receiptFromEvidence: receiptFromEvidence,
     resolveServiceAcceptance: acceptanceFromAudit,
     resolveLedgerDate: ledgerDateFromBankEvidence,
     // Existing booking prices contain no separate tax charge. Preserve the
@@ -89,26 +90,26 @@ export function createPepperpottsStatusAdapter(db: Firestore): PepperpottsAdapte
  * and integrity checked before the Firestore adapter commits its issuance/token
  * records. The default VISION route supplies none of these controls.
  */
-export function createPepperpottsIssuanceHandler({
+export function createReceiptIssuanceService({
   adapter,
   verificationOrigin,
   signPdf,
   verifySignerIdentity,
 }: {
-  adapter: PepperpottsAdapter;
+  adapter: ReceiptAdapter;
   verificationOrigin: string;
   signPdf: (unsignedPdf: Buffer) => Promise<Buffer>;
   verifySignerIdentity: (signedPdf: Buffer) => Promise<boolean>;
 }): IssueHandler {
   const origin = new URL(verificationOrigin);
   if (origin.protocol !== "https:" || origin.username || origin.password || origin.search || origin.hash)
-    throw new TypeError("Pepperpotts verification origin must be an approved HTTPS origin");
+    throw new TypeError("Receipt verification origin must be an approved HTTPS origin");
   if (typeof signPdf !== "function" || typeof verifySignerIdentity !== "function")
     throw new TypeError("Managed signing and signer identity verification are required");
 
   return async (reference) => {
     const issueAuthoritative = pepperpottsIssueAuthoritative as unknown as (
-      adapter: PepperpottsAdapter,
+      adapter: ReceiptAdapter,
       reference: string,
       options: { prepare: (record: any, token: string) => Promise<Buffer> },
     ) => Promise<{ status: string; artifact?: unknown }>;
@@ -124,7 +125,7 @@ export function createPepperpottsIssuanceHandler({
         const signed = Buffer.from(await signPdf(unsigned));
         await pepperpottsVerifyPdfIntegrity(signed);
         if (await verifySignerIdentity(signed) !== true)
-          throw new Error("Pepperpotts signer identity is not trusted");
+          throw new Error("Receipt signer identity is not trusted");
         return signed;
       },
     });
@@ -137,20 +138,22 @@ export function createPepperpottsIssuanceHandler({
   };
 }
 
-export function createPepperpottsRouter(options: {
+export function createReceiptOwnerRouter(options: {
   getServices?: () => Services;
-  createStatusAdapter?: (db: Firestore) => PepperpottsAdapter;
+  createStatusAdapter?: (db: Firestore) => ReceiptAdapter;
   issuanceEnabled?: boolean;
   issue?: IssueHandler;
 } = {}) {
   const router = Router();
   const getServices = options.getServices || getFirebaseAdminServices;
-  const statusAdapter = options.createStatusAdapter || createPepperpottsStatusAdapter;
-  let runtime: ReturnType<typeof createPepperpottsRuntime> | null = null;
+  const statusAdapter = options.createStatusAdapter || createReceiptStatusAdapter;
+  let runtime: ReturnType<typeof createReceiptSigningService> | null = null;
   function configuredRuntime(db: Firestore) {
     if (options.issue && options.issuanceEnabled) return { issue: options.issue };
-    if (process.env.PEPPERPOTTS_ISSUANCE_ENABLED !== 'true') return null;
-    try { return runtime || (runtime = createPepperpottsRuntime(db)); } catch { return null; }
+    try {
+      if (!receiptSigningEnabled()) return null;
+      return runtime || (runtime = createReceiptSigningService(db));
+    } catch { return null; }
   }
 
   async function authorizeOwner(req: Request, res: Response) {
@@ -261,9 +264,9 @@ export function createPepperpottsRouter(options: {
       return;
     }
     try {
-      const limiterKey = process.env.PEPPERPOTTS_RATE_LIMIT_HMAC_KEY;
+      const limiterKey = receiptEnvironmentValue(process.env, 'RECEIPT_RATE_LIMIT_HMAC_KEY');
       if (!limiterKey) throw new Error('limiter unavailable');
-      if (!await enforcePepperpottsLimit(createFirestorePepperpottsLimitStore(owner.services.db, limiterKey), 'pdf', `${owner.uid}:${owner.bookingId}`, res)) return;
+      if (!await enforceReceiptLimit(createFirestoreReceiptLimitStore(owner.services.db, limiterKey), 'pdf', `${owner.uid}:${owner.bookingId}`, res)) return;
     } catch { res.setHeader('Cache-Control','no-store').status(503).json({error:'Acknowledgement is temporarily unavailable.'}); return; }
     try {
       const issued = await active.issue(reference);
@@ -283,20 +286,20 @@ export function createPepperpottsRouter(options: {
 }
 
 /** Public QR lookup returns the adapter's allowlisted projection only. */
-export function createPepperpottsVerificationRouter() {
+export function createReceiptVerificationService() {
   const router = Router();
   router.get('/verify', async (req, res) => {
     res.setHeader('Cache-Control','no-store').setHeader('Referrer-Policy','no-referrer');
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     if (!/^[a-f0-9]{64}$/.test(token)) { res.status(404).json({error:'No acknowledgement record found.'}); return; }
     try {
-      if (process.env.PEPPERPOTTS_ISSUANCE_ENABLED !== 'true') throw new Error('disabled');
+      if (!receiptSigningEnabled()) throw new Error('disabled');
       const services=getFirebaseAdminServices();
-      const key=process.env.PEPPERPOTTS_RATE_LIMIT_HMAC_KEY;
+      const key=receiptEnvironmentValue(process.env, 'RECEIPT_RATE_LIMIT_HMAC_KEY');
       if (!key) throw new Error('limiter unavailable');
-      const ip=trustedClientIp(req, Number(process.env.PEPPERPOTTS_TRUSTED_PROXY_HOPS || 0));
-      if (!await enforcePepperpottsLimit(createFirestorePepperpottsLimitStore(services.db,key),'verification',ip,res)) return;
-      const runtime=createPepperpottsRuntime(services.db);
+      const ip=trustedClientIp(req, Number(receiptEnvironmentValue(process.env, 'RECEIPT_TRUSTED_PROXY_HOPS') || 0));
+      if (!await enforceReceiptLimit(createFirestoreReceiptLimitStore(services.db,key),'verification',ip,res)) return;
+      const runtime=createReceiptSigningService(services.db);
       const hash=createHash('sha256').update(token).digest('hex');
       const record=await runtime.adapter.findIssuanceByTokenHash(hash);
       if (!record) { res.status(404).json({error:'No acknowledgement record found.'}); return; }

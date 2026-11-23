@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { createPepperpottsRuntime } from '../server/pepperpottsRuntime';
+import { createReceiptSigningService } from '../server/receiptSigningService';
 import { createHash } from 'node:crypto';
 const bookingId='pepperpotts-runtime-booking'; const reference='PF26-ABCDEFGH';
 const bankId=createHash('sha256').update(reference).digest('hex'); const auditId='a'.repeat(64);
@@ -22,7 +22,7 @@ async function seedEligible(db:any, overrides:Record<string,unknown>={}) {
 }
 
 test('runtime fails closed by default and accepts complete temporary test configuration', async () => {
-  assert.throws(() => createPepperpottsRuntime({} as any, {} as NodeJS.ProcessEnv), /disabled/);
+  assert.throws(() => createReceiptSigningService({} as any, {} as NodeJS.ProcessEnv), /disabled/);
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pp-runtime-')); const key=path.join(dir,'key.pem'), cert=path.join(dir,'cert.pem');
   const app=initializeApp({projectId:'demo-purvaphalguni'},'pp-runtime-test');
   try {
@@ -30,7 +30,7 @@ test('runtime fails closed by default and accepts complete temporary test config
     await fs.chmod(key,0o600);
     const fingerprint=execFileSync('openssl',['x509','-in',cert,'-noout','-fingerprint','-sha256'],{encoding:'utf8'}).trim().split('=').at(-1)!;
     const env={PEPPERPOTTS_ISSUANCE_ENABLED:'true',PEPPERPOTTS_VERIFICATION_ORIGIN:'https://example.invalid',PEPPERPOTTS_TOKEN_KEY_ACTIVE:'v1',PEPPERPOTTS_TOKEN_KEYS_JSON:JSON.stringify({v1:crypto.randomBytes(32).toString('base64url')}),PEPPERPOTTS_SIGNING_KEY_FILE:key,PEPPERPOTTS_SIGNING_CERT_FILE:cert,PEPPERPOTTS_SIGNING_CERT_SHA256:fingerprint} as NodeJS.ProcessEnv;
-    const db=getFirestore(app); const runtime=createPepperpottsRuntime(db,env);
+    const db=getFirestore(app); const runtime=createReceiptSigningService(db,env);
     assert.equal(typeof runtime.issue,'function'); assert.equal(typeof runtime.adapter.getOrCreateIssuance,'function');
     await assert.rejects(runtime.issue('missing-booking-ref'), /Authoritative booking not found/);
     await seedEligible(db);
@@ -40,6 +40,12 @@ test('runtime fails closed by default and accepts complete temporary test config
     const saved=await runtime.adapter.getIssuanceForRendering(reference);
     assert.equal(saved?.record.receiptIdentity,reference);
     assert.ok(saved?.verificationToken); assert.equal((await db.collection('pepperpottsTokenHashes').get()).docs.length,1);
+    const migratedEnv = Object.fromEntries(Object.entries(env).map(([key,value]) => [key.replace('PEPPERPOTTS_', 'RECEIPT_').replace('RECEIPT_ISSUANCE_ENABLED', 'RECEIPT_SIGNING_ENABLED'), value])) as NodeJS.ProcessEnv;
+    const migrated = createReceiptSigningService(db, migratedEnv);
+    const existing = await migrated.adapter.getIssuanceForRendering(reference);
+    assert.equal(existing?.verificationToken, saved?.verificationToken);
+    assert.equal((await migrated.issue(reference)).status, 'ISSUED');
+    assert.equal((await db.collection('pepperpottsTokenHashes').get()).docs.length, 1);
     const badRef='PF26-BCDEFGHI'; await db.doc(`bookingPublicReferences/${badRef}`).set({bookingId:'bad-booking'});
     await db.doc('bookings/bad-booking').set({clientName:'x',clientEmail:'x',serviceName:'x',amount:900,currency:'INR',paymentStatus:'pending'});
     assert.notEqual((await runtime.issue(badRef)).status,'ISSUED');

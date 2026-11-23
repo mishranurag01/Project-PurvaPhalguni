@@ -33,12 +33,13 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
   onPayoutProcessed
 }) => {
   const [selectedAffiliateId, setSelectedAffiliateId] = useState<string>('');
-  const [amount, setAmount] = useState<string>('200');
+  const [amount, setAmount] = useState<string>('');
   const [method, setMethod] = useState<PayoutMethod>('wise');
   const [methodDetails, setMethodDetails] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Fetch pending balances
   const workloadSummary = PracticeStore.getAffiliateWorkloadSummary();
@@ -61,19 +62,11 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       );
       if (metric && metric.pendingPayout > 0) {
         setAmount(metric.pendingPayout.toString());
-      } else {
-        setAmount('250');
-      }
+      } else setAmount('');
 
       setMethod(partner.payoutMethodPreference || 'wise');
-      setMethodDetails(
-        partner.payoutAccountDetails || `${partner.email} (${partner.payoutMethodPreference || 'wise'})`
-      );
-
-      // Auto generate reference id
-      const prefix = (partner.payoutMethodPreference || 'wise').toUpperCase().slice(0, 4);
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      setReferenceId(`${prefix}-${new Date().getFullYear()}-${rand}`);
+      setMethodDetails(partner.payoutAccountDetails || '');
+      setReferenceId('');
 
       setNotes(`Honoraria disbursement for completed consultations and reading folios.`);
     }
@@ -86,15 +79,14 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
     (m) => m.affiliate.id === selectedAffiliateId
   );
 
-  const handleGenerateNewRef = () => {
-    const prefix = method.toUpperCase().slice(0, 4);
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    setReferenceId(`${prefix}-${new Date().getFullYear()}-${rand}`);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (saving) return;
+    if (!PracticeStore.hasAdministrationConnection) {
+      setErrorMsg('Connect to the authorized administration service before recording a payout.');
+      return;
+    }
 
     if (!currentPartner) {
       setErrorMsg('Please select a partner practitioner.');
@@ -111,9 +103,15 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       setErrorMsg('Please enter a transaction reference or transfer ID.');
       return;
     }
+    if (!methodDetails.trim()) {
+      setErrorMsg('Enter the actual recipient details for this external transfer.');
+      return;
+    }
 
     if (!window.confirm(`Record ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(numericAmount)} as a payout ledger entry for ${currentPartner.name}? This records the external transfer details but does not transfer funds.`)) return;
 
+    setSaving(true);
+    try {
     const newPayout = PracticeStore.sendPayout({
       affiliateId: currentPartner.id,
       affiliateName: currentPartner.name,
@@ -121,15 +119,19 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
       amount: numericAmount,
       currency: 'INR',
       method,
-      methodDetails: methodDetails.trim() || `${currentPartner.name} Account`,
+      methodDetails: methodDetails.trim(),
       referenceId: referenceId.trim(),
       notes: notes.trim(),
       processedBy: auth.currentUser?.uid || 'Administrator'
     });
-
+    await PracticeStore.waitForAdministration();
+    if (PracticeStore.hasPendingAdministration) throw new Error('Save is pending.');
     soundSynth.playCelestialChime();
     onPayoutProcessed(newPayout);
     onClose();
+    } catch {
+      setErrorMsg('Payout ledger entry was not confirmed saved. Review the administration status before retrying.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -157,7 +159,7 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+          <div role="alert" className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
             {errorMsg}
           </div>
         )}
@@ -258,18 +260,12 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
           {/* Reference ID */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
+              <label htmlFor="partnerpayoutmodal-reference" className="block font-semibold uppercase tracking-wider text-[#0F172A] text-[10px]">
                 Transaction Reference / Batch ID *
               </label>
-              <button
-                type="button"
-                onClick={handleGenerateNewRef}
-                className="text-[10px] text-[#C59B4B] hover:underline"
-              >
-                Regenerate ID
-              </button>
             </div>
             <input
+              id="partnerpayoutmodal-reference"
               type="text"
               required
               value={referenceId}
@@ -310,10 +306,11 @@ export const PartnerPayoutModal: React.FC<PartnerPayoutModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={saving || !PracticeStore.hasAdministrationConnection}
               className="px-5 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold hover:bg-emerald-900 transition-colors flex items-center gap-2"
             >
               <Send className="w-4 h-4" />
-              <span>Record ₹{amount} payout</span>
+              <span>{saving ? 'Recording…' : `Record ₹${amount || '—'} payout`}</span>
             </button>
           </div>
         </form>

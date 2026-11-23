@@ -27,7 +27,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews, reduced
           Reflections from the <em className="text-[#A66C4E]">Sanctuary</em>
         </h2>
         <p className="text-sm sm:text-base text-[#526071] mt-3 leading-relaxed">
-          Illustrative examples of how client reflections may appear. These are demo cards, not actual client testimonials.
+          {approvedReviews.length ? 'Reflections shared by clients after review and approval.' : 'Client reflections will appear here once approved.'}
         </p>
       </div>
 
@@ -37,15 +37,6 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews, reduced
             key={rev.id}
             className="group overflow-hidden bg-white rounded-3xl border border-[#E8E2D8] hover:border-[#C59B4B] p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 transform hover:scale-[1.03] hover:-translate-y-2 hover:shadow-xl relative"
           >
-            {/* Temporary demo watermark: a single diagonal from bottom-left to top-right. */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-3xl">
-              <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-                <line x1="0" y1="100" x2="100" y2="0" stroke="#9B793D" strokeOpacity=".68" strokeWidth=".65" vectorEffect="non-scaling-stroke" />
-              </svg>
-              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[35deg] border border-[#9B793D]/55 bg-[#FFFDF8]/95 px-4 py-1 font-sans text-sm font-bold tracking-[.35em] text-[#7A5B20] shadow-sm sm:text-base">DEMO</span>
-              {/* Horizontal, gently pulsing invitation; stays readable and respects reduced-motion settings. */}
-              <span className="absolute left-1/2 top-[66%] w-[min(90%,19rem)] -translate-x-1/2 rounded-md border border-[#9B793D]/65 bg-[#FFFDF8]/95 px-3 py-2 text-center font-sans text-xs font-semibold tracking-wide text-[#7A5B20] shadow-[0_3px_16px_rgba(87,70,40,.12)] animate-[pulse_3s_ease-in-out_infinite] motion-reduce:animate-none sm:text-sm">We are looking for your reviews</span>
-            </div>
             <div>
               {/* Star Rating & Date */}
               <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D8]/60 text-xs">

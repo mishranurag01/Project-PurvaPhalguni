@@ -4,7 +4,7 @@ import {subscribeVisionCatalog,getPublicCatalogState} from '../services/visionSe
 import {db as publicDb} from '../services/firebase';
 import {PracticeStore} from '../services/store';
 import {ServicePrice} from '../components/public/ServicePrice';
-import {SixfoldJourney} from '../components/public/SixfoldJourney';
+import {ServicesSection} from '../components/public/ServicesSection';
 import {ServicesPage} from '../components/public/ServicesPage';
 import {BookingWizard} from '../components/public/BookingWizard';
 import {DEMO_SETTINGS} from '../services/demoData';
@@ -37,6 +37,15 @@ async function seed(){
  await db.doc('administration/services').set({value:rows(),updatedBy:'PRIVATE_CANARY'});await db.doc('publicCatalog/vision').set(publication());
 }
 async function save(value:any,version?:string,database=db){return writeAdminResource(database,'catalog-admin','services',{value,version:version??(await readAdminResource(db,'services')).version});}
+test('missing administration services use only a valid published catalog and otherwise fail closed', async () => {
+ await seed();
+ try {
+  await db.doc('administration/services').delete();
+  assert.deepEqual((await readAdminResource(db,'services')).value, rows());
+  await db.doc('publicCatalog/vision').delete();
+  await assert.rejects(readAdminResource(db,'services'), error => (error as any).status === 503);
+ } finally { await seed(); }
+});
 test('original rules reproduce a malformed-envelope 403 while valid public publication needs no authentication',async()=>{
  const [host,port]=process.env.FIRESTORE_EMULATOR_HOST!.split(':');
  const old=await initializeTestEnvironment({projectId:'demo-d004-original',firestore:{host,port:Number(port),rules:`rules_version = '2'; service cloud.firestore { match /databases/{database}/documents {
@@ -137,7 +146,7 @@ test('Studio publication reaches the shared listener and every public pricing co
   const props={services:renderedServices,settings:DEMO_SETTINGS,reducedMotion:true,onBookService:()=>{}};
   const html=[
    renderToStaticMarkup(React.createElement(ServicePrice,{service:selected})),
-   renderToStaticMarkup(React.createElement(SixfoldJourney,{services:renderedServices,reducedMotion:true,onBookService:()=>{}})),
+   renderToStaticMarkup(React.createElement(ServicesSection,{services:renderedServices,reducedMotion:true,onBookService:()=>{}})),
    renderToStaticMarkup(React.createElement(ServicesPage,{...props,showJourney:false})),
    renderToStaticMarkup(React.createElement(BookingWizard,{services:renderedServices,settings:DEMO_SETTINGS,practitioners:[],reducedMotion:true,onCancel:()=>{},onBookingCompleted:()=>{}})),
   ];

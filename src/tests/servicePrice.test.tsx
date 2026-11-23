@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ServicePrice } from '../components/public/ServicePrice';
-import { SixfoldJourney } from '../components/public/SixfoldJourney';
+import { ServicesSection } from '../components/public/ServicesSection';
 import { ServicesPage } from '../components/public/ServicesPage';
 import { BookingWizard } from '../components/public/BookingWizard';
 import { DEMO_SERVICES, DEMO_SETTINGS } from '../services/demoData';
@@ -63,22 +63,22 @@ test('all six configured services render complete applicable breakdowns',()=>{
 });
 test('actual homepage carousel, service details and wizard selection use the same rendered prices',()=>{
  const s=service();const catalog=[s,...DEMO_SERVICES.filter(v=>v.id!==s.id)];
- const carousel=renderToStaticMarkup(<SixfoldJourney services={catalog} onBookService={()=>{}} reducedMotion />);
+ const carousel=renderToStaticMarkup(<ServicesSection services={catalog} onBookService={()=>{}} reducedMotion />);
  const details=renderToStaticMarkup(<ServicesPage services={catalog} settings={DEMO_SETTINGS} onBookService={()=>{}} reducedMotion showJourney={false} />);
  const wizard=renderToStaticMarkup(<BookingWizard services={catalog} practitioners={[]} settings={DEMO_SETTINGS} onCancel={()=>{}} onBookingCompleted={()=>{}} reducedMotion />);
  for(const html of [carousel,details,wizard]){assert.match(html,/Original price:.*₹799/);assert.match(html,/Discounted reference price:.*₹499/);assert.match(html,/Payable price:.*₹9/);assert.match(html,/99% OFF/);}
  assert.match(carousel,/Services .*We Offer/);
 });
 test('six presentation cards remain visible without a catalog and cannot offer a booking or a bundled price',()=>{
- const html=renderToStaticMarkup(<SixfoldJourney services={[]} catalogStatus="error" onBookService={()=>{}} reducedMotion />);
+ const html=renderToStaticMarkup(<ServicesSection services={[]} catalogStatus="error" onBookService={()=>{}} reducedMotion />);
  assert.equal((html.match(/<article\b/g)||[]).length,6);
  assert.equal((html.match(/Price temporarily unavailable/g)||[]).length,6);
  assert.doesNotMatch(html,/data-service-action="Book|Payable price:|Original price:|Discounted reference price:/);
 });
 test('a ready publication replaces placeholders with its active prices and booking eligibility',()=>{
  const published=DEMO_SERVICES.map(item=>item.id==='service-c'?{...item,price:17,visionPricing:{...item.visionPricing!,festive:17,activeTier:'festive' as const}}:item);
- const loading=renderToStaticMarkup(<SixfoldJourney services={published} catalogStatus="loading" onBookService={()=>{}} reducedMotion />);
- const ready=renderToStaticMarkup(<SixfoldJourney services={published} catalogStatus="ready" onBookService={()=>{}} reducedMotion />);
+ const loading=renderToStaticMarkup(<ServicesSection services={published} catalogStatus="loading" onBookService={()=>{}} reducedMotion />);
+ const ready=renderToStaticMarkup(<ServicesSection services={published} catalogStatus="ready" onBookService={()=>{}} reducedMotion />);
  assert.match(loading,/Price temporarily unavailable/);
  assert.doesNotMatch(loading,/Payable price:/);
  assert.match(ready,/Payable price: <\/span>₹17/);

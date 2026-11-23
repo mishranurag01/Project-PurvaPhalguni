@@ -243,7 +243,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   // Universal Astrology Workspace State
-  const [astrologyClientId, setAstrologyClientId] = useState<string>('user-client-1');
+  const [astrologyClientId, setAstrologyClientId] = useState<string>('');
 
   useEffect(() => {
     loadAllData();
@@ -1018,12 +1018,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 setTargetRemoveAffiliate(aff);
                 setShowRemoveAffiliateModal(true);
               }}
-              onReactivateAffiliate={(aff) => {
-                PracticeStore.updateAffiliate(aff.id, { activeStatus: 'active' });
-                soundSynth.playCelestialChime();
-                showToast(`${aff.name} has been reactivated to active status.`);
-                loadAllData();
-              }}
               onSendPayout={(affiliateId) => {
                 setPreselectedPayoutAffiliateId(affiliateId);
                 setShowPayoutModal(true);
@@ -1661,7 +1655,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         onClose={() => setShowAddAffiliateModal(false)}
         onAdded={(newPartner) => {
           loadAllData();
-          showToast(`Partner ${newPartner.name} onboarded successfully and synced to practice roster.`);
+          showToast(`Practitioner profile for ${newPartner.name} saved to the practice roster.`);
         }}
       />
 

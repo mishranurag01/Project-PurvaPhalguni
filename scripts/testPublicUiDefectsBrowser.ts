@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SixfoldJourney } from '../src/components/public/SixfoldJourney';
+import { ServicesSection } from '../src/components/public/ServicesSection';
 import { ChartStatusDisplay } from '../src/components/public/ChartStatusDisplay';
 import { DEMO_SERVICES } from '../src/services/demoData';
 
@@ -17,7 +17,7 @@ assert.ok(cssPath, 'Built public CSS is required.');
 const stylesheet = new URL(cssPath, origin).href;
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 const fixture = renderToStaticMarkup(React.createElement(React.Fragment, null,
-  React.createElement(SixfoldJourney, { services: DEMO_SERVICES, onBookService: () => {}, reducedMotion: true }),
+  React.createElement(ServicesSection, { services: DEMO_SERVICES, onBookService: () => {}, reducedMotion: true }),
   React.createElement(ChartStatusDisplay, {
     location: { latitude: 28.6139, longitude: 77.209, place: 'New Delhi, Delhi', timezone: 5.5, source: 'manual' },
     timestamp: new Date('2026-11-23T12:00:00Z'), localTime: '5:30 PM', onRefresh: () => {}, onChangeLocation: () => {},
@@ -77,7 +77,7 @@ try {
     } else {
       assert.equal(await home.locator('[data-nav="services"]').isVisible(), true);
     }
-    await home.waitForTimeout(1500);
+    await home.waitForFunction(() => getComputedStyle(document.getElementById('testing-phase-popup')!).visibility === 'hidden', null, { timeout: 8000 });
     assert.equal(await popup.isVisible(), false);
     assert.equal(await home.locator('#testing-phase-compact').isVisible(), true);
     const header = home.locator('header.sticky').first();

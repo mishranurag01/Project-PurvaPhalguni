@@ -21,22 +21,23 @@ import {
 } from '../types/practice';
 
 import {
-  DEMO_SETTINGS,
-  DEMO_USERS,
-  DEMO_SERVICES,
-  DEMO_BOOKINGS,
-  DEMO_SUMMARIES,
-  DEMO_NOTES,
-  DEMO_MESSAGES,
-  DEMO_REVIEWS,
-  DEMO_KNOWLEDGE_NOTES,
-  DEMO_DOCUMENTS,
-  DEMO_RESEARCH_STUDY,
-  DEMO_RESEARCH_PARTICIPANTS,
-  DEMO_AUDIT_LOGS,
-  DEMO_BULLETINS,
-  DEMO_PAYOUTS
-} from './demoData';
+  INITIAL_SETTINGS,
+  INITIAL_USERS,
+  INITIAL_SERVICES,
+  INITIAL_BOOKINGS,
+  INITIAL_SUMMARIES,
+  INITIAL_NOTES,
+  INITIAL_MESSAGES,
+  INITIAL_REVIEWS,
+  INITIAL_KNOWLEDGE_NOTES,
+  INITIAL_DOCUMENTS,
+  INITIAL_RESEARCH_STUDY,
+  INITIAL_RESEARCH_PARTICIPANTS,
+  INITIAL_AUDIT_LOGS,
+  INITIAL_BULLETINS,
+  INITIAL_PAYOUTS
+} from './practiceStoreDefaults';
+export * from './practiceStoreDefaults';
 import {
   hashPassword,
   verifyPassword,
@@ -45,23 +46,6 @@ import {
   isDemoModeEnabled,
   isProductionEnvironment
 } from '../utils/cryptoAuth';
-
-// Re-export aliases for backwards compatibility
-export const INITIAL_SETTINGS = DEMO_SETTINGS;
-export const INITIAL_USERS = DEMO_USERS;
-export const INITIAL_SERVICES = DEMO_SERVICES;
-export const INITIAL_BOOKINGS = DEMO_BOOKINGS;
-export const INITIAL_SUMMARIES = DEMO_SUMMARIES;
-export const INITIAL_NOTES = DEMO_NOTES;
-export const INITIAL_MESSAGES = DEMO_MESSAGES;
-export const INITIAL_REVIEWS = DEMO_REVIEWS;
-export const INITIAL_KNOWLEDGE_NOTES = DEMO_KNOWLEDGE_NOTES;
-export const INITIAL_DOCUMENTS = DEMO_DOCUMENTS;
-export const INITIAL_RESEARCH_STUDY = DEMO_RESEARCH_STUDY;
-export const INITIAL_RESEARCH_PARTICIPANTS = DEMO_RESEARCH_PARTICIPANTS;
-export const INITIAL_AUDIT_LOGS = DEMO_AUDIT_LOGS;
-export const INITIAL_BULLETINS = DEMO_BULLETINS;
-export const INITIAL_PAYOUTS = DEMO_PAYOUTS;
 
 export type StoreEventType =
   | 'SERVICES_UPDATED'
@@ -140,7 +124,7 @@ export class PracticeStore {
 
   // Getters & Setters
   static getSettings(): WebsiteSettings {
-    const s = this.load('settings', DEMO_SETTINGS);
+    const s = this.load('settings', INITIAL_SETTINGS);
     if (!s.brandName) {
       s.brandName = 'PURVAPHALGUNI';
     }
@@ -153,8 +137,8 @@ export class PracticeStore {
   static saveSettings(settings: WebsiteSettings, version?: string): void {
     this.save('settings', settings, version);
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'SETTINGS_CHANGED',
       'Updated website content, disclaimer, or brand name (session in-memory).'
@@ -163,7 +147,7 @@ export class PracticeStore {
   }
 
   static getUsers(): UserProfile[] {
-    return this.load('users', DEMO_USERS);
+    return this.load('users', INITIAL_USERS);
   }
 
   static saveUsers(users: UserProfile[], version?: string): void {
@@ -407,14 +391,14 @@ export class PracticeStore {
   }
 
   static getServices(): ServicePlan[] {
-    return this.load('services', DEMO_SERVICES);
+    return this.load('services', INITIAL_SERVICES);
   }
 
   static saveServices(services: ServicePlan[], version?: string, actor?: { id: string; name: string }): void {
     this.save('services', services, version);
     this.logAction(
-      actor?.id || 'user-admin-demo',
-      actor?.name || 'Demo Admin',
+      actor?.id || 'local-administrator',
+      actor?.name || 'Local Administrator',
       'admin',
       'SERVICES_CHANGED',
       `Updated ${services.length} services configuration (pricing/durations).`
@@ -450,8 +434,8 @@ export class PracticeStore {
     this.save('services', services);
 
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'SERVICES_CHANGED',
       `Updated service "${updated.name}" (${updated.code}): Price ₹${updated.price}, Duration ${updated.duration}.`
@@ -468,7 +452,7 @@ export class PracticeStore {
   }
 
   static getBookings(): BookingSession[] {
-    return this.load('bookings', DEMO_BOOKINGS);
+    return this.load('bookings', INITIAL_BOOKINGS);
   }
 
   static saveBookings(bookings: BookingSession[]): void {
@@ -477,7 +461,7 @@ export class PracticeStore {
   }
 
   static getSummaries(): ReadingSummary[] {
-    return this.load('summaries', DEMO_SUMMARIES);
+    return this.load('summaries', INITIAL_SUMMARIES);
   }
 
   static saveSummaries(summaries: ReadingSummary[]): void {
@@ -486,7 +470,7 @@ export class PracticeStore {
   }
 
   static getNotes(): PractitionerNote[] {
-    return this.load('notes', DEMO_NOTES);
+    return this.load('notes', INITIAL_NOTES);
   }
 
   static saveNotes(notes: PractitionerNote[]): void {
@@ -494,7 +478,7 @@ export class PracticeStore {
   }
 
   static getMessages(): DirectMessage[] {
-    return this.load('messages', DEMO_MESSAGES);
+    return this.load('messages', INITIAL_MESSAGES);
   }
 
   static saveMessages(messages: DirectMessage[]): void {
@@ -502,7 +486,7 @@ export class PracticeStore {
   }
 
   static getReviews(): ReviewItem[] {
-    return this.load('reviews', DEMO_REVIEWS);
+    return this.load('reviews', INITIAL_REVIEWS);
   }
 
   static saveReviews(reviews: ReviewItem[]): void {
@@ -510,7 +494,7 @@ export class PracticeStore {
   }
 
   static getKnowledgeNotes(): KnowledgeNote[] {
-    return this.load('knowledge_notes', DEMO_KNOWLEDGE_NOTES);
+    return this.load('knowledge_notes', INITIAL_KNOWLEDGE_NOTES);
   }
 
   static saveKnowledgeNotes(notes: KnowledgeNote[]): void {
@@ -518,7 +502,7 @@ export class PracticeStore {
   }
 
   static getDocuments(): KnowledgeDocument[] {
-    return this.load('documents', DEMO_DOCUMENTS);
+    return this.load('documents', INITIAL_DOCUMENTS);
   }
 
   static saveDocuments(docs: KnowledgeDocument[]): void {
@@ -526,11 +510,11 @@ export class PracticeStore {
   }
 
   static getResearchStudy(): ResearchStudy {
-    return this.load('research_study', DEMO_RESEARCH_STUDY);
+    return this.load('research_study', INITIAL_RESEARCH_STUDY);
   }
 
   static getResearchParticipants(): ResearchParticipant[] {
-    return this.load('research_participants', DEMO_RESEARCH_PARTICIPANTS);
+    return this.load('research_participants', INITIAL_RESEARCH_PARTICIPANTS);
   }
 
   static saveResearchParticipants(participants: ResearchParticipant[]): void {
@@ -538,7 +522,7 @@ export class PracticeStore {
   }
 
   static getAuditLogs(): AuditLogEntry[] {
-    return this.load('audit_logs', DEMO_AUDIT_LOGS);
+    return this.load('audit_logs', INITIAL_AUDIT_LOGS);
   }
 
   static logAction(
@@ -549,6 +533,9 @@ export class PracticeStore {
     details: string,
     isSensitive = false
   ): void {
+    // Connected administration records are server-authored. Never submit a
+    // browser-fabricated actor or IP address to the protected audit resource.
+    if (this.hasAdministrationConnection) return;
     const logs = this.getAuditLogs();
     const newLog: AuditLogEntry = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -567,7 +554,7 @@ export class PracticeStore {
 
   // Bulletins & Practice Announcements (Live Sync to Practitioners)
   static getBulletins(): AdminBulletin[] {
-    return this.load('bulletins', DEMO_BULLETINS);
+    return this.load('bulletins', INITIAL_BULLETINS);
   }
 
   static saveBulletins(bulletins: AdminBulletin[]): void {
@@ -586,8 +573,8 @@ export class PracticeStore {
     const updated = [newBulletin, ...bulletins];
     this.save('bulletins', updated);
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'BULLETIN_PUBLISHED',
       `Published broadcast announcement: "${newBulletin.title}"`
@@ -610,7 +597,7 @@ export class PracticeStore {
 
   // Partner Payouts & Honoraria Ledger
   static getPayouts(): PartnerPayout[] {
-    return this.load('payouts', DEMO_PAYOUTS);
+    return this.load('payouts', INITIAL_PAYOUTS);
   }
 
   static savePayouts(payouts: PartnerPayout[]): void {
@@ -629,18 +616,18 @@ export class PracticeStore {
     const updated = [newPayout, ...payouts];
     this.save('payouts', updated);
 
-    // Automatically post a notification bulletin to the affiliate
-    this.addBulletin({
+    // Local fixture notifications are never published by the live administration writer.
+    if (!this.hasAdministrationConnection) this.addBulletin({
       title: `Honoraria Recorded: $₹${newPayout.amount.toLocaleString("en-IN")}`,
       content: `Disbursement record of $₹${newPayout.amount} via ${newPayout.method.replace('_', ' ').toUpperCase()} (Ref: ${newPayout.referenceId}) has been logged for ${newPayout.affiliateName}.`,
       priority: 'payout',
       targetAffiliateId: newPayout.affiliateId,
-      authorName: 'Demo Admin'
+      authorName: 'Local Administrator'
     });
 
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'PAYOUT_DISBURSED',
       `Recorded disbursement of $₹${newPayout.amount} to ${newPayout.affiliateName} (Ref: ${newPayout.referenceId}).`
@@ -678,20 +665,20 @@ export class PracticeStore {
     this.saveUsers(updated);
 
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'AFFILIATE_ADDED',
       `Added new practitioner partner: ${newAffiliate.name} (${newAffiliate.specialty}). Role: ${roleTier}.`
     );
 
-    // Sync notification bulletin
-    this.addBulletin({
+    // Local fixture notifications are never published by the live administration writer.
+    if (!this.hasAdministrationConnection) this.addBulletin({
       title: `Welcome New Partner: ${newAffiliate.name}`,
       content: `${newAffiliate.name} has joined the practice cohort specializing in ${newAffiliate.specialty}. Caseload assignments and consultation rooms are now open.`,
       priority: 'general',
       targetAffiliateId: 'all',
-      authorName: 'Demo Admin'
+      authorName: 'Local Administrator'
     });
 
     this.notifySync('AFFILIATE_ADDED', newAffiliate);
@@ -716,8 +703,8 @@ export class PracticeStore {
     if (updatedProfile) {
       this.saveUsers(updated, version);
       this.logAction(
-        'user-admin-demo',
-        'Demo Admin',
+        'local-administrator',
+        'Local Administrator',
         'admin',
         'AFFILIATE_STATUS_CHANGED',
         `Updated partner profile for ${(updatedProfile as UserProfile).name} (${affiliateId}).`
@@ -750,8 +737,8 @@ export class PracticeStore {
     if (updatedProfile) {
       this.saveUsers(updated);
       this.logAction(
-        'user-admin-demo',
-        'Demo Admin',
+        'local-administrator',
+        'Local Administrator',
         'admin',
         'AFFILIATE_PERMISSIONS_UPDATED',
         `Updated role permissions for ${(updatedProfile as UserProfile).name}.${newRoleTier ? ` Tier set to ${newRoleTier}.` : ''}`
@@ -776,8 +763,8 @@ export class PracticeStore {
       });
     }
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'AFFILIATE_DEACTIVATED',
       `Deactivated affiliate ${affiliateId}. Reason: ${reason}`
@@ -794,8 +781,8 @@ export class PracticeStore {
     });
     if (updated) {
       this.logAction(
-        'user-admin-demo',
-        'Demo Admin',
+        'local-administrator',
+        'Local Administrator',
         'admin',
         'AFFILIATE_REACTIVATED',
         `Reactivated affiliate partner ${updated.name} (${affiliateId}).`
@@ -857,8 +844,8 @@ export class PracticeStore {
     this.saveBookings(updatedBookings);
 
     this.logAction(
-      'user-admin-demo',
-      'Demo Admin',
+      'local-administrator',
+      'Local Administrator',
       'admin',
       'AFFILIATE_REMOVED',
       `Deactivated partner ${affiliateToRemove.name}. ${reassignedCount} clients ${targetAffiliate ? `reassigned to ${targetAffiliate.name}` : 'set to unassigned'}.`
@@ -869,7 +856,7 @@ export class PracticeStore {
       content: `${affiliateToRemove.name} has departed from active practice. Active client consultations have been ${targetAffiliate ? `reallocated to ${targetAffiliate.name}` : 'routed to the administrative queue'}.`,
       priority: 'scheduling',
       targetAffiliateId: 'all',
-      authorName: 'Demo Admin'
+      authorName: 'Local Administrator'
     });
 
     this.notifySync('AFFILIATE_REMOVED', { affiliateId, reassignToAffiliateId });

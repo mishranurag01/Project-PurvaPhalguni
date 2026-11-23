@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import express from "express";
 import type { Server } from "node:http";
-import { createPepperpottsRouter } from "../server/pepperpottsRoutes";
+import { createReceiptOwnerRouter } from "../server/receiptServices";
 
 const ownerUid = "pepperpotts-route-owner";
 const bookingId = "pepperpotts-route-booking";
@@ -41,7 +41,7 @@ let authoritativeBooking: Record<string, any> = { reference: publicReference, pa
 before(async () => {
   const app = express();
   app.use(express.json());
-  app.use("/api/bookings", createPepperpottsRouter({
+  app.use("/api/bookings", createReceiptOwnerRouter({
     getServices: () => ({
       db,
       auth: {

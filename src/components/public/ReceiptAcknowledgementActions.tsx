@@ -9,11 +9,11 @@ type Status = {
   booking?: { approval: string; payment: string; completion: string };
 };
 
-export function pepperpottsPdfEligible(status: Status | null): boolean {
+export function receiptPdfEligible(status: Status | null): boolean {
   return status?.enabled === true && status.eligibility === 'ELIGIBLE';
 }
 
-export function PepperpottsAcknowledgementActions({ bookingId, refreshKey = 0 }: { bookingId: string; refreshKey?: number }) {
+export function ReceiptAcknowledgementActions({ bookingId, refreshKey = 0 }: { bookingId: string; refreshKey?: number }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(true);
   const [requested, setRequested] = useState(false);
@@ -52,7 +52,7 @@ export function PepperpottsAcknowledgementActions({ bookingId, refreshKey = 0 }:
   }, [bookingId, refreshKey, requestRevision, requested]);
 
   const issue = async (format: 'download' | 'print') => {
-    if (busy || !pepperpottsPdfEligible(status)) return;
+    if (busy || !receiptPdfEligible(status)) return;
     const user = auth.currentUser;
     if (!user) { setError('Sign in to retrieve the acknowledgement.'); return; }
     const printWindow = format === 'print' ? window.open('', '_blank') : null;
@@ -94,8 +94,8 @@ export function PepperpottsAcknowledgementActions({ bookingId, refreshKey = 0 }:
     {!requested && <button type="button" onClick={() => setRequested(true)} className="min-h-11 rounded-lg border border-[#D9A87B] px-3 py-2">Check acknowledgement eligibility</button>}
     {requested && <button type="button" disabled={loading} onClick={() => setRequestRevision(value => value + 1)} className="min-h-11 rounded-lg border border-[#D9A87B] px-3 py-2 disabled:opacity-50">{loading ? 'Refreshing status…' : 'Refresh acknowledgement status'}</button>}
     {loading && requested && <p role="status">Checking the server’s current eligibility…</p>}
-    {status && !pepperpottsPdfEligible(status) && <p role="status">Acknowledgement PDF is not currently eligible or issuance is disabled.</p>}
-    {pepperpottsPdfEligible(status) && <div role="group" aria-label="Service acknowledgement actions" className="flex flex-wrap gap-2">
+    {status && !receiptPdfEligible(status) && <p role="status">Acknowledgement PDF is not currently eligible or issuance is disabled.</p>}
+    {receiptPdfEligible(status) && <div role="group" aria-label="Service acknowledgement actions" className="flex flex-wrap gap-2">
       <button type="button" disabled={busy !== null} onClick={() => void issue('download')} className="min-h-11 rounded-lg border border-[#D9A87B] px-3 py-2 disabled:opacity-50">{busy === 'download' ? 'Preparing PDF…' : 'Download PDF'}</button>
       <button type="button" disabled={busy !== null} onClick={() => void issue('print')} className="min-h-11 rounded-lg border border-[#D9A87B] px-3 py-2 disabled:opacity-50">{busy === 'print' ? 'Preparing print…' : 'Print'}</button>
     </div>}

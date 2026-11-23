@@ -3,15 +3,14 @@ import React, { useState, useEffect } from 'react';
 import {
   UserProfile,
   BookingSession,
-  ReadingSummary,
   PractitionerNote,
-  DirectMessage,
   WebsiteSettings,
   AdminBulletin,
   PartnerPayout,
   ServicePlan
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
+import { ConsultationRecordsService } from '../../services/consultationRecordsService';
 import { JHoraService, JHoraServiceResponse } from '../../services/jhoraService';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { PlanetaryMatrix } from '../PlanetaryMatrix';
@@ -112,22 +111,11 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   const [summaryInsights, setSummaryInsights] = useState('');
   const [summaryShared, setSummaryShared] = useState(false);
   const [summarySavedMsg, setSummarySavedMsg] = useState(false);
+  const [summaryRecord, setSummaryRecord] = useState<{ clientId: string; id: string; bookingId: string } | null>(null);
+  const [recordError, setRecordError] = useState('');
+  const [recordBusy, setRecordBusy] = useState(false);
 
   const loadAffiliateData = () => {
-    // Strictly load ONLY clients assigned to this affiliate
-    const allUsers = PracticeStore.getUsers();
-    const myClients = allUsers.filter(
-      (u) => u.role === 'client' && u.assignedAffiliateId === affiliate.id
-    );
-    setAssignedClients(myClients);
-    if (myClients.length > 0 && !selectedClient) {
-      setSelectedClient(myClients[0]);
-    }
-
-    // Load bookings for this affiliate
-    const allBookings = PracticeStore.getBookings().filter((b) => b.affiliateId === affiliate.id);
-    setBookings(allBookings);
-
     // Practice Bulletins targeted to all or this affiliate
     const allBulletins = PracticeStore.getBulletins().filter(
       (b) => b.targetAffiliateId === 'all' || b.targetAffiliateId === affiliate.id
@@ -144,6 +132,15 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
   useEffect(() => {
     loadAffiliateData();
+    let active = true;
+    Promise.all([ConsultationRecordsService.assignedClients(), ConsultationRecordsService.affiliateBookings()])
+      .then(([clients, records]) => {
+        if (!active) return;
+        setAssignedClients(clients);
+        setSelectedClient(current => current && clients.some(client => client.id === current.id) ? current : clients[0] || null);
+        setBookings(records);
+        setRecordError('');
+      }).catch(() => { if (active) setRecordError('Assigned clients and bookings are unavailable. Check sign-in and connection.'); });
 
     // Live subscription to Admin changes, broadcasts, client reassignments & payouts
     const unsubscribe = PracticeStore.subscribe((event) => {
@@ -165,7 +162,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
       }
     });
 
-    return () => unsubscribe();
+    return () => { active = false; unsubscribe(); };
   }, [affiliate.id]);
 
   const handleAcknowledgeBulletin = (bulletinId: string) => {
@@ -198,34 +195,26 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   // Load client-specific data when selectedClient changes
   useEffect(() => {
     if (!selectedClient) return;
-
-    // Load notes
-    const notes = PracticeStore.getNotes().filter((n) => n.clientId === selectedClient.id);
-    setClientNotes(notes);
-
-    // Load summary draft if any
-    const existingSummary = PracticeStore.getSummaries().find(
-      (s) => s.clientId === selectedClient.id
-    );
-    if (existingSummary) {
-      setSummaryTitle(existingSummary.title);
-      setSummaryAstrology(existingSummary.coreAstrologicalFocus);
-      setSummaryCartomancy(existingSummary.cartomancySpreads);
-      setSummaryInsights(existingSummary.reflectiveInsights);
-      setSummaryShared(existingSummary.isSharedWithClient);
-    } else {
-      setSummaryTitle(`Constitutional Vitality Folio - ${selectedClient.name}`);
-      setSummaryAstrology(
-        `Lagna Analysis: Sidereal examination of vitality rhythms for ${selectedClient.name}. Constitutional humor shows active Pitta-Vata balance requiring evening grounding.`
-      );
-      setSummaryCartomancy(
-        `Three of Pentacles + Temperance: Sustained collaborative output grounded by rhythmic restoration.`
-      );
-      setSummaryInsights(
-        `Pace demanding creative tasks in the forenoon hours. Establish uninterrupted quiet following digital correspondence.`
-      );
-      setSummaryShared(false);
-    }
+    let active = true;
+    setClientNotes([]);
+    setSummaryRecord(null);
+    setSummaryTitle(`Consultation Summary - ${selectedClient.name}`);
+    setSummaryAstrology(''); setSummaryCartomancy(''); setSummaryInsights(''); setSummaryShared(false);
+    setRecordError('');
+    Promise.all([ConsultationRecordsService.clientNotes(selectedClient.id), ConsultationRecordsService.clientSummaries(selectedClient.id)])
+      .then(([notes, summaries]) => {
+        if (!active) return;
+        setClientNotes(notes);
+        const existing = summaries[0];
+        if (existing) {
+          setSummaryRecord({ clientId: selectedClient.id, id: existing.id, bookingId: existing.bookingId });
+          setSummaryTitle(existing.title);
+          setSummaryAstrology(existing.coreAstrologicalFocus);
+          setSummaryCartomancy(existing.cartomancySpreads);
+          setSummaryInsights(existing.reflectiveInsights);
+          setSummaryShared(existing.isSharedWithClient);
+        }
+      }).catch(() => { if (active) setRecordError('Consultation records are unavailable. Check sign-in and connection.'); });
 
     // Auto-calculate JHora chart if consent is valid
     if (selectedClient.consentGiven && !selectedClient.consentWithdrawn) {
@@ -246,80 +235,46 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
         providerNotice: 'Validated mathematical calculation engine.'
       });
     }
-  }, [selectedClient?.id, affiliate]);
+    return () => { active = false; };
+  }, [selectedClient?.id, affiliate.id]);
 
-  const handleCreateNote = (e: React.FormEvent) => {
+  const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedClient || !newNoteText.trim()) return;
-
-    soundSynth.playSoftTap();
-    const newNote: PractitionerNote = {
-      id: `note-${Date.now()}`,
-      clientId: selectedClient.id,
-      authorId: affiliate.id,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      category: noteCategory,
-      text: newNoteText.trim(),
-      isPrivate: true // NEVER shared with client
-    };
-
-    const updated = [newNote, ...clientNotes];
-    setClientNotes(updated);
-    PracticeStore.saveNotes([...PracticeStore.getNotes(), newNote]);
-    setNewNoteText('');
-
-    PracticeStore.logAction(
-      affiliate.id,
-      affiliate.name,
-      'affiliate',
-      'PRACTITIONER_NOTE_EDIT',
-      `Added private practitioner note for client ${selectedClient.name}`,
-      true
-    );
+    if (!selectedClient || !newNoteText.trim() || recordBusy) return;
+    setRecordBusy(true); setRecordError('');
+    try {
+      const saved = await ConsultationRecordsService.createNote(selectedClient.id, newNoteText.trim(), noteCategory);
+      setClientNotes(current => [saved, ...current]);
+      setNewNoteText('');
+      soundSynth.playSoftTap();
+    } catch { setRecordError('Note was not saved. Check sign-in, assignment and connection, then retry.'); }
+    finally { setRecordBusy(false); }
   };
 
-  const handleSaveSummary = (shareWithClientNow: boolean) => {
-    if (!selectedClient) return;
-
-    soundSynth.playCelestialChime();
-    const existing = PracticeStore.getSummaries();
-    const otherSummaries = existing.filter((s) => s.clientId !== selectedClient.id);
-
-    const updatedSummary: ReadingSummary = {
-      id: `sum-${Date.now()}`,
-      bookingId: bookings[0]?.id || `book-${Date.now()}`,
-      clientId: selectedClient.id,
-      authorId: affiliate.id,
-      authorName: affiliate.name,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+  const handleSaveSummary = async (shareWithClientNow: boolean) => {
+    if (!selectedClient || recordBusy) return;
+    const existing = summaryRecord?.clientId === selectedClient.id ? summaryRecord : null;
+    const booking = bookings.find(item => item.id === existing?.bookingId) || bookings.find(item => item.clientId === selectedClient.id);
+    if (!booking || booking.clientId !== selectedClient.id) { setRecordError('A persisted booking for this client is required before saving a summary.'); return; }
+    setRecordBusy(true); setRecordError(''); setSummarySavedMsg(false);
+    try {
+      const saved = await ConsultationRecordsService.saveSummary(selectedClient.id, {
+      ...(existing ? { id: existing.id } : {}),
+      bookingId: booking.id,
       title: summaryTitle,
       coreAstrologicalFocus: summaryAstrology,
       cartomancySpreads: summaryCartomancy,
       reflectiveInsights: summaryInsights,
-      suggestedContemplations: [
-        'Practice 20 minutes of silent contemplation upon rising.',
-        'Sip warm infusion of chamomile and fennel during demanding weeks.',
-        'Respect seasonal solstices with scheduled studio pauses.'
-      ],
+      suggestedContemplations: [],
       isSharedWithClient: shareWithClientNow,
-      sharedAt: shareWithClientNow ? new Date().toISOString() : undefined
-    };
-
-    PracticeStore.saveSummaries([...otherSummaries, updatedSummary]);
-    setSummaryShared(shareWithClientNow);
-    setSummarySavedMsg(true);
-    setTimeout(() => setSummarySavedMsg(false), 2500);
-
-    PracticeStore.logAction(
-      affiliate.id,
-      affiliate.name,
-      'affiliate',
-      shareWithClientNow ? 'SUMMARY_SHARED' : 'PRACTITIONER_NOTE_EDIT',
-      `${shareWithClientNow ? 'Shared' : 'Saved draft of'} reading summary for ${selectedClient.name}`,
-      true
-    );
+      });
+      setSummaryRecord({ clientId: selectedClient.id, id: saved.id, bookingId: saved.bookingId });
+      setSummaryShared(saved.isSharedWithClient);
+      setSummarySavedMsg(true);
+      soundSynth.playCelestialChime();
+      setTimeout(() => setSummarySavedMsg(false), 2500);
+    } catch { setRecordError('Summary was not saved. Check booking, consent, permissions and connection.'); }
+    finally { setRecordBusy(false); }
   };
 
   const filteredClients = assignedClients.filter((c) =>
@@ -962,7 +917,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                       Private Practitioner Notes
                     </h4>
                     <p className="text-[11px] text-[#78716C]">
-                      These reflective observations are strictly internal and temporary for this session.
+                      These private observations are saved to the protected consultation record.
                     </p>
                   </div>
                   <span className="text-[10px] text-red-800 bg-red-50 border border-red-200 px-2 py-0.5 rounded font-mono">
@@ -970,7 +925,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   </span>
                 </div>
 
-                <form onSubmit={handleCreateNote} className="space-y-3 text-xs">
+                <form onSubmit={handleCreateNote} method="post" className="space-y-3 text-xs" aria-label="Save private practitioner note">
                   <div className="flex gap-2">
                     <select
                       value={noteCategory}
@@ -984,6 +939,10 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                     </select>
                     <input
                       type="text"
+                      aria-label="Private practitioner note"
+                      name="note"
+                      required
+                      maxLength={10000}
                       placeholder="Add an internal observation regarding dasha timing, humors, or session pacing..."
                       value={newNoteText}
                       onChange={(e) => setNewNoteText(e.target.value)}
@@ -991,12 +950,14 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                     />
                     <button
                       type="submit"
+                      disabled={recordBusy}
                       className="px-4 py-2 bg-[#0F172A] text-white rounded-lg font-medium hover:bg-[#1E293B]"
                     >
                       Save Note
                     </button>
                   </div>
                 </form>
+                {recordError && <p role="alert" className="text-xs text-red-800">{recordError}</p>}
 
                 <div className="space-y-2 pt-2">
                   {clientNotes.map((n) => (
@@ -1039,10 +1000,12 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                 <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="summary-title" className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
                       Folio Title
                     </label>
                     <input
+                      id="summary-title"
+                      name="title"
                       type="text"
                       value={summaryTitle}
                       onChange={(e) => setSummaryTitle(e.target.value)}
@@ -1051,10 +1014,12 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="summary-astrology" className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
                       Core Astrological Chronos (Lagna, Dasha, Transits)
                     </label>
                     <textarea
+                      id="summary-astrology"
+                      name="coreAstrologicalFocus"
                       rows={3}
                       value={summaryAstrology}
                       onChange={(e) => setSummaryAstrology(e.target.value)}
@@ -1063,10 +1028,12 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="summary-cartomancy" className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
                       Cartomancy Spread &amp; Archetypal Medicines
                     </label>
                     <textarea
+                      id="summary-cartomancy"
+                      name="cartomancySpreads"
                       rows={3}
                       value={summaryCartomancy}
                       onChange={(e) => setSummaryCartomancy(e.target.value)}
@@ -1075,10 +1042,12 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
+                    <label htmlFor="summary-insights" className="block uppercase tracking-wider font-semibold text-[#0F172A] mb-1 text-[10px]">
                       Somatic Pacing &amp; Reflective Insights
                     </label>
                     <textarea
+                      id="summary-insights"
+                      name="reflectiveInsights"
                       rows={3}
                       value={summaryInsights}
                       onChange={(e) => setSummaryInsights(e.target.value)}
@@ -1089,6 +1058,8 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                 <div className="pt-4 border-t border-[#E8E2D8] flex items-center justify-between">
                   <button
+                    type="button"
+                    disabled={recordBusy}
                     onClick={() => handleSaveSummary(false)}
                     className="px-4 py-2 border border-[#E8E2D8] rounded-xl text-xs text-[#0F172A] hover:bg-[#FAF8F5]"
                   >
@@ -1097,6 +1068,8 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
                   <MagneticButton
                     variant="primary"
+                    type="button"
+                    disabled={recordBusy}
                     onClick={() => handleSaveSummary(true)}
                     reducedMotion={reducedMotion}
                   >
