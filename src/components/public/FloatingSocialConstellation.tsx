@@ -18,7 +18,7 @@ const contacts = [
 /** Draggable, viewport-bound contact constellation with space-aware orbit. */
 const SIZE = 52;
 const PAD = 16;
-const STORAGE_KEY = 'pf-contact-position-v2'; // Reset legacy coordinates that could initialize the button in the center.
+const STORAGE_KEY = 'pf-contact-position-v3'; // Discard previously persisted center-screen coordinates; each new visit starts bottom-right.
 type Point = { x: number; y: number };
 const clamp = (value:number,min:number,max:number) => Math.max(min,Math.min(max,value));
 const viewport = () => ({ width:window.innerWidth,height:window.innerHeight });
@@ -27,10 +27,7 @@ const bounds = (point:Point):Point => {
  return {x:clamp(point.x,PAD,Math.max(PAD,width-SIZE-PAD)),y:clamp(point.y,PAD,Math.max(PAD,height-SIZE-PAD))};
 };
 const defaultPoint=():Point=>bounds({x:window.innerWidth-SIZE-24,y:window.innerHeight-SIZE-24});
-const readPosition=():Point=>{
- try {const saved=window.localStorage.getItem(STORAGE_KEY);if(saved){const p=JSON.parse(saved);if(typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y))return bounds(p);}}catch{/* storage may be blocked */}
- return defaultPoint();
-};
+const readPosition=():Point=>defaultPoint(); // Never restore a prior drag position as the initial location.
 const ICON_SIZE = 48;
 const ICON_INSET = 4; // Tailwind's left-1/top-1 origin for each satellite.
 const ICON_GAP = 8;
@@ -95,7 +92,7 @@ export function FloatingSocialConstellation() {
  },[]);
  useEffect(()=>{
   if(!position)return;
-  try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify(position));}catch{/* nonessential preference */}
+  // Position is intentionally session-local: reload always restores the bottom-right anchor.
  },[position]);
  useEffect(()=>{
   if(!open)return;
