@@ -1,4 +1,12 @@
-# P5 Pepperpotts integration map
+# Signed receipt integration map (P5)
+
+## Current implementation
+
+The inventory below records the original pre-integration findings; its unmapped entries are historical, not the current runtime state. The Node API now mounts `/api/bookings/:id/acknowledgement` and `/api/pepperpotts/verify` through `src/server/receiptServices.ts`. Shared limiting and protected signing are implemented in `receiptRateLimit.ts` and `receiptSigningService.ts`. See [the current integration guide](pepperpotts/pepperpotts-readme.md) and [configuration migration](RECEIPT_SIGNING_MIGRATION.md).
+
+Internal code uses receipt naming. Existing routes, package paths, token formats and persisted identifiers deliberately retain Pepperpotts spelling. Production configuration, ingress routing, key migration and historical QR compatibility still require authorized environment checks.
+
+## Historical integration inventory
 
 This branch carries Lemonade `Pepperpotts` source commit `1165604fb7f98e69199a73585080c90f67b1c0a1` into an isolated `packages/pepperpotts` module. It includes the original letterhead, PDF renderer/signer/integrity verifier, QR verification interface and contracts, the injected Firestore adapter, receipt access controls, test-only development adapter, and regression/integration tests. The Lemonade demo HTTP server, local state, and development signing credentials are excluded.
 

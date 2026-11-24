@@ -1,52 +1,37 @@
-# Pepperpotts integration candidate
+# Signed receipt integration
 
-This directory contains an isolated acknowledgement engine integrated from Lemonade's `Pepperpotts` branch. The package preserves the original `PurvaPhalguni Letterhead.pdf`, A4 PDF rendering, embedded CMS signing and byte-integrity verification, QR token verification contracts, authoritative booking adapters, and receipt access controls.
+The signed acknowledgement engine originated on Lemonade's `Pepperpotts` branch. Its package name, directory, letterhead asset, token formats, persisted collection names and historical verification URLs remain unchanged for compatibility. Current application modules use receipt terminology.
 
-## Status
+## Runtime status
 
-The Node API mounts owner-authenticated status/issuance and public token verification. Issuance remains disabled unless `PEPPERPOTTS_ISSUANCE_ENABLED=true` and every required configuration value is valid. The final booking stage and owner-scoped customer booking history show acknowledgement controls only after authoritative status confirms eligibility. The static `/pepperpotts-verification.html` page calls the public privacy-limited endpoint. No route is added to the Cloudflare Worker; existing API proxy policy must explicitly forward `/api/pepperpotts/verify` to Node before deployed QR use.
+The Node API mounts owner-authenticated status and issuance under `/api/bookings/:id/acknowledgement`, and privacy-limited public token verification at `/api/pepperpotts/verify`. `src/server/receiptServices.ts` constructs the Firestore adapter, shared limiter, signing adapter and token protector. Issuance remains disabled unless `RECEIPT_SIGNING_ENABLED=true` and every required configuration value is valid.
 
-The booking wizard's final stage continues to use the existing bank-verified payment receipt workflow. Its compact Download PDF / Print controls are shown only from the server payment view when a verified receipt is ready. They do not issue or imply a Pepperpotts acknowledgement.
+The booking wizard and customer booking history expose acknowledgement controls only after authoritative eligibility confirmation. The bank-verified payment receipt is a separate workflow: its Download PDF / Print controls do not issue or imply a signed acknowledgement. The acknowledgement carries no added tax charge.
 
-The Firestore adapter projects reconciled bank evidence, validates explicit service acceptance against its audit event, and reads ledger dates only from imported bank evidence. Missing evidence remains ineligible. The acknowledgement carries no added tax charge. The backend runtime uses the configured OpenSSL certificate and AES-GCM token key ring; issuance is still an explicit deployment feature gate.
+The static `/pepperpotts-verification.html` page retains its historical URL. Before deployed QR use, verify that the Cloudflare/Render ingress forwards the existing verification endpoint to Node. Local route mounting does not prove deployed proxy configuration.
 
-### Node runtime configuration
+## Protected configuration
 
-Required protected environment: `PEPPERPOTTS_ISSUANCE_ENABLED` (must be `true` to activate), `PEPPERPOTTS_VERIFICATION_ORIGIN` (approved HTTPS origin), `PEPPERPOTTS_SIGNING_KEY_FILE`, `PEPPERPOTTS_SIGNING_CERT_FILE`, `PEPPERPOTTS_SIGNING_CERT_SHA256`, `PEPPERPOTTS_TOKEN_KEY_ACTIVE`, `PEPPERPOTTS_TOKEN_KEYS_JSON` (version to base64url 32-byte key map), and `PEPPERPOTTS_RATE_LIMIT_HMAC_KEY` (32+ random bytes). Configure `PEPPERPOTTS_TRUSTED_PROXY_PEERS` as exact direct peer IPs and `PEPPERPOTTS_TRUSTED_PROXY_HOPS` from the verified ingress chain; absent peers means socket IP only, and an untrusted peer/invalid chain is rejected. Never use wildcard peers. Configure Firestore TTL on `pepperpottsRateLimits.expiresAt` using `firestore.indexes.json`.
+Use the preferred `RECEIPT_*` names in [the signing migration guide](../RECEIPT_SIGNING_MIGRATION.md). Legacy `PEPPERPOTTS_*` aliases remain accepted only when both spellings agree. Do not remove historical token-key versions or enable issuance during a naming migration.
 
-The deployed Cloudflare/Render proxy must be verified to replace `X-Forwarded-For`, preserve the actual client chain, and route the verification path before trusted peer values are configured. Do not enable issuance until these values, certificate pin, secret rotation, API proxy path, and customer-facing disclosure have been reviewed. No production values are included here.
+Required settings are `RECEIPT_SIGNING_ENABLED`, `RECEIPT_VERIFICATION_ORIGIN`, `RECEIPT_SIGNING_KEY_FILE`, `RECEIPT_SIGNING_CERT_FILE`, `RECEIPT_SIGNING_CERT_SHA256`, `RECEIPT_TOKEN_KEY_ACTIVE`, `RECEIPT_TOKEN_KEYS_JSON`, and `RECEIPT_RATE_LIMIT_HMAC_KEY`. Supply protected values through the server's secret manager; no production values belong in this repository.
 
-## Shared rate-limit component (not yet wired to Pepperpotts routes)
+## Shared rate limiting
 
-`src/server/pepperpottsDistributedRateLimit.ts` exports a Firestore transaction-backed rolling-window store and route helper. Policies are fixed at 15/minute for verification and 3/minute for PDF operations; keys are HMAC digests and each bucket expires after its window. Supply `PEPPERPOTTS_RATE_LIMIT_HMAC_KEY` through protected server configuration (minimum 32 characters) when constructing the store. Missing/failed shared storage denies the operation. Callers must pass a Firebase-verified UID plus booking ID for PDF operations.
+`src/server/receiptRateLimit.ts` implements the mounted Firestore-backed limiter. Verification is limited to 15 operations/minute and PDF operations to 3/minute. Keys are HMAC digests; unavailable shared storage denies the operation. PDF limits use a Firebase-verified UID plus booking ID.
 
-IP policy intentionally ignores forwarded headers by default and uses the socket peer. To honor a proxy-supplied `X-Forwarded-For`, configure exact trusted ingress peer addresses in `PEPPERPOTTS_TRUSTED_PROXY_CIDRS` and the correct `trustedProxyHops`; do not configure broad/unverified peers. Cloudflare/Render ingress addresses and header behavior must be confirmed for the deployed topology before use. This code is not mounted and does not change current route behavior.
+Configure `RECEIPT_TRUSTED_PROXY_PEERS` as exact direct peer IPs and `RECEIPT_TRUSTED_PROXY_HOPS` from the verified ingress chain. Without trusted peers, only the socket IP is used. Untrusted peers and incomplete forwarded chains are rejected. `TRUSTED_PROXY_CIDRS` is not a supported setting. Confirm ingress replacement of `X-Forwarded-For` before configuring trust.
 
-## Signing and token protection adapters (not activated)
+The limiter preserves `pepperpottsRateLimits` documents and their `expiresAt` field. Validate deployed expiry policy separately; local tests do not establish that Firestore TTL is active.
 
-Backend signing reads `PEPPERPOTTS_SIGNING_KEY_FILE`, `PEPPERPOTTS_SIGNING_CERT_FILE`, and `PEPPERPOTTS_SIGNING_CERT_SHA256`. Key and certificate files must be readable only by the service account (`0600`); the adapter checks certificate expiry, key/certificate matching, PDF signature integrity, and exact configured SHA-256 certificate fingerprint. A self-signed certificate is trusted only when its fingerprint is explicitly pinned; this does not make it publicly CA-trusted. Rotation: deploy the new key/certificate and fingerprint together, then retain the previous fingerprint for verification of historical PDFs via a future multi-certificate verifier; never overwrite credentials without a rollback copy in a secret manager.
+## Signing and historical verification
 
-Token protection uses `createPepperpottsTokenProtector({activeVersion, keys})` with 32-byte base64url AES keys supplied by a secret manager. Envelopes use AES-256-GCM and versioned AAD. Keep old version keys available for recovery until all stored tokens have been rewrapped, then remove them. For local tests only, create temporary material outside the repository with `openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMPDIR/pepperpotts-test-key.pem" -out "$TMPDIR/pepperpotts-test-cert.pem" -days 2 -subj '/CN=Pepperpotts Test'`; restrict permissions to `0600` and delete afterward. Never commit generated credentials. These adapters are not wired into issuance.
+`src/server/receiptSigningService.ts` checks certificate expiry, matching keys, signature integrity and the configured SHA-256 fingerprint. Key and certificate files must have service-account-only permissions (`0600`). A pinned self-signed certificate is not publicly CA-trusted.
 
-## Tests
+The compatibility export `createPepperpottsTokenProtector` uses versioned AES-256-GCM envelopes with 32-byte keys. Keep old versions until stored tokens have been rewrapped. Certificate rotation needs a reviewed historical verification/rollback strategy; a future multi-certificate verifier is separate work.
 
-Install the package's dependencies, then run:
+## Local checks
 
-```sh
-npm --prefix packages/pepperpotts install
-npm --prefix packages/pepperpotts test
-```
+Install the existing locked dependencies with `npm ci` and `npm ci --prefix packages/pepperpotts`. Run `npm run test:all` for the application and Firestore-rule suites, then `npm run test:pepperpotts` for the PDF/token package and mounted-route integration tests. Check configuration and shared limiting with `npx tsx --test src/tests/receiptEnvironment.test.ts src/tests/pepperpottsDistributedRateLimit.test.ts`.
 
-The test suite covers contract validation, authoritative eligibility, server-evidence projection, access authorization, QR privacy and lifecycle records, PDF signing integrity, and tamper detection. Test keys are generated in temporary directories and are not stored in the repository.
-
-## Production gate
-
-Do not enable issuance until all of these are established and reviewed:
-
-- Fresh Firebase identity verification and explicit owner/admin authorization policy.
-- Independently reconciled payment evidence plus an explicit service-acceptance event and authoritative ledger date.
-- Transactional issuance/token-hash persistence, protected token recovery, append-only audit history, and distributed abuse controls.
-- Managed signing key and certificate trust/rotation policy, with operational monitoring.
-- Approved acknowledgement wording, public QR disclosure, retention policy, and safe HTTPS routes.
-
-Never use a customer-submitted payment reference as payment evidence, infer acceptance or ledger dates, expose signing material, or use the development adapter/certificate for production.
+These checks do not configure Render, Cloudflare, Firebase TTL, production signing credentials or production issuance.
