@@ -34,6 +34,7 @@ Use Node.js 24, npm, and Java 21 for Firebase emulators, matching CI.
 
 ```bash
 npm ci
+npm ci --prefix packages/pepperpotts
 npm run dev
 ```
 

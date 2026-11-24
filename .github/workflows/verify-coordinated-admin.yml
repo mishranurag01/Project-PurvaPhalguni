@@ -2,7 +2,7 @@ name: Verify coordinated administration
 on:
   pull_request:
   push:
-    branches: ["feature/**"]
+    branches: ["VISION", "feature/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
           node --test scripts/checkSupplyChain.test.mjs
           python3 scripts/securityScan.test.py
       - run: npm ci
+      - run: npm ci --prefix packages/pepperpotts
       - name: Load backend modules without listeners or providers
         env:
           NODE_ENV: test
@@ -91,7 +92,6 @@ jobs:
         run: npm run test:studio:pwa:browser
       - name: Audit public functionality and accessibility
         id: public_audit
-        continue-on-error: true
         env:
           PUBLIC_WEBSITE_OUTPUT: build/staging/website
         run: npm run test:public:browser

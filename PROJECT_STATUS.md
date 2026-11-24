@@ -1,6 +1,18 @@
 # Project PurvaPhalguni status
 
-Last reviewed locally on `VISION`. This handover distinguishes local verification from production deployment: no Firebase, Render, Cloudflare, or other production infrastructure was deployed or edited.
+This workspace contains the imported `VISION` source, but its local Git branch is `master` and it has no configured Git remote. This handover distinguishes local verification from production deployment: no Firebase, Render, Cloudflare, or other production infrastructure was deployed or edited.
+
+## Latest completion review
+
+- The public browser CI audit now fails the job directly; `continue-on-error` was removed. Failure evidence is still uploaded with `if: always()`.
+- Receipt package installation is included in CI and local setup. CI runs on `VISION` pushes as well as feature branches.
+- Current signed-receipt guides describe the mounted routes, configuration aliases, fail-closed issuance, and compatibility requirements. Historical integration inventory is explicitly retained as historical.
+- The public browser audit resolves its isolated, locked dependencies from `tools/browser`. Shared administration CSS is imported by the public entry point so coordinated release verification succeeds.
+- `firebase-applet-config.json` is Firebase browser configuration, not a service-account private key. Its literal client API key is retained intentionally. Live API restrictions, Security Rules deployment, and App Check coverage were not verified; moving the value into a frontend environment variable would not make it secret.
+- Fresh completion checks: TypeScript (`npm run lint`), public and Studio production-mode builds, coordinated artifact verification, supply-chain checks, supply-chain tests, receipt package/integration tests, and receipt environment/distributed limiter tests passed.
+- The first fresh full-suite attempt could not start because an orphaned Firestore emulator occupied port 8080. That process was stopped; the clean `npm run test:all` rerun passed with exit code 0: 424 application tests, 53 security tests, and 121 Firestore-rule tests, all with zero failures.
+- The standalone public browser audit could not start because the isolated Playwright dependency is not installed locally. CI already installs the locked browser toolchain. No local standalone audit success is claimed.
+- Managed preview does not recognize the custom root development command. Authenticated or deployed end-to-end scenarios are not verified by local release builds.
 
 ## Executive summary
 
@@ -43,17 +55,9 @@ The public and Studio release builds exclude the fixture accounts, fixture crede
 - Corrected the browser audit's consent-dialog timing and current control labels.
 - Corrected public contrast and accessible-name issues found by the audit.
 
-## Verified changes
+## Verification record
 
-- `npm run lint` completed successfully after the final source changes.
-- `npm run test:all` completed successfully before the final public-only accessibility changes: 424 application tests, 53 security tests, and 121 Firestore rules tests passed.
-- A final all-suite rerun reached a resource-sensitive 35-second development-launcher timeout and the previous affirmation-label assertion. The assertion was updated for the WCAG fix; its clean focused rerun passed all 22 relevant development-launcher, Render, and affirmation tests. The final all-suite result is therefore recorded as partially rerun rather than claimed as a clean repeat.
-- Focused Studio administration and phase-four suite: 28 tests passed.
-- `npm run test:pepperpotts`: 29 package/cryptographic tests and 7 route/UI tests passed.
-- `npm run build` completed successfully after the final public UI changes.
-- Studio release build (`npm run build:studio -- --mode release` with safe Firebase public configuration) completed successfully before the final public-only UI changes. The final UI edits do not affect Studio source.
-- `npm run test:public:browser` completed using a temporary external Playwright toolchain: 11 checks passed, with 0 functional failures and 0 accessibility/layout findings.
-- Release-artifact scan inspected 119 public and Studio JavaScript, HTML, and JSON outputs. It found 0 fixture-account email matches, 0 fixture credential hash/salt matches, 0 synthetic fixture record ID matches, and 0 mock payment marker matches.
+The latest completion review above is the current local result. Older imported handover counts and browser results are not a fresh verification of this workspace. Public and Studio builds use production mode for artifact checks; no deployment is implied. Large-chunk warnings remain.
 
 ## Pending tasks
 
@@ -74,7 +78,7 @@ The public and Studio release builds exclude the fixture accounts, fixture crede
 
 ## Known issues and risks
 
-- Browser tests require Playwright and `axe-core`, which are not repository dependencies in this checkout. The test was run from a temporary directory without changing `package.json`, lockfiles, or the repository. Make these explicit development dependencies if repeatability in clean environments is required.
+- Browser tools already have a separate locked manifest at `tools/browser/package.json`. The public audit resolves Playwright and `axe-core` from that manifest by default, while preserving explicit path overrides. CI installs this toolchain separately from application dependencies. The fresh local audit attempt failed at dependency resolution before running checks; no standalone browser or axe audit pass is claimed.
 - The final browser audit writes its evidence to `/tmp/phase6-artifacts/public-audit.json`; it is not part of the repository or commit.
 - Existing developer-only fixture files still contain test accounts and synthetic records. They are intentionally retained for local/emulator tests and are excluded from verified release bundles.
 - Receipt route and storage compatibility is intentionally preserved under the historical route and collection names. This is required for issued QR URLs, tokens, and persisted records.
@@ -97,13 +101,12 @@ The public and Studio release builds exclude the fixture accounts, fixture crede
 2. Perform a controlled receipt compatibility test using an existing issued token and QR URL.
 3. Confirm deployed Studio and public catalog behavior with authorized production accounts.
 4. Replace any remaining local-only `PracticeStore` workflow only when its trusted backend contract is designed, authorized, and tested.
-5. Add Playwright and `axe-core` to the reproducible development toolchain, then reduce the Vite bundle-size warnings through deliberate code splitting.
+5. Run the existing isolated browser audit in its supported CI environment, resolve any functional/accessibility failures it reports, configure a managed preview for the custom server, and reduce Vite bundle-size warnings through deliberate code splitting.
 
 ## Git commit and synchronization details
 
-- Working branch: `VISION`.
-- Remote target: `origin/VISION`.
-- Base before this changeset: `0763edcfb940afe006f1866afdd9f9e66117ebe4`.
-- Local commit SHA: `37c405d` (`refactor: isolate release fixtures and standardize receipts`).
-- Push verification is recorded here after final push.
-- Excluded from the commit: the pre-existing untracked `.agents/` directory and `skills-lock.json`, temporary test tooling under `/tmp`, build outputs, and generated browser-audit evidence.
+- Local working branch: `master`.
+- No Git remote is configured in this workspace. The intended upstream target is the `VISION` branch of `mishranurag01/Project-PurvaPhalguni`.
+- Local HEAD and coordinated build metadata: `510478adb09cc27b9dc37e83104b23da07fa4bf1`. This is not an upstream VISION commit or a commit of the imported changes.
+- The imported source and completion changes remain local, mostly untracked. No commit, push, pull request, or deployment was performed.
+- Build output, emulator logs, and temporary audit evidence are not source deliverables.

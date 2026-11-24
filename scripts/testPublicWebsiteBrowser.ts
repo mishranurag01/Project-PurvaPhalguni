@@ -6,12 +6,9 @@ import path from "node:path";
 import express from "express";
 import { DEMO_SETTINGS, DEMO_SERVICES } from "../src/services/demoData";
 import { publicAdminProjection } from "../src/server/adminPublicProjection";
-const require = createRequire(import.meta.url);
-const { chromium } = require(
-  process.env.PLAYWRIGHT_MODULE_PATH || "playwright",
-);
-const axePath =
-  process.env.AXE_CORE_PATH || require.resolve("axe-core/axe.min.js");
+const browserRequire = createRequire(new URL('../tools/browser/package.json', import.meta.url));
+const { chromium } = browserRequire(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const axePath = process.env.AXE_CORE_PATH || browserRequire.resolve("axe-core/axe.min.js");
 const root = path.resolve(process.env.PUBLIC_WEBSITE_OUTPUT || "dist");
 const html = readFileSync(path.join(root, "index.html"), "utf8");
 const base = /(?:src|href)="([^" ]*\/)assets\//.exec(html)?.[1] || "/";
