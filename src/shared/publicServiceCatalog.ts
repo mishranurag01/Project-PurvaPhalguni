@@ -4,7 +4,7 @@ import { publicAdminProjection } from './publicProjection';
 import { canonicalValue } from './canonicalValue';
 import { servicePriceDisplay } from '../utils/servicePricing';
 
-/** Existing public path is retained for booking/receipt and rollout compatibility. */
+/** Persisted Firestore path retained for booking/receipt compatibility; rename only with a data migration. */
 export const PUBLIC_SERVICE_CATALOG_PATH = 'publicCatalog/vision';
 export const SERVICE_IDENTITIES = {
   'service-c':['C'], 'service-a':['A'], 'service-m':['M'],
