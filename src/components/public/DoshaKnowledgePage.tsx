@@ -7,7 +7,7 @@ const audioFiles: Record<Dosha, { prasar: string; treatment: string }> = {
  pitta: { prasar: 'Aushchosha Paridhah.opus', treatment: 'pitasya sarpi.opus' },
  vata: { prasar: 'Evam Parkupitanam.opus', treatment: 'vatasyaupkarama.opus' },
 };
-const audioUrl = (filename: string) => `${import.meta.env.BASE_URL}${encodeURIComponent(filename)}`;
+const audioUrl = (filename: string) => `${import.meta.env.BASE_URL}Ayurveda/audio/${encodeURIComponent(filename)}`;
 const ShlokaAudio: React.FC<{ filename: string; disabled?: boolean }> = ({ filename, disabled = false }) => {
  const audioRef = useRef<HTMLAudioElement>(null);
  const [playing, setPlaying] = useState(false);
