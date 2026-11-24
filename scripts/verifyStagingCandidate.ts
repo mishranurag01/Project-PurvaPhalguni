@@ -10,6 +10,15 @@ const output = path.resolve("build/staging");
 const json = (file: string) =>
   JSON.parse(readFileSync(path.join(output, file), "utf8"));
 const candidate = json("candidate.json");
+const letterhead = "PurvaPhalguni Letterhead.pdf";
+assert.ok(
+  readFileSync(path.join(output, "website", "documents", letterhead)).length > 1000,
+  "Website public assets must include the letterhead PDF",
+);
+assert.ok(
+  readFileSync(path.join(output, "api", "public", "documents", letterhead)).length > 1000,
+  "Staging API bundle must include the letterhead PDF",
+);
 stagingConfig(candidate.config);
 const manifests = [
   "website/release.json",

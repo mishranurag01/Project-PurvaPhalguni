@@ -10,7 +10,22 @@ import { receiptDate, receiptLedgerDate, receiptValidateBooking } from './receip
 import { LEGACY_ENVIRONMENT_PREFIX } from './receipt-legacy-compatibility.mjs';
 
 // Resolve from this module, not process.cwd() (npm --prefix changes the working directory).
-const TEMPLATE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', 'PurvaPhalguni Letterhead.pdf');
+const MODULE_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
+const LETTERHEAD_RELATIVE_PATH = 'public/documents/PurvaPhalguni Letterhead.pdf';
+const TEMPLATE_CANDIDATES = [
+  path.resolve(MODULE_DIRECTORY, '../../', LETTERHEAD_RELATIVE_PATH),
+  path.resolve(MODULE_DIRECTORY, LETTERHEAD_RELATIVE_PATH)
+];
+async function loadLetterheadTemplate() {
+  for (const candidate of TEMPLATE_CANDIDATES) {
+    try {
+      return await fs.readFile(candidate);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  throw new Error('Receipt letterhead template is missing. Expected ' + LETTERHEAD_RELATIVE_PATH);
+}
 // Prefer fonts shipped with Receipt. A fontconfig lookup is only a local-development fallback.
 const BUNDLED_FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'fonts');
 async function loadLiberationSerif(style) {
@@ -87,7 +102,7 @@ export function receiptPaymentRows(payment) {
 }
 export async function receiptRenderPdf(booking, { verificationUrl, issueDate, sign = false }) {
   receiptValidateBooking(booking);
-  const original = await fs.readFile(TEMPLATE); // Use the actual user-uploaded PDF, never redraw its artwork.
+  const original = await loadLetterheadTemplate(); // Use the actual user-uploaded PDF, never redraw its artwork.
   const pdf = await PDFDocument.load(original);
   if (pdf.getPageCount() !== 1) throw new Error('Letterhead template must contain exactly one page');
   const page = pdf.getPage(0);

@@ -1,5 +1,5 @@
 /** Offline-only candidate compiler. No cloud CLI, network calls or deployment. */
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { build } from "esbuild";
@@ -39,6 +39,12 @@ const website = path.join(output, "website");
 const studio = path.join(output, "studio");
 const api = path.join(output, "api");
 mkdirSync(api, { recursive: true });
+const apiLetterheadDirectory = path.join(api, "public", "documents");
+mkdirSync(apiLetterheadDirectory, { recursive: true });
+copyFileSync(
+  "public/documents/PurvaPhalguni Letterhead.pdf",
+  path.join(apiLetterheadDirectory, "PurvaPhalguni Letterhead.pdf"),
+);
 const env = {
   ...process.env,
   CF_PAGES: "1",
