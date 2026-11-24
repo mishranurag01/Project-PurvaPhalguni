@@ -243,7 +243,7 @@ try {
   assert.equal(ipinfoAttempts, 0, 'Necessary Only must block the optional IPinfo fallback');
   // The fixture's Permissions-Policy can deny geolocation. An explicit city
   // selection preserves Observatory access without optional IP-based location.
-  await publicPage.getByRole('button', { name: 'Select Location', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'Select location', exact: true }).click();
   await publicPage.getByRole('button', { name: 'New Delhi, India', exact: true }).click();
   await eventually(async () => publicTraffic.externalJHoraAttempts >= 1,
     'Observatory attempts its direct external integration after manual city selection');
