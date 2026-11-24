@@ -7,7 +7,7 @@ import { ServicesSection } from '../components/public/ServicesSection';
 import { ServicesPage } from '../components/public/ServicesPage';
 import { BookingWizard } from '../components/public/BookingWizard';
 import { DEMO_SERVICES, DEMO_SETTINGS } from '../services/demoData';
-import { visionPriceDisplay, visionDiscountPercent, visionRoundPercent } from '../utils/visionPricing';
+import { servicePriceDisplay, serviceDiscountPercent, serviceRoundPercent } from '../utils/servicePricing';
 import { requestPrice } from '../domain/bookingValidation';
 import { requestableService } from '../shared/bookingWizard';
 import { PracticeStore } from '../services/store';
@@ -27,12 +27,12 @@ test('discounted tier renders original strikethrough then payable and matching c
  const html=render(service('discounted')); assert.deepEqual(strikes(html),['Original price: ₹799']); assert.match(html,/<strong[^>]*>.*₹499/); assert.match(html,/37% OFF/); assert.doesNotMatch(html,/₹9</);
 });
 test('festive tier renders both references descending and OFF from highest visible reference',()=>{
- const html=render(service()); assert.deepEqual(strikes(html),['Original price: ₹799','Discounted reference price: ₹499']); assert.match(html,/<strong[^>]*>.*₹9/); assert.match(html,/99% OFF/); assert.equal(visionPriceDisplay(service().visionPricing!).referencePrice,799);
+ const html=render(service()); assert.deepEqual(strikes(html),['Original price: ₹799','Discounted reference price: ₹499']); assert.match(html,/<strong[^>]*>.*₹9/); assert.match(html,/99% OFF/); assert.equal(servicePriceDisplay(service().visionPricing!).referencePrice,799);
 });
 for(const [original,discounted,expected,percent] of [[true,false,[799],99],[false,true,[499],98],[false,false,[],null]] as const) {
  test(`visibility flags ${original}/${discounted} control references and overall OFF`,()=>{
   const s=service('festive',{showOriginal:original,showDiscounted:discounted});const html=render(s);
-  assert.deepEqual(visionPriceDisplay(s.visionPricing!).references.map(r=>r.amount),expected);
+  assert.deepEqual(servicePriceDisplay(s.visionPricing!).references.map(r=>r.amount),expected);
   assert.equal(strikes(html).length,expected.length); if(percent===null)assert.doesNotMatch(html,/% OFF/);else assert.match(html,new RegExp(`${percent}% OFF`));
  });
 }
@@ -43,7 +43,7 @@ test('duplicates, equal and lower references never create misleading strikethrou
 });
 test('contradictory ordering is reported without rewriting values; visible references still descend',()=>{
  const s=service('festive',{original:399,discounted:799});const html=render(s);
- assert.deepEqual(visionPriceDisplay(s.visionPricing!).references.map(r=>r.amount),[799,399]);
+ assert.deepEqual(servicePriceDisplay(s.visionPricing!).references.map(r=>r.amount),[799,399]);
  assert.match(html,/Pricing requires review/); assert.equal(s.visionPricing!.original,399);
 });
 test('zero is payable and a genuine offer can advertise 100 percent',()=>{
@@ -59,7 +59,7 @@ test('invalid active price is unavailable, never silently replaced with recorded
  const html=render(service('festive',{festive:NaN})); assert.match(html,/Price unavailable/);assert.doesNotMatch(html,/₹|% OFF/);
 });
 test('all six configured services render complete applicable breakdowns',()=>{
- for(const s of DEMO_SERVICES){const pricing={...s.visionPricing!,showOriginal:true,showDiscounted:true};const model=visionPriceDisplay(pricing);const html=render({...s,price:model.amount,visionPricing:pricing});assert.match(html,/<strong/);assert.equal(strikes(html).length,model.references.length);assert.ok(model.references.length>=1);}
+ for(const s of DEMO_SERVICES){const pricing={...s.visionPricing!,showOriginal:true,showDiscounted:true};const model=servicePriceDisplay(pricing);const html=render({...s,price:model.amount,visionPricing:pricing});assert.match(html,/<strong/);assert.equal(strikes(html).length,model.references.length);assert.ok(model.references.length>=1);}
 });
 test('actual homepage carousel, service details and wizard selection use the same rendered prices',()=>{
  const s=service();const catalog=[s,...DEMO_SERVICES.filter(v=>v.id!==s.id)];
@@ -89,9 +89,9 @@ test('Studio publication hydration and active-tier changes update rendered price
  try{for(const tier of ['original','discounted','festive'] as const){const s=service(tier);const projected=publicAdminProjection('services',[s,...DEMO_SERVICES.filter(item=>item.id!==s.id)]);PracticeStore.hydrateAdministration('services',projected);const current=PracticeStore.getServices()[0];assert.match(render(current),new RegExp(`Payable price: </span>₹${config[tier]}`));assert.equal(requestPrice(s.id,projected).amount,config[tier]);assert.deepEqual([current.visionPricing!.original,current.visionPricing!.discounted,current.visionPricing!.festive],[799,499,9]);}}finally{PracticeStore.resetStore();}
 });
 test('bundled Cartomancy zero and configured Astrology nine agree with backend pricing',()=>{
- const c=DEMO_SERVICES.find(s=>s.id==='service-c')!;assert.equal(visionPriceDisplay(c.visionPricing!).amount,0);assert.equal(requestPrice(c.id,DEMO_SERVICES).amount,0);assert.match(render(c),/Payable price: <\/span>₹0/);
+ const c=DEMO_SERVICES.find(s=>s.id==='service-c')!;assert.equal(servicePriceDisplay(c.visionPricing!).amount,0);assert.equal(requestPrice(c.id,DEMO_SERVICES).amount,0);assert.match(render(c),/Payable price: <\/span>₹0/);
  const a=service();assert.equal(requestPrice(a.id,[a]).amount,9);assert.equal(requestableService(c),true);
 });
 test('large prices retain Indian formatting; custom rounding remains unchanged',()=>{
- const html=render(service('festive',{original:7999,discounted:1499,festive:9}));assert.match(html,/₹7,999/);assert.match(html,/₹1,499/);assert.equal(visionRoundPercent(22.8),23);assert.equal(visionRoundPercent(22.7),22);assert.equal(visionDiscountPercent(799,499),37);
+ const html=render(service('festive',{original:7999,discounted:1499,festive:9}));assert.match(html,/₹7,999/);assert.match(html,/₹1,499/);assert.equal(serviceRoundPercent(22.8),23);assert.equal(serviceRoundPercent(22.7),22);assert.equal(serviceDiscountPercent(799,499),37);
 });

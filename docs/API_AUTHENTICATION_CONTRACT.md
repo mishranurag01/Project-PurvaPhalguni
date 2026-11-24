@@ -61,7 +61,9 @@ If a session token is missing, expired, revoked, or invalid, requests immediatel
 | `/api/clients/:id/consent/withdraw` | POST | Client/Admin | Client revokes informed consent. | `200`, `401`, `403`, `404` |
 | `/api/charts/generate` | POST | Any Auth | **Client**: only for own `clientId`.<br>**Affiliate**: only if assigned **AND** `consentGiven && !consentWithdrawn`.<br>**Admin**: permitted. | `200`, `400`, `401`, `403` |
 | `/api/affiliate/clients` | GET | Affiliate | Returns list of clients assigned to `session.userId`. | `200`, `401`, `403` |
-| `/api/affiliate/payouts` | GET | Affiliate | Returns partner payouts where `affiliateId == session.userId`. | `200`, `401`, `403` |
+| `/api/affiliate/payouts` | GET | Affiliate | Authoritative Firestore read (`payouts` document); returns only payout records where `affiliateId == session.userId`. | `200`, `401`, `403`, `503` |
+| `/api/affiliate/bulletins` | GET | Affiliate | Authoritative Firestore read (`bulletins` document); returns only bulletins targeted at `session.userId` (broadcast plus that affiliate). | `200`, `401`, `403`, `503` |
+| `/api/affiliate/bulletins/:id/acknowledge` | POST | Affiliate | Records the signed-in affiliate's acknowledgement of one visible bulletin; re-validates role and active status inside the transaction. Affiliates cannot modify payout records. | `200`, `400`, `401`, `403`, `404`, `503` |
 | `/api/admin/audit-logs` | GET | Admin | Practice compliance and audit log trail. | `200`, `401`, `403` |
 | `/api/admin/payouts` | GET | Admin | All partner payouts across the sanctuary. | `200`, `401`, `403` |
 | `/api/admin/users` | GET | Admin | Sanitized user records across all roles. | `200`, `401`, `403` |

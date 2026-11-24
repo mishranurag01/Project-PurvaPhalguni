@@ -233,7 +233,7 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
-  await publicPage.getByRole('button', { name: 'No ×', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'Necessary Only', exact: true }).click();
   await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
   const startupRequests = publicTraffic.apiRequests;
   assert.ok(startupRequests <= 1, 'cold SDK startup may use only the single bounded fallback');
@@ -243,7 +243,7 @@ try {
   assert.equal(ipinfoAttempts, 0, 'Necessary Only must block the optional IPinfo fallback');
   // The fixture's Permissions-Policy can deny geolocation. An explicit city
   // selection preserves Observatory access without optional IP-based location.
-  await publicPage.getByRole('button', { name: 'Select location', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'Select Location', exact: true }).click();
   await publicPage.getByRole('button', { name: 'New Delhi, India', exact: true }).click();
   await eventually(async () => publicTraffic.externalJHoraAttempts >= 1,
     'Observatory attempts its direct external integration after manual city selection');
@@ -259,10 +259,6 @@ try {
     );
   }
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
-  // The public /admin URL was retired (a533a34): the administrator portal now
-  // renders only inside Studio. "website" is therefore a second independent
-  // Studio session exercising the same shared administrator identity; the
-  // variable name is kept because it is referenced throughout the scenarios.
   for (const page of [website, studio]) {
     await page.addInitScript('window.__name = value => value;');
     page.on("pageerror", (error: Error) => errors.push(error.message));
@@ -274,13 +270,16 @@ try {
         console.error('Loopback request failed:', request.url().split('?')[0], request.failure()?.errorText);
     });
   }
+  let websiteConsentHandled = false;
   async function login(page: any, url: string) {
-    // A hash-only goto keeps the previous document, whose pending drafts make the
-    // Studio shell revert navigation (StudioWorkspace.tsx guard), so reset first.
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
+    if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
+      await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
+      await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
+      websiteConsentHandled = true;
+    }
     if (new URL(url).origin === studioOrigin) {
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill('SyntheticWrongPassword2026!');
@@ -313,10 +312,10 @@ try {
       page.off("response", recordSession);
     }
   }
-  await login(website, studioOrigin + "/#/admin");
+  await login(website, webOrigin + "/admin");
   await login(studio, studioOrigin + "/#/admin");
   passed(
-    "both independent Studio sessions sign in with the same synthetic Firebase administrator UID",
+    "both actual frontends sign in with the same synthetic Firebase administrator UID",
   );
   await studio.evaluate(() => {
     (window as any).__draftSurvivesUpdate = "unsaved-local-canary";
@@ -336,7 +335,7 @@ try {
   await studio.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).selectOption('browser-audit-practitioner');
   await eventually(async () => (await db.doc('users/browser-audit-client').get()).get('assignedAffiliateId') === 'browser-audit-practitioner', 'client assignment saved by authorized administrator');
   await openAdminFeature(website, 'clients');
-  await eventually(async () => await website.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).inputValue() === 'browser-audit-practitioner', 'client assignment synchronized across sessions');
+  await eventually(async () => await website.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).inputValue() === 'browser-audit-practitioner', 'client assignment synchronized across origins');
   passed('administrator client assignment persists and synchronizes to the website without changing practitioner roles');
   for (const page of [website, studio]) await openAdminFeature(page, 'services');
   const card = (page: any) =>
@@ -438,7 +437,9 @@ try {
   passed(
     "Studio pricing, service locks and button text synchronize back to the website automatically",
   );
-  await website.goto(studioOrigin + "/#/messages");
+  await website
+    .getByRole("button", { name: "Messages & Notifications", exact: true })
+    .click();
   await studio.goto(studioOrigin + "/#/messages");
   await eventually(
     async () =>
@@ -517,7 +518,6 @@ try {
   passed(
     "stale template drafts are rejected and explicit reload restores the newer shared template",
   );
-  await website.goto(studioOrigin + "/#/bookings");
   await website
     .getByLabel("Select booking", { exact: false })
     .selectOption("browser-audit-request");
@@ -542,10 +542,9 @@ try {
     "pending",
   );
   passed(
-    "booking updates stream across sessions without altering payment verification",
+    "booking updates stream across origins without altering payment verification",
   );
   await studio.goto(studioOrigin + "/#/notifications");
-  await website.goto(studioOrigin + "/#/notifications");
   const notice = (page: any) =>
     page.locator("li").filter({
       has: page.getByRole("button", {
@@ -591,8 +590,8 @@ try {
   );
   await website.evaluate(() => window.dispatchEvent(new Event("focus")));
   await eventually(
-    async () => (await website.locator(".pp-admin-workspace").count()) === 0,
-    "expired session locks the second Studio session",
+    async () => (await website.locator("#admin-navigation").count()) === 0,
+    "expired website session lock",
   );
   assert.equal(
     await studio
@@ -601,14 +600,14 @@ try {
     1,
   );
   passed(
-    "a simulated expired-token response locks the second Studio session without affecting the primary administrator session",
+    "a simulated expired-token response locks the website without granting or copying a Studio session",
   );
   await eventually(
     async () => new URL(website.url()).pathname === "/",
     "expired-session sign-out redirect",
   );
   await website.unroute("**/api/studio/session");
-  await login(website, studioOrigin + "/#/admin");
+  await login(website, webOrigin + "/admin");
   await studio
     .getByRole("button", { name: "Account menu", exact: true })
     .click();
@@ -641,14 +640,14 @@ try {
   await db.doc("admins/" + uid).update({ activeStatus: "deactivated" });
   await eventually(
     async () =>
-      (await website.locator(".pp-admin-workspace").count()) === 0 &&
+      (await website.locator("#admin-navigation").count()) === 0 &&
       (await studio
         .getByRole("heading", { name: "Notification inbox", exact: true })
         .count()) === 0,
-    "both session revocation",
+    "both origin revocation",
   );
   passed(
-    "administrator deactivation removes private workspaces in both running Studio sessions",
+    "administrator deactivation removes private workspaces in both running frontends",
   );
   assert.deepEqual(errors, [], "Unexpected browser JavaScript errors");
   console.log(

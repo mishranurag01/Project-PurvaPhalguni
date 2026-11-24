@@ -13,7 +13,7 @@ Existing components retained:
 - Firestore rules deny browser writes to bookings and default-deny payment/ledger infrastructure collections, including administrators using browser SDKs. No rule permissions were broadened.
 - Existing Razorpay prototype/signature helpers remain disabled and outside both new payment modules. They are not a payment authority.
 
-The existing Google Pay image is `public/vision-astrology-9-upi.svg`, containing an embedded PNG QR. Automated decoding yields:
+The existing Google Pay image is `public/upi-payment-qr.svg`, containing an embedded PNG QR. Automated decoding yields:
 
 ```
 upi://pay?pa=mishranurag01@okicici&pn=Anurag%20Mishra&am=9.00&cu=INR&aid=uGICAgIC3_qyaDw

@@ -17,6 +17,7 @@ import { feedbackRouter } from './feedback';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
 import { createReceiptVerificationService } from './receiptServices';
+import { affiliatePortalRouter } from './affiliatePortal';
 
 export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Express {
   const app = express();
@@ -100,8 +101,10 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   app.use(['/api/administration-public', '/api/settings', '/api/services'], apiBudget('public', req => req.ip || 'unknown'));
   app.use('/api/administration-public', adminPublicRouter);
   app.use('/api/studio', studioRouter);
+  // Affiliate-scoped Firestore reads; unmatched paths fall through to the legacy router.
+  app.use('/api/affiliate', affiliatePortalRouter);
   app.use('/api/bookings', bookingRequestsRouter);
-  app.use('/api/pepperpotts', createReceiptVerificationService());
+  app.use('/api/receipt', createReceiptVerificationService());
   app.use('/api', apiRouter);
 
   // Fallback for unmatched /api routes

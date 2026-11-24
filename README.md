@@ -15,7 +15,7 @@ These features are implemented in source; availability depends on backend config
 
 ## Stack and architecture
 
-React and TypeScript power both Vite frontends, with Tailwind CSS, Motion, and Three.js for presentation. A Node.js/Express API verifies Firebase identity and authorizes access to Firestore. `PracticeStore` is a synchronized in-memory view, not a second database.
+React and TypeScript power both Vite frontends, with Tailwind CSS, Motion, and CSS/SVG artwork for presentation; no WebGL/Three.js scene is part of the current build. A Node.js/Express API verifies Firebase identity and authorizes access to Firestore. `PracticeStore` is a synchronized in-memory view, not a second database.
 
 | Location | Responsibility |
 | --- | --- |
@@ -34,7 +34,7 @@ Use Node.js 24, npm, and Java 21 for Firebase emulators, matching CI.
 
 ```bash
 npm ci
-npm ci --prefix packages/pepperpotts
+npm ci --prefix packages/receipts
 npm run dev
 ```
 

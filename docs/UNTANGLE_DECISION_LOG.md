@@ -30,7 +30,7 @@ Branch: `clean-code` (started from the same commit as `VISION`).
 - Studio production output after cleanup: 1,458,014 bytes, unchanged.
 - `npm run lint`: passed.
 - Focused route, Jagannath Hora, booking validation/wizard, and receipt tests: 42 passed.
-- `npm --prefix packages/pepperpotts test`: 29 passed, including PDF signing, tamper detection, verification, and token protection.
+- `npm --prefix packages/receipts test`: 29 passed, including PDF signing, tamper detection, verification, and token protection.
 - `npm test`: exited 1 because the suite includes Firebase Auth/Firestore emulator tests and no emulator hosts were configured. Its failure explicitly requests `npm run test:all`; the full emulator/security integration run is deferred to J.A.R.V.I.S. as requested.
 - `npm run build:admin`: public and Studio builds passed. Existing Vite config extension, font-path, and large-chunk warnings remain.
 - `git diff --check`: passed.

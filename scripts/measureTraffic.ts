@@ -29,14 +29,12 @@ const originalDb = currentServices.db;
 const { initializeApp } = await import('firebase-admin/app');
 const { getFirestore } = await import('firebase-admin/firestore');
 const { DEMO_SETTINGS, DEMO_SERVICES } = await import('../src/services/demoData');
-const { servicePriceAcknowledgement } = await import('../src/shared/publicServiceCatalog');
-const serviceAPrice = servicePriceAcknowledgement(DEMO_SERVICES.find(service => service.id === 'service-a') as any);
 const { publishPublicReadModels } = await import('../src/server/publicReadModels');
 const { ApiRequestBudget, DEFAULT_API_LIMITS } = await import('../src/server/apiRateLimit');
 const runId = Date.now().toString(36);
 const admin = 'traffic-admin-' + runId, client = 'traffic-client-' + runId;
 async function identity(uid: string) {
-  await currentServices.auth.createUser({ uid, email: uid + '@example.test', emailVerified: true });
+  await currentServices.auth.createUser({ uid, email: uid + '@example.test' });
   const token = await currentServices.auth.createCustomToken(uid);
   const response = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, returnSecureToken: true }),
@@ -98,11 +96,7 @@ for (const optimized of [false, true]) {
     const sample = routeWork[method + ' ' + group] ||= { requests: 0, reads: 0, writes: 0, bytes: 0, durationMs: 0 };
     sample.requests++; sample.reads += counters.reads - readStart; sample.writes += counters.writes - writeStart;
     sample.bytes += Buffer.byteLength(text); sample.durationMs += performance.now() - start;
-    if (!response.ok) {
-      let detail = '';
-      try { detail = String((JSON.parse(text) as any).error || ''); } catch { /* non-JSON error body */ }
-      assert.fail(`Synthetic ${group} ${method} ${route} failed with ${response.status}${detail ? ': ' + detail : ''}`);
-    }
+    assert.ok(response.ok, `Synthetic ${group} failed with ${response.status}`);
     return JSON.parse(text);
   }
   const drain = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -147,8 +141,7 @@ for (const optimized of [false, true]) {
       }
       if (frame % 12 === 0) await api('/api/studio/session');
       if (frame === 12) {
-        // The baseline cohort must not receive fields its older validator rejects.
-        const input = { workflow: 'unpaid_request', idempotencyKey: 'traffic-request-' + runId + '-' + optimized, serviceId: 'service-a', clientName: 'Synthetic client', clientPhone: '', whatsappConsent: false, date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true, clientIntention: '', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Example', latitude: 12, longitude: 77 }, ...(optimized ? { priceAcknowledgement: serviceAPrice } : {}) };
+        const input = { workflow: 'unpaid_request', idempotencyKey: 'traffic-request-' + runId + '-' + optimized, serviceId: 'service-a', clientName: 'Synthetic client', clientPhone: '', whatsappConsent: false, date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true, clientIntention: '', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Example', latitude: 12, longitude: 77 } };
         bookingId = (await api('/api/bookings', 'POST', input, true)).id;
         await api('/api/studio/bookings/' + bookingId + '/actions', 'POST', { action: 'review', version: 1, reason: 'Synthetic review', operationId: 'traffic-review-operation-' + runId });
         await api('/api/studio/bookings/' + bookingId + '/actions', 'POST', { action: 'cancel', version: 2, reason: 'Synthetic cancellation', operationId: 'traffic-cancel-operation-' + runId });

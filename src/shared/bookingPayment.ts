@@ -42,7 +42,7 @@ export function verifiedPaymentReceiptAvailable(
 }
 /** Audited QR payload; its destination is public payment information, never a credential. */
 export const EXISTING_UPI_QR = {
-  asset: "vision-astrology-9-upi.svg",
+  asset: "upi-payment-qr.svg",
   amountPaise: 900,
   currency: "INR",
   upiId: "mishranurag01@okicici",

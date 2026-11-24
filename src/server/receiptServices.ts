@@ -2,11 +2,11 @@ import { receiptEnvironmentValue, receiptSigningEnabled } from './receiptEnviron
 import { Router, type Request, type Response } from "express";
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
-import { createPepperpottsFirestoreAdapter } from "../../packages/pepperpotts/pepperpotts-firestore-adapter.mjs";
-import { pepperpottsEligibility } from "../../packages/pepperpotts/pepperpotts-contracts.mjs";
-import { pepperpottsIssueAuthoritative } from "../../packages/pepperpotts/pepperpotts-authoritative-adapter.mjs";
-import { pepperpottsRenderPdf } from "../../packages/pepperpotts/pepperpotts-pdf-renderer.mjs";
-import { pepperpottsVerifyPdfIntegrity } from "../../packages/pepperpotts/pepperpotts-pdf-integrity.mjs";
+import { createReceiptFirestoreAdapter, createReceiptVerificationReader } from "../../packages/receipts/receipt-firestore-adapter.mjs";
+import { receiptEligibility } from "../../packages/receipts/receipt-contracts.mjs";
+import { receiptIssueAuthoritative } from "../../packages/receipts/receipt-authoritative-adapter.mjs";
+import { receiptRenderPdf } from "../../packages/receipts/receipt-pdf-renderer.mjs";
+import { receiptVerifyPdfIntegrity } from "../../packages/receipts/receipt-pdf-integrity.mjs";
 import { assertBankEvidence } from "./manualReconciliation";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget } from "./apiRateLimit";
@@ -40,7 +40,7 @@ const unavailableControls = [
 ];
 
 /**
- * Builds the VISION evidence adapter without inventing acceptance, ledger, tax,
+ * Builds the application evidence adapter without inventing acceptance, ledger, tax,
  * or key-protection facts. This instance can report payment evidence, but cannot
  * produce an issueable booking while the acceptance and ledger resolvers return null.
  */
@@ -69,7 +69,7 @@ export function createReceiptStatusAdapter(db: Firestore): ReceiptAdapter {
   const unavailableKeyProtection = async (): Promise<never> => {
     throw new Error("Receipt managed token protection is not configured");
   };
-  const createAdapter = createPepperpottsFirestoreAdapter as unknown as (options: Record<string, unknown>) => ReceiptAdapter;
+  const createAdapter = createReceiptFirestoreAdapter as unknown as (options: Record<string, unknown>) => ReceiptAdapter;
   return createAdapter({
     db,
     assertBankEvidence,
@@ -88,7 +88,7 @@ export function createReceiptStatusAdapter(db: Firestore): ReceiptAdapter {
  * Issue only when a host explicitly supplies a managed signer, signer identity
  * verifier, and approved HTTPS verification origin. The signed PDF is prepared
  * and integrity checked before the Firestore adapter commits its issuance/token
- * records. The default VISION route supplies none of these controls.
+ * records. The default route supplies none of these controls.
  */
 export function createReceiptIssuanceService({
   adapter,
@@ -108,7 +108,7 @@ export function createReceiptIssuanceService({
     throw new TypeError("Managed signing and signer identity verification are required");
 
   return async (reference) => {
-    const issueAuthoritative = pepperpottsIssueAuthoritative as unknown as (
+    const issueAuthoritative = receiptIssueAuthoritative as unknown as (
       adapter: ReceiptAdapter,
       reference: string,
       options: { prepare: (record: any, token: string) => Promise<Buffer> },
@@ -117,13 +117,13 @@ export function createReceiptIssuanceService({
       prepare: async (record: any, token: string) => {
         const url = new URL("/verify", origin);
         url.searchParams.set("token", token);
-        const unsigned = await pepperpottsRenderPdf(record.booking, {
+        const unsigned = await receiptRenderPdf(record.booking, {
           verificationUrl: url.toString(),
           issueDate: record.issuedAt,
           sign: true,
         });
         const signed = Buffer.from(await signPdf(unsigned));
-        await pepperpottsVerifyPdfIntegrity(signed);
+        await receiptVerifyPdfIntegrity(signed);
         if (await verifySignerIdentity(signed) !== true)
           throw new Error("Receipt signer identity is not trusted");
         return signed;
@@ -208,7 +208,7 @@ export function createReceiptOwnerRouter(options: {
     } catch { return null; }
   }
 
-  router.get("/:id/pepperpotts/status", async (req, res) => {
+  router.get("/:id/receipt/status", async (req, res) => {
     const owner = await authorizeOwner(req, res);
     if (!owner) return;
     let auditedDecision: Awaited<ReturnType<typeof readServiceDecisionAudit>> = null;
@@ -228,7 +228,7 @@ export function createReceiptOwnerRouter(options: {
       if (!booking || booking.payment?.status !== "VERIFIED") {
         blockers.unshift("payment_evidence_unverified");
       } else {
-        eligibility = pepperpottsEligibility(booking);
+        eligibility = receiptEligibility(booking);
         if (booking.service?.status !== "ACCEPTED") blockers.unshift("service_acceptance_not_recorded");
         if (!booking.payment?.ledgerDate) blockers.unshift("ledger_date_not_recorded");
       }
@@ -248,14 +248,14 @@ export function createReceiptOwnerRouter(options: {
     }
   });
 
-  router.post("/:id/pepperpotts/issuance", async (req, res) => {
+  router.post("/:id/receipt/issuance", async (req, res) => {
     const owner = await authorizeOwner(req, res);
     if (!owner) return;
     if (req.body !== undefined && (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length)) {
       res.status(400).json({ error: "This endpoint does not accept client-supplied acknowledgement data." });
       return;
     }
-    // No production issuance runtime is configured in VISION. This handler is
+    // No production issuance runtime is configured. This handler is
     // injectable for isolated tests and future approved key/policy adapters.
     const reference = await ownedPublicReference(owner);
     const active = configuredRuntime(owner.services.db);
@@ -285,7 +285,9 @@ export function createReceiptOwnerRouter(options: {
   return router;
 }
 
-/** Public QR lookup returns the adapter's allowlisted projection only. */
+/** Public QR lookup. Reads the stored token-hash index through the read-only
+ * verification reader and returns its allowlisted projection only.
+ */
 export function createReceiptVerificationService() {
   const router = Router();
   router.get('/verify', async (req, res) => {
@@ -293,15 +295,16 @@ export function createReceiptVerificationService() {
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     if (!/^[a-f0-9]{64}$/.test(token)) { res.status(404).json({error:'No acknowledgement record found.'}); return; }
     try {
-      if (!receiptSigningEnabled()) throw new Error('disabled');
+      // Verification stays available when issuance is disabled: it reads the
+      // stored token-hash index and needs no private signing credentials.
       const services=getFirebaseAdminServices();
       const key=receiptEnvironmentValue(process.env, 'RECEIPT_RATE_LIMIT_HMAC_KEY');
       if (!key) throw new Error('limiter unavailable');
       const ip=trustedClientIp(req, Number(receiptEnvironmentValue(process.env, 'RECEIPT_TRUSTED_PROXY_HOPS') || 0));
       if (!await enforceReceiptLimit(createFirestoreReceiptLimitStore(services.db,key),'verification',ip,res)) return;
-      const runtime=createReceiptSigningService(services.db);
+      const reader=createReceiptVerificationReader({ db: services.db });
       const hash=createHash('sha256').update(token).digest('hex');
-      const record=await runtime.adapter.findIssuanceByTokenHash(hash);
+      const record=await reader.findIssuanceByTokenHash(hash);
       if (!record) { res.status(404).json({error:'No acknowledgement record found.'}); return; }
       res.json({reference:record.reference,status:record.status,issuedAt:record.issuedAt,service:record.service,amount:record.amount,currency:record.currency});
     } catch { if (!res.headersSent) res.status(503).json({error:'Verification is temporarily unavailable.'}); }

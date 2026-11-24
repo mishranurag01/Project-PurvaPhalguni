@@ -37,7 +37,7 @@ export function ReceiptAcknowledgementActions({ bookingId, refreshKey = 0 }: { b
       try {
         const token = await user.getIdToken();
         const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
-        const response = await fetch(`${base}/api/bookings/${encodeURIComponent(bookingId)}/pepperpotts/status`, {
+        const response = await fetch(`${base}/api/bookings/${encodeURIComponent(bookingId)}/receipt/status`, {
           headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(15000),
         });
         if (!response.ok) throw new Error('Authoritative acknowledgement status is unavailable.');
@@ -63,7 +63,7 @@ export function ReceiptAcknowledgementActions({ bookingId, refreshKey = 0 }: { b
     try {
       const token = await user.getIdToken();
       const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
-      const response = await fetch(`${base}/api/bookings/${encodeURIComponent(bookingId)}/pepperpotts/issuance`, {
+      const response = await fetch(`${base}/api/bookings/${encodeURIComponent(bookingId)}/receipt/issuance`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: '{}', cache: 'no-store', signal: AbortSignal.timeout(20000),
       });

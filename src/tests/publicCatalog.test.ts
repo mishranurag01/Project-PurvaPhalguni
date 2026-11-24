@@ -15,7 +15,7 @@ test('one normalized six-service document preserves configurable tiers and strip
  assert.doesNotMatch(JSON.stringify(projected),/PRIVATE_CANARY|privateAdminMemo|paymentSecret/);
  for(const tier of ['original','discounted','festive'] as const){const row=rows.find(s=>s.id==='service-a')!;row.visionPricing.activeTier=tier;row.price=row.visionPricing[tier];assert.equal(normalizeCatalogServices(rows).find(s=>s.id===row.id)!.price,row.visionPricing[tier]);}
 });
-test('existing VISION combined-service code aliases remain valid without changing identities',()=>{
+test('existing combined-service code aliases remain valid without changing identities',()=>{
  const rows=services();rows[3].code='M+A';rows[4].code='M+C';rows[5].code='M+A+C';
  const projected=normalizeCatalogServices(rows);assert.deepEqual(projected.slice(3).map(s=>s.code),['M+A','M+C','M+A+C']);
  assert.deepEqual(projected.map(s=>s.id),services().map(s=>s.id));
@@ -66,7 +66,7 @@ test('price acknowledgement is not part of replay equivalence; free active tier 
 });
 test('public pricing uses only the shared document; Studio save panel and private authorization remain in place',()=>{
  const subscription=readFileSync('src/services/adminPublic.ts','utf8');assert.match(subscription,/\['settings','reviews'\]/);
- assert.match(readFileSync('src/context/PracticeContext.tsx','utf8'),/subscribeVisionCatalog/);
+ assert.match(readFileSync('src/context/PracticeContext.tsx','utf8'),/subscribePublicServiceCatalog/);
  const save=readFileSync('src/components/admin/AdminPortal.tsx','utf8');assert.match(save,/PracticeStore\.saveServices/);assert.match(save,/await PracticeStore\.waitForAdministration/);
  assert.match(readFileSync('src/server/bookingRequests.ts','utf8'),/validateBookingQuote\(input, catalog\.data\(\)\?\.services\)/);
 });

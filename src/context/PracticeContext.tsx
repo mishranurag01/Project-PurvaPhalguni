@@ -102,11 +102,11 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     let stopAdministration: (() => void) | undefined;
     const timer = window.setTimeout(() => {
       void Promise.all([
-        import('../services/visionServiceCatalog'),
+        import('../services/publicServiceCatalogClient'),
         import('../services/adminPublic'),
       ]).then(([catalog, administration]) => {
         if (disposed) return;
-        stopCatalog = catalog.subscribeVisionCatalog(
+        stopCatalog = catalog.subscribePublicServiceCatalog(
           error => logError(error, 'public service catalog'),
           state => {
             catalogServicesRef.current = state.catalog;

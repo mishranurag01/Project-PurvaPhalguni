@@ -11,6 +11,7 @@ import {
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
 import { ConsultationRecordsService } from '../../services/consultationRecordsService';
+import { AffiliatePortalService } from '../../services/affiliatePortalService';
 import { JHoraService, JHoraServiceResponse } from '../../services/jhoraService';
 import { InteractiveKundali } from '../InteractiveKundali';
 import { PlanetaryMatrix } from '../PlanetaryMatrix';
@@ -91,6 +92,8 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   // Live Admin Bulletins & Partner Payouts
   const [bulletins, setBulletins] = useState<AdminBulletin[]>([]);
   const [payouts, setPayouts] = useState<PartnerPayout[]>([]);
+  const [portalError, setPortalError] = useState('');
+  const [portalLoading, setPortalLoading] = useState(true);
   const [ackToast, setAckToast] = useState<string | null>(null);
   const [services, setServices] = useState<ServicePlan[]>(() => PracticeStore.getServices());
   const [serviceNotice, setServiceNotice] = useState<string | null>(null);
@@ -115,23 +118,29 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   const [recordError, setRecordError] = useState('');
   const [recordBusy, setRecordBusy] = useState(false);
 
-  const loadAffiliateData = () => {
-    // Practice Bulletins targeted to all or this affiliate
-    const allBulletins = PracticeStore.getBulletins().filter(
-      (b) => b.targetAffiliateId === 'all' || b.targetAffiliateId === affiliate.id
-    );
-    setBulletins(allBulletins);
-
-    // Disbursed Payouts
-    const myPayouts = PracticeStore.getPayouts().filter((p) => p.affiliateId === affiliate.id);
-    setPayouts(myPayouts);
+  const loadAffiliateData = async () => {
+    // Bulletins and payouts are read from the Firebase-authorized API, so they
+    // survive a refresh; local fixtures are never used as a fallback.
+    try {
+      const [nextBulletins, nextPayouts] = await Promise.all([
+        AffiliatePortalService.bulletins(),
+        AffiliatePortalService.payouts(),
+      ]);
+      setBulletins(nextBulletins);
+      setPayouts(nextPayouts);
+      setPortalError('');
+    } catch (error) {
+      setPortalError(error instanceof Error ? error.message : 'Bulletins and payouts are unavailable.');
+    } finally {
+      setPortalLoading(false);
+    }
 
     // Services Catalog
     setServices(PracticeStore.getServices());
   };
 
   useEffect(() => {
-    loadAffiliateData();
+    void loadAffiliateData();
     let active = true;
     Promise.all([ConsultationRecordsService.assignedClients(), ConsultationRecordsService.affiliateBookings()])
       .then(([clients, records]) => {
@@ -144,7 +153,6 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
     // Live subscription to Admin changes, broadcasts, client reassignments & payouts
     const unsubscribe = PracticeStore.subscribe((event) => {
-      loadAffiliateData();
       if (event.type === 'SERVICES_UPDATED') {
         const fresh = PracticeStore.getServices();
         setServices(fresh);
@@ -159,6 +167,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
         setTimeout(() => setServiceNotice(null), 7000);
       } else if (event.type === 'BULLETIN_ADDED' || event.type === 'PAYOUT_SENT') {
         soundSynth.playCelestialChime();
+        void loadAffiliateData();
       }
     });
 
@@ -167,10 +176,15 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
 
   const handleAcknowledgeBulletin = (bulletinId: string) => {
     soundSynth.playSoftTap();
-    PracticeStore.acknowledgeBulletin(bulletinId, affiliate.id);
-    loadAffiliateData();
-    setAckToast('Bulletin marked as acknowledged and synced with Admin.');
-    setTimeout(() => setAckToast(null), 3000);
+    void AffiliatePortalService.acknowledgeBulletin(bulletinId)
+      .then(() => {
+        setBulletins((list) => list.map((b) => (b.id === bulletinId ? { ...b, acknowledgedBy: [affiliate.id] } : b)));
+        setAckToast('Bulletin marked as acknowledged and synced with Admin.');
+      })
+      .catch((error) => {
+        setAckToast(error instanceof Error ? error.message : 'Bulletin acknowledgement could not be saved.');
+      })
+      .finally(() => setTimeout(() => setAckToast(null), 3500));
   };
 
   // Dynamic Workload & Financial Calculations
@@ -536,9 +550,22 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                   </div>
                   <span className="text-[11px] font-mono text-emerald-700 flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Live Synced</span>
+                    <span>Server synced</span>
                   </span>
                 </div>
+
+                {portalError && (
+                  <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                    <span>{portalError}</span>
+                    <button
+                      onClick={() => { setPortalLoading(true); void loadAffiliateData(); }}
+                      className="self-start rounded-md border border-red-300 px-2.5 py-1 font-bold hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {portalLoading && <p className="text-xs text-[#78716C]">Loading bulletins and payouts…</p>}
 
                 <div className="space-y-3">
                   {bulletins.map((b) => {

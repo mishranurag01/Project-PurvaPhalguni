@@ -1,6 +1,6 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {subscribeVisionCatalog,getPublicCatalogState} from '../services/visionServiceCatalog';
+import {subscribePublicServiceCatalog,getPublicCatalogState} from '../services/publicServiceCatalogClient';
 import {db as publicDb} from '../services/firebase';
 import {PracticeStore} from '../services/store';
 import {ServicePrice} from '../components/public/ServicePrice';
@@ -126,8 +126,8 @@ test('issued quote keeps its amount across live catalog changes; free/expired fi
 // Real snapshot transport and existing public store, not a mocked catalog callback.
 test('Studio publication reaches the shared listener and every public pricing component before quote validation',async()=>{
  await seed();const revisions:number[]=[];let listenerFailure:Error|undefined;
- const stopA=subscribeVisionCatalog(error=>{listenerFailure=error;},state=>{if(state.status==='ready')revisions.push(state.catalog!.revision);});
- const stopB=subscribeVisionCatalog(error=>{listenerFailure=error;});
+ const stopA=subscribePublicServiceCatalog(error=>{listenerFailure=error;},state=>{if(state.status==='ready')revisions.push(state.catalog!.revision);});
+ const stopB=subscribePublicServiceCatalog(error=>{listenerFailure=error;});
  const ready=async(revision:number)=>{
    const deadline=Date.now()+15000;
    while(getPublicCatalogState().catalog?.revision!==revision && !listenerFailure && Date.now()<deadline)

@@ -1,8 +1,8 @@
 import { receiptEnvironmentValue, receiptSigningEnabled } from './receiptEnvironment';
 import type { Firestore } from 'firebase-admin/firestore';
-import { createPepperpottsFirestoreAdapter } from '../../packages/pepperpotts/pepperpotts-firestore-adapter.mjs';
-import { createPepperpottsTokenProtector } from '../../packages/pepperpotts/pepperpotts-token-protection.mjs';
-import { createPepperpottsProductionSigner } from '../../packages/pepperpotts/pepperpotts-pdf-signer.mjs';
+import { createReceiptFirestoreAdapter } from '../../packages/receipts/receipt-firestore-adapter.mjs';
+import { createReceiptTokenProtector } from '../../packages/receipts/receipt-token-protection.mjs';
+import { createReceiptProductionSigner } from '../../packages/receipts/receipt-pdf-signer.mjs';
 import { assertBankEvidence } from './manualReconciliation';
 import { readServiceDecisionAudit } from './serviceAcceptance';
 import { createReceiptIssuanceService } from './receiptServices';
@@ -20,13 +20,13 @@ export function createReceiptSigningService(db: Firestore, env: NodeJS.ProcessEn
   const verificationOrigin = new URL(origin);
   if (verificationOrigin.protocol !== 'https:' || verificationOrigin.username || verificationOrigin.password || verificationOrigin.search || verificationOrigin.hash)
     throw new Error('Receipt verification origin must be approved HTTPS');
-  const protector = createPepperpottsTokenProtector({ activeVersion, keys: keyMap });
-  const signer = createPepperpottsProductionSigner({
+  const protector = createReceiptTokenProtector({ activeVersion, keys: keyMap });
+  const signer = createReceiptProductionSigner({
     keyPath: receiptEnvironmentValue(env, 'RECEIPT_SIGNING_KEY_FILE'),
     certPath: receiptEnvironmentValue(env, 'RECEIPT_SIGNING_CERT_FILE'),
     trustedFingerprint: receiptEnvironmentValue(env, 'RECEIPT_SIGNING_CERT_SHA256'),
   });
-  const adapter = createPepperpottsFirestoreAdapter({
+  const adapter = createReceiptFirestoreAdapter({
     db,
     assertBankEvidence,
     receiptFromEvidence: (id: string, booking: any, claim: any, bank: any) => {

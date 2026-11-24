@@ -1,4 +1,4 @@
-import { visionPriceDisplay } from "../utils/visionPricing";
+import { servicePriceDisplay } from "../utils/servicePricing";
 import { birthIssue, calendarDateValid } from "./birthValidation";
 import type { ServicePlan } from "../types/practice";
 export const BOOKING_STEPS = [
@@ -18,7 +18,7 @@ export function requestableService(service: ServicePlan | undefined): boolean {
     service.currency === "INR" &&
     Number.isSafeInteger(service.price) &&
     service.price >= 0 &&
-    visionPriceDisplay(service.visionPricing).amount === service.price
+    servicePriceDisplay(service.visionPricing).amount === service.price
   );
 }
 export interface WizardFields {
@@ -41,21 +41,24 @@ export interface WizardFields {
 }
 const dateValid = calendarDateValid;
 const timeValid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-export function wizardStepError(
-  step: number,
-  f: WizardFields,
-  now = Date.now(),
-): string {
-  if (step === 1 && !requestableService(f.service))
-    return "Choose an enabled service. Locked services cannot be requested.";
-  if (
-    step === 2 &&
-    (!dateValid(f.date) ||
-      !timeValid(f.time) ||
-      Date.parse(`${f.date}T${f.time}:00+05:30`) <= now)
-  )
-    return "Choose a future date and a preferred time in IST. Times are requests, not reserved slots.";
-  if (step === 3) {
+type StepRule = (fields: WizardFields, now: number) => string;
+/**
+ * Every stage that blocks progression owns one rule here, keyed by its name in
+ * BOOKING_STEPS. Stages without a rule (payment, receipt) have nothing to
+ * validate and are satisfied.
+ */
+const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
+  Service: (f) =>
+    requestableService(f.service)
+      ? ""
+      : "Choose an enabled service. Locked services cannot be requested.",
+  "Preferred Date & Time": (f, now) =>
+    dateValid(f.date) &&
+    timeValid(f.time) &&
+    Date.parse(`${f.date}T${f.time}:00+05:30`) > now
+      ? ""
+      : "Choose a future date and a preferred time in IST. Times are requests, not reserved slots.",
+  "Account & Contact": (f) => {
     if (!f.signedIn)
       return "Sign in to your client account before continuing. Create an account or sign in here.";
     if (!f.name.trim() || f.name.length > 120)
@@ -66,16 +69,36 @@ export function wizardStepError(
       (f.whatsappConsent && !phone)
     )
       return "Enter a phone number with + and its country code, or turn off optional WhatsApp contact.";
-  }
-  if (step === 4) {
-    const issue = birthIssue({date:f.birthDate, time:f.birthTime, city:f.birthCity, latitude:f.latitude, longitude:f.longitude, selected:f.birthLocationSelected}, now);
+    return "";
+  },
+  "Consultation Details & Consent": (f, now) => {
+    const issue = birthIssue(
+      {
+        date: f.birthDate,
+        time: f.birthTime,
+        city: f.birthCity,
+        latitude: f.latitude,
+        longitude: f.longitude,
+        selected: f.birthLocationSelected,
+      },
+      now,
+    );
     if (issue) return issue.message;
-  }
-  if (step === 4 && f.intention.length > 1000)
-    return "Keep the optional intention to 1,000 characters.";
-  if (step === 4 && (!f.consent || !f.nonMedical))
-    return "Read and accept both consent statements before continuing to payment.";
-  return "";
+    if (f.intention.length > 1000)
+      return "Keep the optional intention to 1,000 characters.";
+    if (!f.consent || !f.nonMedical)
+      return "Read and accept both consent statements before continuing to payment.";
+    return "";
+  },
+};
+export function wizardStepError(
+  step: number,
+  f: WizardFields,
+  now = Date.now(),
+): string {
+  const stage = BOOKING_STEPS[step - 1];
+  const rule = stage ? STEP_RULES[stage] : undefined;
+  return rule ? rule(f, now) : "";
 }
 export function firstWizardError(
   f: WizardFields,

@@ -2,7 +2,7 @@ import type { ServicePlan } from '../types/practice';
 import type { ServicePresentation } from '../services/serviceCatalog';
 import { publicAdminProjection } from './publicProjection';
 import { canonicalValue } from './canonicalValue';
-import { visionPriceDisplay } from '../utils/visionPricing';
+import { servicePriceDisplay } from '../utils/servicePricing';
 
 /** Existing public path is retained for booking/receipt and rollout compatibility. */
 export const PUBLIC_SERVICE_CATALOG_PATH = 'publicCatalog/vision';
@@ -19,14 +19,17 @@ export interface PublicServiceCatalog {
 /** Project before validating; neither private fields nor administrative metadata escape. */
 export function normalizeCatalogServices(value: unknown): ServicePlan[] {
   const services = publicAdminProjection('services', value) as ServicePlan[];
-  if (new Set(services.map(s=>s.id)).size !== 6) throw new Error('Preserve six distinct service identities.');
+  const published = services.map(s=>s.id);
+  const declared = Object.keys(SERVICE_IDENTITIES);
+  if (published.length!==declared.length || new Set(published).size!==declared.length || !declared.every(id=>published.includes(id)))
+    throw new Error('The public catalog must publish each service identity exactly once.');
   for (const s of services) {
     const codes:readonly string[]|undefined=SERVICE_IDENTITIES[s.id as keyof typeof SERVICE_IDENTITIES];
     if (!codes?.includes(s.code) || !s.visionPricing)
       throw new Error('Complete service identities and pricing are required.');
     const p=s.visionPricing;
     if (![p.original,p.discounted,p.festive].every(n=>Number.isSafeInteger(n) && n>=0 && n<=10000000) ||
-        s.price!==visionPriceDisplay(p).amount || s.isActive!==p.serviceEnabled)
+        s.price!==servicePriceDisplay(p).amount || s.isActive!==p.serviceEnabled)
       throw new Error('Service amount, active tier and availability must agree.');
     s.visionPricing={...p,activeTier:p.activeTier ?? 'discounted'};
   }
@@ -58,6 +61,6 @@ export const catalogContent = (services: ServicePlan[]) => canonicalValue(normal
 /** Acknowledgement is a comparison hint, never a source of chargeable money. */
 export function servicePriceAcknowledgement(service: ServicePlan): string {
   return JSON.stringify([service.id, service.currency, service.visionPricing?.activeTier ?? 'discounted',
-    service.visionPricing ? visionPriceDisplay(service.visionPricing).amount : null,
+    service.visionPricing ? servicePriceDisplay(service.visionPricing).amount : null,
     service.isActive,service.visionPricing?.serviceEnabled === true]);
 }

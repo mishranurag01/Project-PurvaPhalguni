@@ -1,7 +1,7 @@
 import { birthIssue, calendarDateValid } from "../shared/birthValidation";
 import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import type { BookingSession } from '../types/practice';
-import { visionPriceDisplay, type VisionPriceConfig } from '../utils/visionPricing';
+import { servicePriceDisplay, type ServicePriceConfig } from '../utils/servicePricing';
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
   workflow: 'unpaid_request'; priceAcknowledgement?: string; idempotencyKey: string; publicReference?: string; draftRevision?: number; serviceId: string; clientName: string;
@@ -55,10 +55,10 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   const definition = Object.hasOwn(definitions, id) ? definitions[id as keyof typeof definitions] : undefined;
   const service = Array.isArray(records) ? records.find(s => s?.id === id) : null;
   if (!definition || !service || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
-  const pricing = service.visionPricing as VisionPriceConfig;
+  const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';
   if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
-  const amount = visionPriceDisplay(pricing).amount;
+  const amount = servicePriceDisplay(pricing).amount;
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000 || service.price !== amount) throw new RequestError(503, 'Service pricing requires administrator review.');
   return { ...definition, amount, activeTier: tier };
 }

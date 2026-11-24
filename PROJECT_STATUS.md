@@ -4,6 +4,8 @@ This workspace contains the imported `VISION` source, but its local Git branch i
 
 ## Latest completion review
 
+- Affiliate bulletins and payouts load through authorized Firebase reads (`src/server/affiliatePortal.ts`, `src/services/affiliatePortalService.ts`) instead of the in-memory `PracticeStore` view. Affiliates receive only bulletins addressed to them and only their own payout records; acknowledgement writes are persisted per affiliate.
+- Receipt verification no longer depends on issuance signing credentials; issuance keeps its own fail-closed gate.
 - The public browser CI audit now fails the job directly; `continue-on-error` was removed. Failure evidence is still uploaded with `if: always()`.
 - Receipt package installation is included in CI and local setup. CI runs on `VISION` pushes as well as feature branches.
 - Current signed-receipt guides describe the mounted routes, configuration aliases, fail-closed issuance, and compatibility requirements. Historical integration inventory is explicitly retained as historical.
@@ -21,6 +23,15 @@ This changeset isolates legacy fixtures from release artifacts, removes unreacha
 The public and Studio release builds exclude the fixture accounts, fixture credential material, synthetic fixture IDs, and mock-payment markers scanned by the release-artifact check.
 
 ## Completed tasks
+
+### Consolidated structural-audit cleanup
+
+- Affiliate portal bulletins and payouts are served by `src/server/affiliatePortal.ts` from Firestore (`bulletins`, `payouts` collections) behind authenticated, role-checked routes; affiliates receive only bulletins targeted at them and only their own payout records, and acknowledgement writes are persisted per affiliate.
+- `src/services/affiliatePortalService.ts` replaces the `PracticeStore.getBulletins()` / `PracticeStore.getPayouts()` read path, so data survives refresh and restarts instead of living in memory.
+- Affiliate clients, bookings and notes remain on the prototype store and are out of this scope.
+- The receipt verification route resolves tokens without requiring issuance signing credentials; revocation status and rate limiting still apply. Issuance stays disabled unless explicitly enabled.
+- Receipt signing/verification documentation and the integration map were corrected (`docs/RECEIPT_SIGNING_MIGRATION.md`, `docs/P5-RECEIPTS-INTEGRATION-MAP.md`, `docs/receipts/receipts-readme.md`).
+- README technology description corrected to the actual stack.
 
 ### Release fixture isolation and catalog safety
 
@@ -65,7 +76,7 @@ The latest completion review above is the current local result. Older imported h
 
 - Add the preferred receipt variables to Render or the applicable server environment using the documented migration order. This requires access to protected values and must preserve all old token-key versions during the transition.
 - Verify signed-receipt issuance and historical receipt verification in a non-production environment with real protected signing keys and certificates. Issuance must stay disabled until explicitly approved.
-- Confirm that Cloudflare continues routing existing `/api/pepperpotts/verify` traffic if signed receipt verification is activated. Do not rename that route until aliases and historical QR URLs have been tested.
+- Confirm that Cloudflare forwards `/api/receipt/verify` to the Node service if signed receipt verification is activated. The former path is not served and has no redirect, so historical QR URLs must be retested or redirected before any printed code is relied on.
 - Verify the deployed Studio Firebase configuration uses production Firebase settings and does not set local emulator hosts. Release artifact scanning found no emulator host or demo-project marker.
 - Run release-environment smoke tests against the deployed backend after the configuration migration. This local changeset intentionally did not contact external infrastructure.
 
@@ -74,7 +85,7 @@ The latest completion review above is the current local result. Older imported h
 - `PracticeStore` remains a local presentation/cache coordinator for legacy surfaces. New portal actions must use a trusted Firebase or server route before presenting a successful save.
 - The local astrology calculation provider still describes itself as a local prototype and states that an external JHora API is not connected. Confirm the intended production chart-engine contract before changing public capability wording.
 - The release builds retain the Vite chunk-size warning for large Firebase and Studio chunks. This is a performance follow-up, not a failed build.
-- Review historical documentation containing Pepperpotts terminology. Retain references that explain compatibility or past operational behavior; update only documents that present it as the current production-facing name.
+- Naming cleanup complete: application source, packages, routes, tests and current documentation use receipt terminology; persisted identifiers (collections, token AAD prefix, `PEPPERPOTTS_*` aliases) remain as documented compatibility values, and dated audit reports keep the names they recorded.
 
 ## Known issues and risks
 

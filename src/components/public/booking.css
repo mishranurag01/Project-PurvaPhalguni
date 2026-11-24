@@ -805,7 +805,7 @@
   .booking-payment-flow .payment-receipt-service strong { font-size: 16px; }
 }
 
-/* Booking-only desktop rhythm. Shared chrome keeps VISION typography. */
+/* Booking-only desktop rhythm. Shared chrome keeps site typography. */
 @media (min-width: 1024px) {
   .booking-page { line-height: 1.5; }
   .booking-page :is(p, li, label, input, textarea, select, button, dd, dt) {

@@ -1,5 +1,5 @@
 import { ServicePrice } from '../public/ServicePrice';
-import { formatVisionINR, visionPriceDisplay } from '../../utils/visionPricing';
+import { formatServiceINR, servicePriceDisplay } from '../../utils/servicePricing';
 import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
@@ -123,7 +123,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       setServices(freshServices);
       const updatedSvc = e.payload?.updatedService;
       if (updatedSvc) {
-        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} (${formatVisionINR(updatedSvc.visionPricing ? visionPriceDisplay(updatedSvc.visionPricing).amount : updatedSvc.price)}).`);
+        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} (${formatServiceINR(updatedSvc.visionPricing ? servicePriceDisplay(updatedSvc.visionPricing).amount : updatedSvc.price)}).`);
       } else {
         setRateUpdateBanner('Practice Rate Update: Consultation catalog & durations updated in real time.');
       }

@@ -13,7 +13,7 @@ import {
 } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
 import { soundSynth } from '../../utils/soundAmbience';
-import { formatVisionINR } from '../../utils/visionPricing';
+import { formatServiceINR } from '../../utils/servicePricing';
 import {
   Users,
   UserPlus,
@@ -297,10 +297,10 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
             <CreditCard className="w-4 h-4 text-[#A87F32]" />
           </div>
           <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 font-mono">
-            {formatVisionINR(workloadSummary.totalPendingPayouts)}
+            {formatServiceINR(workloadSummary.totalPendingPayouts)}
           </div>
           <span className="text-[11px] text-emerald-700 mt-0.5 block">
-            {formatVisionINR(workloadSummary.totalPaidOut)} Settled
+            {formatServiceINR(workloadSummary.totalPaidOut)} Settled
           </span>
         </div>
       </div>
@@ -703,10 +703,10 @@ export const AffiliatesManagementPanel: React.FC<AffiliatesManagementPanelProps>
                             Unpaid Due
                           </span>
                           <div className="font-bold text-[#0F172A] text-sm mt-0.5 font-mono">
-                            {formatVisionINR(metric.pendingPayout)}
+                            {formatServiceINR(metric.pendingPayout)}
                           </div>
                           <span className="text-[10px] text-[#78716C]">
-                            Total paid: {formatVisionINR(metric.paidOut)}
+                            Total paid: {formatServiceINR(metric.paidOut)}
                           </span>
                         </div>
                       </div>

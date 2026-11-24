@@ -6,7 +6,7 @@ import { ADMIN_FEATURES, type AdminFeature } from '../../shared/adminFeatures';
 import { subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect, useRef } from 'react';
 import { StudioManagementPanel } from './StudioManagementPanel';
-import { VISION_INITIAL_PRICES, visionPriceDisplay, formatVisionINR, type VisionPriceConfig } from '../../utils/visionPricing';
+import { INITIAL_SERVICE_PRICES, servicePriceDisplay, formatServiceINR, type ServicePriceConfig } from '../../utils/servicePricing';
 import {
   UserProfile,
   ServicePlan,
@@ -142,16 +142,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [services, setServices] = useState<ServicePlan[]>([]);
   // Pricing changes stay in the editor until the administrator explicitly saves.
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, VisionPriceConfig>>({});
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, ServicePriceConfig>>({});
   const [durationDrafts, setDurationDrafts] = useState<Record<string, number>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [serviceErrors, setServiceErrors] = useState<Record<string, string>>({});
-  const getPriceDraft = (service: ServicePlan): VisionPriceConfig =>
-    priceDrafts[service.id] ?? service.visionPricing ?? VISION_INITIAL_PRICES[service.code as keyof typeof VISION_INITIAL_PRICES] ?? {
+  const getPriceDraft = (service: ServicePlan): ServicePriceConfig =>
+    priceDrafts[service.id] ?? service.visionPricing ?? INITIAL_SERVICE_PRICES[service.code as keyof typeof INITIAL_SERVICE_PRICES] ?? {
       original: service.price, discounted: service.price, festive: service.price,
       showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
     };
-  const updateVisionPrice = (service: ServicePlan, patch: Partial<VisionPriceConfig>) => {
+  const updateVisionPrice = (service: ServicePlan, patch: Partial<ServicePriceConfig>) => {
     if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
     setPriceDrafts(previous => ({
@@ -815,14 +815,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   const pricing = { ...getPriceDraft(s), serviceEnabled: priceDrafts[s.id]?.serviceEnabled ?? s.isActive };
                   const durationMinutes = durationDrafts[s.id] ?? s.durationMinutes;
                   const hasDraft = !!priceDrafts[s.id] || durationDrafts[s.id] !== undefined;
-                  const currentPrice = s.visionPricing ? visionPriceDisplay(s.visionPricing).amount : s.price;
+                  const currentPrice = s.visionPricing ? servicePriceDisplay(s.visionPricing).amount : s.price;
                   return (
                   <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <h4 className="service-title text-sm font-semibold text-black">{s.name} <span className="service-code">({s.code})</span></h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatVisionINR(currentPrice)}</span>
+                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatServiceINR(currentPrice)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                             s.isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -902,7 +902,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <div className="service-preview-card" aria-label={`Public service preview for ${s.name}`}>
                         <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
                         <p>{s.shortDesc}</p>
-                        <p>{durationMinutes} min · <ServicePrice service={{...s, price: visionPriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
+                        <p>{durationMinutes} min · <ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
                         <p>{pricing.serviceEnabled ? 'Available for new bookings' : 'Not available for new bookings'}</p>
                         <button type="button" disabled={!pricing.serviceEnabled}>{pricing.buttonLabel}</button>
                       </div>

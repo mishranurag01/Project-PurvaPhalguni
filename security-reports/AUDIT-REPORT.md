@@ -14,7 +14,7 @@ This report supersedes the 2026-11-07 report, which is preserved unmodified as h
 
 ## Scope and method
 
-- Test suites: `npm run test:all` (application, security, Firestore-rules; boots its own emulators), `npm run test:staging:ingress`, `npm run test:pepperpotts` subset, supply-chain and scanner-policy suites.
+- Test suites: `npm run test:all` (application, security, Firestore-rules; boots its own emulators), `npm run test:staging:ingress`, `npm run test:receipt` subset, supply-chain and scanner-policy suites.
 - Runtime probes: cookie-crash reproduction against a live local Express instance.
 - Scanners: Gitleaks 8.30.1 (history + working tree), Semgrep 1.186.0 with the repository's pinned local rules (`tools/security/rules/`), Trivy 0.76.2 (filesystem, vulnerability DB updated 2026-11-23), `npm audit` (root and `tools/browser`). Orchestrated by `scripts/securityScan.py --output /tmp/purva-fresh-scan`; raw outputs are private and temporary, the sanitized summary contains no secret values.
 - Browser audit: zero-footprint Playwright/axe-core install under `/tmp` (no repository dependency changes), driving the production `dist/` build with mocked external providers.

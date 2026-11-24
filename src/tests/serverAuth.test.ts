@@ -359,12 +359,13 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       });
     });
 
-    it('practitioner GET /api/affiliate/payouts returns only their own payouts', async () => {
+    it('legacy session tokens are never served affiliate payout data', async () => {
+      // Payouts now come from the Firebase-authorized Firestore router, so a
+      // prototype session token is refused (401/503) instead of receiving data.
+      // Own-record isolation is covered in affiliatePortal.test.ts.
       const res = await apiRequest('/api/affiliate/payouts', { token: affiliateToken });
-      assert.strictEqual(res.status, 200);
-      for (const p of res.json.data) {
-        assert.strictEqual(p.affiliateId, affiliateUser.id);
-      }
+      assert.ok(res.status !== 200, `unexpected status ${res.status}`);
+      assert.strictEqual(res.json?.data, undefined);
     });
   });
 

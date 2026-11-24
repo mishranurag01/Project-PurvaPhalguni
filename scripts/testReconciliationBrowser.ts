@@ -6,7 +6,7 @@ import path from 'node:path';
 import express from 'express';
 import { DEMO_SERVICES, DEMO_SETTINGS } from '../src/services/demoData';
 import { publicAdminProjection } from '../src/shared/publicProjection';
-import { visionPriceDisplay, formatVisionINR, type PriceTier } from '../src/utils/visionPricing';
+import { servicePriceDisplay, formatServiceINR, type PriceTier } from '../src/utils/servicePricing';
 const require=createRequire(import.meta.url);
 const { chromium } = require('../tools/browser/node_modules/playwright');
 const { expect } = require('../tools/browser/node_modules/playwright/test');
@@ -45,11 +45,11 @@ async function chromeStyles(page:any){
  });
 }
 async function checkPrice(price:any,service:any){
- const d=visionPriceDisplay(service.visionPricing);await price.waitFor();
+ const d=servicePriceDisplay(service.visionPricing);await price.waitFor();
  await expect(price.locator('s')).toHaveCount(d.references.length,{timeout:60000});
- assert.equal((await price.locator('.service-price-payable').innerText()).replace(/\s+/g,' '),`Payable price: ${formatVisionINR(d.amount)}`);
+ assert.equal((await price.locator('.service-price-payable').innerText()).replace(/\s+/g,' '),`Payable price: ${formatServiceINR(d.amount)}`);
  for(let i=0;i<d.references.length;i++){
-  const strike=price.locator('s').nth(i);assert.ok((await strike.innerText()).includes(formatVisionINR(d.references[i].amount)));
+  const strike=price.locator('s').nth(i);assert.ok((await strike.innerText()).includes(formatServiceINR(d.references[i].amount)));
   assert.equal(await strike.evaluate((e:Element)=>getComputedStyle(e).textDecorationLine),'line-through');
  }
  assert.equal(await price.locator('.service-price-discount').count(),d.percentOff===null?0:1);
@@ -101,7 +101,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`details overflow ${width}`);
   await page.screenshot({path:`${output}/${width}-service-details.png`,fullPage:true});
   console.log(`CHECK tier switching ${width}`);
-  for(const activeTier of ['original','discounted','festive'] as const){tier=activeTier;await page.reload();await page.locator('.service-price').first().waitFor();await page.waitForFunction((amount:string)=>document.querySelector('.service-price-payable')?.textContent?.includes(amount),formatVisionINR(catalog()[0].price));await checkPrice(page.locator('.service-price').nth(1),catalog()[1]);}
+  for(const activeTier of ['original','discounted','festive'] as const){tier=activeTier;await page.reload();await page.locator('.service-price').first().waitFor();await page.waitForFunction((amount:string)=>document.querySelector('.service-price-payable')?.textContent?.includes(amount),formatServiceINR(catalog()[0].price));await checkPrice(page.locator('.service-price').nth(1),catalog()[1]);}
   tier='festive';
   console.log(`CHECK standalone routes ${width}`);
   for(const route of ['audio-library','gallery','refund-policy','privacy-policy','terms-and-conditions','about']){

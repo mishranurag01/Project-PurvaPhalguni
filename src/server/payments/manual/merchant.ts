@@ -23,7 +23,7 @@ export function existingQrFor(
 ): string | null {
   if (!qrMatches(amountPaise, merchant)) return null;
   for (const path of [
-    new URL("../../../../public/vision-astrology-9-upi.svg", import.meta.url),
+    new URL("../../../../public/upi-payment-qr.svg", import.meta.url),
     resolve(process.cwd(), "public", EXISTING_UPI_QR.asset),
     resolve(process.cwd(), "dist", EXISTING_UPI_QR.asset),
   ]) {

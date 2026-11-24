@@ -339,11 +339,22 @@ export function roleBasedPathAccessControl(req: Request, res: Response, next: Ne
  * - Affiliate: Can ONLY access clients assigned to them (client.assignedAffiliateId === session.userId).
  *   If requireConsent is true, client must have given consent and not withdrawn it.
  */
+export type ClientAccessDenial = {
+  authorized: false;
+  statusCode: 403 | 404;
+  code: 'PERMISSION_DENIED' | 'RESOURCE_NOT_FOUND';
+  error: string;
+};
+
+export type ClientAccessDecision =
+  | { authorized: true; statusCode: 200 }
+  | ClientAccessDenial;
+
 export function evaluateClientAccess(
   session: ServerSession,
   targetClientId: string,
   options: { requireConsent?: boolean } = {}
-): { authorized: boolean; statusCode: 200 | 403 | 404; error?: string } {
+): ClientAccessDecision {
   const users = PracticeStore.getUsers();
   const targetClient = users.find((u) => u.id === targetClientId && u.role === 'client');
 
@@ -351,6 +362,7 @@ export function evaluateClientAccess(
     return {
       authorized: false,
       statusCode: 404,
+      code: 'RESOURCE_NOT_FOUND',
       error: 'Client record not found.'
     };
   }
@@ -366,6 +378,7 @@ export function evaluateClientAccess(
       return {
         authorized: false,
         statusCode: 403,
+        code: 'PERMISSION_DENIED',
         error: 'Access denied: You are not authorized to view records belonging to another client.'
       };
     }
@@ -378,6 +391,7 @@ export function evaluateClientAccess(
       return {
         authorized: false,
         statusCode: 403,
+        code: 'PERMISSION_DENIED',
         error: 'Access denied: You are not the assigned practitioner for this client.'
       };
     }
@@ -387,6 +401,7 @@ export function evaluateClientAccess(
         return {
           authorized: false,
           statusCode: 403,
+          code: 'PERMISSION_DENIED',
           error: 'Access denied: Informed consent has not been provided or was withdrawn by the client.'
         };
       }
@@ -398,6 +413,7 @@ export function evaluateClientAccess(
   return {
     authorized: false,
     statusCode: 403,
+    code: 'PERMISSION_DENIED',
     error: 'Access denied: Insufficient permission tier.'
   };
 }

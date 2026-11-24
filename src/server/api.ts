@@ -673,7 +673,7 @@ apiRouter.get('/clients/:id', authenticateToken, (req: Request, res: Response) =
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: auth.statusCode === 404 ? 'RESOURCE_NOT_FOUND' : 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -843,7 +843,7 @@ apiRouter.get('/clients/:id/notes', authenticateToken, (req: Request, res: Respo
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -881,7 +881,7 @@ apiRouter.post('/clients/:id/notes', authenticateToken, (req: Request, res: Resp
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -1039,7 +1039,7 @@ apiRouter.get('/clients/:id/summaries', authenticateToken, (req: Request, res: R
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -1082,7 +1082,7 @@ apiRouter.post('/clients/:id/summaries', authenticateToken, (req: Request, res: 
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -1152,7 +1152,7 @@ apiRouter.get('/clients/:id/consent', authenticateToken, (req: Request, res: Res
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -1385,7 +1385,7 @@ apiRouter.post('/charts/generate', authenticateToken, (req: Request, res: Respon
   if (!auth.authorized) {
     res.status(auth.statusCode).json({
       success: false,
-      error: { code: 'PERMISSION_DENIED', message: auth.error! },
+      error: { code: auth.code, message: auth.error },
       timestamp: Date.now()
     });
     return;
@@ -1442,26 +1442,8 @@ apiRouter.get(
   }
 );
 
-/**
- * GET /api/affiliate/payouts
- * Returns ONLY payouts belonging to the requesting affiliate.
- */
-apiRouter.get(
-  '/affiliate/payouts',
-  authenticateToken,
-  requireRole('affiliate'),
-  (req: Request, res: Response) => {
-    const session = req.session!;
-    const allPayouts = PracticeStore.getPayouts();
-    const myPayouts = allPayouts.filter((p) => p.affiliateId === session.userId);
-
-    res.status(200).json({
-      success: true,
-      data: myPayouts,
-      timestamp: Date.now()
-    });
-  }
-);
+// Payouts and bulletins are served by the Firebase-authorized router mounted at
+// /api/affiliate in app.ts; this prototype store never held persisted records.
 
 // ============================================================================
 // 9. ADMINISTRATIVE EXCLUSIVE ENDPOINTS (/api/admin/*)
