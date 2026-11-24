@@ -97,10 +97,14 @@ for (const directory of [website, studio]) {
       "\n/*\n  X-Robots-Tag: noindex, nofollow\n/release.json\n  Cache-Control: no-store\n",
   );
 }
+// Keep the root runtime dependencies external, but bundle receipt-package-only
+// libraries so the generated API does not depend on a second node_modules tree.
+const runtimePackage = JSON.parse(readFileSync("package.json", "utf8"));
 await build({
   entryPoints: ["scripts/startStagingApi.ts"],
   bundle: true,
-  packages: "external",
+  packages: "bundle",
+  external: Object.keys(runtimePackage.dependencies ?? {}),
   platform: "node",
   format: "esm",
   target: "node24",
@@ -109,7 +113,6 @@ await build({
 });
 await build({ entryPoints: ['scripts/publishStagingReadModels.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', target: 'node24', outfile: path.join(api, 'publish-read-models.mjs') });
 // Preserve the repository's exact dependency resolution; native Node needs no Docker.
-const runtimePackage = JSON.parse(readFileSync("package.json", "utf8"));
 runtimePackage.scripts = { start: "node server.mjs" };
 writeFileSync(
   path.join(api, "package.json"),
