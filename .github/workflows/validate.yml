@@ -43,6 +43,8 @@ jobs:
           python3 scripts/securityScan.test.py
       - name: Install dependencies from lockfile
         run: npm ci
+      - name: Install receipt runtime dependencies
+        run: npm ci --prefix packages/receipts
       - name: TypeScript check
         run: npm run lint
       - name: Run automated tests with Firebase emulators
