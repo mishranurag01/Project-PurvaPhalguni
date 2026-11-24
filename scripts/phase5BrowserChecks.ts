@@ -20,23 +20,17 @@ export async function phase5BrowserChecks(
       await page.waitForTimeout(300);
       for (const feature of ADMIN_FEATURES) {
         await openAdminFeature(page, feature.id);
-        if (index === 0) {
-          const current = page.locator('#admin-navigation button[aria-current="page"]');
-          await current.waitFor({ state: 'visible' });
-          assert.equal((await current.innerText()).trim(), feature.label);
-        } else {
-          await assertStudioLocation(page, feature.id);
-          const administrative = ADMINISTRATION_GROUPS.some(group => group.entries.some(entry => entry.id === feature.id));
-          const current = width < 1024
-            ? administrative ? page.locator('.studio-bottom .nav-items button[aria-current="page"]') : page.locator('.studio-bottom .nav-items a[href="#/workspace"][aria-current="page"]')
-            : administrative ? page.locator(`.studio-sidebar .administration-navigation a[href="#/admin/${feature.id}"][aria-current="page"]`) : page.locator('.studio-sidebar .nav-items a[href="#/workspace"][aria-current="page"]');
-          await current.waitFor({ state: 'visible' });
-          assert.equal(await current.getAttribute('aria-current'), 'page');
-        }
+        await assertStudioLocation(page, feature.id);
+        const administrative = ADMINISTRATION_GROUPS.some(group => group.entries.some(entry => entry.id === feature.id));
+        const current = width < 1024
+          ? administrative ? page.locator('.studio-bottom .nav-items button[aria-current="page"]') : page.locator('.studio-bottom .nav-items a[href="#/workspace"][aria-current="page"]')
+          : administrative ? page.locator(`.studio-sidebar .administration-navigation a[href="#/admin/${feature.id}"][aria-current="page"]`) : page.locator('.studio-sidebar .nav-items a[href="#/workspace"][aria-current="page"]');
+        await current.waitFor({ state: 'visible' });
+        assert.equal(await current.getAttribute('aria-current'), 'page');
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(200);
         if (feature.id === "studio") {
-          if (index === 1) await page.getByRole('tab', { name: 'Compose & templates', exact: true }).click();
+          await page.getByRole('tab', { name: 'Compose & templates', exact: true }).click();
           const note = page.getByLabel("Edit message", { exact: false });
           if (await note.count()) {
             const original = await note.inputValue();
@@ -95,12 +89,12 @@ export async function phase5BrowserChecks(
         assert.equal(
           overflow,
           false,
-          `${index ? "Studio" : "Website"} ${feature.id} overflow at ${width}`,
+          `Studio session ${index} ${feature.id} overflow at ${width}`,
         );
       }
       await openAdminFeature(page, 'services');
       await page.screenshot({
-        path: `${artifactDir}/${index ? "studio" : "website"}-${width}.png`,
+        path: `${artifactDir}/studio-${index}-${width}.png`,
         fullPage: true,
       });
       if (index === 1 && width < 1024) {
@@ -119,7 +113,7 @@ export async function phase5BrowserChecks(
         );
       }
       viewports.push({
-        interface: index ? "Studio" : "Website",
+        interface: `Studio session ${index}`,
         width,
         sections: 14,
         overflow: false,

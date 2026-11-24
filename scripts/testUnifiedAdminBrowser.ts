@@ -218,10 +218,12 @@ try {
     browser.newContext({ reducedMotion: "reduce" }),
   ]);
   const traffic = contexts.map(context => browserTraffic(context));
-  const publicContext = await browser.newContext({ reducedMotion: 'reduce', geolocation: { latitude: 28.61, longitude: 77.21 }, permissions: ['geolocation'] });
+  // Deny browser geolocation so the visitor lands on the manual-selection path
+  // that users who refuse the permission actually see.
+  const publicContext = await browser.newContext({ reducedMotion: 'reduce' });
   await publicContext.route((url: URL) => ['http:', 'https:'].includes(url.protocol) && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), (route: any) => {
-    // The existing Permissions-Policy can disable browser geolocation. Supply
-    // only a synthetic IP-location fixture so the unchanged JHora path can run.
+    // Functional consent is rejected, so the IP fallback must stay unused even
+    // though the fixture can answer it.
     if (new URL(route.request().url()).hostname === 'ipinfo.io') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ loc: '28.61,77.21', country: 'IN', region: 'Delhi', city: 'Delhi', timezone: 'Asia/Kolkata' }) });
     return route.abort();
   });
@@ -241,8 +243,8 @@ try {
   await publicPage.waitForTimeout(6100);
   assert.equal(publicTraffic.apiRequests, startupRequests, 'ordinary browsing must not poll /api after initial data arrives');
   assert.equal(ipinfoAttempts, 0, 'Necessary Only must block the optional IPinfo fallback');
-  // The fixture's Permissions-Policy can deny geolocation. An explicit city
-  // selection preserves Observatory access without optional IP-based location.
+  // Browser geolocation is denied in this fixture, so the Observatory offers the
+  // manual city selector; that path must work without optional IP-based location.
   await publicPage.getByRole('button', { name: 'Select location', exact: true }).click();
   await publicPage.getByRole('button', { name: 'New Delhi, India', exact: true }).click();
   await eventually(async () => publicTraffic.externalJHoraAttempts >= 1,
@@ -259,6 +261,10 @@ try {
     );
   }
   const [website, studio] = await Promise.all(contexts.map((c) => c.newPage()));
+  // The public /admin URL was retired (a533a34): the administrator portal now
+  // renders only inside Studio. "website" is therefore a second independent
+  // Studio session exercising the same shared administrator identity; the
+  // variable name is kept because it is referenced throughout the scenarios.
   for (const page of [website, studio]) {
     await page.addInitScript('window.__name = value => value;');
     page.on("pageerror", (error: Error) => errors.push(error.message));
@@ -270,16 +276,22 @@ try {
         console.error('Loopback request failed:', request.url().split('?')[0], request.failure()?.errorText);
     });
   }
-  let websiteConsentHandled = false;
   async function login(page: any, url: string) {
+    // A hash-only goto keeps the previous document, whose pending drafts make the
+    // Studio shell revert navigation (StudioWorkspace.tsx guard), so reset first.
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.keyboard.press("Escape");
-    await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
-    if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
-      await page.getByRole("button", { name: "No ×", exact: true }).click({ timeout: 60000 });
-      await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
-      websiteConsentHandled = true;
-    }
+    await page
+      .getByLabel("Email", { exact: true })
+      .waitFor({ timeout: 60000 })
+      .catch(async (error: Error) => {
+        const body = await page.locator('body').innerText().catch(() => '<unreadable>');
+        console.error(
+          `DIAGNOSTIC login(${url}) url=${page.url()} body=${JSON.stringify(body.slice(0, 400))} buttons=${JSON.stringify(await page.getByRole('button').allInnerTexts().catch(() => []))}`,
+        );
+        throw error;
+      });
     if (new URL(url).origin === studioOrigin) {
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill('SyntheticWrongPassword2026!');
@@ -312,10 +324,10 @@ try {
       page.off("response", recordSession);
     }
   }
-  await login(website, webOrigin + "/admin");
+  await login(website, studioOrigin + "/#/admin");
   await login(studio, studioOrigin + "/#/admin");
   passed(
-    "both actual frontends sign in with the same synthetic Firebase administrator UID",
+    "both independent Studio sessions sign in with the same synthetic Firebase administrator UID",
   );
   await studio.evaluate(() => {
     (window as any).__draftSurvivesUpdate = "unsaved-local-canary";
@@ -335,7 +347,7 @@ try {
   await studio.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).selectOption('browser-audit-practitioner');
   await eventually(async () => (await db.doc('users/browser-audit-client').get()).get('assignedAffiliateId') === 'browser-audit-practitioner', 'client assignment saved by authorized administrator');
   await openAdminFeature(website, 'clients');
-  await eventually(async () => await website.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).inputValue() === 'browser-audit-practitioner', 'client assignment synchronized across origins');
+  await eventually(async () => await website.getByLabel('Assigned practitioner for Synthetic integration client', {exact:true}).inputValue() === 'browser-audit-practitioner', 'client assignment synchronized across sessions');
   passed('administrator client assignment persists and synchronizes to the website without changing practitioner roles');
   for (const page of [website, studio]) await openAdminFeature(page, 'services');
   const card = (page: any) =>
@@ -437,9 +449,7 @@ try {
   passed(
     "Studio pricing, service locks and button text synchronize back to the website automatically",
   );
-  await website
-    .getByRole("button", { name: "Messages & Notifications", exact: true })
-    .click();
+  await website.goto(studioOrigin + "/#/messages");
   await studio.goto(studioOrigin + "/#/messages");
   await eventually(
     async () =>
@@ -518,6 +528,7 @@ try {
   passed(
     "stale template drafts are rejected and explicit reload restores the newer shared template",
   );
+  await website.goto(studioOrigin + "/#/bookings");
   await website
     .getByLabel("Select booking", { exact: false })
     .selectOption("browser-audit-request");
@@ -542,9 +553,10 @@ try {
     "pending",
   );
   passed(
-    "booking updates stream across origins without altering payment verification",
+    "booking updates stream across sessions without altering payment verification",
   );
   await studio.goto(studioOrigin + "/#/notifications");
+  await website.goto(studioOrigin + "/#/notifications");
   const notice = (page: any) =>
     page.locator("li").filter({
       has: page.getByRole("button", {
@@ -590,8 +602,8 @@ try {
   );
   await website.evaluate(() => window.dispatchEvent(new Event("focus")));
   await eventually(
-    async () => (await website.locator("#admin-navigation").count()) === 0,
-    "expired website session lock",
+    async () => (await website.locator(".pp-admin-workspace").count()) === 0,
+    "expired session locks the second Studio session",
   );
   assert.equal(
     await studio
@@ -600,14 +612,14 @@ try {
     1,
   );
   passed(
-    "a simulated expired-token response locks the website without granting or copying a Studio session",
+    "a simulated expired-token response locks the second Studio session without affecting the primary administrator session",
   );
   await eventually(
     async () => new URL(website.url()).pathname === "/",
     "expired-session sign-out redirect",
   );
   await website.unroute("**/api/studio/session");
-  await login(website, webOrigin + "/admin");
+  await login(website, studioOrigin + "/#/admin");
   await studio
     .getByRole("button", { name: "Account menu", exact: true })
     .click();
@@ -640,14 +652,14 @@ try {
   await db.doc("admins/" + uid).update({ activeStatus: "deactivated" });
   await eventually(
     async () =>
-      (await website.locator("#admin-navigation").count()) === 0 &&
+      (await website.locator(".pp-admin-workspace").count()) === 0 &&
       (await studio
         .getByRole("heading", { name: "Notification inbox", exact: true })
         .count()) === 0,
-    "both origin revocation",
+    "both session revocation",
   );
   passed(
-    "administrator deactivation removes private workspaces in both running frontends",
+    "administrator deactivation removes private workspaces in both running Studio sessions",
   );
   assert.deepEqual(errors, [], "Unexpected browser JavaScript errors");
   console.log(
