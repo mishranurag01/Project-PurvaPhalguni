@@ -187,3 +187,6 @@ dist-studio/
 
 # Local Codex session attachments
 .codex-attachments/
+
+# Local AI workspace metadata (never committed)
+.mlai/
