@@ -1,193 +1,141 @@
-# Project PurvaPhalguni — security audit
+# Project PurvaPhalguni — security audit (regenerated)
 
-Audit date: 2026-11-07. Branch: `audit/unfinished-features-runtime-errors`; reviewed HEAD: `9c79f962ca15f1563dff542af7027598d30f4e26`.
+Audit date: 2026-11-23. Workspace: local archive checkout, branch `master`, HEAD `510478adb09cc27b9dc37e83104b23da07fa4bf1` (no remote configured). Reviewed scope: the working tree at that HEAD, including the uncommitted handover-session changes (nine files currently differ from remote VISION head `72c22ea6c3a3976eff4bc2172d7834236cbfc704`, this report included).
 
-**Verdict: FAIL — confirmed security defects remain. Coverage: INCOMPLETE.** This is a source audit with isolated local probes, not production penetration testing or a security certification. No production endpoints, credentials, or databases were tested. No source fixes, commits, pushes, or deployments were performed. Only audit artifacts and the report-directory ignore entry were created. OWASP ZAP was skipped entirely.
+This report supersedes the 2026-11-07 report, which is preserved unmodified as historical evidence at `security-reports/AUDIT-REPORT-2026-11-07.md`.
 
-## Findings overview
+## Verdict
 
-| ID | Severity | Finding | Confidence / scope |
+**PASS (local verification) with open operational items.**
+
+- All seven findings from the 2026-11-07 report are resolved in the current code, each with fix evidence and regression coverage (see below). No confirmed exploitable defect from that set remains.
+- Fresh scanner runs produced no new live-credential class and no high or critical dependency advisory. Residual candidates are triaged benign below. One LOW dependency advisory is open and intentionally unfixed (lockfile changes were not authorized).
+- Coverage is local and offline only. Production probing, OWASP ZAP, and live Firebase/Render/Cloudflare control verification remain open and were explicitly out of scope for this run.
+
+## Scope and method
+
+- Test suites: `npm run test:all` (application, security, Firestore-rules; boots its own emulators), `npm run test:staging:ingress`, `npm run test:pepperpotts` subset, supply-chain and scanner-policy suites.
+- Runtime probes: cookie-crash reproduction against a live local Express instance.
+- Scanners: Gitleaks 8.30.1 (history + working tree), Semgrep 1.186.0 with the repository's pinned local rules (`tools/security/rules/`), Trivy 0.76.2 (filesystem, vulnerability DB updated 2026-11-23), `npm audit` (root and `tools/browser`). Orchestrated by `scripts/securityScan.py --output /tmp/purva-fresh-scan`; raw outputs are private and temporary, the sanitized summary contains no secret values.
+- Browser audit: zero-footprint Playwright/axe-core install under `/tmp` (no repository dependency changes), driving the production `dist/` build with mocked external providers.
+- Staging validations: migration-readiness graph check, health-only ingress artifact build and tests, Wrangler function compile. The staging-permissions probe requires a live Render environment and is documented, not executed.
+
+## Findings from 2026-11-07 — resolution status
+
+| ID | Finding | Status | Fix location | Regression coverage |
+|---|---|---|---|---|
+| H-01 | Malformed cookie crashes Express worker | RESOLVED | `src/server/authMiddleware.ts:44-50` | `src/tests/apiResilience.test.ts:11`; live probe |
+| M-01 | Suspended/deactivated accounts retain Firestore access | RESOLVED | `firestore.rules:51`, `firestore.rules:57` | `src/tests/firestoreRules.test.ts:710,735,758,769,809,822,871,891,920,1002,1066,1073` |
+| M-02 | Messaging/summary permissions enforced client-side only | RESOLVED | `firestore.rules:227,234,240`; `src/server/conversations.ts:20`; `src/server/messages.ts:31`; `src/server/api.ts:979,1021,1031,1096` | Rules suite + server permission tests |
+| M-03 | Dev/preview servers accept arbitrary origins | RESOLVED | `src/server/app.ts:46-82` | `src/tests/apiRequestBudgets.test.ts:213-228`; `src/tests/developmentAccess.test.ts` |
+| L-01 | Mutable CI action tags, non-blocking audit step | RESOLVED | `.github/workflows/verify-coordinated-admin.yml:17` (SHA-pinned) | Workflow assertion check (exit 0); no `continue-on-error` remains |
+| L-02 | Missing security headers | RESOLVED | `public/_headers` | Header assertions in browser audit (11/11 passed) |
+| L-03 | Lockfile integrity unverified | RESOLVED | `scripts/checkSupplyChain.mjs:21-22` | `node scripts/checkSupplyChain.mjs` → 474 packages, 0 failures |
+
+### H-01 detail (highest severity, re-verified live)
+
+Cookie parsing previously called `decodeURIComponent` outside any guard, so a single malformed cookie value crashed the worker (`extractToken` ran before the `authenticateToken` try/catch). The current code wraps the decode in try/catch at `src/server/authMiddleware.ts:44-50`: malformed `session_token`/`auth_token` cookies yield a tagged 400 `INVALID_COOKIE`; malformed cookies of other names are skipped and the request proceeds to 401. Probe re-run this session: `npx tsx security-reports/probes/cookie-crash.mjs` → `{"responseStatus":401}`, exit 0 (the 2026-11-07 probe ended with the child exiting 1).
+
+### M-03 note
+
+Semgrep still reports `cors-misconfiguration` at `src/server/app.ts:67`. Triaged false positive: origin reflection is gated on the strict `allowedOrigins` set; disallowed origins receive no `Access-Control-Allow-Origin` header and preflight requests receive 403. Dev origins enter the set only when `NODE_ENV !== 'production'`.
+
+## Fresh scanner results (2026-11-23)
+
+| Tool | Version | Result | Disposition |
 |---|---|---|---|
-| H-01 | High | Malformed cookie terminates the general Express API process | Reproduced with actual middleware in isolated child process; deployment-dependent exposure |
-| M-01 | Medium | Direct Firestore access bypasses client suspension | Reproduced with repository rules in demo emulator |
-| M-02 | Medium | Practitioner messaging and summary-review permissions are not enforced | Messaging helper and Firestore summary publication reproduced locally |
-| M-03 | Medium | Development and preview servers permit arbitrary origins and hosts | Confirmed configuration; external exploit not attempted |
-| L-01 | Low | CI actions use mutable tags | Confirmed configuration; no compromise observed |
-| L-02 | Low | Main static-site configuration lacks browser security headers | Confirmed repository gap; live response headers unverified |
-| L-03 | Low | Numerous lockfile entries lack package integrity digests | Confirmed metadata gap; no malicious package established |
+| Gitleaks (working tree) | 8.30.1 | 15 candidates | 14 × `generic-api-key` in demo/test fixtures (`src/services/demoData.ts` ×8, `src/tests/epsilonSecurity.test.ts` ×4, `src/tests/studioApi.test.ts` ×2); 1 × `gcp-api-key` at `firebase-applet-config.json:2` — the public Firebase client configuration, public by design. No live private credential. |
+| Gitleaks (history) | 8.30.1 | 542 candidates across 32 commits / 7 files | Same benign classes amplified: 512 × `generic-api-key` (demo/test fixtures and `docs/security/*EVIDENCE.json`), 10 × `gcp-api-key` (public client config), 10 × `slack-webhook-url` and 10 × `private-key` — both inside `tools/security/rules/default.json`, i.e. the scanner's own detection regexes self-matching. See history caveat below. |
+| Semgrep | 1.186.0 | 26 findings, 0 errors, 19.8 s | 0 high-confidence true positives in shipped code. Triaged below. |
+| Trivy | 0.76.2 | 1 LOW (CVE-2026-126066, `package-lock.json`) | Consistent with the single npm-audit LOW. All three lockfiles covered; no missing lockfiles; DB fresh. |
+| npm audit (root) | npm 11.19.1 | 1 LOW | `fast-xml-parser` ≤5.11.2 (GHSA-474x-hrwr-fgx4, quadratic CPU on unterminated stop-node tags) via `firebase-admin@13.10.0` → `@google-cloud/storage@7.22.0`. Fix available via `npm audit fix` — **not run** (lockfile modification not authorized). |
+| npm audit (tools/browser) | npm 11.19.1 | CLEAN (exit 0) | — |
+| OWASP ZAP | — | Not executed | Unchanged limitation from 2026-11-07. |
 
-No Critical vulnerability was established. Severity reflects reviewed impact and preconditions, rather than copying scanner severity. Suspected issues and false positives appear separately below.
+### History-scan caveat
 
-## Scope and methods
+This workspace's Git history consists of 36 harness checkpoint commits (automated working-tree snapshots), not the project's development history, and this archive carries no `.gitleaksignore`. The 542 history candidates are therefore dominated by re-snapshots of the same seven files. Full-history assurance remains the 2026-11-07 report's contribution (503-commit scan, 10 triaged candidates, no live leak).
 
-Read the global `security-audit` skill and Firebase security-rules auditor checklist. Reviewed authentication/token handling, client and practitioner access, admin membership and mutations, Firestore rules, messaging, bookings, payments, profiles, legacy API paths, browser rendering, feedback HTML, CORS, headers, dependency metadata, CI configuration, and available Git history. Checked rule create/update symmetry, authoritative identity and roles, business restrictions, field/type/size restrictions, and document field versus caller identity checks.
+### Semgrep triage (shipped code)
 
-History was not shallow: 503 commits reachable through available refs/reflogs were counted. Gitleaks scanned complete locally available Git history; this does not include deleted remote-only objects or unavailable private refs. No fetch was performed. Report values intentionally omit secret matches, password hashes, source snippets containing credentials, and raw scanner logs. Historical file references refer to the stated commit, not necessarily HEAD.
+- `src/server/app.ts:67` `cors-misconfiguration` — false positive; allowlist-gated reflection (see M-03 note).
+- `src/server/bookingRequests.ts:75` `direct-response-write` — informational; sends a server-generated PDF receipt buffer, filename from the server-controlled receipt number, not user HTML.
+- `src/server/feedback.ts:54` `raw-html-format` — informational; escaped HTML builder for feedback mail.
+- `src/errors/errorHandler.ts:63`, `src/services/store.ts:1022` `unsafe-formatstring` — dev-console logging formatting; no user-controlled format string reaches production output paths.
+- `firestore.rules:104` — false positive; flags `allow get: if true` on `/publicSettings/contact`, a deliberately public, write-denied collection storing only explicitly public contact fields.
+- `packages/pepperpotts/pepperpotts-token-protection.mjs:30` `gcm-no-tag-length` — hardening note; Node's AES-GCM default tag length (128-bit) applies; consider making it explicit.
+- `index.html:8` `missing-integrity` — false positive; the only script tag is the same-origin Vite module entry; no third-party script is loaded.
+- `vite.config.ts:27-34` `path-join-resolve-traversal` ×5 — build-time configuration paths; dev-time only.
+- Remainder (14) sit in `scripts/test*` browser harnesses and test fixtures (interpolated local `goto` URLs, fixture HMAC keys, tainted test subprocess) — accepted test-harness patterns.
 
-Only audit-authored isolated probes were executed in addition to scanners and read-only dependency audit. Existing application tests and builds were not run; this audit makes no new claim about their pass status. The probes use synthetic identities and demo data. No live Firebase project was selected or queried.
+## Carried-forward suspected issues (status unchanged unless noted)
 
-## Scanner execution and coverage
+1. **Booking cost / notification abuse surface** (`src/server/bookingRequests.ts`) — still unverified at runtime; local budget and rate-limit tests pass.
+2. **Legacy memory-backed auth paths** (`src/server/authMiddleware.ts:355`, `src/server/api.ts:819+`) — still present; unverified at runtime.
+3. **Identity lifecycle and cloud controls** — Firebase Auth provider/MFA/revocation settings, API-key restrictions, App Check enrollment: require live console access; not authorized this run.
+4. **Feedback budget capacity** (`src/server/feedback.ts:18`) — unchanged; local budget tests pass.
+5. **Historical demo password reuse** (`src/services/demoData.ts` fixtures) — still present in demo/test fixtures (re-flagged by Gitleaks); no production credential equivalence established.
 
-| Tool | Version | Executed result | Interpretation |
+## Controls snapshot
+
+- Headers: CSP, HSTS (`max-age=86400`), `X-Content-Type-Options`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP — `public/_headers`.
+- CORS: strict origin allowlist, dev origins gated on `NODE_ENV` (`src/server/app.ts:46-82`).
+- Cookies: HttpOnly, SameSite, Secure in production (auth middleware).
+- Rate limiting: request-budget middleware with tests (`src/tests/apiRequestBudgets.test.ts`).
+- Firestore: deny-by-default rules (452 lines) with 121-test emulator coverage including suspension, reactivation, messaging and summary-permission negatives.
+- CI: SHA-pinned actions, blocking audit step, no `continue-on-error`.
+
+## Verification ledger (all commands run this session)
+
+| Check | Command | Exit | Result |
 |---|---|---|---|
-| Gitleaks | 8.30.1 | 10 candidates; native exit 10 | Two public Firebase client identifiers and eight historical demo password-hash fields; no confirmed live private credential leak |
-| Semgrep CE | 1.184.0 | 29 candidates, 328 scanned files; native exit 1; 22 partial-parsing warnings | Partial coverage; wrapper reports ERROR. Seventeen mutable-action alerts grouped as L-01; twelve contextual false positives |
-| Trivy | 0.71.2 | Filesystem vulnerability/secret/misconfiguration scan, exit 0, zero findings | No known findings in supported analyzed inputs; not proof all configuration is secure |
-| npm audit | Registry audit | Lockfile-only, ignore-scripts, exit 0; zero advisories | Supplemental dependency advisory check, no packages installed or fixed |
-| OWASP ZAP | Not executed | Skipped | No active or passive web scan |
+| Full suite | `npm run test:all` | 0 | 424 application + 53 security + 121 Firestore-rules tests; 0 fail / 0 cancelled / 0 skipped |
+| Browser audit | `PLAYWRIGHT_MODULE_PATH=… AXE_CORE_PATH=… npm run test:public:browser` (zero-footprint `/tmp` install) | 0 | 11 passed, 0 functional failures, 0 accessibility/layout findings |
+| H-01 probe | `npx tsx security-reports/probes/cookie-crash.mjs` | 0 | `{"responseStatus":401}` |
+| Supply chain | `node scripts/checkSupplyChain.mjs` | 0 | 474 packages, 0 failures |
+| Supply-chain tests | `node --test scripts/checkSupplyChain.test.mjs` | 0 | all passed |
+| Scanner policy | `python3 scripts/securityScan.test.py` | 0 | 16/16 OK |
+| Suppression suite | `PATH=/tmp/bin:/tmp/semgrep-venv/bin:$PATH python3 scripts/gitleaksSuppression.test.py` | 0 | 11/11 OK |
+| Migration readiness | `npm run check:migration` | 0 | browser-only edge/domain graphs PASS; workerd/CPU/deployed bindings remain unverified |
+| Staging ingress build | `npm run build:staging:ingress` | 0 | health-only artifact; gate off, no routes, no secret |
+| Staging ingress tests | `npm run test:staging:ingress` | 0 | 18/18 passed |
+| Ingress worker syntax | `node --check build/staging-ingress/worker.mjs` | 0 | — |
+| Wrangler compile | `wrangler pages functions build functions --outdir /tmp/wrangler-pages-dryrun` | 0 | Compiled Worker successfully |
+| Staging permissions | `npm run staging:permissions` | 1 | Environmental: requires an explicit isolated staging Firebase project and Render secret-file mode; structurally a live-Render check, not runnable offline |
+| Dependency audit | `npm audit --omit=dev` | 1 | 1 LOW (fast-xml-parser) |
+| Full scan | `python3 scripts/securityScan.py --output /tmp/purva-fresh-scan` | 1 | FINDINGS status = triaged benign classes + 1 LOW advisory (see tables above) |
 
-Semgrep used `p/default`, `p/owasp-top-ten`, `p/typescript`, `p/react`, `p/nodejs`, `p/java`, and `p/python`, OSS mode and metrics disabled. The 22 warnings are `PartialParsing` warnings, not evidence that the application itself has invalid syntax. Affected files and spans are retained in `semgrep-diagnostics.json`; they include login, client/admin/practitioner portals, several modals, public pages, and `index.html`. Unparsed regions can hide defects. Native exit 1 also reflects findings; it must not be presented as a fully successful clean scan.
+## Git reconciliation investigation (read-only, not executed)
 
-Trivy's supplemental coverage check explicitly included development dependencies, all severities and all packages, with vulnerability, secret and misconfiguration scanners. Its reported target was `package-lock.json`, npm language packages, 444 packages; no findings. Excluded generated/dependency/report directories include `.git`, `node_modules`, build outputs and `security-reports`. This does not establish coverage of every Firebase or deployment configuration format. The vulnerability database metadata reports update `2026-11-06T12:55:02.577403897Z`; full metadata is retained. npm reported 472 dependency entries in its metadata and zero advisories. Differences in package counts reflect tool accounting. Neither tool establishes absence of undisclosed vulnerabilities or malicious packages.
+Method: recursive GitHub Trees API listing of `VISION` at head `72c22ea6c3a3976eff4bc2172d7834236cbfc704` (fetched 2026-11-23 ~20:40 UTC; head re-confirmed via API after the scan), compared against the local working tree by git blob SHA (content hash). Local-only walk excludes `node_modules`, `.git`, build outputs and logs.
 
-## High
+| Measure | Count |
+|---|---|
+| Remote blobs | 716 |
+| Byte-identical | 707 |
+| Differing | 9 |
+| Remote-only (absent locally) | 0 |
 
-### H-01 — malformed cookie can terminate the general Node API
+Differing files: `.github/workflows/verify-coordinated-admin.yml`, `PROJECT_STATUS.md`, `README.md`, `docs/P5-PEPPERPOTTS-INTEGRATION-MAP.md`, `docs/pepperpotts/pepperpotts-readme.md`, `docs/pepperpotts/pepperpotts-verification.md`, `scripts/testPublicWebsiteBrowser.ts`, `src/index.css`, `security-reports/AUDIT-REPORT.md`. Local-only files: 12 `.mlai/learned/*` harness run records (not project work) and `security-reports/AUDIT-REPORT-2026-11-07.md` (preserved historical evidence).
 
-**Affected:** `src/server/authMiddleware.ts:42`, `:62`, `:77`; route mount `src/server/api.ts:208`, `src/server/app.ts:85`. Example affected route: `/api/auth/me` on the general Node application.
+Safe reconciliation strategy (requires authorization before any execution):
 
-**Evidence and root cause:** Cookie parsing calls `decodeURIComponent` on every cookie value. `extractToken` runs before the `authenticateToken` try/catch. A malformed percent encoding in an unrelated cookie throws a URIError inside async middleware. Installed Express 4.22.3 does not automatically forward rejected middleware promises. Under tested Node 24.21.0 defaults the unhandled rejection exits the process.
+1. Preservation: full-workspace snapshot at `/tmp/purva-workspace-snapshot-20261123.tar.gz` — 18.2 MB, 814 entries, SHA-256 `763cd5109480d06f24375c2d343f56aa4def809972f560e9c90aa86cb26d6ae2` — excluding `node_modules`, `.wrangler`, `.git` (archive-style single-commit history) and build outputs; restore with `tar -xzf`.
+2. Add `origin` and `git fetch origin` only when authorized; never push the local `master` archive history.
+3. `git worktree add /tmp/vision-worktree origin/VISION` — checks VISION out into a separate directory, leaving the untracked working tree untouched (a plain checkout would abort on collisions; a forced one would destroy untracked work).
+4. In the worktree, copy in only the nine differing files, commit in logical groups, push to a new branch (for example `reconcile/vision-handover`) and open a PR; VISION itself is updated only by merging that PR.
+5. Exclude the 12 `.mlai/learned/*` harness artifacts from any commit.
 
-**Reproduction:** In a disposable child, mount the actual middleware on a loopback Express route and request it with synthetic `Cookie: audit=%`, without an Authorization header. `probes/cookie-crash.mjs` did this without contacting Firebase: `cookie-probe-results.json` records child exit 1, URIError observed, no Express error-handler interception, and no timeout. No real token or customer request was used.
+## Limitations
 
-**Impact and limits:** An unauthenticated requester can interrupt that Node process if the general API is reachable. A restart supervisor reduces outage duration but does not remove repeatability. The dedicated staging application uses a different route surface and proxy handling; this result does not establish that a deployed staging endpoint or Cloudflare static hosting is exploitable.
-
-**Recommended fix:** Reject malformed cookies safely with 400/401; make all Express 4 async middleware promise-safe using a wrapper or explicit `next(error)`. Review other middleware call sites, including role guards. Add regression cases for malformed unrelated cookies, malformed auth cookies, absent tokens and valid tokens. A deliberate Express 5 migration is an alternative, with compatibility tests. Do not continue serving after arbitrary uncaught exceptions as the primary fix.
-
-**Complexity:** Small–medium. References: [Express 5 promise-error change](https://expressjs.com/en/guide/migrating-5.html), [Node unhandled rejections](https://nodejs.org/docs/latest-v24.x/api/process.html#event-unhandledrejection).
-
-## Medium
-
-### M-01 — suspended clients retain protected Firestore SDK access
-
-**Affected:** `firestore.rules:40`, `:241`, `:248`, `:262`, `:291`; client profile, booking and consent workflows using direct Firestore access. API comparison: `src/server/authMiddleware.ts:169`.
-
-**Evidence and root cause:** `isSignedIn` checks authentication but does not enforce current client `activeStatus`. Self-profile and client-owned booking rules consequently accept a still-authenticated suspended client, despite API-side account-state enforcement. A UI login gate cannot protect SDK calls made outside the UI.
-
-**Reproduction:** Seed a fictional client with `activeStatus: suspended` in the loopback demo emulator, create an authenticated rules-test context for that UID, and attempt own profile read, own booking read, own name update and consent update with valid timestamps. All four were allowed. Attempts to read another client's profile or change the caller's role to admin were denied. See `probes/firestore-rules.cjs` and `firestore-probe-results.json`.
-
-**Impact and limits:** Suspension does not consistently stop protected own-account operations. This is not evidence of cross-client access. Actual production Auth disabling, token revocation, deployed rules and business requirements for continued privacy/consent access were not verified. Admin SDK revocation checks on API requests do not automatically add a revocation policy to direct Firestore access.
-
-**Recommended fix:** Define a shared authoritative active-client predicate for protected reads and writes and mirror API policy in rules. Explicitly document narrowly permitted withdrawal/privacy operations if these should remain available. If immediate token revocation is required for SDK access, implement trusted revocation metadata and enforce it in rules. Test missing, suspended, disabled and active profiles and stale tokens.
-
-**Complexity:** Medium. [Firebase session revocation and rules guidance](https://firebase.google.com/docs/auth/admin/manage-sessions).
-
-### M-02 — practitioner permission switches do not control backend access
-
-**Affected:** `src/components/admin/EditAffiliateModal.tsx:337`, `:387`; `src/types/practice.ts:9`, `:51`; `src/server/conversations.ts:13`; `src/server/messages.ts:43`; `src/server/messageIngestion.ts:27`; `firestore.rules:199`, `:226`, `:305`, `:309`.
-
-**Evidence and root cause:** Admin-configurable `canDirectMessageClients` and `requireAdminSummaryReview` permissions exist and are persisted, but messaging authorization evaluates role, active status, assignment and consent without evaluating the messaging permission. Summary rules validate booking/assignment but permit publication without enforcing the required admin-review permission.
-
-**Reproduction:** The audit probe supplied the actual conversation authorization helper with an active assigned practitioner whose messaging permission was false and an appropriately consenting client. Authorization succeeded. Separately, emulator rules allowed an assigned practitioner with `requireAdminSummaryReview: true` to create a valid shared summary linked to a booking; the assigned client could read that unreviewed summary. Direct browser writes to the messages collection were denied, so the messaging issue concerns the authorized backend helper/read policy, not unrestricted direct writes.
-
-**Impact:** A practitioner can exercise privileges an administrator disabled, and publish information through a workflow represented as requiring review. Cross-assignment and arbitrary-user access were not demonstrated. Existing role and consent checks remain meaningful but do not implement these finer permissions.
-
-**Recommended fix:** Enforce authoritative permission values on conversation reads and sends, including direct message read rules and contact queries. Introduce a trusted review/publication state: only an authorized admin can approve publication when review is required. Mirror constraints in Firestore rules; define fail-closed behavior for missing or malformed permissions and deliberately account for tier defaults. Test permission changes, reassignment, consent withdrawal and unpublished-summary confidentiality.
-
-**Complexity:** Medium–large because UI, server policy, stored review state and rules must agree.
-
-### M-03 — unrestricted development/preview origin and host configuration
-
-**Affected:** `vite.config.ts:48`, `:50`, `:52`, `:60`, `:62`, `:63`; development integration in `server.ts`.
-
-**Evidence:** Both Vite development and preview bind `0.0.0.0`, allow all CORS origins and disable host checking with `allowedHosts: true`. This configuration removes protections against hostile web origins and DNS rebinding when the server is reachable. Static production bundles do not inherit these server options.
-
-**Reproduction/support:** Inspect those options; compare with Vite's documented warnings. No hostile-origin exploit, developer server, tunnel, or network listener was launched for this finding. Exposure requires use of this configuration on a reachable developer/preview host; live production exposure is unknown.
-
-**Recommended fix:** Default to loopback, explicit origins and explicit owned hosts. Add narrowly scoped remote-development configuration when needed. Protect preview/tunnel access rather than exposing a permissive development server. Test allowed and rejected Host/Origin combinations.
-
-**Complexity:** Small. [Vite server security options](https://vite.dev/config/server-options.html#server-cors).
-
-## Low
-
-### L-01 — mutable third-party CI action references
-
-**Affected:** `.github/workflows/validate.yml:27`, `:29`, `:33`; `.github/workflows/verify-coordinated-admin.yml:17`, `:18`, `:22`, `:38`, `:43`, `:55`, `:58`, `:62`, `:69`, `:73`, `:97`, `:112`, `:113`, `:129`.
-
-Seventeen Semgrep alerts identify action tags such as major-version tags instead of immutable commit SHAs. Moving a trusted tag could change executed CI code without a repository diff. Existing read-only content permissions reduce impact; no action compromise, token theft or unauthorized deployment was observed. Pin reviewed full commit SHAs and automate reviewed updates. Complexity: Small. [GitHub secure-use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
-
-### L-02 — static frontend lacks explicit browser hardening headers
-
-**Affected:** `public/_headers:1`; comparison `src/server/app.ts:27` and `studio/public/_headers`.
-
-The main public static header file declares caching and 404 robot behavior, but no CSP/frame restriction, nosniff or referrer policy. Node response headers and the separate studio header file do not automatically protect the main Cloudflare static frontend. No XSS exploit or live framing result was demonstrated; hosting-level headers could mitigate this gap and were not queried. Add a tested policy, initially report-only where appropriate for CSP, then enforce suitable `frame-ancestors`, `object-src`, `base-uri`, referrer and content-type protections while preserving Firebase/fonts and other required resources. Complexity: Small–medium.
-
-### L-03 — lockfile lacks integrity metadata for 192 package entries
-
-**Affected:** `package-lock.json:3546` (Express), `:5236` (React), `:5743` (TypeScript), and the complete inventory in `dependency-provenance.json`.
-
-Of 472 non-linked lockfile entries, 192 lack `integrity`; many also omit `resolved`. Exact versions remain pinned, but the lock does not record a frozen package-byte digest for these entries. This is supply-chain hardening, not evidence of malicious dependencies or a known CVE. Regenerate and review the lockfile using the intended official registry/toolchain in a separately approved change; verify registry provenance and reproducible clean installs. No dependency installation or lockfile modification occurred here. Complexity: Small–medium.
-
-## Suspected issues and unresolved production questions
-
-These are not counted as confirmed vulnerabilities.
-
-1. **Potential booking cost/notification abuse — Medium, needs abuse-policy verification.** `src/server/bookingRequests.ts:10`, `:30`, `:63` accepts authenticated intake with per-request idempotency; a new request identifier can create another booking/event/notification set. The general route has no visible durable per-UID pending/daily quota. Staging has a shared process/IP budget, which is different from per-account business limits. No flooding or cost experiment was performed. Confirm edge/App Check limits, then consider durable per-UID quotas and semantic duplicate suppression.
-2. **Legacy memory-backed authorization and update paths — Medium, conditional.** `src/server/authMiddleware.ts:355`, legacy notes at `src/server/api.ts:819`, `:860`, summaries at `:932`, `:966` and summary upsert around `:1000` use `PracticeStore` target data rather than a single fresh persistent authorization source. A body-selected existing summary ID is not independently scoped to its prior owner before upsert. Current records and paths include prototype data; real-client persistent data exposure was not established. Quarantine unused legacy endpoints or migrate ownership, assignment, consent and update checks to trusted storage before production use.
-3. **Identity lifecycle and cloud controls — Unverified.** Cloud MFA policy, API-key restrictions, App Check enforcement, deployed rules, Auth disable/revocation workflows, IAM/service-account scope, edge policies, backups and secret rotation cannot be certified from source. Ordinary stateless JWT logout semantics are not by themselves proof of a vulnerability; document whether logout is intended to revoke all sessions. No live tokens were tested.
-4. **Feedback budget capacity — Low, suspected.** `src/server/feedback.ts:18` maintains an IP budget whose cleanup removes expired entries rather than imposing a hard cardinality cap. High-cardinality request patterns may increase memory within the window, while NAT users share limits. No memory-exhaustion test was performed. Confirm proxy IP trust and edge limits; consider bounded storage.
-5. **Historical demo password reuse — Unknown.** Demo hash fields are not API credentials, but reuse outside the prototype was not verified. If any corresponding password ever served a real account, rotate it through an approved workflow. Do not infer safety merely from a fictional fixture label.
-
-## Scanner triage and false positives
-
-Every candidate is retained with its original scanner severity in the scanner JSON. `scanner-triage.json` supplies reviewed decisions without overwriting those originals.
-
-**Gitleaks: 10 candidates, no confirmed live private credential leak.** Two detections in historical `firebase-applet-config.json:2` and `:4` are public Firebase client API identifiers used by the browser SDK. They are not Admin private keys. Their cloud restrictions and abuse resistance remain unverified. [Firebase explains the public client-key model](https://firebase.google.com/docs/projects/api-keys). Eight `generic-api-key` detections are `passwordHash` fields in historical `src/services/demoData.ts:65`, `:81`, `:105`, `:129`, `:155`, `:178`, `:201`, `:224`, commit `8262f44c7f9dd18b2f1aa5ada1ab89a07a19476d`. These are false positives as issued API keys; hash/password reuse remains an explicit uncertainty. No matches or hash values are reproduced.
-
-**Semgrep: 17 hardening alerts grouped into L-01; 12 contextual false positives:**
-
-| Location | Alert context | Reviewed reason |
-|---|---|---|
-| `deploy/staging/nginx.conf.example:22` | Forwarded host | `$host` is forwarded to a fixed local upstream; no attacker-selected upstream or sensitive host-derived URL sink was established |
-| `index.html:8` | Missing integrity | Canonical metadata link, not executable third-party script |
-| `scripts/testAuditPhase2Browser.ts:120` | Script-tag HTML construction | Synthetic isolated fixture using trusted operator/test inputs, not a public input-to-HTML path |
-| `src/errors/errorHandler.ts:63` | Format string | Development JavaScript console logging, no native printf/eval sink |
-| `src/services/store.ts:1035` | Format string | JavaScript logging with bounded event context, no executable formatting sink |
-| `src/server/app.ts:58` | Reflected CORS | Reflection occurs only after exact allowlist membership; untrusted preflight origins rejected |
-| `src/server/feedback.ts:51` | Raw HTML | Text values HTML-escaped; other values constrained/validated before template use |
-| `vite.config.ts:24`, `:25`, `:27`, `:29`, `:31` | Path joins | Build/operator output directory and static route constants, not request-controlled path traversal |
-
-False-positive decisions apply to the observed flows, not every future caller or deployment. In particular, the Vite path alerts are distinct from the real permissive server configuration in M-03.
-
-## Manual coverage and controls observed
-
-| Area | Evidence / controls observed | Remaining boundary |
-|---|---|---|
-| JWT/authentication | Admin SDK token verification with revocation checking; server-side UID/profile/membership evaluation | Malformed-cookie failure H-01; cloud session/MFA settings unverified |
-| Admin authorization | Dedicated enabled membership, trusted transactional mutation checks; browser admin-membership writes denied | Production IAM and deployed membership provisioning unverified |
-| Profile integrity | Self-creation restricted to client role; identity/assignment immutable on self-update; backend own-UID field allowlist and awaited persistence | Suspension policy inconsistent for direct SDK access, M-01 |
-| Conversations | Active role, assignment, consent checks; durable message IDs/budget; direct browser writes denied | Granular permission omitted, M-02 |
-| Summary publication | Booking and assignment validation | Required review not enforced, M-02 |
-| Payments/bookings | Trusted ledger/reference uniqueness, amount/currency checks, slot-lock transactions and current consent; signature verification infrastructure for adapters | Actual live payment provider/configuration not exercised; intake quota concern remains |
-| Input and API permissions | Field allowlists, body size limits, bounded queries, strict CORS origin allowlist and private/public projection separation | Legacy memory-backed API scope needs production-use decision |
-| XSS/injection | React escaped rendering; feedback text escaping; no reviewed `dangerouslySetInnerHTML`, eval or dynamic-function sink established; Firestore rather than SQL query execution in reviewed flows | Not proof all input flows are safe; CSP absent in static configuration |
-| Browser data | Public-asset cache allowlist; private admin/session store keys cleared at boundary | Device storage, installed service workers and live responses not inspected |
-| Secrets/dependencies | No confirmed Admin private-key leak; advisory scans clean for covered lockfile | Historical reuse, cloud key restrictions and integrity gaps remain |
-
-The emulator additionally denied unauthenticated profile reads, cross-client profile reads, client role escalation, client self-granted admin membership, direct message writes and browser-side admin delegation. These targeted negative results do not establish complete authorization correctness. Firebase Storage rules were not available in the audited configuration; Storage security is unassessed.
-
-## Verification ledger
-
-- Global audit script executed without a staging URL. Exit 2 reflected partial/error coverage; ZAP was not invoked.
-- Gitleaks complete available-history scan: 10 candidates, no execution errors recorded.
-- Semgrep CE: 29 findings, 22 partial-parsing warnings; supplemental diagnostics captured and raw output discarded after sanitized extraction.
-- Trivy filesystem scan and supplemental development-dependency coverage scan: exit 0, zero findings. Coverage and database timestamps retained.
-- npm registry advisory audit: `--package-lock-only --ignore-scripts`; exit 0, zero advisories, no install/fix.
-- Cookie probe: isolated child exits 1 as expected for reproduced defect; parent records controlled outcome. This is a confirmed failure condition, not an application test pass.
-- Conversation permission probe: actual helper authorized synthetic disabled-permission practitioner, confirming the policy defect.
-- Firestore emulator: 12 observations completed, probe process exit 0. **Firebase CLI wrapper exited 2 after a shutdown timeout**; this infrastructure error is not reported as a successful full CLI run. Debug evidence points to the post-probe shutdown phase; no claim is made about its deeper cause. All writes used the loopback demo emulator, not live production Firebase.
-- No source fixes, application test-suite runs, production builds, browser penetration tests, production header checks, load tests, credential validation, migrations or deployments performed.
-
-## Recommended sequence — requires separate approval
-
-1. Fix H-01 and add malformed-cookie/promise-propagation regression coverage.
-2. Define and enforce suspended-account and practitioner-permission policies consistently across APIs and Firestore; add emulator negative tests before any rule deployment.
-3. Restrict development hosts/origins, then verify supported development environments.
-4. Address static headers, immutable CI pins and lockfile integrity in reviewed changes.
-5. Resolve deployment unknowns and suspected abuse/legacy routes; repeat affected scans and parser coverage checks after changes.
-
-No production configuration was changed. Any future rules deployment, IAM/Auth policy change or dependency regeneration requires an approved implementation and deployment workflow.
+- No production traffic probing; OWASP ZAP not executed.
+- Live Firebase, Render and Cloudflare configuration unverified (explicitly not authorized this run).
+- `wrangler deploy --dry-run` is blocked by workspace policy; substituted with function compile, worker syntax check and the 18-test ingress suite.
+- Git-history scanning covered this archive's harness checkpoint history only (see caveat).
+- The LOW dependency advisory remains open pending an authorized `npm audit fix` (lockfile change).
 
 ## Artifact index
 
-`gitleaks.json`, `semgrep.json`, `trivy.json`, `zap.json` and `summary.json` preserve tool outcomes. `scanner-triage.json` records reviewed classifications; `historical-secret-triage.json` records redacted historical context. `semgrep-diagnostics.json`, `trivy-coverage.json`, `trivy-database-metadata.json`, `npm-audit.json` and `dependency-provenance.json` document coverage. `cookie-probe-results.json`, `conversation-probe-results.json`, `firestore-probe-results.json`, `probe-execution.json` and `probes/` document isolated reproduction. `firebase-rules-assessment.json` provides the rules checklist assessment. `local-secret-file-metadata.json` contains presence-only checks for selected conventional credential filenames; an empty result is not an exhaustive secret search.
+- This run (sanitized, no secret values): `/tmp/purva-fresh-scan/summary.json`.
+- Browser evidence: `/tmp/phase6-artifacts/public-audit.json`.
+- Historical 2026-11-07 evidence set (preserved): `security-reports/AUDIT-REPORT-2026-11-07.md` and the existing `security-reports/*.json` artifacts.
