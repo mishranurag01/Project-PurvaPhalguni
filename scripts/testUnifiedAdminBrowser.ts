@@ -233,7 +233,7 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
-  await publicPage.getByRole('button', { name: 'Necessary Only', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'No ×', exact: true }).click();
   await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
   const startupRequests = publicTraffic.apiRequests;
   assert.ok(startupRequests <= 1, 'cold SDK startup may use only the single bounded fallback');
@@ -276,7 +276,7 @@ try {
     await page.keyboard.press("Escape");
     await page.getByLabel("Email", { exact: true }).waitFor({ timeout: 60000 });
     if (new URL(url).origin === webOrigin && !websiteConsentHandled) {
-      await page.getByRole("button", { name: "Necessary Only", exact: true }).click({ timeout: 60000 });
+      await page.getByRole("button", { name: "No ×", exact: true }).click({ timeout: 60000 });
       await page.locator('[aria-labelledby="cookie-banner-title"]').waitFor({ state: "hidden" });
       websiteConsentHandled = true;
     }
