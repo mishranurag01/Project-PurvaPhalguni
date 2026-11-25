@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import example from "../../deploy/staging/config.example.json";
 import production from "../../firebase-applet-config.json";
@@ -307,4 +308,11 @@ test('receipt ingress permits bounded verified PDF/print responses only on the o
   for(const path of ["/api/bookings/draft/other","/api/bookings/draft/","/api/bookings/%64raft"])
     assert.equal(stagingRoute(path,"PUT"),false);
   for(const method of ["POST","PATCH","DELETE"])assert.equal(stagingRoute("/api/bookings/draft",method),false);
+});
+
+test("Firebase web configuration keeps its API key out of version control", () => {
+  assert.equal(Object.hasOwn(production, "apiKey"), false);
+  const clientSource = readFileSync(new URL("../services/firebase.ts", import.meta.url), "utf8");
+  assert.match(clientSource, /VITE_FIREBASE_API_KEY/);
+  assert.doesNotMatch(clientSource, /AIza[0-9A-Za-z_-]{35}/);
 });

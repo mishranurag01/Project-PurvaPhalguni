@@ -5,6 +5,6 @@
   "description": "Existing CI browser tools isolated from application dependency resolution",
   "dependencies": {
     "axe-core": "4.14.0",
-    "playwright": "1.62.1"
+    "playwright": "^1.62.1"
   }
 }

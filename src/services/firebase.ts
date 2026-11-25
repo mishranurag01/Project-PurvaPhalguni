@@ -19,7 +19,13 @@ if (studioEmulators && typeof window !== 'undefined' && !['localhost','127.0.0.1
   throw new Error('The local Studio build can run only on a loopback host.');
 }
 const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
-const selectedConfig = studioConfig ? JSON.parse(studioConfig) : firebaseConfig;
+// The web API key is a public client identifier, but it is still kept out of
+// version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
+const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
+  || (hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
+const selectedConfig = studioConfig
+  ? JSON.parse(studioConfig)
+  : { ...firebaseConfig, apiKey: configuredApiKey };
 const authEmulatorHost = hasNodeProcess
   ? process.env.FIREBASE_AUTH_EMULATOR_HOST
   : studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined;
@@ -32,6 +38,17 @@ const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
 
 if (authEmulatorHost) loopbackEmulatorHost(authEmulatorHost);
 if (firestoreEmulatorHost) loopbackEmulatorHost(firestoreEmulatorHost);
+
+if (!selectedConfig.apiKey) {
+  // Emulators and Node-side tests accept any key, so they get a demo value.
+  // A real browser build without VITE_FIREBASE_API_KEY must fail loudly instead
+  // of shipping a site whose sign-in is silently broken.
+  if (emulatorProjectId || hasNodeProcess) {
+    selectedConfig.apiKey = 'demo-emulator-key';
+  } else {
+    throw new Error('Firebase Web API key is not configured: set VITE_FIREBASE_API_KEY for this build (see .env.example).');
+  }
+}
 
 // The CLI's demo project ID keeps local tests isolated from the configured live project.
 export const app = initializeApp(
