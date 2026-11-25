@@ -44,7 +44,7 @@ try {
         dismiss();
         return;
       }
-      if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds`;
+      if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds · Hold to pause`;
     }, 1000);
   }
 } catch {
