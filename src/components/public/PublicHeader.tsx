@@ -274,9 +274,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const dy = labelY - neckEndY;
     const distance = Math.hypot(dx, dy);
     const control1X = tipX + dx * 0.22;
-    const control1Y = neckEndY + Math.min(30, Math.max(10, distance * 0.16));
     const control2X = labelX - dx * 0.12;
-    const control2Y = labelY - Math.min(34, Math.max(12, distance * 0.2));
+    // Preserve the distance-adaptive curve while keeping its vertical controls
+    // ordered from the menu toward the hero label (never bend back upward).
+    const control1Offset = Math.min(30, Math.max(10, distance * 0.16));
+    const control2Offset = Math.min(34, Math.max(12, distance * 0.2));
+    const control1Y = neckEndY + Math.min(control1Offset, Math.max(0, dy * 0.45));
+    const control2Y = labelY - Math.min(control2Offset, Math.max(0, dy * 0.45));
     const points: { x: number; y: number }[] = [{ x: tipX, y: tipY }, { x: tipX, y: neckEndY }];
     for (let index = 1; index <= 24; index += 1) {
       const t = index / 24;
@@ -317,8 +321,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       }
       const headerBox = header.getBoundingClientRect();
       const aboutBox = about.getBoundingClientRect();
-      const targetX = aboutBox.left + aboutBox.width / 2 - headerBox.left;
-      const targetY = aboutBox.bottom - headerBox.top - 5;
+      // Keep both coordinate spaces explicit: collision/search geometry uses
+      // viewport coordinates, while the rendered SVG is positioned inside header.
+      const targetViewportX = aboutBox.left + aboutBox.width / 2;
+      const targetViewportY = aboutBox.bottom - 5;
+      const targetX = targetViewportX - headerBox.left;
+      const targetY = targetViewportY - headerBox.top;
       const width = window.innerWidth;
       const height = window.innerHeight;
       const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
@@ -412,7 +420,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           if (distance < (width < 480 ? 48 : 90)) continue;
           // Check the exact curve that will be rendered, not a straight-line
           // approximation. Include stroke/glow clearance around every sampled point.
-          const route = buildArrowRoute(targetX, targetY, anchor.x, anchor.y, mobile ? 11 : 15);
+          const headLength = mobile ? 11 : 15;
+          const neckEndY = targetViewportY + headLength * 2.5;
+          // The label must sit below the arrow's straight clearance section.
+          // This prevents a downward-then-upward hook near the header.
+          if (anchor.y < neckEndY + 12) continue;
+          const route = buildArrowRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength);
           // The first sample is intentionally inside the menu control: that is
           // the arrowhead's destination. Protect every point after the tip.
           const blocked = route.points.slice(1).some(point =>
@@ -425,10 +438,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           if (blocked) continue;
           // Prefer a naturally balanced position near the menu target, but
           // search every clear part of the visible hero rather than one strip.
-          const heroCenterY = heroBox ? (Math.max(heroBox.top, headerBox.bottom) + Math.min(heroBox.bottom, height)) / 2 : height / 2;
-          const horizontalCenterPenalty = Math.abs((x + textWidth / 2) - width / 2) * 0.08;
-          const verticalBalancePenalty = Math.abs((y + textHeight / 2) - heroCenterY) * 0.12;
-          const score = distance + horizontalCenterPenalty + verticalBalancePenalty;
+          const visibleHeroTop = Math.max(heroBox?.top ?? headerBox.bottom, headerBox.bottom + 8, 8);
+          const visibleHeroBottom = Math.min(heroBox?.bottom ?? height, height - textHeight - 16);
+          const preferredY = visibleHeroTop + (visibleHeroBottom - visibleHeroTop) * 0.68;
+          // Spatially distribute the label into the open lower hero area. Distance
+          // to About is only a light tie-breaker, never the dominant placement rule.
+          const horizontalBalancePenalty = Math.abs((x + textWidth / 2) - width / 2) * 0.045;
+          const lowerHeroSpacePenalty = Math.abs((y + textHeight / 2) - preferredY) * 0.72;
+          const score = distance * 0.16 + horizontalBalancePenalty + lowerHeroSpacePenalty;
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
       }
@@ -484,7 +501,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const oldX = previous.textX + headerBox.left;
           const oldY = previous.textY + headerBox.top;
           const previousRoute = buildArrowRoute(
-            targetX, targetY, previous.startX, previous.startY, mobile ? 11 : 15
+            targetViewportX, targetViewportY,
+            previous.startX + headerBox.left, previous.startY + headerBox.top,
+            mobile ? 11 : 15
           );
           const previousPathClear = previousRoute.points.slice(1).every(point =>
             !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
