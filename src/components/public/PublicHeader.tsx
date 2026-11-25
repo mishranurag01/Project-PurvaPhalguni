@@ -265,45 +265,21 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     };
   }, [showAboutInvitation, activeTab]);
 
-  // Build the shaft FROM the About arrowhead TOWARD the handwritten label.
-  // A straight neck of 2.5 arrowhead lengths keeps every bend clear of the tip.
+  // Route the arrow to a point ABOVE the handwritten label. The path is deliberately
+  // restrained: no oscillating waves that can swing back through the text at phone widths.
   const buildArrowPath = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) => {
-    const neck = headLength * 2.5;
-    const neckEndY = tipY + neck;
+    const neckEndY = tipY + headLength * 2.5;
     const dx = labelX - tipX;
     const dy = labelY - neckEndY;
-    const length = Math.hypot(dx, dy);
-    if (length < 1) return `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
-    const nx = -dy / length;
-    const ny = dx / length;
-    const waves = length < 165 ? .5 : length < 270 ? 1 : length < 390 ? 1.5 : 2;
-    const amplitude = length < 165 ? Math.min(9, length * .05) : Math.min(46, length * .12);
-    const segments = Math.max(8, Math.ceil(length / 24));
-    const points = Array.from({ length: segments + 1 }, (_, i) => {
-      const t = i / segments;
-      // Ease the sideways movement out of the straight neck over a proportional
-      // lead-in. Its initial horizontal derivative is zero, avoiding a sharp elbow.
-      const lead = Math.min(.24, Math.max(.12, 36 / length));
-      const u = Math.min(1, t / lead);
-      const sidewaysT = t < lead ? lead * (u * u * (2 - u)) : t;
-      const envelope = Math.sin(Math.PI * t) ** 2;
-      const offset = amplitude * envelope * Math.sin(2 * Math.PI * waves * t);
-      return { x: tipX + dx * sidewaysT + nx * offset, y: neckEndY + dy * t + ny * offset };
-    });
-    let path = `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
-    for (let i = 0; i < segments; i++) {
-      const p0 = points[Math.max(0, i - 1)];
-      const p1 = points[i];
-      const p2 = points[i + 1];
-      const p3 = points[Math.min(segments, i + 2)];
-      // Match the downward neck tangent exactly at the first cubic.
-      const c1x = i === 0 ? tipX : p1.x + (p2.x - p0.x) / 6;
-      const c1y = i === 0 ? neckEndY + Math.min(18, length * .12) : p1.y + (p2.y - p0.y) / 6;
-      const c2x = p2.x - (p3.x - p1.x) / 6;
-      const c2y = p2.y - (p3.y - p1.y) / 6;
-      path += ` C ${c1x} ${c1y} ${c2x} ${c2y} ${p2.x} ${p2.y}`;
-    }
-    return path;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1) return `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
+    const bend = Math.min(52, Math.max(18, Math.abs(dx) * 0.24));
+    const direction = dx >= 0 ? 1 : -1;
+    const control1X = tipX + direction * Math.min(12, bend * 0.3);
+    const control1Y = neckEndY + Math.min(24, distance * 0.18);
+    const control2X = labelX - direction * bend;
+    const control2Y = labelY - Math.min(30, distance * 0.22);
+    return `M ${tipX} ${tipY} L ${tipX} ${neckEndY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${labelX} ${labelY}`;
   };
 
   // Measure the visible About control and place the invitation in genuinely unused hero space.
@@ -415,10 +391,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             && rect.right > protectedInstrument.left - 16
             && rect.top < protectedInstrument.bottom + 16
             && rect.bottom > protectedInstrument.top - 16) continue;
-          // Select the closest suitable edge of the lettering, including the R, centre or E.
-          const anchors = [0.06, 0.5, 0.94].map(fraction => ({
-            x: x + textWidth * fraction, y: y + (fraction === 0.5 ? 2 : 6)
-          }));
+          // The arrow must terminate ABOVE the handwritten ink, never on a glyph.
+          // Keep a clear 14px gap between the arrow endpoint and the label's top edge.
+          const anchors = [{ x: x + textWidth * 0.5, y: y - 14 }];
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
