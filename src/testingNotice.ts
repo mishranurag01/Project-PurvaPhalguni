@@ -4,11 +4,30 @@ try {
   const preview = new URLSearchParams(window.location.search).get('previewTestingNotice') === '1';
   const alreadySeen = !preview && sessionStorage.getItem(key) === '1';
 
+  const root = document.documentElement;
+  const popup = document.getElementById('testing-phase-popup');
+  const compact = document.getElementById('testing-phase-compact');
+
+  // The compact testing-phase strip can reopen the full notice at any time.
+  compact?.addEventListener('click', () => {
+    root.classList.add('pf-testing-reopened');
+  });
+
+  const closePopup = () => {
+    if (root.classList.contains('pf-testing-reopened')) {
+      root.classList.remove('pf-testing-reopened');
+      return;
+    }
+    if (root.classList.contains('pf-testing-first')) {
+      root.classList.add('pf-testing-dismissed');
+    }
+  };
+  document.getElementById('testing-phase-dismiss')?.addEventListener('click', closePopup);
+
   if (alreadySeen) {
-    document.documentElement.classList.add('pf-testing-seen');
+    root.classList.add('pf-testing-seen');
   } else {
     if (!preview) sessionStorage.setItem(key, '1');
-    const root = document.documentElement;
     const countdown = document.getElementById('testing-phase-countdown');
     root.classList.add('pf-testing-first');
 
@@ -16,8 +35,6 @@ try {
     let dismissed = false;
     let paused = false;
     let interval = 0;
-    const popup = document.getElementById('testing-phase-popup');
-
     // Holding the notice pauses its countdown; releasing anywhere resumes it.
     popup?.addEventListener('pointerdown', (event) => {
       if ((event.target as HTMLElement).closest('#testing-phase-dismiss')) return;
@@ -37,7 +54,6 @@ try {
     };
 
     if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds · Hold to pause`;
-    document.getElementById('testing-phase-dismiss')?.addEventListener('click', dismiss, { once: true });
     interval = window.setInterval(() => {
       if (paused) return;
       remaining -= 1;
