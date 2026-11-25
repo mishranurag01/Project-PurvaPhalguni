@@ -273,14 +273,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const dx = labelX - tipX;
     const dy = labelY - neckEndY;
     const distance = Math.hypot(dx, dy);
-    const control1X = tipX + dx * 0.22;
-    const control2X = labelX - dx * 0.12;
-    // Preserve the distance-adaptive curve while keeping its vertical controls
-    // ordered from the menu toward the hero label (never bend back upward).
-    const control1Offset = Math.min(30, Math.max(10, distance * 0.16));
-    const control2Offset = Math.min(34, Math.max(12, distance * 0.2));
-    const control1Y = neckEndY + Math.min(control1Offset, Math.max(0, dy * 0.45));
-    const control2Y = labelY - Math.min(control2Offset, Math.max(0, dy * 0.45));
+    const control1X = tipX + dx * 0.2;
+    const control2X = labelX - dx * 0.2;
+    // Give longer routes a visibly broader, flowing bend while keeping both
+    // control points inside the downward travel of the route.
+    const control1Offset = Math.min(76, Math.max(22, distance * 0.28));
+    const control2Offset = Math.min(82, Math.max(24, distance * 0.3));
+    const control1Y = neckEndY + Math.min(control1Offset, Math.max(0, dy * 0.42));
+    const control2Y = labelY - Math.min(control2Offset, Math.max(0, dy * 0.42));
     const points: { x: number; y: number }[] = [{ x: tipX, y: tipY }, { x: tipX, y: neckEndY }];
     for (let index = 1; index <= 24; index += 1) {
       const t = index / 24;
@@ -396,7 +396,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       // viewport space until the final placement is converted to header space.
       const heroBox = hero?.getBoundingClientRect();
       const topLimit = Math.max(heroBox?.top ?? headerBox.bottom, headerBox.bottom + 8, 8);
-      const bottomLimit = Math.min(heroBox?.bottom ?? height, height - textHeight - 16);
+      // bottomLimit is the available bottom edge; subtract textHeight only when
+      // checking a label's top coordinate, not when defining the edge itself.
+      const bottomLimit = Math.min(heroBox?.bottom ?? height, height - 16);
       const step = width < 480 ? 10 : 20;
       const searchStep = width < 480 ? 4 : mobile ? 8 : 16;
       for (let y = topLimit + 8; y <= bottomLimit - textHeight - 8; y += searchStep) {
@@ -455,8 +457,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       // the sticky header; preserving visibility is more important than avoiding
       // every decorative overlap on small screens.
       const fallbackY = Math.max(
-        headerBox.bottom + 12,
-        Math.min((heroBox?.top ?? headerBox.bottom) + 12, height - textHeight - 16)
+        topLimit + 24,
+        Math.min(
+          topLimit + Math.max(24, (bottomLimit - topLimit - textHeight) * 0.68),
+          bottomLimit - textHeight - 16
+        )
       );
       const best = candidates[0] ?? (mobile ? {
         x: Math.max(padding, width - textWidth - padding),
