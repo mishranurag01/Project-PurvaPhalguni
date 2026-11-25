@@ -102,13 +102,22 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const [atTop, setAtTop] = useState(true);
   // The invitation is a first-screen cue: any scroll — however small — hides it
   // at once, and it only returns once the page is back at the very top with the
-  // hero fully on screen. A partially scrolled hero never shows it.
-  useEffect(() => {
+  // hero fully on screen. A partially scrolled hero never shows it. 
+  // Manual Interation
+    useEffect(() => {
     const update = () => setAtTop(window.scrollY <= 0);
+    const hideOnGesture = () => setAtTop(false);
     update();
     window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
+    window.addEventListener('wheel', hideOnGesture, { passive: true });
+    window.addEventListener('touchmove', hideOnGesture, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('wheel', hideOnGesture);
+      window.removeEventListener('touchmove', hideOnGesture);
+    };
   }, []);
+
   // A modal overlay (cookie consent, settings) floats above the hero; the
   // invitation must yield to it and come back once the overlay closes.
   const [modalOpen, setModalOpen] = useState(false);
@@ -342,10 +351,23 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     return { path: commands.join(' '), points };
   };
 
-  // The arrow leaves the About control straight down for a short clearance,
-  // then sweeps along one flowing arc toward the label. The bow grows with the
-  // route length and its side is chosen by collision detection, so the gesture
-  // can bend around the zodiac instrument instead of becoming a straight diagonal.
+  // Reject any curve with a sharp kink or hook (max ~30° turn between samples).
+  // Manual Interation
+  const isSmoothCurve = (points: { x: number; y: number }[]) => {
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const ax = points[i].x - points[i - 1].x;
+      const ay = points[i].y - points[i - 1].y;
+      const bx = points[i + 1].x - points[i].x;
+      const by = points[i + 1].y - points[i].y;
+      const la = Math.hypot(ax, ay);
+      const lb = Math.hypot(bx, by);
+      if (la < 1e-3 || lb < 1e-3) continue;
+      const dot = (ax * bx + ay * by) / (la * lb);
+      if (dot < 0.86) return false; // cos(30°) ≈ 0.866
+    }
+    return true;
+  };
+
   const buildArrowRoute = (
     tipX: number,
     tipY: number,
@@ -363,42 +385,37 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const uy = dy / distance;
     const nx = -uy * bowSign;
     const ny = ux * bowSign;
-    const bow = Math.min(240, Math.max(16, distance * 0.3)) * bowScale;
-    // The stroke leaves the shaft vertically, eases into its arc through two
-    // anchors on the chosen side of the chord and lands on the label moving
-    // along the chord's own direction.
+    const bow = Math.min(130, Math.max(14, distance * 0.24)) * bowScale;
+
     const anchors = [
       { x: tipX, y: tipY, tx: 0, ty: 1 },
       { x: tipX, y: neckEndY, tx: 0, ty: 1 },
       {
-        x: tipX + ux * distance * 0.45 + nx * bow * 0.85,
-        y: neckEndY + uy * distance * 0.45 + ny * bow * 0.85,
-        tx: ux + nx * 0.55, ty: uy + ny * 0.55,
+        x: tipX + ux * distance * 0.5 + nx * bow,
+        y: neckEndY + uy * distance * 0.5 + ny * bow,
+        tx: ux,
+        ty: uy,
       },
-      {
-        x: tipX + ux * distance * 0.9 + nx * bow,
-        y: neckEndY + uy * distance * 0.9 + ny * bow,
-        tx: ux + nx * 0.3, ty: uy + ny * 0.3,
-      },
-      { x: labelX, y: labelY, tx: ux, ty: uy },
+      { x: labelX, y: labelY, tx: ux - nx * 0.25, ty: uy - ny * 0.25 },
     ];
-    const stroke = buildFlowingStroke(anchors, 14);
-    const { points } = stroke;
-    const path = stroke.path;
-    // Refuse curves that double back along their own chord: a hand-drawn gesture
-    // should keep moving toward the label, never hook behind it.
-    let monotonic = true;
+    const stroke = buildFlowingStroke(anchors, 16);
+    const { points, path } = stroke;
+
+    let monotonic = isSmoothCurve(points);
     let furthest = Number.NEGATIVE_INFINITY;
-    for (const point of points.slice(1)) {
-      const progress = (point.x - tipX) * ux + (point.y - neckEndY) * uy;
-      if (progress < furthest - 0.5) {
-        monotonic = false;
-        break;
+    if (monotonic) {
+      for (const point of points.slice(1)) {
+        const progress = (point.x - tipX) * ux + (point.y - neckEndY) * uy;
+        if (progress < furthest - 0.5) {
+          monotonic = false;
+          break;
+        }
+        furthest = Math.max(furthest, progress);
       }
-      furthest = Math.max(furthest, progress);
     }
     return { path, points, bow, bowSign, bowScale, monotonic };
   };
+
   const buildArrowPath = (
     tipX: number,
     tipY: number,
@@ -408,11 +425,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     bowSign = 1,
     bowScale = 1
   ) => buildArrowRoute(tipX, tipY, labelX, labelY, headLength, bowSign, bowScale).path;
-  // When the zodiac wheel stands between the About control and the only open
-  // lower slot, no single bow can reach it: bending left doubles back along the
-  // chord and bending right cuts through the artwork. This route leaves About,
-  // runs along the clear lane under the header and then descends into the
-  // label's column, easing through the turn so the gesture stays fluid.
+
   const buildCorridorRoute = (
     tipX: number,
     tipY: number,
@@ -422,21 +435,28 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     laneY: number
   ) => {
     const neckEndY = tipY + headLength * 2.5;
-    const turnRadius = Math.min(42, Math.max(24, Math.abs(labelY - laneY) * 0.24));
-    const sweepEndX = labelX + turnRadius;
-    const anchors = [
+    const dir = labelX >= tipX ? 1 : -1;
+    const turnRadius = Math.min(64, Math.max(28, Math.abs(labelY - laneY) * 0.32));
+    const sweepEndX = labelX - dir * turnRadius;
+      const anchors = [
       { x: tipX, y: tipY, tx: 0, ty: 1 },
-      { x: tipX, y: neckEndY, tx: 0, ty: 1 },
-      { x: (tipX + sweepEndX) / 2, y: laneY - turnRadius * 0.7, tx: 1, ty: 0.3 },
-      { x: sweepEndX, y: laneY, tx: 1, ty: 0 },
-      { x: labelX, y: laneY + Math.max(turnRadius * 0.5, (labelY - laneY) * 0.35), tx: 0, ty: 1 },
-      { x: labelX, y: labelY, tx: -0.18, ty: 1 },
+      { x: tipX, y: neckEndY, tx: dir * 0.65, ty: 0.75 },
+      { x: (tipX + sweepEndX) / 2, y: laneY, tx: dir, ty: 0.2 },
+      { x: sweepEndX, y: laneY + turnRadius * 0.4, tx: dir * 0.6, ty: 0.8 },
+      { x: labelX, y: labelY, tx: 0, ty: 1 },
     ];
     const stroke = buildFlowingStroke(anchors, 16);
-    const points = stroke.points;
-    const path = stroke.path;
-    return { path, points, bow: 0, bowSign: 1 as const, bowScale: 0.62, monotonic: true };
+    const { points, path } = stroke;
+    return {
+      path,
+      points,
+      bow: 0,
+      bowSign: 1 as const,
+      bowScale: 0.62,
+      monotonic: isSmoothCurve(points),
+    };
   };
+
 
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
@@ -517,6 +537,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         'h1, h2, h3, p, button, a, input, img, video, [role="button"], [data-hero-instrument]'
       )) : [];
       const heroObstacles = obstacleElements.filter(element => {
+        if (element.closest('[data-hero-instrument]')) return false;
         const rect = element.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0 && rect.top < height && rect.bottom > headerBox.bottom;
       }).flatMap(getObstacleRects);
@@ -575,26 +596,34 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         return area;
       };
 
+       const wheelHitsPoint = (px: number, py: number) => {
+        if (!protectedInstrument) return false;
+        const cx = (protectedInstrument.left + protectedInstrument.right) / 2;
+        const cy = (protectedInstrument.top + protectedInstrument.bottom) / 2;
+        const rx = protectedInstrument.width * 0.46 + 10;
+        const ry = protectedInstrument.height * 0.48 + 10;
+        return ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 < 1;
+      };
+
       const routeClear = (route: { points: { x: number; y: number }[] }) =>
         route.points.slice(1).every(point =>
           point.x > 6 && point.x < width - 6 && point.y > 0 && point.y < height - 6
           && !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
             && point.y > o.top - 9 && point.y < o.bottom + 9)
-          && !(protectedInstrument && point.x > protectedInstrument.left - 14
-            && point.x < protectedInstrument.right + 14
-            && point.y > protectedInstrument.top - 14 && point.y < protectedInstrument.bottom + 14));
+          && !wheelHitsPoint(point.x, point.y));
 
       // Try the widest flowing bow first and tighten it only until the gesture
       // threads the available gap. Either side of the route can bow, so the
       // curve can bend around the artwork instead of cutting across it.
+      // Manual Interation
       const findRoute = (x: number, y: number, anchorRatio = 0.5) => {
         const anchor = {
           x: Math.min(x + textWidth * anchorRatio, width - 12),
           y: y - 20,
         };
         if (anchor.y < neckEndY + 12) return null;
-        for (const bowScale of [1, 0.85, 0.7, 0.55, 0.42, 0.3, 0.2]) {
-          for (const bowSign of [1, -1]) {
+        for (const bowScale of [0.35, 0.25, 0.45, 0.15, 0.6, 0.8, 1]) {
+          for (const bowSign of [-1, 1]) {
             const route = buildArrowRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength, bowSign, bowScale);
             if (route.monotonic && routeClear(route)) return { anchor, route, bowSign, bowScale };
           }
@@ -606,7 +635,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             const laneY = neckEndY + laneGap;
             if (laneY > anchor.y - 48) continue;
             const corridor = buildCorridorRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength, laneY);
-            if (routeClear(corridor)) {
+            if (corridor.monotonic && routeClear(corridor)) {
               return { anchor, route: corridor, bowSign: 1, bowScale: corridor.bowScale, corridor: laneY };
             }
           }
@@ -622,7 +651,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const candidates: Placement[] = [];
       let relaxed: Placement | null = null;
       const visibleHeroTop = topLimit + 8;
-      const preferredTop = visibleHeroTop + Math.max(0, maxLabelY - visibleHeroTop) * 0.66;
+      const preferredTop = visibleHeroTop + Math.max(0, maxLabelY - visibleHeroTop) * 0.48;
 
       for (let y = topLimit + 8; y <= maxLabelY; y += searchStep) {
         for (let x = padding; x <= width - textWidth - padding; x += searchStep) {
@@ -905,7 +934,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               );
             })()}
           </svg>
-          <span className={`absolute whitespace-nowrap rounded-full bg-[#0F0D0A] px-3 py-1.5 font-normal leading-none text-[#F4D6A7] shadow-[0_2px_10px_rgba(0,0,0,.55)] ring-1 ring-[#D9A87B]/40 ${reducedMotion ? "-rotate-6" : "pf-readme-rock"}`}
+          <span className={`absolute whitespace-nowrap font-normal leading-none text-[#F4D6A7] drop-shadow-[0_2px_6px_rgba(0,0,0,.9)] ${reducedMotion ? "-rotate-6" : "pf-readme-rock"}`}
             style={{ left: invitation.textX, top: invitation.textY, fontSize: invitation.fontSize, fontFamily: '"Reenie Beanie", cursive' }}>{invitation.mobile ? "Read About" : "Read me"}</span>
         </div>
       )}

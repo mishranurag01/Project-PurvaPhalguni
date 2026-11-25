@@ -7,7 +7,7 @@ interface Props { kind: Kind; onRetry?: () => void; }
 const content: Record<Kind, { title: string; subtitle: string; description: string }> = {
   '500': { title: '500', subtitle: 'A Disturbance in the Cosmos', description: 'Something unexpected interrupted your journey. Please try again in a moment.' },
   '503': { title: '503', subtitle: 'The Observatory Is Resting', description: 'This service is temporarily unavailable. The rest of the sanctuary may still be accessible.' },
-  offline: { title: 'OFFLINE', subtitle: 'Connection to the Cosmos Lost', description: 'Your device appears to be offline. Reconnect to the internet and try again.' },
+  offline: { title: 'OFFLINE', subtitle: 'No Internet Connection', description: 'Your device appears to be offline. Reconnect to the internet and try again.' },
 };
 export default function CosmicErrorPage({ kind, onRetry }: Props) {
   const item = content[kind];

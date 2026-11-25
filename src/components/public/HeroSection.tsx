@@ -97,10 +97,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       <div className="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-8 xl:gap-10 2xl:gap-14 text-left">
         <div className="relative z-10 min-w-0 text-left xl:-translate-y-4">
           <h1 id="pp-hero-heading" className="font-serif text-[#F8F1E7] text-[clamp(3.1rem,4.7vw,5.8rem)] leading-[.98] tracking-[-.035em] max-w-[850px]" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
-            <span className="block">The sky is a map.</span><em className="font-light text-[#E5B78B]">Not a verdict.</em>
+            <span className="block">The sky is a map.</span>
+            <em className="font-light text-[#E5B78B]">Not a verdict.</em>
           </h1>
           <p className="mt-6 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
-            Between the celestial and the human lies a timeless harmony of stars, symbols, and ancient wisdom. PurvaPhalguni invites you to explore the mysteries within, where cosmic whispers inspire self-discovery, inner harmony, and the gentle art of cosmic healing.
+          Where stars and mortal spirits softly meet, <br />
+          Purva Phalguni wakes a quiet beat. <br />
+          Pairing clinical diagnosis with the astral art, <br />
+          To read the body’s ledger and the starry chart & cards. <br />
           </p>
           <div className="flex flex-wrap gap-3 mt-9">
             <MagneticButton variant="celestial" onClick={onBookClick} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm group">
