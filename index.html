@@ -91,6 +91,13 @@
         display: block;
         opacity: 0;
       }
+      /* The notice is a press-and-hold control, not selectable/copyable text. */
+      #testing-phase-popup, #testing-phase-popup * {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #testing-phase-popup { touch-action: pan-y; }
       #testing-phase-popup {
         display: none;
         position: fixed;
