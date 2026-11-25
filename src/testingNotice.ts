@@ -21,8 +21,10 @@ try {
     // Holding the notice pauses its countdown; releasing anywhere resumes it.
     popup?.addEventListener('pointerdown', (event) => {
       if ((event.target as HTMLElement).closest('#testing-phase-dismiss')) return;
+      // Suppress the browser's long-press text-selection gesture and pause immediately.
+      event.preventDefault();
       paused = true;
-    });
+    }, { capture: true });
     document.addEventListener('pointerup', () => { paused = false; });
     document.addEventListener('pointercancel', () => { paused = false; });
     window.addEventListener('blur', () => { paused = false; });
