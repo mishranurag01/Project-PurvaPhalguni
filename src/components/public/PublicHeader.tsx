@@ -348,7 +348,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
-          if (distance < (width < 480 ? 48 : 90) || distance > (mobile ? 430 : 560)) continue;
+          if (distance < (width < 480 ? 48 : 90)) continue;
           // Keep the arrow's path out of important text and controls, not only its label.
           let blocked = false;
           for (let t = 0.15; t < 0.9; t += 0.15) {
@@ -407,7 +407,19 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
           const oldX = previous.textX + headerBox.left;
           const oldY = previous.textY + headerBox.top;
-          const previousClear = oldX >= padding && oldX + textWidth <= width - padding
+          let previousPathClear = true;
+          for (let t = 0.15; t < 0.9; t += 0.15) {
+            const px = previous.startX + (targetX - previous.startX) * t;
+            const py = previous.startY + (targetY - previous.startY) * t;
+            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)
+              || (protectedInstrument && px > protectedInstrument.left - 12 && px < protectedInstrument.right + 12
+                && py > protectedInstrument.top - 12 && py < protectedInstrument.bottom + 12)) {
+              previousPathClear = false;
+              break;
+            }
+          }
+          const previousClear = previousPathClear
+            && oldX >= padding && oldX + textWidth <= width - padding
             && oldY >= topLimit && oldY + textHeight <= bottomLimit
             && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
               && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8)
