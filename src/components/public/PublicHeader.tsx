@@ -3,6 +3,45 @@ import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { WebsiteSettings } from '../../types/practice';
 import { Sparkles, Lock, Menu, X, Gift } from 'lucide-react';
 
+/**
+ * Return the visible text footprint as one rectangle per rendered line.
+ * Range geometry follows glyph-bearing text nodes instead of the block element's
+ * often much wider layout box. Adjacent inline fragments on the same visual line
+ * are merged so styled words still form one coherent occupied region.
+ */
+function getRenderedTextLineRects(element: HTMLElement): DOMRect[] {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const fragments: DOMRect[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!node.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    fragments.push(...Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0));
+  }
+
+  fragments.sort((a, b) => a.top - b.top || a.left - b.left);
+  const lines: { top: number; bottom: number; left: number; right: number }[] = [];
+  for (const fragment of fragments) {
+    const line = lines.find(candidate =>
+      Math.abs(candidate.top - fragment.top) <= 2
+      || (fragment.top < candidate.bottom - 1 && fragment.bottom > candidate.top + 1)
+    );
+    if (line) {
+      line.top = Math.min(line.top, fragment.top);
+      line.bottom = Math.max(line.bottom, fragment.bottom);
+      line.left = Math.min(line.left, fragment.left);
+      line.right = Math.max(line.right, fragment.right);
+    } else {
+      lines.push({ top: fragment.top, bottom: fragment.bottom, left: fragment.left, right: fragment.right });
+    }
+  }
+
+  return lines
+    .sort((a, b) => a.top - b.top)
+    .map(line => new DOMRect(line.left, line.top, line.right - line.left, line.bottom - line.top));
+}
+
 interface PublicHeaderProps {
   settings: WebsiteSettings;
   activeTab: 'home' | 'services' | 'about' | 'booking';
@@ -289,9 +328,34 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const width = window.innerWidth;
       const height = window.innerHeight;
       const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
-      // Allow room for the font width, rotation and breathing space.
-      const textWidth = fontSize * (width < 480 ? 3.35 : mobile ? 3.6 : 2.65);
-      const textHeight = fontSize * 1.3;
+      const labelText = mobile ? 'Read About' : 'Read me';
+
+      // Measure the actual handwritten label with its real webfont and rotation.
+      // A font-size multiplier is unreliable across browser zoom and font fallback.
+      const probe = document.createElement('span');
+      probe.textContent = labelText;
+      Object.assign(probe.style, {
+        position: 'fixed',
+        left: '-10000px',
+        top: '-10000px',
+        display: 'inline-block',
+        width: 'max-content',
+        whiteSpace: 'nowrap',
+        fontFamily: '"Reenie Beanie", cursive',
+        fontSize: `${fontSize}px`,
+        fontWeight: '400',
+        lineHeight: '1',
+        transform: 'rotate(-6deg)',
+        transformOrigin: 'center',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+      });
+      header.appendChild(probe);
+      const labelBounds = probe.getBoundingClientRect();
+      probe.remove();
+      // The small safety margin includes the handwritten ink edges and soft shadow.
+      const textWidth = Math.ceil(labelBounds.width + 12);
+      const textHeight = Math.ceil(labelBounds.height + 12);
       const padding = 16;
       const obstacleElements = hero ? Array.from(hero.querySelectorAll<HTMLElement>(
         'h1, h2, h3, p, button, a, input, img, video, [role="button"], [data-hero-instrument]'
@@ -303,19 +367,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         // A multi-line heading's bounding box includes large empty areas beside its text.
         // Inspect its rendered line fragments instead of treating the whole block as occupied.
         if (/^H[1-6]$/.test(element.tagName)) {
-          // Only glyph-bearing text nodes count as obstacles. Selecting the whole
-          // heading also selects its block-level span, whose rectangle spans the
-          // full row even when the words occupy only the left half.
-          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-          const lines: DOMRect[] = [];
-          while (walker.nextNode()) {
-            const node = walker.currentNode as Text;
-            if (!node.textContent?.trim()) continue;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            lines.push(...Array.from(range.getClientRects()).filter(rect => rect.width && rect.height));
-          }
-          if (lines.length) return lines;
+          // Ignore the heading's loose block box. Occupancy follows the actual
+          // rendered text line(s), including inline emphasis and wrapped fragments.
+          const glyphLines = getRenderedTextLineRects(element);
+          if (glyphLines.length) return glyphLines;
         }
         return [element.getBoundingClientRect()];
       });
@@ -323,8 +378,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const protectedInstrument = hero?.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
       const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
       const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 460));
-      for (let y = topLimit; y <= bottomLimit; y += width < 480 ? 12 : 24) {
-        for (let x = padding; x <= width - textWidth - padding; x += width < 480 ? 12 : 28) {
+      // Fine-grained sampling matters on phones: a valid text-shaped pocket can
+      // be narrower than the old 12px grid and was being skipped at 100% zoom.
+      const searchStep = width < 480 ? 4 : mobile ? 8 : 16;
+      for (let y = topLimit; y <= bottomLimit; y += searchStep) {
+        for (let x = padding; x <= width - textWidth - padding; x += searchStep) {
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
           if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
             && rect.top < o.bottom + 8 && rect.bottom > o.top - 8)) continue;
@@ -431,7 +489,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('load', schedule);
     };
-  }, [invitationEligible, mobileOpen]);
+  }, [invitationEligible, mobileOpen, reducedMotion]);
 
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
