@@ -413,7 +413,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           // Check the exact curve that will be rendered, not a straight-line
           // approximation. Include stroke/glow clearance around every sampled point.
           const route = buildArrowRoute(targetX, targetY, anchor.x, anchor.y, mobile ? 11 : 15);
-          const blocked = route.points.some(point =>
+          // The first sample is intentionally inside the menu control: that is
+          // the arrowhead's destination. Protect every point after the tip.
+          const blocked = route.points.slice(1).some(point =>
             obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
               && point.y > o.top - 9 && point.y < o.bottom + 9)
             || Boolean(protectedInstrument && point.x > protectedInstrument.left - 14
@@ -484,7 +486,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const previousRoute = buildArrowRoute(
             targetX, targetY, previous.startX, previous.startY, mobile ? 11 : 15
           );
-          const previousPathClear = previousRoute.points.every(point =>
+          const previousPathClear = previousRoute.points.slice(1).every(point =>
             !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
               && point.y > o.top - 9 && point.y < o.bottom + 9)
             && !(protectedInstrument && point.x > protectedInstrument.left - 14
