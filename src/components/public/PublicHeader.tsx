@@ -464,6 +464,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(measure);
     };
+    // Request the handwritten face before relying on its measured footprint.
+    // The initial fallback-font pass is replaced as soon as the real face loads.
+    const viewportWidth = window.innerWidth;
+    const invitationFontSize = viewportWidth < 480 ? 26 : viewportWidth < 900 ? 32 : viewportWidth < 1200 ? 42 : 50;
+    const invitationLabel = viewportWidth < 1536 ? 'Read About' : 'Read me';
+    if (document.fonts) {
+      void document.fonts.load(`${invitationFontSize}px "Reenie Beanie"`, invitationLabel)
+        .then(schedule)
+        .catch(() => {});
+    }
     schedule();
     window.addEventListener('resize', schedule);
     window.addEventListener('load', schedule);
