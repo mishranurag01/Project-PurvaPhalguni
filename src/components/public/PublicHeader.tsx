@@ -265,22 +265,32 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     };
   }, [showAboutInvitation, activeTab]);
 
-  // Route the arrow to a point ABOVE the handwritten label. The path is deliberately
-  // restrained: no oscillating waves that can swing back through the text at phone widths.
-  const buildArrowPath = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) => {
+  // The arrow is routed as one measured curve from the menu target to a point
+  // above the label. Its sampled geometry is also used by collision detection, so
+  // the visible Bézier can never take a shortcut through the lettering or artwork.
+  const buildArrowRoute = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) => {
     const neckEndY = tipY + headLength * 2.5;
     const dx = labelX - tipX;
     const dy = labelY - neckEndY;
     const distance = Math.hypot(dx, dy);
-    if (distance < 1) return `M ${tipX} ${tipY} L ${tipX} ${neckEndY}`;
-    const bend = Math.min(52, Math.max(18, Math.abs(dx) * 0.24));
-    const direction = dx >= 0 ? 1 : -1;
-    const control1X = tipX + direction * Math.min(12, bend * 0.3);
-    const control1Y = neckEndY + Math.min(24, distance * 0.18);
-    const control2X = labelX - direction * bend;
-    const control2Y = labelY - Math.min(30, distance * 0.22);
-    return `M ${tipX} ${tipY} L ${tipX} ${neckEndY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${labelX} ${labelY}`;
+    const control1X = tipX + dx * 0.22;
+    const control1Y = neckEndY + Math.min(30, Math.max(10, distance * 0.16));
+    const control2X = labelX - dx * 0.12;
+    const control2Y = labelY - Math.min(34, Math.max(12, distance * 0.2));
+    const points: { x: number; y: number }[] = [{ x: tipX, y: tipY }, { x: tipX, y: neckEndY }];
+    for (let index = 1; index <= 24; index += 1) {
+      const t = index / 24;
+      const inverse = 1 - t;
+      points.push({
+        x: inverse ** 3 * tipX + 3 * inverse ** 2 * t * control1X + 3 * inverse * t ** 2 * control2X + t ** 3 * labelX,
+        y: inverse ** 3 * neckEndY + 3 * inverse ** 2 * t * control1Y + 3 * inverse * t ** 2 * control2Y + t ** 3 * labelY,
+      });
+    }
+    const path = `M ${tipX} ${tipY} L ${tipX} ${neckEndY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${labelX} ${labelY}`;
+    return { path, points };
   };
+  const buildArrowPath = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) =>
+    buildArrowRoute(tipX, tipY, labelX, labelY, headLength).path;
 
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
@@ -393,22 +403,23 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             && rect.bottom > protectedInstrument.top - 16) continue;
           // The arrow must terminate ABOVE the handwritten ink, never on a glyph.
           // Keep a clear 14px gap between the arrow endpoint and the label's top edge.
-          const anchors = [{ x: x + textWidth * 0.5, y: y - 14 }];
+          // End the shaft above the measured rotated text box, with room for
+          // stroke width and the glow pass. Never attach it to a glyph or letter.
+          const anchors = [{ x: x + textWidth * 0.5, y: y - 20 }];
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
           if (distance < (width < 480 ? 48 : 90)) continue;
-          // Keep the arrow's path out of important text and controls, not only its label.
-          let blocked = false;
-          for (let t = 0.15; t < 0.9; t += 0.15) {
-            const px = anchor.x + (targetX - anchor.x) * t;
-            const py = anchor.y + (targetY - anchor.y) * t;
-            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)
-              || (protectedInstrument && px > protectedInstrument.left - 12 && px < protectedInstrument.right + 12
-                && py > protectedInstrument.top - 12 && py < protectedInstrument.bottom + 12)) {
-              blocked = true; break;
-            }
-          }
+          // Check the exact curve that will be rendered, not a straight-line
+          // approximation. Include stroke/glow clearance around every sampled point.
+          const route = buildArrowRoute(targetX, targetY, anchor.x, anchor.y, mobile ? 11 : 15);
+          const blocked = route.points.some(point =>
+            obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
+              && point.y > o.top - 9 && point.y < o.bottom + 9)
+            || Boolean(protectedInstrument && point.x > protectedInstrument.left - 14
+              && point.x < protectedInstrument.right + 14
+              && point.y > protectedInstrument.top - 14 && point.y < protectedInstrument.bottom + 14)
+          );
           if (blocked) continue;
           // Prefer a naturally balanced position near the menu target, but
           // search every clear part of the visible hero rather than one strip.
@@ -470,17 +481,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
           const oldX = previous.textX + headerBox.left;
           const oldY = previous.textY + headerBox.top;
-          let previousPathClear = true;
-          for (let t = 0.15; t < 0.9; t += 0.15) {
-            const px = previous.startX + (targetX - previous.startX) * t;
-            const py = previous.startY + (targetY - previous.startY) * t;
-            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)
-              || (protectedInstrument && px > protectedInstrument.left - 12 && px < protectedInstrument.right + 12
-                && py > protectedInstrument.top - 12 && py < protectedInstrument.bottom + 12)) {
-              previousPathClear = false;
-              break;
-            }
-          }
+          const previousRoute = buildArrowRoute(
+            targetX, targetY, previous.startX, previous.startY, mobile ? 11 : 15
+          );
+          const previousPathClear = previousRoute.points.every(point =>
+            !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
+              && point.y > o.top - 9 && point.y < o.bottom + 9)
+            && !(protectedInstrument && point.x > protectedInstrument.left - 14
+              && point.x < protectedInstrument.right + 14
+              && point.y > protectedInstrument.top - 14 && point.y < protectedInstrument.bottom + 14)
+          );
           const previousClear = previousPathClear
             && oldX >= padding && oldX + textWidth <= width - padding
             && oldY >= topLimit && oldY + textHeight <= bottomLimit
