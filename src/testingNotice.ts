@@ -14,7 +14,19 @@ try {
 
     let remaining = 10;
     let dismissed = false;
+    let paused = false;
     let interval = 0;
+    const popup = document.getElementById('testing-phase-popup');
+
+    // Holding the notice pauses its countdown; releasing anywhere resumes it.
+    popup?.addEventListener('pointerdown', (event) => {
+      if ((event.target as HTMLElement).closest('#testing-phase-dismiss')) return;
+      paused = true;
+    });
+    document.addEventListener('pointerup', () => { paused = false; });
+    document.addEventListener('pointercancel', () => { paused = false; });
+    window.addEventListener('blur', () => { paused = false; });
+
     const dismiss = () => {
       if (dismissed) return;
       dismissed = true;
@@ -25,6 +37,7 @@ try {
     if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds`;
     document.getElementById('testing-phase-dismiss')?.addEventListener('click', dismiss, { once: true });
     interval = window.setInterval(() => {
+      if (paused) return;
       remaining -= 1;
       if (remaining <= 0) {
         if (countdown) countdown.textContent = 'Closing notice…';
