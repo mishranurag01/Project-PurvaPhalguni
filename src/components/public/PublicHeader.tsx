@@ -103,21 +103,44 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   // The invitation is a first-screen cue: any scroll — however small — hides it
   // at once, and it only returns once the page is back at the very top with the
   // hero fully on screen. A partially scrolled hero never shows it. 
-  // Manual Interation
-    useEffect(() => {
-    const update = () => setAtTop(window.scrollY <= 0);
-    const hideOnGesture = () => setAtTop(false);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('wheel', hideOnGesture, { passive: true });
-    window.addEventListener('touchmove', hideOnGesture, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('wheel', hideOnGesture);
-      window.removeEventListener('touchmove', hideOnGesture);
-    };
-  }, []);
+  // Manual Interation twice 
+      useEffect(() => {
+    const syncTop = () => setAtTop(window.scrollY <= 2);
+    let touchStartY = 0;
 
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY > 0) {
+        setAtTop(false);
+      } else {
+        syncTop();
+      }
+    };
+    const onTouchStart = (event: TouchEvent) => {
+      touchStartY = event.touches[0]?.clientY ?? 0;
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      const currentY = event.touches[0]?.clientY ?? touchStartY;
+      // Finger moving up (delta > 4) means scrolling down.
+      if (touchStartY - currentY > 4) {
+        setAtTop(false);
+      }
+    };
+    syncTop();
+    window.addEventListener('scroll', syncTop, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', syncTop, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncTop);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', syncTop);
+    };
+  }, 
+[]);
   // A modal overlay (cookie consent, settings) floats above the hero; the
   // invitation must yield to it and come back once the overlay closes.
   const [modalOpen, setModalOpen] = useState(false);
