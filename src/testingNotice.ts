@@ -34,7 +34,7 @@ try {
       root.classList.add('pf-testing-dismissed');
     };
 
-    if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds`;
+    if (countdown) countdown.textContent = `This notice closes in ${remaining} seconds · Hold to pause`;
     document.getElementById('testing-phase-dismiss')?.addEventListener('click', dismiss, { once: true });
     interval = window.setInterval(() => {
       if (paused) return;
