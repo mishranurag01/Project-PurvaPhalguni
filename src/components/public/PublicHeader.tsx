@@ -78,7 +78,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; canvasHeight: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [heroVisible, setHeroVisible] = useState(false);
-  const invitationEligible = showAboutInvitation && activeTab === 'home' && heroVisible;
+  // The mobile invitation is a required first-screen cue: do not gate it on an
+  // IntersectionObserver callback, which can be delayed or missed on mobile browsers.
+  const invitationEligible = showAboutInvitation && activeTab === 'home'
+    && (heroVisible || (typeof window !== 'undefined' && window.innerWidth < 1536));
   const invitationRef = useRef<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const currentSelection = activeTab === 'about' ? 'about' : activeTab === 'home' ? selected : null;
@@ -442,7 +445,21 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         }
       }
       candidates.sort((a, b) => a.score - b.score);
-      const best = candidates[0];
+      // A phone must never lose this cue because the decorative collision search
+      // found no perfect slot. Use a predictable, viewport-safe fallback just below
+      // the sticky header; preserving visibility is more important than avoiding
+      // every decorative overlap on small screens.
+      const fallbackY = Math.max(
+        headerBox.bottom + 12,
+        Math.min((heroBox?.top ?? headerBox.bottom) + 12, height - textHeight - 16)
+      );
+      const best = candidates[0] ?? (mobile ? {
+        x: Math.max(padding, width - textWidth - padding),
+        y: fallbackY,
+        score: Number.POSITIVE_INFINITY,
+        startX: Math.max(padding, width - textWidth / 2 - padding),
+        startY: fallbackY + textHeight / 2,
+      } : undefined);
       if (best) {
         const next: Invitation = {
           targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
