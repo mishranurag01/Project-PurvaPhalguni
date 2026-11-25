@@ -75,7 +75,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; mobile: boolean };
+  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; canvasHeight: number; mobile: boolean };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [heroVisible, setHeroVisible] = useState(false);
   const invitationEligible = showAboutInvitation && activeTab === 'home' && heroVisible;
@@ -206,9 +206,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     }
     if (typeof IntersectionObserver === 'undefined') {
       const update = () => {
-        const heading = document.getElementById('pp-hero-heading');
+        const hero = document.getElementById('pp-hero-heading')?.closest('section');
         const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
-        setHeroVisible(Boolean(heading && heading.getBoundingClientRect().bottom > headerBottom + 24));
+        const rect = hero?.getBoundingClientRect();
+        setHeroVisible(Boolean(rect && rect.bottom > headerBottom + 8 && rect.top < window.innerHeight - 8));
       };
       update();
       window.addEventListener('scroll', update, { passive: true });
@@ -222,8 +223,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     let frame = 0;
     let visibilityTimer = 0;
     const observe = () => {
-      const heading = document.getElementById('pp-hero-heading');
-      if (!heading) { setHeroVisible(false); return; }
+      const hero = document.getElementById('pp-hero-heading')?.closest('section');
+      if (!hero) { setHeroVisible(false); return; }
       observer?.disconnect();
       const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 80;
       observer = new IntersectionObserver(([entry]) => {
@@ -238,7 +239,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         // the heading from a zero-area intersection back into the hero viewport.
         threshold: 0.01,
       });
-      observer.observe(heading);
+      observer.observe(hero);
     };
     const schedule = () => {
       window.cancelAnimationFrame(frame);
@@ -246,6 +247,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     };
     schedule();
     window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
     const headerObserver = typeof ResizeObserver !== 'undefined' && headerRef.current
       ? new ResizeObserver(schedule)
       : null;
@@ -256,6 +258,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       observer?.disconnect();
       headerObserver?.disconnect();
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
     };
   }, [showAboutInvitation, activeTab]);
 
@@ -312,6 +315,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     const hero = document.getElementById('pp-hero-heading')?.closest('section');
     let frame = 0;
     let disposed = false;
+    let handwrittenFontReady = false;
+    let handwrittenFontPending = false;
     const measure = () => {
       const mobile = window.innerWidth < 1536;
       const about = Array.from(header.querySelectorAll<HTMLButtonElement>(mobile ? 'button[data-menu-target]' : 'button[data-about-target]'))
@@ -330,8 +335,21 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
       const labelText = mobile ? 'Read About' : 'Read me';
 
-      // Measure the actual handwritten label with its real webfont and rotation.
-      // A font-size multiplier is unreliable across browser zoom and font fallback.
+      // Wait for the actual handwritten face before measuring its rotated ink bounds.
+      if (!handwrittenFontReady) {
+        if (!handwrittenFontPending) {
+          handwrittenFontPending = true;
+          document.fonts.load(`${fontSize}px "Reenie Beanie"`, labelText).then(() => {
+            handwrittenFontReady = true;
+            if (!disposed) schedule();
+          }).catch(() => {
+            handwrittenFontReady = true;
+            if (!disposed) schedule();
+          });
+        }
+        return;
+      }
+
       const probe = document.createElement('span');
       probe.textContent = labelText;
       Object.assign(probe.style, {
@@ -353,7 +371,6 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       header.appendChild(probe);
       const labelBounds = probe.getBoundingClientRect();
       probe.remove();
-      // The small safety margin includes the handwritten ink edges and soft shadow.
       const textWidth = Math.ceil(labelBounds.width + 12);
       const textHeight = Math.ceil(labelBounds.height + 12);
       const padding = 16;
@@ -367,8 +384,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         // A multi-line heading's bounding box includes large empty areas beside its text.
         // Inspect its rendered line fragments instead of treating the whole block as occupied.
         if (/^H[1-6]$/.test(element.tagName)) {
-          // Ignore the heading's loose block box. Occupancy follows the actual
-          // rendered text line(s), including inline emphasis and wrapped fragments.
+          // Only glyph-bearing text nodes count as obstacles. Selecting the whole
+          // heading also selects its block-level span, whose rectangle spans the
+          // full row even when the words occupy only the left half.
           const glyphLines = getRenderedTextLineRects(element);
           if (glyphLines.length) return glyphLines;
         }
@@ -376,12 +394,15 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       });
       const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
       const protectedInstrument = hero?.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
-      const topLimit = Math.max(headerBox.bottom + (width < 480 ? 10 : 28), 85);
-      const bottomLimit = Math.min(height - textHeight - 20, headerBox.bottom + (mobile ? 240 : 460));
-      // Fine-grained sampling matters on phones: a valid text-shaped pocket can
-      // be narrower than the old 12px grid and was being skipped at 100% zoom.
+      // Search the complete portion of the hero that is currently visible,
+      // excluding the sticky header and viewport edges. Coordinates stay in
+      // viewport space until the final placement is converted to header space.
+      const heroBox = hero?.getBoundingClientRect();
+      const topLimit = Math.max(heroBox?.top ?? headerBox.bottom, headerBox.bottom + 8, 8);
+      const bottomLimit = Math.min(heroBox?.bottom ?? height, height - textHeight - 16);
+      const step = width < 480 ? 10 : 20;
       const searchStep = width < 480 ? 4 : mobile ? 8 : 16;
-      for (let y = topLimit; y <= bottomLimit; y += searchStep) {
+      for (let y = topLimit + 8; y <= bottomLimit - textHeight - 8; y += searchStep) {
         for (let x = padding; x <= width - textWidth - padding; x += searchStep) {
           const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
           if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
@@ -398,7 +419,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           const anchor = anchors.reduce((best, point) =>
             Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
           const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
-          if (distance < (width < 480 ? 48 : 90) || distance > (mobile ? 430 : 560)) continue;
+          if (distance < (width < 480 ? 48 : 90)) continue;
           // Keep the arrow's path out of important text and controls, not only its label.
           let blocked = false;
           for (let t = 0.15; t < 0.9; t += 0.15) {
@@ -411,16 +432,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             }
           }
           if (blocked) continue;
-          // On phones prefer the unused right-hand space beside the wrapped
-          // heading, not the thin strip between the header and the first line.
-          const heading = hero?.querySelector('#pp-hero-heading')?.getBoundingClientRect();
-          const besideHeading = width < 480 && heading
-            && y >= heading.top && y + textHeight <= heading.bottom
-            && x > width * .47;
-          const score = (mobile ? distance : Math.abs(distance - 290) * 1.25)
-            + (!mobile && x > width * .55 ? 220 : 0)
-            + Math.abs(y - (headerBox.bottom + (width < 480 ? 135 : mobile ? 90 : 235))) * 0.3
-            + (width < 480 && !besideHeading ? 180 : 0);
+          // Prefer a naturally balanced position near the menu target, but
+          // search every clear part of the visible hero rather than one strip.
+          const heroCenterY = heroBox ? (Math.max(heroBox.top, headerBox.bottom) + Math.min(heroBox.bottom, height)) / 2 : height / 2;
+          const horizontalCenterPenalty = Math.abs((x + textWidth / 2) - width / 2) * 0.08;
+          const verticalBalancePenalty = Math.abs((y + textHeight / 2) - heroCenterY) * 0.12;
+          const score = distance + horizontalCenterPenalty + verticalBalancePenalty;
           candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
         }
       }
@@ -429,7 +446,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       if (best) {
         const next: Invitation = {
           targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
-          fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top, mobile
+          fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top,
+          canvasHeight: Math.max(height, best.y + textHeight + 32 - headerBox.top), mobile
         };
         // Prefer an already-visible, valid position to avoid jumping as assets settle.
         const previous = invitationRef.current;
@@ -440,7 +458,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             || oldX - 16 > protectedInstrument.right || oldY + textHeight + 16 < protectedInstrument.top
             || oldY - 16 > protectedInstrument.bottom)
             && oldX >= padding && oldX + textWidth <= width - padding
-            && oldY >= topLimit - 12 && oldY + textHeight <= height - 12
+            && oldY >= topLimit - 8 && oldY + textHeight <= bottomLimit + 8
             && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
               && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8);
           if (stillClear) {
@@ -454,7 +472,33 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         invitationRef.current = next;
         setInvitation(next);
       } else {
-        // No genuinely empty region: hide instead of painting across the zodiac SVG.
+        // Keep the last placement only while it remains inside the visible hero
+        // and clear of every measured obstacle and the protected zodiac artwork.
+        const previous = invitationRef.current;
+        if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
+          const oldX = previous.textX + headerBox.left;
+          const oldY = previous.textY + headerBox.top;
+          let previousPathClear = true;
+          for (let t = 0.15; t < 0.9; t += 0.15) {
+            const px = previous.startX + (targetX - previous.startX) * t;
+            const py = previous.startY + (targetY - previous.startY) * t;
+            if (obstacles.some(o => px > o.left - 6 && px < o.right + 6 && py > o.top - 6 && py < o.bottom + 6)
+              || (protectedInstrument && px > protectedInstrument.left - 12 && px < protectedInstrument.right + 12
+                && py > protectedInstrument.top - 12 && py < protectedInstrument.bottom + 12)) {
+              previousPathClear = false;
+              break;
+            }
+          }
+          const previousClear = previousPathClear
+            && oldX >= padding && oldX + textWidth <= width - padding
+            && oldY >= topLimit && oldY + textHeight <= bottomLimit
+            && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
+              && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8)
+            && (!protectedInstrument || oldX + textWidth + 16 < protectedInstrument.left
+              || oldX - 16 > protectedInstrument.right || oldY + textHeight + 16 < protectedInstrument.top
+              || oldY - 16 > protectedInstrument.bottom);
+          if (previousClear) return;
+        }
         invitationRef.current = null;
         setInvitation(null);
       }
@@ -464,18 +508,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(measure);
     };
-    // Request the handwritten face before relying on its measured footprint.
-    // The initial fallback-font pass is replaced as soon as the real face loads.
-    const viewportWidth = window.innerWidth;
-    const invitationFontSize = viewportWidth < 480 ? 26 : viewportWidth < 900 ? 32 : viewportWidth < 1200 ? 42 : 50;
-    const invitationLabel = viewportWidth < 1536 ? 'Read About' : 'Read me';
-    if (document.fonts) {
-      void document.fonts.load(`${invitationFontSize}px "Reenie Beanie"`, invitationLabel)
-        .then(schedule)
-        .catch(() => {});
-    }
     schedule();
     window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('load', schedule);
     document.fonts?.ready.then(schedule).catch(() => {});
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
@@ -497,9 +532,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       observer?.disconnect();
       mutationObserver?.disconnect();
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
       window.removeEventListener('load', schedule);
     };
-  }, [invitationEligible, mobileOpen, reducedMotion]);
+  }, [invitationEligible, mobileOpen]);
 
   const scrollToSection = (key: Exclude<NavKey, 'about'>) => {
     const sectionId = sectionFor[key];
@@ -553,7 +589,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <header ref={headerRef} className="sticky top-[32px] z-40 w-full bg-[#FAF8F5]">
       {invitationEligible && invitation && (
         <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-50 h-0 w-full overflow-visible">
-          <svg className="absolute left-0 top-0 h-[440px] w-full overflow-visible" aria-hidden="true">
+          <svg className="absolute left-0 top-0 w-full overflow-visible" style={{ height: invitation.canvasHeight }} aria-hidden="true">
             {(() => {
               const { startX, startY, targetX, targetY } = invitation;
               const headLength = invitation.mobile ? 11 : 15;
