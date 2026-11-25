@@ -31,7 +31,6 @@ jobs:
           node --test scripts/checkSupplyChain.test.mjs
           python3 scripts/securityScan.test.py
       - run: npm ci
-      - run: npm ci --prefix packages/receipts
       - name: Load backend modules without listeners or providers
         env:
           NODE_ENV: test
@@ -76,7 +75,6 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
-      - run: npm ci --prefix packages/receipts
       - run: npm ci --prefix tools/browser --ignore-scripts
       - run: tools/browser/node_modules/.bin/playwright install --with-deps chromium --only-shell
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
