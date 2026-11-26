@@ -25,7 +25,7 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
     assert.equal(response.status,200);tokens[uid]=(await response.json()).idToken;
   }
   await db.doc('admins/epsilon-admin').set({enabled:true});
-  await db.doc('publicCatalog/vision').set({services:['service-a','service-c'].map((id,i)=>({id,isActive:true,currency:'INR',price:i?0:499,visionPricing:{original:i?0:799,discounted:i?0:499,festive:0,serviceEnabled:true}}))});
+  await db.doc('publicCatalog/vision').set({services:['service-a','service-c'].map((id,i)=>({id,isActive:true,durationMinutes:id==='service-a'?40:30,currency:'INR',price:i?0:499,visionPricing:{original:i?0:799,discounted:i?0:499,festive:0,serviceEnabled:true}}))});
   const server=createApp().listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${(server.address() as any).port}/api`;
   const request=async(path:string,uid:string,method='GET',body?:unknown)=>{
     const response=await fetch(base+path,{method,headers:{Authorization:`Bearer ${tokens[uid]}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,data:await response.json()};
