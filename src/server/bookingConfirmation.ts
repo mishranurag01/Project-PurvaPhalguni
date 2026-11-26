@@ -18,7 +18,7 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   const b = raw as Record<string, any>;
   if (Object.keys(b).some(k => !['operationId','practitionerId','serviceId','startAt','endAt','timezone'].includes(k)) ||
       typeof b.operationId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(b.operationId) ||
-      (typeof b.practitionerId !== 'string' || !idPattern.test(b.practitionerId)) || !['service-a','service-c'].includes(b.serviceId) ||
+      (typeof b.practitionerId !== 'string' || !idPattern.test(b.practitionerId)) || !['service-c','service-a','service-m','service-ma','service-mca','service-mac'].includes(b.serviceId) ||
       !canonicalInstant(b.startAt) || !canonicalInstant(b.endAt) || b.startAt <= new Date().toISOString() ||
       b.endAt <= b.startAt || Date.parse(b.endAt) - Date.parse(b.startAt) > 86400000 || b.timezone !== 'Etc/UTC') throw new RequestError(400, 'Provide a practitioner, service and future UTC availability window of at most 24 hours.');
   const id = evidenceId(uid + ':' + b.operationId);
