@@ -36,14 +36,17 @@ test('six stages end in payment and read-only receipt', () => {
   assert.equal(BOOKING_STEPS.at(-1), 'Receipt / Confirmation');
   assert.equal(firstWizardError(fields), null);
 });
-test('requestable services preserve medical locks, including enabled-looking spoofed IDs', () => {
+test('all six supported services become requestable only when the published admin catalog enables them', () => {
   assert.equal(requestableService(fields.service), true);
-  for (const id of ['service-m', 'service-ma', 'service-mca', 'service-mac', 'constructor'])
-    assert.equal(requestableService({ ...fields.service!, id, isActive: true }), false);
-  assert.equal(requestableService({ ...fields.service!, isActive: false }), false);
+  for (const service of DEMO_SERVICES) {
+    const enabled = { ...service, isActive: true, visionPricing: { ...service.visionPricing!, serviceEnabled: true } };
+    assert.equal(requestableService(enabled), true, service.id);
+    assert.equal(requestableService({ ...enabled, isActive: false }), false, service.id);
+    assert.equal(requestableService({ ...enabled, visionPricing: { ...enabled.visionPricing!, serviceEnabled: false } }), false, service.id);
+  }
+  assert.equal(requestableService({ ...fields.service!, id: 'constructor', isActive: true }), false);
   assert.equal(requestableService(undefined), false);
   assert.equal(requestableService({ ...fields.service!, price: 0 }), false);
-  assert.equal(requestableService(DEMO_SERVICES[0]), true);
 });
 test('contact, schedule, birth, consent and optional fields validate before progression', () => {
   for (const [step, change] of [
