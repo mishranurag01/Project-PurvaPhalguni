@@ -68,7 +68,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
         quote?.source !== 'publicCatalog/vision' || quote?.amount !== 0 || quote?.currency !== 'INR' || !Number.isFinite(Date.parse(quote?.recordedAt)))) throw new RequestError(409, 'A server-recorded free quote without payment claims is required.');
     if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
-    const durations: Record<string, number> = {'service-a':40,'service-c':30};
+    const durations: Record<string, number> = {'service-a':40,'service-c':30,'service-m':30,'service-ma':70,'service-mca':60,'service-mac':100};
     const metadata = await tx.get(db.doc('administration/services'));
     const configured = metadata.get('value')?.find((service: any) => service.id === booking.get('serviceId'));
     const requiredMinutes = configured?.durationMinutes ?? durations[booking.get('serviceId')];
