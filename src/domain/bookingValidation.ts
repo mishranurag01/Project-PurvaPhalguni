@@ -2,6 +2,7 @@ import { birthIssue, calendarDateValid } from "../shared/birthValidation";
 import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import type { BookingSession } from '../types/practice';
 import { servicePriceDisplay, type ServicePriceConfig } from '../utils/servicePricing';
+import { SERVICE_IDENTITIES } from '../shared/publicServiceCatalog';
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
   workflow: 'unpaid_request'; priceAcknowledgement?: string; idempotencyKey: string; publicReference?: string; draftRevision?: number; serviceId: string; clientName: string;
