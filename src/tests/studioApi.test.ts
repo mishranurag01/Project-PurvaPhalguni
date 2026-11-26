@@ -96,7 +96,7 @@ test('read receipts are idempotent and preserve other admin receipts', async () 
 test('unpaid request intake is authenticated, atomic and idempotent; management cannot verify payments', async () => {
   const { db } = getFirebaseAdminServices();
   await db.doc('users/studio-client').set({ id: 'studio-client', role: 'client', consentGiven: true });
-  await db.doc('publicCatalog/vision').set({ services: [{ id: 'service-a', currency: 'INR', isActive: true, price: 499,
+  await db.doc('publicCatalog/vision').set({ services: [{ id: 'service-a', currency: 'INR', isActive: true, durationMinutes: 40, price: 499,
     visionPricing: { original: 799, discounted: 499, festive: 9, serviceEnabled: true } }] });
   const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]), idempotencyKey: 'test-request-000001', serviceId: 'service-a',
     clientName: 'Private Client', clientPhone: '+919876543210', whatsappConsent: true,
@@ -308,7 +308,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  const {db}=getFirebaseAdminServices();
  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
  await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test practitioner'});
- const catalog={services:[{id:'service-c',currency:'INR',isActive:true,price:0,visionPricing:{original:499,discounted:399,festive:0,activeTier:'festive',serviceEnabled:true}}]};
+ const catalog={services:[{id:'service-c',currency:'INR',isActive:true,durationMinutes:30,price:0,visionPricing:{original:499,discounted:399,festive:0,activeTier:'festive',serviceEnabled:true}}]};
  await db.doc('publicCatalog/vision').set(catalog);
  const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(catalog.services[0] as any),idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
  const intake=async(payload:unknown)=>fetch(base.replace('/studio','')+'/bookings',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify(payload)});
@@ -380,7 +380,7 @@ test('template validation bounds content and rejects forged fields', () => {
 test('unified administration uses shared persistent records, guarded saves and public projections', async () => {
   const { db } = getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import('../services/demoData');
-  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,durationMinutes:s.durationMinutes,visionPricing:s.visionPricing}))});
   await db.doc('admins/studio-admin').set({});
   for (const token of [undefined,clientToken,affiliateToken]) {
     assert.equal((await request('/administration',token)).status,token ? 403 : 401);
@@ -419,7 +419,7 @@ test('unified administration uses shared persistent records, guarded saves and p
 test('shared service configuration persists price tiers, strike-through, locks and duration together', async () => {
   const { db } = getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import('../services/demoData');
-  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,price:s.price,currency:s.currency,isActive:s.isActive,durationMinutes:s.durationMinutes,visionPricing:s.visionPricing}))});
   const state = await (await request('/administration',adminToken)).json() as any;
   const values = structuredClone(state.services.value);
   const service = values.find((s:any)=>s.id==='service-a');
