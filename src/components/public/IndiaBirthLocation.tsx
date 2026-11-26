@@ -62,11 +62,16 @@ export function IndiaBirthLocation({ value, onChange, error }: {
   }, [letter, open, term.length]);
   const matches = useMemo(() => {
     if (term.length < 2) return [];
-    return rows.filter(row =>
-      normalize(row[0]).startsWith(term) ||
-      normalize(row[1]).startsWith(term) ||
-      normalize(row[0] + ", " + row[1] + ", " + row[2]).includes(term)
-    ).slice(0, 12);
+    return rows.filter(row => {
+      // Do not offer the known low-confidence Jaunapur postal row: it has no
+      // verified coordinates and therefore cannot satisfy booking validation.
+      const uncertainJaunapur = row[0] === "Jaunapur" && row[2] === "Delhi" && row[3] === "110047";
+      return !uncertainJaunapur && (
+        normalize(row[0]).startsWith(term) ||
+        normalize(row[1]).startsWith(term) ||
+        normalize(row[0] + ", " + row[1] + ", " + row[2]).includes(term)
+      );
+    }).slice(0, 12);
   }, [rows, term]);
   return (
     <div className="relative" onBlur={event => {if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);}}>
