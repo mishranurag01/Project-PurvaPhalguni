@@ -20,7 +20,7 @@ test('pricing and availability follow the administrator-published catalog for al
     assert.throws(() => requestPrice(source.id,[{ ...enabled, isActive:false }]));
     assert.throws(() => requestPrice(source.id,[{ ...enabled, visionPricing:{ ...enabled.visionPricing, serviceEnabled:false } }]));
   }
-  const service = {id:'service-a',isActive:true,currency:'INR',price:499,visionPricing:{original:799,discounted:499,festive:9,serviceEnabled:true}};
+  const service = {id:'service-a',code:'A',name:'Astrology',isActive:true,currency:'INR',price:499,visionPricing:{original:799,discounted:499,festive:9,serviceEnabled:true}};
   assert.equal(requestPrice('service-a',[service]).amount,499);
   assert.equal(requestPrice('service-a',[{...service,price:9,visionPricing:{...service.visionPricing,activeTier:'festive'}}]).amount,9);
   for (const changed of [{price:1},{currency:'USD'},{isActive:false},{visionPricing:{...service.visionPricing,serviceEnabled:false}},{price:0.1,visionPricing:{...service.visionPricing,discounted:0.1}}]) assert.throws(() => requestPrice('service-a',[{...service,...changed}]));
