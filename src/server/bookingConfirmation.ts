@@ -37,9 +37,7 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
     const services = catalog.get('services');
     const service = Array.isArray(services) ? services.find((item: any) => item.id === b.serviceId) : undefined;
-    const durations: Record<string, number> = {'service-a':40,'service-c':30,'service-m':30,'service-ma':70,'service-mca':60,'service-mac':100};
-    const configured = metadata.get('value')?.find((item: any) => item.id === b.serviceId);
-    const requiredMinutes = configured?.durationMinutes ?? durations[b.serviceId];
+    const requiredMinutes = service?.durationMinutes;
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
     if (!Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
@@ -66,7 +64,10 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const ref = db.doc('bookings/' + id);
     const slotRef = db.doc('bookingSlots/' + b.slotId);
     const eventRef = db.doc('bookingEvents/' + eventId);
-    const [booking, slot, event, claim] = await Promise.all([tx.get(ref), tx.get(slotRef), tx.get(eventRef), tx.get(db.doc('manualPaymentClaims/' + id))]);
+    const [booking, slot, event, claim, catalog] = await Promise.all([
+      tx.get(ref), tx.get(slotRef), tx.get(eventRef), tx.get(db.doc('manualPaymentClaims/' + id)),
+      tx.get(db.doc('publicCatalog/vision')),
+    ]);
     if (event.exists) {
       if (event.get('digest') !== digest) throw new RequestError(409, 'Operation ID already used.');
       return { success:true, version:event.get('version') };
@@ -81,18 +82,18 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
         quote?.source !== 'publicCatalog/vision' || quote?.amount !== 0 || quote?.currency !== 'INR' || !Number.isFinite(Date.parse(quote?.recordedAt)))) throw new RequestError(409, 'A server-recorded free quote without payment claims is required.');
     if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
-    const durations: Record<string, number> = {'service-a':40,'service-c':30,'service-m':30,'service-ma':70,'service-mca':60,'service-mac':100};
-    const metadata = await tx.get(db.doc('administration/services'));
-    const configured = metadata.get('value')?.find((service: any) => service.id === booking.get('serviceId'));
-    const requiredMinutes = configured?.durationMinutes ?? durations[booking.get('serviceId')];
-    if (!s || !idPattern.test(s.practitionerId || '') || !durations[booking.get('serviceId')] || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
+    const catalogServices = catalog.get('services');
+    const service = Array.isArray(catalogServices) ? catalogServices.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
+    const requiredMinutes = service?.durationMinutes;
+    if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
+        !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
         Date.parse(s.endAt) - Date.parse(s.startAt) < requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or too short.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
     const [bank, client, practitioner, catalog, lock, appointments] = await Promise.all([
       free ? Promise.resolve(null) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
-      tx.get(db.doc('users/' + s.practitionerId)), tx.get(db.doc('publicCatalog/vision')), tx.get(lockRef),
+      tx.get(db.doc('users/' + s.practitionerId)), tx.get(lockRef),
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
     ]);
     if (free) {
