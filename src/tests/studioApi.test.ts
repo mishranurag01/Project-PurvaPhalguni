@@ -450,9 +450,8 @@ test('shared service configuration persists price tiers, strike-through, locks a
 
 test('availability publication follows administrator service switches and configured duration', async () => {
   const { db } = getFirebaseAdminServices();
-  const service = { id: 'service-a', isActive: true, visionPricing: { serviceEnabled: true } };
+  const service = { id: 'service-a', isActive: true, durationMinutes: 45, visionPricing: { serviceEnabled: true } };
   await db.doc('publicCatalog/vision').set({ services: [service] });
-  await db.doc('administration/services').set({ value: [{ id: 'service-a', durationMinutes: 45 }] });
   await db.doc('users/slot-publication-practitioner').set({
     id: 'slot-publication-practitioner', role: 'affiliate', activeStatus: 'active',
   });
