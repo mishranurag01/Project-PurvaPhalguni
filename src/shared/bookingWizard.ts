@@ -1,6 +1,7 @@
 import { servicePriceDisplay } from "../utils/servicePricing";
 import { birthIssue, calendarDateValid } from "./birthValidation";
 import type { ServicePlan } from "../types/practice";
+import { SERVICE_IDENTITIES } from "./publicServiceCatalog";
 export const BOOKING_STEPS = [
   "Service",
   "Preferred Date & Time",
