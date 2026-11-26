@@ -56,10 +56,7 @@ while retries of existing requests remain possible.
 
 ## Pricing, consent and time
 
-Only existing Astrology and Cartomancy services are eligible. The four locked
-medical-inclusive services remain unavailable. A persisted publicCatalog/vision
-record must explicitly enable the service and contain matching INR price and
-active tier amount. Missing, inconsistent or invalid pricing fails closed. There
+All six supported services are eligible when the administrator explicitly enables them in the persisted publicCatalog/vision record. The public catalog is the source of truth for availability and price: the selected service must be enabled, active, and contain a matching INR price and active tier amount. Missing, inconsistent or invalid pricing fails closed. Medical-inclusive services remain subject to their separately documented clinical, consent, scope-of-practice and operational safeguards; they are not permanently blocked by a hardcoded service allowlist. There
 is no prototype price fallback and this work changes no pricing controls/data.
 
 Per-request v2.4 consent and non-medical acknowledgment are required; withdrawn
