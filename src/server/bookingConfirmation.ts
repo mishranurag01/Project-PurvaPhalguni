@@ -26,9 +26,9 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   return db.runTransaction(async tx => {
     await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookingSlots/' + id);
-    const [existing, practitioner, catalog, metadata] = await Promise.all([
+    const [existing, practitioner, catalog] = await Promise.all([
       tx.get(ref), tx.get(db.doc('users/' + b.practitionerId)),
-      tx.get(db.doc('publicCatalog/vision')), tx.get(db.doc('administration/services')),
+      tx.get(db.doc('publicCatalog/vision')),
     ]);
     if (existing.exists) {
       if (existing.get('digest') !== digest) throw new RequestError(409, 'Availability operation ID already used.');
@@ -91,7 +91,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
         Date.parse(s.endAt) - Date.parse(s.startAt) < requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or too short.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
-    const [bank, client, practitioner, catalog, lock, appointments] = await Promise.all([
+    const [bank, client, practitioner, lock, appointments] = await Promise.all([
       free ? Promise.resolve(null) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
       tx.get(db.doc('users/' + s.practitionerId)), tx.get(lockRef),
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
