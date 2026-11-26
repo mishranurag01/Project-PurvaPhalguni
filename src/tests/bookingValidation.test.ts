@@ -46,7 +46,7 @@ test('server birth errors match shared client rules and reject partial/invalid c
     [{time:'12:60'},'Select a valid birth time, including AM or PM.'],
     [{city:''},'Select your birth location from the suggestions.'],
     [{latitude:28,longitude:undefined},'Birth location coordinates are invalid. Choose the location again.'],
-    [{latitude:undefined,longitude:undefined},'Choose a birth location with verified coordinates from the suggestions.'],
+    [{latitude:undefined,longitude:undefined},'Choose a birth location with coordinates from the suggestions.'],
     [{latitude:NaN},'Birth location coordinates are invalid. Choose the location again.'],
   ] as const) assert.throws(()=>normalizeRequest({...input,birthDetails:{...input.birthDetails,...change}}), error => error instanceof Error && error.message === message);
   assert.throws(()=>normalizeRequest({...input,birthDetails:{date:'2000-01-01',time:'00:00',city:'Jaunapur, South Delhi, Delhi, India'}}),/verified coordinates/);
