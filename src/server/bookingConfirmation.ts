@@ -26,12 +26,25 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   return db.runTransaction(async tx => {
     await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookingSlots/' + id);
-    const [existing, practitioner] = await Promise.all([tx.get(ref), tx.get(db.doc('users/' + b.practitionerId))]);
+    const [existing, practitioner, catalog, metadata] = await Promise.all([
+      tx.get(ref), tx.get(db.doc('users/' + b.practitionerId)),
+      tx.get(db.doc('publicCatalog/vision')), tx.get(db.doc('administration/services')),
+    ]);
     if (existing.exists) {
       if (existing.get('digest') !== digest) throw new RequestError(409, 'Availability operation ID already used.');
       return { id };
     }
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
+    const services = catalog.get('services');
+    const service = Array.isArray(services) ? services.find((item: any) => item.id === b.serviceId) : undefined;
+    const durations: Record<string, number> = {'service-a':40,'service-c':30,'service-m':30,'service-ma':70,'service-mca':60,'service-mac':100};
+    const configured = metadata.get('value')?.find((item: any) => item.id === b.serviceId);
+    const requiredMinutes = configured?.durationMinutes ?? durations[b.serviceId];
+    if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
+      throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
+    if (!Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
+        Date.parse(b.endAt) - Date.parse(b.startAt) < requiredMinutes * 60000)
+      throw new RequestError(400, 'Availability must cover the configured duration for this service.');
     tx.create(ref, { practitionerId: b.practitionerId, serviceId: b.serviceId, startAt: b.startAt, endAt: b.endAt,
       timezone: b.timezone, enabled: true, bookingId: null, publishedBy: uid, publishedAt: new Date().toISOString(), digest });
     tx.create(db.doc('bookingEvents/slot-' + id), { action:'availability_published', actorUid:uid, slotId:id,
