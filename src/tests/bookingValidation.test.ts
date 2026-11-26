@@ -10,13 +10,22 @@ test('request validates dates, UTC preference, phone, consent and forbidden paym
   assert.equal(valid.requestedStartAt,'2099-01-01T14:00:00.000Z');
   for (const change of [{date:'2099-02-30'},{time:'25:00'},{timezone:'America/Invalid'},{clientPhone:'9876543210'},{consentVersion:'old'},{consentAccepted:false},{amount:1},{paymentStatus:'paid'},{birthDetails:{...input.birthDetails,latitude:91}}]) assert.throws(() => normalizeRequest({...input,...change}));
 });
-test('pricing uses catalog active tier, preserves locked services and fails closed', () => {
+test('pricing and availability follow the administrator-published catalog for all six services', async () => {
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  for (const source of DEMO_SERVICES) {
+    const enabled = { ...source, isActive:true, visionPricing:{ ...source.visionPricing!, serviceEnabled:true } };
+    assert.equal(requestPrice(source.id,[enabled]).name,source.name);
+    assert.equal(requestPrice(source.id,[enabled]).code,source.code);
+    assert.equal(requestPrice(source.id,[enabled]).amount,source.price);
+    assert.throws(() => requestPrice(source.id,[{ ...enabled, isActive:false }]));
+    assert.throws(() => requestPrice(source.id,[{ ...enabled, visionPricing:{ ...enabled.visionPricing, serviceEnabled:false } }]));
+  }
   const service = {id:'service-a',isActive:true,currency:'INR',price:499,visionPricing:{original:799,discounted:499,festive:9,serviceEnabled:true}};
   assert.equal(requestPrice('service-a',[service]).amount,499);
   assert.equal(requestPrice('service-a',[{...service,price:9,visionPricing:{...service.visionPricing,activeTier:'festive'}}]).amount,9);
   for (const changed of [{price:1},{currency:'USD'},{isActive:false},{visionPricing:{...service.visionPricing,serviceEnabled:false}},{price:0.1,visionPricing:{...service.visionPricing,discounted:0.1}}]) assert.throws(() => requestPrice('service-a',[{...service,...changed}]));
-  assert.throws(() => requestPrice('service-m',[{...service,id:'service-m'}]));
   assert.throws(() => requestPrice('service-a',undefined));
+  assert.throws(() => requestPrice('constructor',[{...service,id:'constructor'}]));
 });
 test('explicit action matrix never enables confirmation, payment, or scheduling bypass', () => {
   const statuses: BookingSession['status'][] = ['pending_verification','confirmed','rescheduled','completed','cancelled'];
