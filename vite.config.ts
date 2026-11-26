@@ -9,9 +9,15 @@ import { releaseMetadata } from './scripts/releaseMetadata.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  // The Firebase web API key lives outside version control; fail the build
+  // instead of shipping a bundle whose sign-in would fail at runtime.
+  if (command === 'build' && !env.VITE_FIREBASE_API_KEY) {
+    throw new Error('VITE_FIREBASE_API_KEY is required for production builds (see .env.example).');
+  }
   const access = developmentAccess();
   const releaseEnvironment = process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : (process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true') ? (process.env.CF_PAGES_BRANCH === 'main' ? 'production' : 'preview') : 'local';
   const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);

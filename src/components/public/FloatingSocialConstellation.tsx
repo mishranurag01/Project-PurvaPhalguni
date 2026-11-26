@@ -128,7 +128,7 @@ export function FloatingSocialConstellation() {
     onClick={event=>{if(!href)event.preventDefault();else setOpen(false);}}
     className={`absolute left-1 top-1 flex h-12 w-12 items-center justify-center rounded-full border border-[#D9A87B]/65 bg-[#111512] text-[#D9A87B] shadow-lg transition-[transform,opacity] duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B] motion-reduce:transition-none ${open?'pointer-events-auto opacity-100':'pointer-events-none opacity-0'} ${!href?'cursor-not-allowed':'hover:bg-[#D9A87B] hover:text-[#111512]'}`}
     style={{transform:open?`translate(${offset.x}px,${offset.y}px)`:'translate(0,0) scale(.6)',transitionDelay:open?`${index*35}ms`:'0ms'}}>
-    <Icon size={21}/><span className="sr-only">{label}</span>
+    <Icon size={21}/>
    </a>;
   })}
   {!open&&!dragging&&<span className={`absolute bottom-[calc(100%+12px)] whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#101412] px-3 py-2 text-xs font-medium text-[#E8D0A8] shadow-lg motion-safe:animate-pulse pointer-events-none ${bubbleRight?'right-0':'left-0'}`}>Don't be shy, let's connect</span>}

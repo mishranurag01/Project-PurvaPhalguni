@@ -23,10 +23,7 @@ function getRenderedTextLineRects(element: HTMLElement): DOMRect[] {
   fragments.sort((a, b) => a.top - b.top || a.left - b.left);
   const lines: { top: number; bottom: number; left: number; right: number }[] = [];
   for (const fragment of fragments) {
-    const line = lines.find(candidate =>
-      Math.abs(candidate.top - fragment.top) <= 2
-      || (fragment.top < candidate.bottom - 1 && fragment.bottom > candidate.top + 1)
-    );
+    const line = lines.find(candidate => Math.abs(candidate.top - fragment.top) <= 3);
     if (line) {
       line.top = Math.min(line.top, fragment.top);
       line.bottom = Math.max(line.bottom, fragment.bottom);
@@ -40,6 +37,30 @@ function getRenderedTextLineRects(element: HTMLElement): DOMRect[] {
   return lines
     .sort((a, b) => a.top - b.top)
     .map(line => new DOMRect(line.left, line.top, line.right - line.left, line.bottom - line.top));
+}
+
+/**
+ * Occupied geometry for one hero element. Text blocks and chrome-less controls
+ * contribute their rendered glyph lines only: a full-width transparent button
+ * (the affirmation) must not wall off the empty space beside its words, while
+ * bordered CTAs and the artwork still reserve their whole box.
+ */
+function getObstacleRects(element: HTMLElement): DOMRect[] {
+  const box = element.getBoundingClientRect();
+  if (element.tagName === 'IMG' || element.tagName === 'VIDEO' || element.hasAttribute('data-hero-instrument')) {
+    return [box];
+  }
+  const style = window.getComputedStyle(element);
+  const bordered = (['Top', 'Right', 'Bottom', 'Left'] as const).some(side =>
+    parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0);
+  const background = style.backgroundColor;
+  const filled = Boolean(background) && background !== 'transparent' && !/^rgba?\([^)]*,\s*0\)$/.test(background);
+  const hasChrome = bordered || filled || (style.boxShadow !== 'none' && style.boxShadow !== '');
+  const glyphLines = getRenderedTextLineRects(element);
+  if (/^H[1-6]$/.test(element.tagName) || element.tagName === 'P' || (!hasChrome && glyphLines.length)) {
+    return glyphLines.length ? glyphLines : [box];
+  }
+  return [box];
 }
 
 interface PublicHeaderProps {
@@ -75,12 +96,65 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const navigationLock = useRef(0);
   const navRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; canvasHeight: number; mobile: boolean };
+  type Invitation = { targetX: number; targetY: number; textX: number; textY: number; fontSize: number; startX: number; startY: number; canvasHeight: number; mobile: boolean; bowSign: number; bowScale: number; corridor?: number };
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [heroVisible, setHeroVisible] = useState(false);
+  const [atTop, setAtTop] = useState(true);
+  // The invitation is a first-screen cue: any scroll — however small — hides it
+  // at once, and it only returns once the page is back at the very top with the
+  // hero fully on screen. A partially scrolled hero never shows it. 
+  // Manual Interation twice 
+      useEffect(() => {
+    const syncTop = () => setAtTop(window.scrollY <= 2);
+    let touchStartY = 0;
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY > 0) {
+        setAtTop(false);
+      } else {
+        syncTop();
+      }
+    };
+    const onTouchStart = (event: TouchEvent) => {
+      touchStartY = event.touches[0]?.clientY ?? 0;
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      const currentY = event.touches[0]?.clientY ?? touchStartY;
+      // Finger moving up (delta > 4) means scrolling down.
+      if (touchStartY - currentY > 4) {
+        setAtTop(false);
+      }
+    };
+    syncTop();
+    window.addEventListener('scroll', syncTop, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', syncTop, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncTop);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', syncTop);
+    };
+  }, 
+[]);
+  // A modal overlay (cookie consent, settings) floats above the hero; the
+  // invitation must yield to it and come back once the overlay closes.
+  const [modalOpen, setModalOpen] = useState(false);
+  useEffect(() => {
+    const scan = () => setModalOpen([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+      .some(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }));
+    scan();
+    const observer = new MutationObserver(scan);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    return () => observer.disconnect();
+  }, []);
   // The mobile invitation is a required first-screen cue: do not gate it on an
   // IntersectionObserver callback, which can be delayed or missed on mobile browsers.
-  const invitationEligible = showAboutInvitation && activeTab === 'home'
+  const invitationEligible = showAboutInvitation && activeTab === 'home' && atTop && !modalOpen
     && (heroVisible || (typeof window !== 'undefined' && window.innerWidth < 1536));
   const invitationRef = useRef<Invitation | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
@@ -265,36 +339,147 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     };
   }, [showAboutInvitation, activeTab]);
 
-  // The arrow is routed as one measured curve from the menu target to a point
-  // above the label. Its sampled geometry is also used by collision detection, so
-  // the visible Bézier can never take a shortcut through the lettering or artwork.
-  const buildArrowRoute = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) => {
+  // One flowing stroke through tangent-directed anchors. Each curved segment
+  // leaves and arrives along its anchor's tangent, so every junction — including
+  // where the straight arrowhead shaft hands off into the body — is continuous
+  // and reads as a single hand-drawn line instead of linked straight pieces.
+  const buildFlowingStroke = (
+    anchors: { x: number; y: number; tx: number; ty: number }[],
+    samplesPerSegment = 14
+  ) => {
+    const unit = (x: number, y: number) => {
+      const length = Math.max(1e-6, Math.hypot(x, y));
+      return { x: x / length, y: y / length };
+    };
+    const commands: string[] = [`M ${anchors[0].x} ${anchors[0].y}`];
+    const points: { x: number; y: number }[] = [anchors[0]];
+    for (let index = 0; index < anchors.length - 1; index += 1) {
+      const from = anchors[index];
+      const to = anchors[index + 1];
+      const reach = Math.max(14, Math.hypot(to.x - from.x, to.y - from.y) / 3);
+      const outTangent = unit(from.tx, from.ty);
+      const inTangent = unit(to.tx, to.ty);
+      const control1 = { x: from.x + outTangent.x * reach, y: from.y + outTangent.y * reach };
+      const control2 = { x: to.x - inTangent.x * reach, y: to.y - inTangent.y * reach };
+      commands.push(`C ${control1.x} ${control1.y}, ${control2.x} ${control2.y}, ${to.x} ${to.y}`);
+      for (let sample = 1; sample <= samplesPerSegment; sample += 1) {
+        const t = sample / samplesPerSegment;
+        const inverse = 1 - t;
+        points.push({
+          x: inverse ** 3 * from.x + 3 * inverse ** 2 * t * control1.x + 3 * inverse * t ** 2 * control2.x + t ** 3 * to.x,
+          y: inverse ** 3 * from.y + 3 * inverse ** 2 * t * control1.y + 3 * inverse * t ** 2 * control2.y + t ** 3 * to.y,
+        });
+      }
+    }
+    return { path: commands.join(' '), points };
+  };
+
+  // Reject any curve with a sharp kink or hook (max ~30° turn between samples).
+  // Manual Interation
+  const isSmoothCurve = (points: { x: number; y: number }[]) => {
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const ax = points[i].x - points[i - 1].x;
+      const ay = points[i].y - points[i - 1].y;
+      const bx = points[i + 1].x - points[i].x;
+      const by = points[i + 1].y - points[i].y;
+      const la = Math.hypot(ax, ay);
+      const lb = Math.hypot(bx, by);
+      if (la < 1e-3 || lb < 1e-3) continue;
+      const dot = (ax * bx + ay * by) / (la * lb);
+      if (dot < 0.86) return false; // cos(30°) ≈ 0.866
+    }
+    return true;
+  };
+
+  const buildArrowRoute = (
+    tipX: number,
+    tipY: number,
+    labelX: number,
+    labelY: number,
+    headLength: number,
+    bowSign = 1,
+    bowScale = 1
+  ) => {
     const neckEndY = tipY + headLength * 2.5;
     const dx = labelX - tipX;
     const dy = labelY - neckEndY;
-    const distance = Math.hypot(dx, dy);
-    const control1X = tipX + dx * 0.2;
-    const control2X = labelX - dx * 0.2;
-    // Give longer routes a visibly broader, flowing bend while keeping both
-    // control points inside the downward travel of the route.
-    const control1Offset = Math.min(76, Math.max(22, distance * 0.28));
-    const control2Offset = Math.min(82, Math.max(24, distance * 0.3));
-    const control1Y = neckEndY + Math.min(control1Offset, Math.max(0, dy * 0.42));
-    const control2Y = labelY - Math.min(control2Offset, Math.max(0, dy * 0.42));
-    const points: { x: number; y: number }[] = [{ x: tipX, y: tipY }, { x: tipX, y: neckEndY }];
-    for (let index = 1; index <= 24; index += 1) {
-      const t = index / 24;
-      const inverse = 1 - t;
-      points.push({
-        x: inverse ** 3 * tipX + 3 * inverse ** 2 * t * control1X + 3 * inverse * t ** 2 * control2X + t ** 3 * labelX,
-        y: inverse ** 3 * neckEndY + 3 * inverse ** 2 * t * control1Y + 3 * inverse * t ** 2 * control2Y + t ** 3 * labelY,
-      });
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const nx = -uy * bowSign;
+    const ny = ux * bowSign;
+    const bow = Math.min(130, Math.max(14, distance * 0.24)) * bowScale;
+
+    const anchors = [
+      { x: tipX, y: tipY, tx: 0, ty: 1 },
+      { x: tipX, y: neckEndY, tx: 0, ty: 1 },
+      {
+        x: tipX + ux * distance * 0.5 + nx * bow,
+        y: neckEndY + uy * distance * 0.5 + ny * bow,
+        tx: ux,
+        ty: uy,
+      },
+      { x: labelX, y: labelY, tx: ux - nx * 0.25, ty: uy - ny * 0.25 },
+    ];
+    const stroke = buildFlowingStroke(anchors, 16);
+    const { points, path } = stroke;
+
+    let monotonic = isSmoothCurve(points);
+    let furthest = Number.NEGATIVE_INFINITY;
+    if (monotonic) {
+      for (const point of points.slice(1)) {
+        const progress = (point.x - tipX) * ux + (point.y - neckEndY) * uy;
+        if (progress < furthest - 0.5) {
+          monotonic = false;
+          break;
+        }
+        furthest = Math.max(furthest, progress);
+      }
     }
-    const path = `M ${tipX} ${tipY} L ${tipX} ${neckEndY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${labelX} ${labelY}`;
-    return { path, points };
+    return { path, points, bow, bowSign, bowScale, monotonic };
   };
-  const buildArrowPath = (tipX: number, tipY: number, labelX: number, labelY: number, headLength: number) =>
-    buildArrowRoute(tipX, tipY, labelX, labelY, headLength).path;
+
+  const buildArrowPath = (
+    tipX: number,
+    tipY: number,
+    labelX: number,
+    labelY: number,
+    headLength: number,
+    bowSign = 1,
+    bowScale = 1
+  ) => buildArrowRoute(tipX, tipY, labelX, labelY, headLength, bowSign, bowScale).path;
+
+  const buildCorridorRoute = (
+    tipX: number,
+    tipY: number,
+    labelX: number,
+    labelY: number,
+    headLength: number,
+    laneY: number
+  ) => {
+    const neckEndY = tipY + headLength * 2.5;
+    const dir = labelX >= tipX ? 1 : -1;
+    const turnRadius = Math.min(64, Math.max(28, Math.abs(labelY - laneY) * 0.32));
+    const sweepEndX = labelX - dir * turnRadius;
+      const anchors = [
+      { x: tipX, y: tipY, tx: 0, ty: 1 },
+      { x: tipX, y: neckEndY, tx: dir * 0.65, ty: 0.75 },
+      { x: (tipX + sweepEndX) / 2, y: laneY, tx: dir, ty: 0.2 },
+      { x: sweepEndX, y: laneY + turnRadius * 0.4, tx: dir * 0.6, ty: 0.8 },
+      { x: labelX, y: labelY, tx: 0, ty: 1 },
+    ];
+    const stroke = buildFlowingStroke(anchors, 16);
+    const { points, path } = stroke;
+    return {
+      path,
+      points,
+      bow: 0,
+      bowSign: 1 as const,
+      bowScale: 0.62,
+      monotonic: isSmoothCurve(points),
+    };
+  };
+
 
   // Measure the visible About control and place the invitation in genuinely unused hero space.
   useLayoutEffect(() => {
@@ -329,7 +514,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       const targetY = targetViewportY - headerBox.top;
       const width = window.innerWidth;
       const height = window.innerHeight;
-      const fontSize = width < 480 ? 26 : width < 900 ? 32 : width < 1200 ? 42 : 50;
+      const fontSize = width < 380 ? 22 : width < 480 ? 24 : width < 1200 ? 28 : 50;
       const labelText = mobile ? 'Read About' : 'Read me';
 
       // Wait for the actual handwritten face before measuring its rotated ink bounds.
@@ -368,113 +553,227 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       header.appendChild(probe);
       const labelBounds = probe.getBoundingClientRect();
       probe.remove();
-      const textWidth = Math.ceil(labelBounds.width + 12);
-      const textHeight = Math.ceil(labelBounds.height + 12);
+      const textWidth = Math.ceil(labelBounds.width + 36);
+      const textHeight = Math.ceil(labelBounds.height + 22);
       const padding = 16;
       const obstacleElements = hero ? Array.from(hero.querySelectorAll<HTMLElement>(
         'h1, h2, h3, p, button, a, input, img, video, [role="button"], [data-hero-instrument]'
       )) : [];
-      const obstacles = obstacleElements.filter(element => {
+      const heroObstacles = obstacleElements.filter(element => {
+        if (element.closest('[data-hero-instrument]')) return false;
         const rect = element.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0 && rect.top < height && rect.bottom > headerBox.bottom;
-      }).flatMap(element => {
-        // A multi-line heading's bounding box includes large empty areas beside its text.
-        // Inspect its rendered line fragments instead of treating the whole block as occupied.
-        if (/^H[1-6]$/.test(element.tagName)) {
-          // Only glyph-bearing text nodes count as obstacles. Selecting the whole
-          // heading also selects its block-level span, whose rectangle spans the
-          // full row even when the words occupy only the left half.
-          const glyphLines = getRenderedTextLineRects(element);
-          if (glyphLines.length) return glyphLines;
-        }
-        return [element.getBoundingClientRect()];
-      });
-      const candidates: { x: number; y: number; score: number; startX: number; startY: number }[] = [];
+      }).flatMap(getObstacleRects);
+      // The floating contact widget is fixed to the bottom-right corner and
+      // lives outside the hero subtree, so the scan above never sees it.
+      const obstacles = mobile
+        ? [...heroObstacles, { left: width - 240, top: height - 184, right: width, bottom: height }]
+        : heroObstacles;
       const protectedInstrument = hero?.querySelector('[data-hero-instrument]')?.getBoundingClientRect();
       // Search the complete portion of the hero that is currently visible,
       // excluding the sticky header and viewport edges. Coordinates stay in
       // viewport space until the final placement is converted to header space.
       const heroBox = hero?.getBoundingClientRect();
       const topLimit = Math.max(heroBox?.top ?? headerBox.bottom, headerBox.bottom + 8, 8);
-      // bottomLimit is the available bottom edge; subtract textHeight only when
-      // checking a label's top coordinate, not when defining the edge itself.
-      const bottomLimit = Math.min(heroBox?.bottom ?? height, height - 16);
-      const step = width < 480 ? 10 : 20;
-      const searchStep = width < 480 ? 4 : mobile ? 8 : 16;
-      for (let y = topLimit + 8; y <= bottomLimit - textHeight - 8; y += searchStep) {
+      // bottomLimit is the available bottom edge; the label's height is only
+      // subtracted when checking a candidate's top coordinate.
+      // Reserve the bottom strip on phones for the fixed chat/help controls so
+      // the invitation can never be tucked behind them.
+      const bottomLimit = Math.min(heroBox?.bottom ?? height, height - (mobile ? 104 : 16));
+      const headLength = mobile ? 11 : 15;
+      const neckEndY = targetViewportY + headLength * 2.5;
+      const searchStep = width < 480 ? 8 : mobile ? 8 : 16;
+      const maxLabelY = bottomLimit - textHeight - 8;
+
+      const labelClear = (x: number, y: number, rightPadding = padding, margin = 8) => {
+        if (x < padding || x + textWidth > width - rightPadding) return false;
+        if (y < topLimit + 4 || y > maxLabelY) return false;
+        const left = x - margin;
+        const right = x + textWidth + margin;
+        const top = y - margin;
+        const bottom = y + textHeight + margin;
+        if (obstacles.some(o => left < o.right + margin && right > o.left - margin
+          && top < o.bottom + margin && bottom > o.top - margin)) return false;
+        if (protectedInstrument && left < protectedInstrument.right + 16
+          && right > protectedInstrument.left - 16
+          && top < protectedInstrument.bottom + 16 && bottom > protectedInstrument.top - 16) return false;
+        return true;
+      };
+
+      const labelOverlap = (x: number, y: number) => {
+        const left = x - 8;
+        const right = x + textWidth + 8;
+        const top = y - 8;
+        const bottom = y + textHeight + 8;
+        let area = 0;
+        for (const o of obstacles) {
+          const width1 = Math.min(right, o.right) - Math.max(left, o.left);
+          const height1 = Math.min(bottom, o.bottom) - Math.max(top, o.top);
+          if (width1 > 0 && height1 > 0) area += width1 * height1;
+        }
+        if (protectedInstrument) {
+          const width1 = Math.min(right, protectedInstrument.right) - Math.max(left, protectedInstrument.left);
+          const height1 = Math.min(bottom, protectedInstrument.bottom) - Math.max(top, protectedInstrument.top);
+          if (width1 > 0 && height1 > 0) area += width1 * height1;
+        }
+        return area;
+      };
+
+       const wheelHitsPoint = (px: number, py: number) => {
+        if (!protectedInstrument) return false;
+        const cx = (protectedInstrument.left + protectedInstrument.right) / 2;
+        const cy = (protectedInstrument.top + protectedInstrument.bottom) / 2;
+        const rx = protectedInstrument.width * 0.46 + 10;
+        const ry = protectedInstrument.height * 0.48 + 10;
+        return ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 < 1;
+      };
+
+      const routeClear = (route: { points: { x: number; y: number }[] }) =>
+        route.points.slice(1).every(point =>
+          point.x > 6 && point.x < width - 6 && point.y > 0 && point.y < height - 6
+          && !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
+            && point.y > o.top - 9 && point.y < o.bottom + 9)
+          && !wheelHitsPoint(point.x, point.y));
+
+      // Try the widest flowing bow first and tighten it only until the gesture
+      // threads the available gap. Either side of the route can bow, so the
+      // curve can bend around the artwork instead of cutting across it.
+      // Manual Interation
+      const findRoute = (x: number, y: number, anchorRatio = 0.5) => {
+        const anchor = {
+          x: Math.min(x + textWidth * anchorRatio, width - 12),
+          y: y - 20,
+        };
+        if (anchor.y < neckEndY + 12) return null;
+        for (const bowScale of [0.35, 0.25, 0.45, 0.15, 0.6, 0.8, 1]) {
+          for (const bowSign of [-1, 1]) {
+            const route = buildArrowRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength, bowSign, bowScale);
+            if (route.monotonic && routeClear(route)) return { anchor, route, bowSign, bowScale };
+          }
+        }
+        // Desktop only: thread the lane under the header when the instrument
+        // blocks every single-arc bow between About and the lower open space.
+        if (!mobile) {
+          for (const laneGap of [10, 18, 26]) {
+            const laneY = neckEndY + laneGap;
+            if (laneY > anchor.y - 48) continue;
+            const corridor = buildCorridorRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength, laneY);
+            if (corridor.monotonic && routeClear(corridor)) {
+              return { anchor, route: corridor, bowSign: 1, bowScale: corridor.bowScale, corridor: laneY };
+            }
+          }
+        }
+        return null;
+      };
+
+      type Placement = {
+        x: number; y: number; score: number;
+        startX: number; startY: number; bowSign: number; bowScale: number;
+        corridor?: number;
+      };
+      const candidates: Placement[] = [];
+      let relaxed: Placement | null = null;
+      const visibleHeroTop = topLimit + 8;
+      const preferredTop = visibleHeroTop + Math.max(0, maxLabelY - visibleHeroTop) * 0.48;
+
+      for (let y = topLimit + 8; y <= maxLabelY; y += searchStep) {
         for (let x = padding; x <= width - textWidth - padding; x += searchStep) {
-          const rect = { left: x - 8, right: x + textWidth + 8, top: y - 8, bottom: y + textHeight + 8 };
-          if (obstacles.some(o => rect.left < o.right + 8 && rect.right > o.left - 8
-            && rect.top < o.bottom + 8 && rect.bottom > o.top - 8)) continue;
-          // Explicitly protect the entire zodiac wheel, including its SVG artwork.
-          if (protectedInstrument && rect.left < protectedInstrument.right + 16
-            && rect.right > protectedInstrument.left - 16
-            && rect.top < protectedInstrument.bottom + 16
-            && rect.bottom > protectedInstrument.top - 16) continue;
-          // The arrow must terminate ABOVE the handwritten ink, never on a glyph.
-          // Keep a clear 14px gap between the arrow endpoint and the label's top edge.
-          // End the shaft above the measured rotated text box, with room for
-          // stroke width and the glow pass. Never attach it to a glyph or letter.
-          const anchors = [{ x: x + textWidth * 0.5, y: y - 20 }];
-          const anchor = anchors.reduce((best, point) =>
-            Math.hypot(point.x - targetX, point.y - targetY) < Math.hypot(best.x - targetX, best.y - targetY) ? point : best);
-          const distance = Math.hypot(anchor.x - targetX, anchor.y - targetY);
+          const route = findRoute(x, y);
+          if (!route) continue;
+          const distance = Math.hypot(route.anchor.x - targetViewportX, route.anchor.y - targetViewportY);
           if (distance < (width < 480 ? 48 : 90)) continue;
-          // Check the exact curve that will be rendered, not a straight-line
-          // approximation. Include stroke/glow clearance around every sampled point.
-          const headLength = mobile ? 11 : 15;
-          const neckEndY = targetViewportY + headLength * 2.5;
-          // The label must sit below the arrow's straight clearance section.
-          // This prevents a downward-then-upward hook near the header.
-          if (anchor.y < neckEndY + 12) continue;
-          const route = buildArrowRoute(targetViewportX, targetViewportY, anchor.x, anchor.y, headLength);
-          // The first sample is intentionally inside the menu control: that is
-          // the arrowhead's destination. Protect every point after the tip.
-          const blocked = route.points.slice(1).some(point =>
-            obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
-              && point.y > o.top - 9 && point.y < o.bottom + 9)
-            || Boolean(protectedInstrument && point.x > protectedInstrument.left - 14
-              && point.x < protectedInstrument.right + 14
-              && point.y > protectedInstrument.top - 14 && point.y < protectedInstrument.bottom + 14)
-          );
-          if (blocked) continue;
-          // Prefer a naturally balanced position near the menu target, but
-          // search every clear part of the visible hero rather than one strip.
-          const visibleHeroTop = Math.max(heroBox?.top ?? headerBox.bottom, headerBox.bottom + 8, 8);
-          const visibleHeroBottom = Math.min(heroBox?.bottom ?? height, height - textHeight - 16);
-          const preferredY = visibleHeroTop + (visibleHeroBottom - visibleHeroTop) * 0.68;
-          // Spatially distribute the label into the open lower hero area. Distance
-          // to About is only a light tie-breaker, never the dominant placement rule.
-          const horizontalBalancePenalty = Math.abs((x + textWidth / 2) - width / 2) * 0.045;
-          const lowerHeroSpacePenalty = Math.abs((y + textHeight / 2) - preferredY) * 0.72;
-          const score = distance * 0.16 + horizontalBalancePenalty + lowerHeroSpacePenalty;
-          candidates.push({ x, y, score, startX: anchor.x, startY: anchor.y });
+          const horizontalBalancePenalty = Math.abs((x + textWidth / 2) - width / 2) * 0.03;
+          const lowerHeroSpacePenalty = Math.abs(y - preferredTop) * 0.85;
+          // A wide clear bow reads as a drawn gesture, so it earns a small bonus.
+          const curveBonus = route.bowScale * 10;
+          const score = distance * 0.08 + horizontalBalancePenalty + lowerHeroSpacePenalty - curveBonus;
+          const placement: Placement = {
+            x, y, score, startX: route.anchor.x, startY: route.anchor.y,
+            bowSign: route.bowSign, bowScale: route.bowScale,
+            corridor: (route as { corridor?: number }).corridor === undefined
+              ? undefined
+              : (route as { corridor: number }).corridor - headerBox.top
+          };
+          if (labelClear(x, y)) {
+            candidates.push(placement);
+          } else {
+            // Last-resort geometry: remember the least-crowded slot inside the
+            // hero rather than ever falling back above the hero content.
+            const crowding = labelOverlap(x, y) * 4 + Math.abs(y - preferredTop);
+            if (!relaxed || crowding < relaxed.score) relaxed = { ...placement, score: crowding };
+          }
         }
       }
       candidates.sort((a, b) => a.score - b.score);
+
+      // On phones and tablets the strongest reading position is the open space
+      // beside "Not a verdict." when the rendered line leaves a real gap and the
+      // arrow can still flow. Otherwise the scored lower-hero placement wins.
+      let besideHeading: Placement | null = null;
+      if (mobile) {
+        const verdict = hero?.querySelector<HTMLElement>('#pp-hero-heading em');
+        const verdictRect = verdict?.getBoundingClientRect();
+        if (verdictRect && verdictRect.width > 0 && verdictRect.bottom > topLimit) {
+          const verticalOptions = Array.from({ length: 17 }, (_, index) => verdictRect.top + index * 3);
+          for (const gap of [14, 24, 34]) {
+            const besideX = Math.round(verdictRect.right + gap);
+            if (besideX + textWidth > width - 8) continue;
+            for (const rawY of verticalOptions) {
+              const besideY = Math.round(rawY);
+              if (besideY + textHeight > Math.min(height, bottomLimit) - 8) continue;
+              if (!labelClear(besideX, besideY, 8, 4)) continue;
+              // Aim the arrow at the label's right-hand side: that lane runs
+              // down clear margin instead of grazing the first heading line.
+              const route = findRoute(besideX, besideY, 0.85);
+              if (!route || route.bowScale < 0.45) continue;
+              besideHeading = {
+                x: besideX, y: besideY, score: Number.NEGATIVE_INFINITY,
+                startX: route.anchor.x, startY: route.anchor.y,
+                bowSign: route.bowSign, bowScale: route.bowScale
+              };
+              break;
+            }
+            if (besideHeading) break;
+          }
+        }
+      }
+
       // A phone must never lose this cue because the decorative collision search
-      // found no perfect slot. Use a predictable, viewport-safe fallback just below
-      // the sticky header; preserving visibility is more important than avoiding
-      // every decorative overlap on small screens.
+      // found no perfect slot. Use a predictable, viewport-safe fallback inside the
+      // hero; preserving visibility matters more than avoiding every decoration.
       const fallbackY = Math.max(
         topLimit + 24,
         Math.min(
-          topLimit + Math.max(24, (bottomLimit - topLimit - textHeight) * 0.68),
+          topLimit + Math.max(24, (bottomLimit - topLimit - textHeight) * 0.66),
           bottomLimit - textHeight - 16
         )
       );
-      const best = candidates[0] ?? (mobile ? {
-        x: Math.max(padding, width - textWidth - padding),
-        y: fallbackY,
-        score: Number.POSITIVE_INFINITY,
-        startX: Math.max(padding, width - textWidth / 2 - padding),
-        startY: fallbackY + textHeight / 2,
-      } : undefined);
+      const fallbackX = Math.max(padding, width - textWidth - padding);
+      const fallbackRoute = findRoute(fallbackX, fallbackY);
+      let best: Placement | undefined;
+      if (besideHeading) {
+        best = besideHeading;
+      } else if (candidates[0]) {
+        best = candidates[0];
+      } else if (relaxed) {
+        best = relaxed;
+      } else if (mobile) {
+        best = {
+          x: fallbackX,
+          y: fallbackY,
+          score: Number.POSITIVE_INFINITY,
+          startX: fallbackRoute?.anchor.x ?? fallbackX + textWidth / 2,
+          startY: fallbackRoute?.anchor.y ?? fallbackY - 20,
+          bowSign: fallbackRoute?.bowSign ?? 1,
+          bowScale: fallbackRoute?.bowScale ?? 0.32,
+        };
+      }
       if (best) {
         const next: Invitation = {
           targetX, targetY, textX: best.x - headerBox.left, textY: best.y - headerBox.top,
           fontSize, startX: best.startX - headerBox.left, startY: best.startY - headerBox.top,
-          canvasHeight: Math.max(height, best.y + textHeight + 32 - headerBox.top), mobile
+          canvasHeight: Math.max(height, best.y + textHeight + 32 - headerBox.top), mobile,
+          bowSign: best.bowSign, bowScale: best.bowScale, corridor: best.corridor
         };
         // Prefer an already-visible, valid position to avoid jumping as assets settle.
         const previous = invitationRef.current;
@@ -489,11 +788,17 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             && !obstacles.some(o => oldX - 8 < o.right + 8 && oldX + textWidth + 8 > o.left - 8
               && oldY - 8 < o.bottom + 8 && oldY + textHeight + 8 > o.top - 8);
           if (stillClear) {
-            const stable = { ...previous, targetX, targetY };
-            invitationRef.current = stable;
-            setInvitation(current => current && Object.keys(stable).every(key =>
-              current[key as keyof Invitation] === stable[key as keyof Invitation]) ? current : stable);
-            return;
+            // Hold the settled placement unless the freshly measured best slot
+            // is clearly elsewhere at the top of the page (e.g. after fonts and
+            // artwork settle). While scrolling the label never chases content.
+            const settledLayoutUnchanged = Math.abs(oldY - best.y) <= 24 && Math.abs(oldX - best.x) <= 40;
+            if (settledLayoutUnchanged || window.scrollY >= 4) {
+              const stable = { ...previous, targetX, targetY };
+              invitationRef.current = stable;
+              setInvitation(current => current && Object.keys(stable).every(key =>
+                current[key as keyof Invitation] === stable[key as keyof Invitation]) ? current : stable);
+              return;
+            }
           }
         }
         invitationRef.current = next;
@@ -505,11 +810,17 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         if (previous && previous.mobile === mobile && previous.fontSize === fontSize) {
           const oldX = previous.textX + headerBox.left;
           const oldY = previous.textY + headerBox.top;
-          const previousRoute = buildArrowRoute(
-            targetViewportX, targetViewportY,
-            previous.startX + headerBox.left, previous.startY + headerBox.top,
-            mobile ? 11 : 15
-          );
+          const previousRoute = previous.corridor === undefined
+            ? buildArrowRoute(
+              targetViewportX, targetViewportY,
+              previous.startX + headerBox.left, previous.startY + headerBox.top,
+              mobile ? 11 : 15, previous.bowSign, previous.bowScale
+            )
+            : buildCorridorRoute(
+              targetViewportX, targetViewportY,
+              previous.startX + headerBox.left, previous.startY + headerBox.top,
+              mobile ? 11 : 15, previous.corridor + headerBox.top
+            );
           const previousPathClear = previousRoute.points.slice(1).every(point =>
             !obstacles.some(o => point.x > o.left - 9 && point.x < o.right + 9
               && point.y > o.top - 9 && point.y < o.bottom + 9)
@@ -621,7 +932,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             {(() => {
               const { startX, startY, targetX, targetY } = invitation;
               const headLength = invitation.mobile ? 11 : 15;
-              const curve = buildArrowPath(targetX, targetY, startX, startY, headLength);
+              const curve = invitation.corridor === undefined
+                ? buildArrowPath(targetX, targetY, startX, startY, headLength, invitation.bowSign, invitation.bowScale)
+                : buildCorridorRoute(targetX, targetY, startX, startY, headLength, invitation.corridor).path;
               const wingSize = headLength;
               const left = { x: targetX - wingSize * .62, y: targetY + wingSize };
               const right = { x: targetX + wingSize * .62, y: targetY + wingSize };
@@ -658,8 +971,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="cursor-pointer select-none group flex shrink-0 items-center gap-3 transition-transform duration-300 active:scale-95"
+          aria-label="Home: PurvaPhalguni"
         >
-          <span className="sr-only">Home: </span>
           {/* Subtle Astronomical Lens Emblem */}
           <div className="w-9 h-9 rounded-xl bg-white border border-[#E8E2D8] group-hover:border-[#C59B4B] flex items-center justify-center transition-all duration-300 shadow-2xs group-hover:scale-105">
             <svg
