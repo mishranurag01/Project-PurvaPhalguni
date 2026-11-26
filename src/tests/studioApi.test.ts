@@ -448,6 +448,25 @@ test('shared service configuration persists price tiers, strike-through, locks a
   }
 });
 
+test('availability publication follows administrator service switches and configured duration', async () => {
+  const { db } = getFirebaseAdminServices();
+  const service = { id: 'service-a', isActive: true, visionPricing: { serviceEnabled: true } };
+  await db.doc('publicCatalog/vision').set({ services: [service] });
+  await db.doc('administration/services').set({ value: [{ id: 'service-a', durationMinutes: 45 }] });
+  await db.doc('users/slot-publication-practitioner').set({
+    id: 'slot-publication-practitioner', role: 'affiliate', activeStatus: 'active',
+  });
+  const publish = (operationId: string, endAt: string) => request('/slots', adminToken, 'POST', {
+    operationId, practitionerId: 'slot-publication-practitioner', serviceId: 'service-a',
+    startAt: '2099-01-01T10:00:00.000Z', endAt, timezone: 'Etc/UTC',
+  });
+  assert.equal((await publish('slot-publish-short-0001', '2099-01-01T10:30:00.000Z')).status, 400);
+  const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:45:00.000Z');
+  assert.equal(saved.status, 200, await saved.text());
+  await db.doc('publicCatalog/vision').set({ services: [{ ...service, isActive: false, visionPricing: { serviceEnabled: false } }] });
+  assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:45:00.000Z')).status, 409);
+});
+
 test('practitioner removal atomically reassigns clients and appointments and rejects schedule conflicts', async () => {
   const { db } = getFirebaseAdminServices();
   const source = 'unified-source', target = 'unified-target';
