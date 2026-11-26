@@ -24,6 +24,8 @@ const fields: WizardFields = {
   birthDate: '2000-01-01',
   birthTime: '12:00',
   birthCity: 'City',
+  latitude: 28.6139,
+  longitude: 77.2090,
   intention: '',
   consent: true,
   nonMedical: true,
@@ -55,6 +57,7 @@ test('contact, schedule, birth, consent and optional fields validate before prog
     [4, { birthDate: '2099-01-01' }],
     [4, { birthTime: '99:00' }],
     [4, { birthCity: '' }],
+    [4, { latitude: undefined, longitude: undefined }],
     [4, { intention: 'x'.repeat(1001) }],
     [4, { consent: false }],
     [4, { nonMedical: false }],
@@ -159,7 +162,7 @@ test('replayed booking receipts accept persisted statuses and display actual sta
 test('birth validation reports individual missing, invalid and future values consistently', async () => {
   const {birthIssue, calendarToday, calendarDateValid, birthTime24} = await import('../shared/birthValidation');
   const now = Date.parse('2026-11-16T00:00:00+05:30');
-  const good = {date:'2000-02-29',time:'00:00',city:'Jaunapur, South Delhi, Delhi, India',selected:true};
+  const good = {date:'2000-02-29',time:'00:00',city:'New Delhi, Central Delhi, Delhi, India',selected:true,latitude:28.6139,longitude:77.2090};
   for (const [change, field, message] of [
     [{date:''},'birthDate','Enter your date of birth.'],
     [{date:'2026-02-30'},'birthDate','Enter a valid calendar date of birth.'],
@@ -168,6 +171,7 @@ test('birth validation reports individual missing, invalid and future values con
     [{time:'24:00'},'birthTime','Select a valid birth time, including AM or PM.'],
     [{city:''},'birthCity','Select your birth location from the suggestions.'],
     [{selected:false},'birthCity','Choose a birth location again after editing it.'],
+    [{latitude:undefined,longitude:undefined},'birthCity','Choose a birth location with verified coordinates from the suggestions.'],
     [{latitude:NaN,longitude:77},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
     [{latitude:28},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
   ] as const) assert.deepEqual(birthIssue({...good,...change},now), {field,message});
