@@ -51,11 +51,12 @@ export function normalizeRequest(raw: unknown): RequestInput {
   };
 }
 export function requestPrice(id: string, records: unknown): { amount: number; code: BookingSession['serviceCode']; name: string; activeTier: string } {
-  // Preserve the four locked medical-inclusive services. No prototype price fallback.
-  const definitions = { 'service-a': { code: 'A', name: 'Astrology' }, 'service-c': { code: 'C', name: 'Cartomancy' } } as const;
-  const definition = Object.hasOwn(definitions, id) ? definitions[id as keyof typeof definitions] : undefined;
+  // Availability is controlled by the administrator's published public catalog.
+  // Identity remains constrained to the six supported service records; no prototype fallback.
   const service = Array.isArray(records) ? records.find(s => s?.id === id) : null;
-  if (!definition || !service || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
+  const codes = Object.hasOwn(SERVICE_IDENTITIES, id) ? SERVICE_IDENTITIES[id as keyof typeof SERVICE_IDENTITIES] : undefined;
+  if (!codes || !service || !codes.includes(service.code) || typeof service.name !== 'string' || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
+  const definition = { code: service.code as BookingSession['serviceCode'], name: service.name };
   const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';
   if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
