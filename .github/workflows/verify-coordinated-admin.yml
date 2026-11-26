@@ -35,7 +35,10 @@ jobs:
         env:
           NODE_ENV: test
         run: npm start
-      - run: npm run verify:admin
+      - name: Verify administrator build and tests
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+        run: npm run verify:admin
       - run: npm run check:migration
       - run: npx tsx scripts/verifyRelease.ts
       - name: Compile and smoke-test isolated staging preparation (no deployment)
@@ -134,6 +137,7 @@ jobs:
           ADMIN_RELEASE_ID: ${{ github.sha }}
           STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
           VITE_STUDIO_VAPID_KEY: ${{ vars.VITE_STUDIO_VAPID_KEY }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
         run: |
           npm run build
           npm run build:studio -- --mode release
