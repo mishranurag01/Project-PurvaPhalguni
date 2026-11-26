@@ -13,7 +13,7 @@ export const BOOKING_STEPS = [
 export function requestableService(service: ServicePlan | undefined): boolean {
   return (
     !!service &&
-    ["service-a", "service-c"].includes(service.id) &&
+    Object.hasOwn(SERVICE_IDENTITIES, service.id) &&
     service.isActive === true &&
     service.visionPricing?.serviceEnabled === true &&
     service.currency === "INR" &&
