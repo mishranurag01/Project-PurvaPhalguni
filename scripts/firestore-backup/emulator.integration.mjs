@@ -18,24 +18,36 @@ const PROJECT = "demo-purvaphalguni";
 const HOST = process.env.FIRESTORE_EMULATOR_HOST;
 const KEY = "c".repeat(64);
 const ROOT = "backupIntegration";
+const restoreScript = fileURLToPath(new URL("./restore.mjs", import.meta.url));
+
+function assertEmulator() {
+  if (process.env.FIREBASE_PROJECT_ID !== PROJECT ||
+      !/^(127\\.0\\.0\\.1|localhost):\\d+$/.test(HOST || "")) {
+    throw new Error("Integration test requires FIREBASE_PROJECT_ID=demo-purvaphalguni and a loopback Firestore emulator.");
+  }
+  for (const name of [
+    "FIREBASE_BACKUP_SERVICE_ACCOUNT_JSON",
+    "FIREBASE_SERVICE_ACCOUNT_JSON",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "GOOGLE_APPLICATION_CREDENTIALS_JSON",
+    "GOOGLE_CLOUD_PROJECT",
+    "GCLOUD_PROJECT",
+  ]) {
+    if (process.env[name] !== undefined) {
+      throw new Error(`Remove credential or project override variable ${name} before running the emulator integration test.`);
+    }
+  }
+}
+
+// Validate isolation before initializing Firebase or running any cleanup.
+assertEmulator();
+
 const APP = initializeApp({ projectId: PROJECT }, "backup-integration-test");
 const db = getFirestore(APP);
 const temp = await mkdtemp(path.join(os.tmpdir(), "pp-backup-integration-"));
 const jsonl = path.join(temp, "backup.jsonl");
 const gzip = path.join(temp, "backup.jsonl.gz");
 const archive = path.join(temp, "backup.ppfbk");
-const restoreScript = fileURLToPath(new URL("./restore.mjs", import.meta.url));
-
-function assertEmulator() {
-  if (process.env.FIREBASE_PROJECT_ID !== PROJECT ||
-      !/^(127\.0\.0\.1|localhost):\d+$/.test(HOST || "")) {
-    throw new Error("Integration test requires the demo project and a loopback Firestore emulator.");
-  }
-  for (const name of ["FIREBASE_BACKUP_SERVICE_ACCOUNT_JSON",
-    "FIREBASE_SERVICE_ACCOUNT_JSON", "GOOGLE_APPLICATION_CREDENTIALS"]) {
-    if (process.env[name] !== undefined) throw new Error(`Remove credential variable ${name}.`);
-  }
-}
 
 async function clearFixtures() {
   await db.doc(`${ROOT}/missingParent/deep/child`).delete();
@@ -43,7 +55,6 @@ async function clearFixtures() {
 }
 
 try {
-  assertEmulator();
   await clearFixtures();
 
   const ref = db.doc(`${ROOT}/rootDoc`);
