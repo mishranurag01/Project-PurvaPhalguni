@@ -837,22 +837,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         {/* Duration Control */}
                         <div className="service-duration flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
                           <label htmlFor={`studio-service-duration-${s.id}`} className="text-[#64748B] font-medium">Duration</label>
-                          <select
+                          <input
                             id={`studio-service-duration-${s.id}`}
-                            aria-label={`Duration for ${s.name}`}
-                            value={durationMinutes || 60}
+                            aria-label={`Duration for ${s.name} in minutes`}
+                            type="number"
+                            min={1}
+                            max={1440}
+                            step={1}
+                            inputMode="numeric"
+                            value={Number.isFinite(durationMinutes) ? durationMinutes : ''}
                             disabled={savingPriceId !== null}
-                            onChange={(e) => updateDurationDraft(s, parseInt(e.target.value, 10))}
-                            className="bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
-                          >
-                            {![30,45,60,75,90,120].includes(s.durationMinutes) && <option value={s.durationMinutes}>{s.durationMinutes} min</option>}
-                            <option value={30}>30 min</option>
-                            <option value={45}>45 min</option>
-                            <option value={60}>60 min</option>
-                            <option value={75}>75 min</option>
-                            <option value={90}>90 min</option>
-                            <option value={120}>120 min</option>
-                          </select>
+                            onChange={(e) => updateDurationDraft(s, e.target.value === '' ? Number.NaN : Number(e.target.value))}
+                            className="w-20 bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none"
+                          />
+                          <span className="text-[#64748B]">min</span>
                         </div>
                         <AccessibleSwitch checked={pricing.serviceEnabled} disabled={savingPriceId !== null} label="Available for new bookings" onChange={enabled => {
                           if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
