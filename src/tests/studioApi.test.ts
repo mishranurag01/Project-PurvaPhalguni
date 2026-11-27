@@ -172,6 +172,14 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
 
 test('manual UPI reconciliation requires independent ledger evidence, preserves audit, and reserves slots safely', async () => {
   const {db} = getFirebaseAdminServices();
+  // This test publishes availability, so it must own the service catalogue it validates
+  // rather than inheriting whichever duration a preceding test left in the emulator.
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const testServices = structuredClone(DEMO_SERVICES);
+  await db.doc('administration/services').set({ value: testServices });
+  await db.doc('publicCatalog/vision').set({ services: testServices });
+  const configuredMinutes = testServices.find((service:any) => service.id === 'service-a')?.durationMinutes;
+  assert.ok(Number.isInteger(configuredMinutes) && configuredMinutes > 0);
   process.env.STUDIO_UPI_ACCOUNT_IDS = 'studio-receiving-account';
   await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true});
   await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test Practitioner'});
@@ -245,10 +253,12 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   await payment('recon-book-3',secondRecord);
   await importBankStatement(db,'trusted-operator','studio-receiving-account','b'.repeat(64),[{...row,reference:secondRecord.reference,sourceRecordId:'bank-row-002'}]);
   assert.equal((await payment('recon-book-3',{...reconcile,operationId:'reconcile-operation-003'})).status,200);
-  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:'2099-06-01T10:00:00.000Z',endAt:'2099-06-01T11:00:00.000Z',timezone:'Etc/UTC'};
+  const slotStart = Date.parse('2099-06-01T10:00:00.000Z');
+  const overlapOffsetMinutes = Math.max(1, Math.floor(configuredMinutes / 2));
+  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:new Date(slotStart).toISOString(),endAt:new Date(slotStart + configuredMinutes * 60000).toISOString(),timezone:'Etc/UTC'};
   assert.equal((await request('/slots',clientToken,'POST',{...availability,operationId:'slot-operation-00001'})).status,403);
   const slot1=await request('/slots',adminToken,'POST',{...availability,operationId:'slot-operation-00001'});
-  const slot2=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T10:30:00.000Z',endAt:'2099-06-01T11:30:00.000Z',operationId:'slot-operation-00002'});
+  const slot2=await request('/slots',adminToken,'POST',{...availability,startAt:new Date(slotStart + overlapOffsetMinutes * 60000).toISOString(),endAt:new Date(slotStart + (overlapOffsetMinutes + configuredMinutes) * 60000).toISOString(),operationId:'slot-operation-00002'});
   assert.equal(slot1.status,200); assert.equal(slot2.status,200);
   const firstId=(await slot1.json() as any).id; const secondId=(await slot2.json() as any).id;
   const confirmation={version:3,slotId:firstId,operationId:'confirm-operation-001',notes:'Agreed slot; payment independently reconciled'};
