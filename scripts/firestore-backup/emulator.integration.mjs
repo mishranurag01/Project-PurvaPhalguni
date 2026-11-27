@@ -30,11 +30,14 @@ function assertEmulator() {
     "FIREBASE_SERVICE_ACCOUNT_JSON",
     "GOOGLE_APPLICATION_CREDENTIALS",
     "GOOGLE_APPLICATION_CREDENTIALS_JSON",
-    "GOOGLE_CLOUD_PROJECT",
-    "GCLOUD_PROJECT",
   ]) {
     if (process.env[name] !== undefined) {
-      throw new Error(`Remove credential or project override variable ${name} before running the emulator integration test.`);
+      throw new Error(`Remove credential variable ${name} before running the emulator integration test.`);
+    }
+  }
+  for (const name of ["GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT"]) {
+    if (process.env[name] !== undefined && process.env[name] !== PROJECT) {
+      throw new Error(`Project override variable ${name} must equal ${PROJECT} for the emulator integration test.`);
     }
   }
 }
