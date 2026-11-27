@@ -82,8 +82,7 @@ try {
       }, 1000);
     };
 
-    const path = window.location.pathname.replace(/\\/+$/, '') || '/';
-    const isHomeRoute = path === '/' || path.endsWith('/index.html');
+    const isHomeRoute = window.location.pathname === '/' || window.location.pathname === '/index.html';
     if (isHomeRoute && !introAlreadySeen) {
       // The intro is rendered by React; do not show the notice or start its
       // countdown until that sequence reports completion or an immediate skip.

@@ -162,17 +162,17 @@ function MainSanctuaryLayout() {
     }
   }, [currentRoute, publicTab]);
 
+  const completeIntro = useCallback(() => {
+    window.dispatchEvent(new Event('purvaphalguni:intro-complete'));
+    setShowIntro(false);
+  }, []);
+
   const paymentLinkHandled = useRef(false);
   useEffect(() => {
     if(!paymentLinkHandled.current && currentRoute==='/' && bookingReferenceQuery(window.location.search)) {
       paymentLinkHandled.current=true;completeIntro();setPublicTab('booking');
     }
   },[currentRoute,setPublicTab,completeIntro]);
-
-  const completeIntro = useCallback(() => {
-    window.dispatchEvent(new Event('purvaphalguni:intro-complete'));
-    setShowIntro(false);
-  }, []);
   const revealHomeSections = useCallback(() => setHomeSectionsReady(true), []);
   useEffect(() => {
     if (showIntro && currentRoute === '/') {
