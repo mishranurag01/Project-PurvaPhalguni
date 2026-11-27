@@ -176,7 +176,7 @@ test('birth validation reports individual missing, invalid and future values con
     [{selected:false},'birthCity','Choose a birth location again after editing it.'],
     [{latitude:undefined,longitude:undefined},'birthCity','Choose a birth location with coordinates from the suggestions.'],
     [{latitude:NaN,longitude:77},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
-    [{latitude:28},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
+    [{latitude:28,longitude:undefined},'birthCity','Birth location coordinates are invalid. Choose the location again.'],
   ] as const) assert.deepEqual(birthIssue({...good,...change},now), {field,message});
   assert.equal(birthIssue(good,now),null);
   assert.equal(birthIssue({...good,date:'2026-11-16'},now),null);
