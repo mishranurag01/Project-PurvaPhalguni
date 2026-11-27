@@ -450,7 +450,7 @@ test('shared service configuration persists price tiers, strike-through, locks a
 
 test('availability publication follows administrator service switches and configured duration', async () => {
   const { db } = getFirebaseAdminServices();
-  const service = { id: 'service-a', isActive: true, durationMinutes: 45, visionPricing: { serviceEnabled: true } };
+  const service = { id: 'service-a', isActive: true, durationMinutes: 20, visionPricing: { serviceEnabled: true } };
   await db.doc('publicCatalog/vision').set({ services: [service] });
   await db.doc('users/slot-publication-practitioner').set({
     id: 'slot-publication-practitioner', role: 'affiliate', activeStatus: 'active',
@@ -459,12 +459,12 @@ test('availability publication follows administrator service switches and config
     operationId, practitionerId: 'slot-publication-practitioner', serviceId: 'service-a',
     startAt: '2099-01-01T10:00:00.000Z', endAt, timezone: 'Etc/UTC',
   });
-  assert.equal((await publish('slot-publish-short-0001', '2099-01-01T10:30:00.000Z')).status, 400, '30-minute availability must be rejected when the administrator configured 45 minutes');
-  assert.equal((await publish('slot-publish-long-0001', '2099-01-01T11:00:00.000Z')).status, 400, '60-minute availability must be rejected when the administrator configured 45 minutes');
-  const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:45:00.000Z');
+  assert.equal((await publish('slot-publish-long-0001', '2099-01-01T10:30:00.000Z')).status, 400, '30-minute availability must be rejected when the administrator configured 20 minutes');
+  assert.equal((await publish('slot-publish-overlong-0001', '2099-01-01T10:45:00.000Z')).status, 400, '45-minute availability must be rejected when the administrator configured 20 minutes');
+  const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:20:00.000Z');
   assert.equal(saved.status, 200, await saved.text());
   await db.doc('publicCatalog/vision').set({ services: [{ ...service, isActive: false, visionPricing: { serviceEnabled: false } }] });
-  assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:45:00.000Z')).status, 409);
+  assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:20:00.000Z')).status, 409);
 });
 
 test('practitioner removal atomically reassigns clients and appointments and rejects schedule conflicts', async () => {
