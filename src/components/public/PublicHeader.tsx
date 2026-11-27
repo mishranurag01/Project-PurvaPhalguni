@@ -971,7 +971,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="cursor-pointer select-none group flex shrink-0 items-center gap-3 transition-transform duration-300 active:scale-95"
-          aria-label="Home: PurvaPhalguni"
+          aria-label="PURVAPHALGUNI Medical Astrology & Cartomancy — Home"
         >
           {/* Subtle Astronomical Lens Emblem */}
           <div className="w-9 h-9 rounded-xl bg-white border border-[#E8E2D8] group-hover:border-[#C59B4B] flex items-center justify-center transition-all duration-300 shadow-2xs group-hover:scale-105">
