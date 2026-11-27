@@ -306,7 +306,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
         {/* Tab Content Panes with Smooth Entrance */}
         <div key={activeTab} className="lg:col-span-9 space-y-6 animate-fade-in-up">
-          {/* Real-time Rate / Duration Update Alert */}
+          {/* Real-time Practice Rate Update Alert */}
           {rateUpdateBanner && (
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-2">
