@@ -41,8 +41,8 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
     if (!Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
-        Date.parse(b.endAt) - Date.parse(b.startAt) < requiredMinutes * 60000)
-      throw new RequestError(400, 'Availability must cover the configured duration for this service.');
+        Date.parse(b.endAt) - Date.parse(b.startAt) !== requiredMinutes * 60000)
+      throw new RequestError(400, 'Availability must exactly match the administrator-configured duration for this service.');
     tx.create(ref, { practitionerId: b.practitionerId, serviceId: b.serviceId, startAt: b.startAt, endAt: b.endAt,
       timezone: b.timezone, enabled: true, bookingId: null, publishedBy: uid, publishedAt: new Date().toISOString(), digest });
     tx.create(db.doc('bookingEvents/slot-' + id), { action:'availability_published', actorUid:uid, slotId:id,
@@ -88,7 +88,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
         !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
-        Date.parse(s.endAt) - Date.parse(s.startAt) < requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or too short.');
+        Date.parse(s.endAt) - Date.parse(s.startAt) !== requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or does not match the administrator-configured duration.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
     const [bank, client, practitioner, lock, appointments] = await Promise.all([
