@@ -459,7 +459,8 @@ test('availability publication follows administrator service switches and config
     operationId, practitionerId: 'slot-publication-practitioner', serviceId: 'service-a',
     startAt: '2099-01-01T10:00:00.000Z', endAt, timezone: 'Etc/UTC',
   });
-  assert.equal((await publish('slot-publish-short-0001', '2099-01-01T10:30:00.000Z')).status, 400);
+  assert.equal((await publish('slot-publish-short-0001', '2099-01-01T10:30:00.000Z')).status, 400, '30-minute availability must be rejected when the administrator configured 45 minutes');
+  assert.equal((await publish('slot-publish-long-0001', '2099-01-01T11:00:00.000Z')).status, 400, '60-minute availability must be rejected when the administrator configured 45 minutes');
   const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:45:00.000Z');
   assert.equal(saved.status, 200, await saved.text());
   await db.doc('publicCatalog/vision').set({ services: [{ ...service, isActive: false, visionPricing: { serviceEnabled: false } }] });
@@ -530,12 +531,19 @@ test('administrator-reported exports are centrally logged with server identity; 
 });
 
 test('legacy administrative APIs cannot provide a second live authority; public compatibility reads share records', async () => {
+  const { db } = getFirebaseAdminServices();
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  await db.doc('administration/settings').set({ value: { ...INITIAL_SETTINGS, contactEmail: '', contactPhone: '', officeLocation: '' } });
+  await db.doc('administration/services').set({ value: structuredClone(DEMO_SERVICES) });
+  await db.doc('administration/reviews').set({ value: [] });
+  await db.doc('publicCatalog/vision').set({ services: structuredClone(DEMO_SERVICES) });
   const old = await fetch(base.replace('/studio','/admin/users'),{headers:{Authorization:`Bearer ${adminToken}`}});
   assert.equal(old.status,410);
   const central = await (await request('/administration',adminToken)).json() as any;
   for (const key of ['settings','services']) {
     const response = await fetch(base.replace('/studio','/'+key));
     assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal(response.status,200,await response.clone().text());
     const result = await response.json() as any;
     assert.deepEqual(result.data,central[key].value);
   }
@@ -546,8 +554,11 @@ test('legacy administrative APIs cannot provide a second live authority; public 
     assert.equal((await fetch(publicUrl+'?resources='+query)).status,400);
 });
 
-test('confirmation honors the same saved service duration exposed in both administration interfaces', async () => {
+test('confirmation enforces the administrator-configured session duration exactly', async () => {
   const { db } = getFirebaseAdminServices();
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  await db.doc('administration/services').set({ value: structuredClone(DEMO_SERVICES) });
+  await db.doc('publicCatalog/vision').set({ services: structuredClone(DEMO_SERVICES) });
   const state = await (await request('/administration',adminToken)).json() as any;
   const services = structuredClone(state.services.value);
   const cartomancy = services.find((s:any)=>s.id==='service-c');
@@ -568,7 +579,13 @@ test('confirmation honors the same saved service duration exposed in both admini
   };
   const confirm = (slotId:string,operationId:string) => request(`/bookings/${booking.id}/confirm`,adminToken,'POST',{version:1,slotId,operationId,notes:'Shared duration and availability reviewed'});
   const tooShort = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:'2099-12-03T10:30:00.000Z',timezone:'Etc/UTC',operationId:'unified-duration-slot-too-short'});
-  assert.equal(tooShort.status,400,'a slot shorter than the saved 45-minute duration must not be published');
+  assert.equal(tooShort.status,400,'30-minute availability must be rejected when the administrator configured 45 minutes');
+  const tooLong = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:'2099-12-03T11:00:00.000Z',timezone:'Etc/UTC',operationId:'unified-duration-slot-too-long'});
+  assert.equal(tooLong.status,400,'60-minute availability must be rejected when the administrator configured 45 minutes');
+  for (const [slotId, minutes] of [['unified-duration-manual-short',30],['unified-duration-manual-long',60]] as const) {
+    await db.doc('bookingSlots/'+slotId).set({practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:new Date(Date.parse('2099-12-03T10:00:00.000Z')+minutes*60000).toISOString(),timezone:'Etc/UTC',enabled:true,bookingId:null});
+    assert.equal((await confirm(slotId,'unified-duration-confirm-invalid-'+minutes)).status,409,'confirmation must reject a slot that does not exactly match administrator duration');
+  }
   assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
   assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
 });
@@ -610,6 +627,11 @@ test('Phase 5 stable-device renewal replaces tokens, tombstones disable and reje
 
 test('selective administration and user deltas remain authenticated, complete and version-compatible', async () => {
   const { db } = getFirebaseAdminServices();
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  await db.doc('administration/settings').set({ value: { ...INITIAL_SETTINGS, contactEmail: '', contactPhone: '', officeLocation: '' } });
+  await db.doc('administration/services').set({ value: structuredClone(DEMO_SERVICES) });
+  await db.doc('administration/reviews').set({ value: [] });
+  await db.doc('publicCatalog/vision').set({ services: structuredClone(DEMO_SERVICES) });
   const state = await (await request('/administration?resources=services', adminToken)).json() as any;
   assert.deepEqual(Object.keys(state), ['services']);
   const ids = ['studio-client', 'studio-affiliate', 'missing-delta-profile'];
