@@ -17,7 +17,6 @@ import {
   MessageSquare,
   FileText,
   Shield,
-  Clock,
   Sparkles,
   Send,
   Download,
@@ -123,9 +122,9 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
       setServices(freshServices);
       const updatedSvc = e.payload?.updatedService;
       if (updatedSvc) {
-        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" updated to ${updatedSvc.duration} (${formatServiceINR(updatedSvc.visionPricing ? servicePriceDisplay(updatedSvc.visionPricing).amount : updatedSvc.price)}).`);
+        setRateUpdateBanner(`Practice Rate Update: "${updatedSvc.name}" pricing updated to ${formatServiceINR(updatedSvc.visionPricing ? servicePriceDisplay(updatedSvc.visionPricing).amount : updatedSvc.price)}.`);
       } else {
-        setRateUpdateBanner('Practice Rate Update: Consultation catalog & durations updated in real time.');
+        setRateUpdateBanner('Practice Rate Update: Consultation catalog updated in real time.');
       }
       setTimeout(() => setRateUpdateBanner(null), 6000);
     });
@@ -429,10 +428,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                         <span className="font-serif font-bold text-sm text-[#0F172A]"><ServicePrice service={s} /></span>
                       </div>
                       <h5 className="font-serif font-bold text-xs text-[#0F172A]">{s.name}</h5>
-                      <div className="text-[11px] text-[#526071] flex items-center gap-1.5 font-medium">
-                        <Clock className="w-3.5 h-3.5 text-[#C59B4B]" />
-                        <span>Session Duration: {s.duration}</span>
-                      </div>
                       <p className="text-[10px] text-[#78716C] line-clamp-2">{s.shortDesc}</p>
                     </div>
                   ))}
@@ -560,7 +555,6 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
               <p className="text-xs text-[#526071]">Pending requests do not confirm appointments or payment. Contact the administrator for cancellation or schedule changes.</p>
               <div className="space-y-4">
                 {bookings.map((b) => {
-                  const svc = services.find((s) => s.id === b.serviceId || s.name === b.serviceName);
                   return (
                     <div
                       key={b.id}
@@ -586,11 +580,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           Service approval: {b.serviceAcceptance?.status === 'accepted' ? 'Accepted' : b.serviceAcceptance?.status === 'declined' ? 'Declined' : 'Pending review'} · Completion: {b.status === 'completed' ? 'Completed' : 'Not completed'}<br />
                           Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>
-                        <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium flex items-center gap-1.5">
-                          <Clock className="w-3 h-3" />
-                          <span>Standard Duration: {svc?.duration || '60 min'}</span>
-                          <span>·</span>
-                          <span>Current Practice Rate: {svc ? <ServicePrice service={svc} /> : "Unavailable"}</span>
+                        <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium">
+                          Current Practice Rate: {(() => { const svc = services.find((s) => s.id === b.serviceId || s.name === b.serviceName); return svc ? <ServicePrice service={svc} /> : "Unavailable"; })()}
                         </div>
                         <p className="text-[11px] text-[#78716C] mt-1 italic">
                           "{b.clientIntention}"
@@ -614,7 +605,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
               <div className="pt-6 border-t border-[#E8E2D8] space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-serif font-bold text-sm text-[#0F172A]">
-                    Practice Rate Schedule &amp; Consultation Durations
+                    Practice Rate Schedule
                   </h4>
                   <span className="text-[10px] font-mono text-emerald-700 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -625,8 +616,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   {services.filter((s) => s.isActive).map((s) => (
                     <div key={s.id} className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E2D8] text-xs space-y-1">
                       <div className="font-bold text-[#0F172A]">{s.name}</div>
-                      <div className="text-[#64748B] flex items-center justify-between text-[11px]">
-                        <span>{s.duration}</span>
+                      <div className="text-[#64748B] text-[11px]">
                         <span className="font-mono font-bold text-[#0F172A]"><ServicePrice service={s} /></span>
                       </div>
                     </div>
