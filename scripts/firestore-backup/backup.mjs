@@ -21,13 +21,12 @@ import path from "node:path";
 import { once } from "node:events";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
-import { encodeDocument } from "./format.mjs";
+import { exportFirestore } from "./export.mjs";
 import { encryptArchive } from "./archive.mjs";
 
 const PROJECT_ID = "purvaphalguni092";
 const APP_NAME = "purvaphalguni-firestore-backup";
 const FORMAT_VERSION = 1;
-const MAX_DEPTH = 100;
 
 function required(name) {
   const value = process.env[name];
@@ -56,51 +55,6 @@ function validateCredential(raw) {
   }
 
   return cert(credential);
-}
-
-async function writeLine(stream, record) {
-  if (!stream.write(`${JSON.stringify(record)}\n`)) {
-    await once(stream, "drain");
-  }
-}
-
-async function exportCollection(collection, output, stats, visited, depth = 0) {
-  if (depth > MAX_DEPTH) {
-    throw new Error(`Maximum collection depth exceeded: ${collection.path}`);
-  }
-
-  if (visited.has(collection.path)) return;
-  visited.add(collection.path);
-  stats.collections++;
-
-  const refs = await collection.listDocuments();
-
-  for (const ref of refs) {
-    const snapshot = await ref.get();
-
-    if (snapshot.exists) {
-      await writeLine(output, {
-        kind: "document",
-        path: ref.path,
-        collection: collection.path,
-        ...encodeDocument(snapshot.data()),
-      });
-      stats.documents++;
-    } else {
-      await writeLine(output, {
-        kind: "missing-parent",
-        path: ref.path,
-        collection: collection.path,
-      });
-      stats.missingParents++;
-    }
-
-    const children = await ref.listCollections();
-
-    for (const child of children) {
-      await exportCollection(child, output, stats, visited, depth + 1);
-    }
-  }
 }
 
 async function sha256File(file) {
@@ -167,12 +121,6 @@ async function main() {
   const gzipFile = path.join(tempDir, "documents.jsonl.gz");
   const archiveFile = path.join(tempDir, "backup.ppfbk");
 
-  const stats = {
-    collections: 0,
-    documents: 0,
-    missingParents: 0,
-  };
-
   try {
     const output = createWriteStream(jsonlFile, {
       flags: "wx",
@@ -184,12 +132,7 @@ async function main() {
       output.once("error", reject);
     });
 
-    const visited = new Set();
-
-    for (const collection of await db.listCollections()) {
-      await exportCollection(collection, output, stats, visited);
-    }
-
+    const stats = await exportFirestore(db, output);
     output.end();
     await outputFinished;
 
@@ -199,7 +142,7 @@ async function main() {
       createWriteStream(gzipFile, { flags: "wx", mode: 0o600 })
     );
 
-   await encryptArchive(gzipFile, archiveFile, encryptionKey);
+    await encryptArchive(gzipFile, archiveFile, encryptionKey);
 
     const archiveSize = (await stat(archiveFile)).size;
     const archiveSha256 = await sha256File(archiveFile);
