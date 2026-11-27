@@ -5,6 +5,7 @@ on:
     branches:
       - backup/before-auth-fixes
       - VISION
+      - 'fix/**'
   pull_request:
     branches:
       - main
