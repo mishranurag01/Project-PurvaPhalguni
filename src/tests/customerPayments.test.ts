@@ -555,7 +555,7 @@ test("bank statement replay is idempotent and conflicting evidence or reused row
     /conflict|multiple bank transactions/i,
   );
   await assert.rejects(
-    () => importBankStatement(db, admin, "payment-qa-account", "d".repeat(64), [{
+    () => importBankStatement(db, admin, "payment-qa-account", statementHash, [{
       ...row, reference: "OTHER-" + tag.toUpperCase(),
     }]),
     /statement row cannot create multiple/i,
