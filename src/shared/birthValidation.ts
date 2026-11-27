@@ -29,7 +29,8 @@ export function birthIssue(b: { date: string; time: string; city: string; latitu
   if (b.city.length > 120) return issue('birthCity', 'Birth location must be 120 characters or fewer.');
   if (b.selected === false) return issue('birthCity', 'Choose a birth location again after editing it.');
   const hasLat = b.latitude !== undefined, hasLon = b.longitude !== undefined;
-  if (!hasLat || !hasLon) return issue('birthCity', 'Choose a birth location with coordinates from the suggestions.');
+  if (!hasLat && !hasLon) return issue('birthCity', 'Choose a birth location with coordinates from the suggestions.');
+  if (!hasLat || !hasLon) return issue('birthCity', 'Birth location coordinates are invalid. Choose the location again.');
   if (typeof b.latitude !== 'number' || !Number.isFinite(b.latitude) || Math.abs(b.latitude) > 90 || typeof b.longitude !== 'number' || !Number.isFinite(b.longitude) || Math.abs(b.longitude) > 180) return issue('birthCity', 'Birth location coordinates are invalid. Choose the location again.');
   return null;
 }
