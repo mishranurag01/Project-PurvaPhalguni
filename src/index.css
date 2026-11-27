@@ -260,6 +260,8 @@
 #intro {
   position: fixed;
   inset: 0;
+  cursor: pointer;
+  touch-action: manipulation;
   background: radial-gradient(ellipse at center, #14193a 0%, #0a0d1e 50%, #000 100%);
   z-index: 99999;
   display: grid;

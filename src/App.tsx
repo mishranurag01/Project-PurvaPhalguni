@@ -291,6 +291,16 @@ function MainSanctuaryLayout() {
     );
   }
 
+  // Keep the homepage (including its disclaimer/countdown) unmounted until the
+  // opening sequence completes or the visitor skips it.
+  if (showIntro && currentRoute === '/' && publicTab === 'home') {
+    return (
+      <Suspense fallback={<div className="fixed inset-0 bg-[#000]" aria-hidden="true" />}>
+        <IntroSequence onComplete={completeIntro} reducedMotion={reducedMotion} />
+      </Suspense>
+    );
+  }
+
   return (
     <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
@@ -541,16 +551,6 @@ function MainSanctuaryLayout() {
             />
           )}
         </div>
-      )}
-
-      {/* Cinematic Celestial Ignition Opening Sequence */}
-      {showIntro && currentRoute === '/' && (
-        <Suspense fallback={null}>
-          <IntroSequence
-            onComplete={completeIntro}
-            reducedMotion={reducedMotion}
-          />
-        </Suspense>
       )}
 
       {/* Cookie Consent System */}
