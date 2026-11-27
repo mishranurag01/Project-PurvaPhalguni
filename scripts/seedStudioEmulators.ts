@@ -100,40 +100,37 @@ await db
     email: "practitioner@example.test",
   });
 const catalogRef = db.doc("publicCatalog/vision");
-if (!(await catalogRef.get()).exists) await catalogRef.set({
-    services: [
-      {
-        id: "service-c",
-        currency: "INR",
-        price: 0,
-        isActive: true,
-        visionPricing: {
-          original: 499,
-          discounted: 399,
-          festive: 0,
-          activeTier: "festive",
-          showOriginal: true,
-          showDiscounted: false,
-          serviceEnabled: true,
-        },
-      },
-      {
-        id: "service-a",
-        currency: "INR",
-        price: 9,
-        isActive: true,
-        visionPricing: {
-          original: 799,
-          discounted: 499,
-          festive: 9,
-          activeTier: "festive",
-          showOriginal: true,
-          showDiscounted: false,
-          serviceEnabled: true,
-        },
-      },
-    ],
+if (!(await catalogRef.get()).exists) {
+  const { DEMO_SERVICES } = await import("../src/services/demoData");
+  const services = DEMO_SERVICES.map((service) => {
+    const visionPricing = { ...service.visionPricing! };
+
+    if (service.id === "service-c") {
+      visionPricing.activeTier = "festive";
+      visionPricing.showOriginal = true;
+      visionPricing.showDiscounted = false;
+    }
+
+    if (service.id === "service-a") {
+      visionPricing.festive = 9;
+      visionPricing.activeTier = "festive";
+      visionPricing.showOriginal = true;
+      visionPricing.showDiscounted = false;
+      visionPricing.buttonLabel = "Purchase service";
+    }
+
+    const activeTier = visionPricing.activeTier ?? "discounted";
+
+    return {
+      ...service,
+      price: visionPricing[activeTier],
+      isActive: visionPricing.serviceEnabled,
+      visionPricing: { ...visionPricing, activeTier },
+    };
   });
+
+  await catalogRef.set({ services });
+}
 // Create-only fixtures: restarting tools never rewinds management decisions.
 for (const [path, data] of [
   ["bookings/" + booking.id, booking],
