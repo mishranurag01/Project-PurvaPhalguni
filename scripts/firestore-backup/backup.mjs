@@ -132,9 +132,16 @@ async function main() {
       output.once("error", reject);
     });
 
-    const stats = await exportFirestore(db, output);
-    output.end();
-    await outputFinished;
+    let stats;
+    try {
+      stats = await exportFirestore(db, output);
+      output.end();
+      await outputFinished;
+    } catch (error) {
+      output.destroy(error);
+      await outputFinished.catch(() => {});
+      throw error;
+    }
 
     await pipeline(
       createReadStream(jsonlFile),
