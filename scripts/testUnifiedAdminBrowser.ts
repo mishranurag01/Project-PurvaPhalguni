@@ -14,6 +14,9 @@ import { promisify } from "node:util";
 import type { Server } from "node:http";
 
 configureStudioEmulators();
+// This browser suite builds only against disposable Firebase emulators. Supply a
+// synthetic public key to satisfy the production-build guard; never use a live key.
+process.env.VITE_FIREBASE_API_KEY = "demo-local-api-key";
 process.env.GCLOUD_PROJECT = "demo-purvaphalguni";
 const webPort = Number(process.env.AUDIT_WEB_PORT || 4191);
 const studioPort = Number(process.env.AUDIT_STUDIO_PORT || 4192);
