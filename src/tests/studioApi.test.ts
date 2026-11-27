@@ -299,7 +299,9 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   const notices = await db.collection('adminNotifications').where('bookingId','==',winner).get();
   assert.deepEqual(notices.docs.map(doc=>doc.get('kind')).sort(), ['booking_confirmed','payment_review','payment_verified']);
   const loser=winner==='recon-book-1'?'recon-book-3':'recon-book-1';
-  const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T11:30:00.000Z',endAt:'2099-06-01T12:30:00.000Z',operationId:'slot-operation-adjacent'});
+  const adjacentStart = Date.parse('2099-06-01T11:30:00.000Z');
+  const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:new Date(adjacentStart).toISOString(),endAt:new Date(adjacentStart + configuredMinutes * 60000).toISOString(),operationId:'slot-operation-adjacent'});
+  assert.equal(adjacent.status,200,'adjacent availability must match the configured service duration');
   const adjacentId=(await adjacent.json() as any).id;
   assert.equal((await request(`/bookings/${loser}/confirm`,adminToken,'POST',{...confirmation,slotId:adjacentId,operationId:'adjacent-confirmation-001'})).status,200);
   for (const id of ['recon-race-1','recon-race-2']) {
