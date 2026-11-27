@@ -179,7 +179,9 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   await db.doc('administration/services').set({ value: testServices });
   await db.doc('publicCatalog/vision').set({ services: testServices });
   const configuredMinutes = testServices.find((service:any) => service.id === 'service-a')?.durationMinutes;
-  assert.ok(Number.isInteger(configuredMinutes) && configuredMinutes > 0);
+  if (typeof configuredMinutes !== 'number' || !Number.isInteger(configuredMinutes) || configuredMinutes < 1) {
+    throw new Error('The deterministic service fixture must define a positive whole-minute duration.');
+  }
   process.env.STUDIO_UPI_ACCOUNT_IDS = 'studio-receiving-account';
   await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true});
   await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test Practitioner'});
