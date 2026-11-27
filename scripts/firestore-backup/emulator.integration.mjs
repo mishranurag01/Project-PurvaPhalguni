@@ -22,7 +22,7 @@ const restoreScript = fileURLToPath(new URL("./restore.mjs", import.meta.url));
 
 function assertEmulator() {
   if (process.env.FIREBASE_PROJECT_ID !== PROJECT ||
-      !/^(127\\.0\\.0\\.1|localhost):\\d+$/.test(HOST || "")) {
+      !/^(127\.0\.0\.1|localhost):\d+$/.test(HOST || "")) {
     throw new Error("Integration test requires FIREBASE_PROJECT_ID=demo-purvaphalguni and a loopback Firestore emulator.");
   }
   for (const name of [
