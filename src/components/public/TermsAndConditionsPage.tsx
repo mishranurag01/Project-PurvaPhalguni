@@ -49,17 +49,14 @@ const blocks = parseMarkdown(termsMarkdown);
 
 export default function TermsAndConditionsPage() {
   return <main id="terms-and-conditions-content" className="flex-1 bg-white px-5 py-10 text-[#202020] sm:px-10 sm:py-14 lg:px-16 xl:px-20 dark:bg-[#171717] dark:text-[#f0ede8]">
+    <style>{'@media print { @page { margin: 16mm; } body, html, #root { background: #fff !important; color: #000 !important; } #root > div { background: #fff !important; } #terms-and-conditions-content { background: #fff !important; color: #000 !important; padding: 0 !important; } #terms-and-conditions-content article * { color: #000 !important; } #terms-and-conditions-content button, header, footer, nav { display: none !important; } h2 { break-after: avoid; } li, tr { break-inside: avoid; } table { border-collapse: collapse !important; } th, td { border: 1px solid #666 !important; } }'}</style>
     <article className="mx-auto w-full">
       <div className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#d6d0c7] pb-6 dark:border-[#555]">
         <span className="text-xs uppercase tracking-[0.2em]">PurvaPhalguni · Legal</span>
         <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#aa9274] px-4 py-2 text-sm text-[#624523] hover:bg-[#D9A87B]/10 dark:border-[#a58a69] dark:text-[#dfbd91]">Print / Save as PDF</button>
       </div>
       {blocks.map((block, index) => {
-        if (block.kind === 'heading') {
-          const level = block.level || 2;
-          if (level === 1) return <h1 key={index} className="mb-3 mt-8 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1>;
-          return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug sm:text-2xl">{inline(block.text || '')}</h2>;
-        }
+        if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug sm:text-2xl">{inline(block.text || '')}</h2>;
         if (block.kind === 'list') return <ul key={index} className="mb-5 list-disc space-y-2 pl-6 text-base leading-8 sm:text-lg">{block.items?.map((item, j) => <li key={j}>{inline(item)}</li>)}</ul>;
         if (block.kind === 'table') return <div key={index} className="mb-6 overflow-x-auto"><table className="w-full border-collapse text-left text-base"><thead><tr>{block.rows?.[0]?.map((cell, j) => <th key={j} scope="col" className="border border-[#ccc] bg-[#f3f1ed] p-3 font-semibold dark:border-[#555] dark:bg-[#282828]">{inline(cell)}</th>)}</tr></thead><tbody>{block.rows?.slice(1).map((row, j) => <tr key={j}>{row.map((cell, k) => <td key={k} className="border border-[#ccc] p-3 dark:border-[#555]">{inline(cell)}</td>)}</tr>)}</tbody></table></div>;
         return index === 0 ? <h1 key={index} className="mb-3 font-serif text-2xl font-semibold leading-tight sm:text-3xl">{inline(block.text || '')}</h1> : <p key={index} className="mb-5 text-base leading-8 sm:text-lg">{inline(block.text || '')}</p>;
