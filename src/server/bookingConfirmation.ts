@@ -105,8 +105,6 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     }
     if (!client.exists || client.get('id') !== booking.get('clientId') || client.get('role') !== 'client' ||
         !isActiveStatus(client.get('activeStatus')) || !consentEvidenceCurrent(client.data()!, booking.get('consentSnapshot'))) throw new RequestError(409, 'Current client eligibility and per-request consent after the last withdrawal are required.');
-    const entries = catalog.get('services');
-    const service = Array.isArray(entries) ? entries.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus')) || service?.isActive !== true || service?.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
     if (appointments.size >= 501) throw new RequestError(503, 'Schedule history requires review before confirmation.');
     for (const appointment of appointments.docs) {
