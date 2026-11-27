@@ -162,10 +162,7 @@ function MainSanctuaryLayout() {
     }
   }, [currentRoute, publicTab]);
 
-  const completeIntro = useCallback(() => {
-    window.dispatchEvent(new Event('purvaphalguni:intro-complete'));
-    setShowIntro(false);
-  }, []);
+  const completeIntro = useCallback(() => setShowIntro(false), []);
 
   const paymentLinkHandled = useRef(false);
   useEffect(() => {
@@ -180,6 +177,9 @@ function MainSanctuaryLayout() {
       try { sessionStorage.setItem('purvaphalguni:intro-seen', '1'); } catch { /* Storage may be disabled. */ }
     } else if (currentRoute !== '/') {
       setShowIntro(false);
+    } else {
+      // Notify the independent testing notice only after React has removed the intro.
+      window.dispatchEvent(new Event('purvaphalguni:intro-complete'));
     }
   }, [showIntro, currentRoute]);
 
