@@ -19,6 +19,7 @@ const WishlistPage = lazy(() => import('./components/public/WishlistPage'));
 const FeedbackPage = lazy(() => import('./features/feedback/FeedbackPage'));
 const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const RefundPolicyPage = lazy(() => import('./components/public/RefundPolicyPage'));
+const TermsAndConditionsPage = lazy(() => import('./components/public/TermsAndConditionsPage'));
 import CosmicErrorPage from './components/public/CosmicErrorPage';
 const loadHomeBelowFoldSections = () => import('./components/public/HomeBelowFoldSections').then(module => ({ default: module.HomeBelowFoldSections }));
 const HomeBelowFoldSections = lazy(loadHomeBelowFoldSections);
@@ -324,25 +325,30 @@ function MainSanctuaryLayout() {
         </div>
       )}
 
-      {/* Dedicated legal-policy placeholders; no unapproved legal text is published. */}
-      {(['/privacy-policy', '/terms-and-conditions'] as const).includes(currentRoute as '/privacy-policy' | '/terms-and-conditions') && (
+      {/* Privacy remains a placeholder until its approved policy is published. */}
+      {currentRoute === '/privacy-policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
           <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
           <main className="flex-1 flex items-center justify-center bg-[#090909] px-4 py-16">
             <section className="w-full max-w-2xl rounded-2xl border border-[#D9A87B]/30 bg-[#15120F] px-6 py-12 text-center shadow-xl sm:px-12">
               <ShieldCheck aria-hidden="true" className="mx-auto mb-5 h-9 w-9 text-[#D9A87B]" />
-              <h1 className="font-serif text-2xl text-[#FAF8F5] sm:text-3xl">
-                {currentRoute === '/privacy-policy' ? 'Privacy Policy' : 'Terms and Conditions'}
-              </h1>
-              <p className="mt-5 text-sm leading-relaxed text-[#B6B0A9]">
-                The official document is being prepared for publication. The approved policy will appear on this page.
-              </p>
-              <a href={appHref('/')} className="mt-8 inline-flex rounded-lg border border-[#D9A87B]/50 px-5 py-3 text-sm font-medium text-[#D9A87B] transition-colors hover:bg-[#D9A87B]/10">
-                Return to Home
-              </a>
+              <h1 className="font-serif text-2xl text-[#FAF8F5] sm:text-3xl">Privacy Policy</h1>
+              <p className="mt-5 text-sm leading-relaxed text-[#B6B0A9]">The official document is being prepared for publication. The approved policy will appear on this page.</p>
+              <a href={appHref('/')} className="mt-8 inline-flex rounded-lg border border-[#D9A87B]/50 px-5 py-3 text-sm font-medium text-[#D9A87B] transition-colors hover:bg-[#D9A87B]/10">Return to Home</a>
             </section>
           </main>
           <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
+        </div>
+      )}
+
+      {/* Official Terms and Conditions, rendered from its Markdown source. */}
+      {currentRoute === '/terms-and-conditions' && (
+        <div className="relative z-10 flex min-h-screen flex-col">
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
+          <Suspense fallback={<main role="status" className="flex-1 bg-[#090909] p-12 text-center text-[#D9A87B]">Loading Terms and Conditions…</main>}>
+            <TermsAndConditionsPage />
+            <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
+          </Suspense>
         </div>
       )}
 
