@@ -1045,9 +1045,6 @@ export function BookingWizard({
                           <span className="booking-service-price">
                             <ServicePrice service={item} />
                           </span>
-                          <span className="booking-service-duration">
-                            {item.duration}
-                          </span>
                           <span className="booking-service-status">
                             {requestableService(item)
                               ? "• Available for requests"
@@ -1735,7 +1732,6 @@ export function BookingWizard({
                   <dl className="booking-summary-values">
                     {[
                       ["Service", service?.name],
-                      ["Duration", service?.duration],
                       ["Price", service ? <ServicePrice service={service} /> : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
                       [
