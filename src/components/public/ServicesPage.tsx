@@ -3,7 +3,7 @@ import { ServicesSection } from './ServicesSection';
 import { ServicePrice } from './ServicePrice';
 import { ServicePlan, WebsiteSettings } from '../../types/practice';
 import { MagneticButton } from '../MagneticButton';
-import { Clock, CheckCircle2, ShieldAlert, Sparkles, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
+import { CheckCircle2, ShieldAlert, Sparkles, ArrowRight, BookOpen, AlertCircle } from 'lucide-react';
 
 interface ServicesPageProps {
   services: ServicePlan[];
@@ -112,10 +112,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   </span>
                   <div className="text-3xl sm:text-4xl text-[#0F172A] mt-1">
                     <ServicePrice service={service} />
-                  </div>
-                  <div className="mt-4 flex items-center gap-2 text-xs text-[#526071] pb-4 border-b border-[#E8E2D8]">
-                    <Clock className="w-4 h-4 text-[#C59B4B]" />
-                    <span>Session Duration: <strong>{service.duration}</strong></span>
                   </div>
 
                   <div className="mt-4 space-y-2 text-[11px] text-[#64748B]">
