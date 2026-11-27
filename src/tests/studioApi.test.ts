@@ -646,7 +646,7 @@ test('selective administration and user deltas remain authenticated, complete an
   assert.equal((await request('/administration?resources=users', clientToken)).status, 403);
   const { publishPublicReadModels } = await import('../server/publicReadModels');
   // Make the publication fixture deterministic and independent of emulator seed data.
-  await db.doc('administration/settings').set({ value: INITIAL_SETTINGS });
+  await db.doc('administration/settings').set({ value: { ...INITIAL_SETTINGS, contactEmail: '', contactPhone: '', officeLocation: '' } });
   await db.doc('administration/reviews').set({ value: [] });
   await db.doc('users/legacy-credential-canary').set({ passwordHash: 'SYNTHETIC_NOT_A_CREDENTIAL' });
   try {
