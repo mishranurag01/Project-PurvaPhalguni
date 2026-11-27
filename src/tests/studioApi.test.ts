@@ -267,8 +267,7 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,version:2})).status,409);
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,slotConfirmed:true})).status,400);
   const shortResponse=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T12:00:00.000Z',endAt:'2099-06-01T12:10:00.000Z',operationId:'slot-operation-short'});
-  const shortId=(await shortResponse.json() as any).id;
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,slotId:shortId})).status,409);
+  assert.equal(shortResponse.status,400,'short slots are rejected at publication using the configured service duration');
   await db.doc('users/studio-affiliate').update({activeStatus:'suspended'});
   assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
   await db.doc('users/studio-affiliate').update({activeStatus:'active'});
@@ -537,7 +536,7 @@ test('legacy administrative APIs cannot provide a second live authority; public 
     const response = await fetch(base.replace('/studio','/'+key));
     assert.equal(response.headers.get('cache-control'),'no-store');
     const result = await response.json() as any;
-    assert.deepEqual(result.data,central[key].value);
+    assert.deepEqual(result[key],central[key].value);
   }
   const publicUrl=base.replace('/studio','/administration-public');
   const selected=await fetch(publicUrl+'?resources=settings,reviews');
