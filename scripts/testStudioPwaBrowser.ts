@@ -201,7 +201,10 @@ try {
   await page.evaluate(() => caches.open("pp-studio-shell-obsolete-test"));
   await page.close();
   page = await context.newPage();
-  await page.goto("http://127.0.0.1:4193/");
+  // This assertion is about worker takeover/cache cleanup, not every app module reaching window.load.
+  // A newly activated worker can keep a navigation response open while it claims the new client;
+  // wait for the response commit, then assert control and cache cleanup explicitly below.
+  await page.goto("http://127.0.0.1:4193/", { waitUntil: "commit" });
   await page.waitForFunction(
     async () =>
       !(await navigator.serviceWorker.getRegistration())?.waiting &&
