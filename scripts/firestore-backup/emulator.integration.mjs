@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createWriteStream } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,7 @@ function assertEmulator() {
 }
 
 async function clearFixtures() {
+  await db.doc(`${ROOT}/missingParent/deep/child`).delete();
   await db.recursiveDelete(db.collection(ROOT));
 }
 

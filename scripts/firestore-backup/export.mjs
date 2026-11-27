@@ -4,7 +4,7 @@ import { encodeDocument } from "./format.mjs";
 const MAX_DEPTH = 100;
 
 async function writeLine(stream, record) {
-  if (!stream.write(`${JSON.stringify(record)}\\n`)) {
+  if (!stream.write(`${JSON.stringify(record)}\n`)) {
     await once(stream, "drain");
   }
 }
