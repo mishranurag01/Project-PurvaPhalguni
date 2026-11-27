@@ -8,6 +8,7 @@ import { getFirebaseAdminServices } from '../server/firebaseAdmin';
 import { importBankStatement } from '../server/bankStatementImport';
 import { evidenceId, rupeesToPaise } from '../server/manualReconciliation';
 import { validTemplateUpdate } from '../server/studio';
+import { INITIAL_SETTINGS } from '../services/releaseStoreDefaults';
 
 let server: Server;
 let base: string;
@@ -536,7 +537,7 @@ test('legacy administrative APIs cannot provide a second live authority; public 
     const response = await fetch(base.replace('/studio','/'+key));
     assert.equal(response.headers.get('cache-control'),'no-store');
     const result = await response.json() as any;
-    assert.deepEqual(result[key],central[key].value);
+    assert.deepEqual(result.data,central[key].value);
   }
   const publicUrl=base.replace('/studio','/administration-public');
   const selected=await fetch(publicUrl+'?resources=settings,reviews');
@@ -566,7 +567,8 @@ test('confirmation honors the same saved service duration exposed in both admini
     assert.equal(response.status,200); return (await response.json() as any).id;
   };
   const confirm = (slotId:string,operationId:string) => request(`/bookings/${booking.id}/confirm`,adminToken,'POST',{version:1,slotId,operationId,notes:'Shared duration and availability reviewed'});
-  assert.equal((await confirm(await slot(30),'unified-duration-confirm-short')).status,409);
+  const tooShort = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:'2099-12-03T10:30:00.000Z',timezone:'Etc/UTC',operationId:'unified-duration-slot-too-short'});
+  assert.equal(tooShort.status,400,'a slot shorter than the saved 45-minute duration must not be published');
   assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
   assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
 });
@@ -621,6 +623,9 @@ test('selective administration and user deltas remain authenticated, complete an
     assert.equal((await request('/administration?' + query, adminToken)).status, 400);
   assert.equal((await request('/administration?resources=users', clientToken)).status, 403);
   const { publishPublicReadModels } = await import('../server/publicReadModels');
+  // Make the publication fixture deterministic and independent of emulator seed data.
+  await db.doc('administration/settings').set({ value: INITIAL_SETTINGS });
+  await db.doc('administration/reviews').set({ value: [] });
   await db.doc('users/legacy-credential-canary').set({ passwordHash: 'SYNTHETIC_NOT_A_CREDENTIAL' });
   try {
     await assert.rejects(publishPublicReadModels(db), /Legacy credential fields/);
