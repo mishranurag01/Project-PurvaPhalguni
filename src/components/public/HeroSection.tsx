@@ -33,8 +33,8 @@ const CelestialInstrument = React.memo(function CelestialInstrument({ reducedMot
   });
 
   return (
-    <div data-hero-instrument className="relative mx-auto w-full max-w-[520px] aspect-square select-none" role="img" aria-label="Rotating celestial zodiac wheel with twelve signs. The celestial atlas. Twelve houses · One perspective.">
-      <div className={`pp-celestial-rotation-layer h-full w-full ${reducedMotion ? '' : 'pp-celestial-rotation-active animate-celestial-spin'}`}>
+    <div data-hero-instrument className="relative mx-auto w-full max-w-[520px] aspect-square select-none">
+      <div role="img" aria-label="Rotating celestial zodiac wheel with twelve zodiac signs" className={`pp-celestial-rotation-layer h-full w-full ${reducedMotion ? '' : 'pp-celestial-rotation-active animate-celestial-spin'}`}
         <svg
           className="block h-full w-full"
           viewBox="0 0 440 440"
