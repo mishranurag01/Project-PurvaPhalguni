@@ -32,7 +32,7 @@ a: 'Medical astrology and tarot are not established methods for diagnosing disea
 },
 {
 q: 'How long does a consultation take, and what can I expect during a session?',
-a: 'Consultations are available in three formats: Medical Astrology (MA), Medical Cartomancy (MCa), and Combined Medical Astrology and Cartomancy (MAC). Depending on the selected service or subscription, the maximum allotted duration may be 45 minutes, 60 minutes, or 90 minutes. This is the maximum session duration rather than a guaranteed minimum; a session may conclude earlier when the relevant questions have been addressed. The consultation may include medical history-taking, discussion of the presenting complaint, review of relevant astrological information, tarot interpretation where applicable, and an integrated consideration of the available information. The session duration and scope depend on the selected service and the questions relevant to the consultation.'
+a: 'The practice administrator sets the session length according to the selected service and the requirements of the consultation. Clients choose the service and their preferred appointment time; session length is not a client-selected option. The consultation may include medical history-taking, discussion of the presenting complaint, review of relevant astrological information, tarot interpretation where applicable, and an integrated consideration of the available information. The administrator may adjust the planned session length when needed to accommodate the consultation appropriately.'
 },
 {
 q: 'Can I request a reading about someone else’s health or ask about a specific treatment, surgery, or medication?',
