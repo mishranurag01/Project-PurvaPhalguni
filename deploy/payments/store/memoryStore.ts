@@ -42,6 +42,7 @@ export class MemoryPaymentStore implements PaymentStore {
   readonly events = new Map<string, MemoryEvent>();
   readonly evidence = new Map<string, Record<string, unknown>>();
   readonly quotas = new Map<string, MemoryQuota>();
+  readonly activeOrders = new Map<string, string>();
   readonly calls: string[] = [];
   readonly now: () => string;
   catalogServices: unknown;
@@ -161,7 +162,21 @@ export class MemoryPaymentStore implements PaymentStore {
         updatedAt: input.createdAt,
         expiresAt: input.expiresAt,
       };
+      // One active order per booking: a different idempotency key still
+      // recovers the existing non-terminal order instead of creating another.
+      const activeId = this.activeOrders.get(input.booking.bookingId);
+      if (activeId && activeId !== input.orderId) {
+        const active = this.orders.get(activeId);
+        if (
+          active &&
+          ["creating", "pending"].includes(active.status) &&
+          active.uid === input.booking.uid &&
+          active.environment === input.environment
+        )
+          return { order: { ...active }, replay: true };
+      }
       this.orders.set(order.id, order);
+      this.activeOrders.set(input.booking.bookingId, order.id);
       this.quotas.set(quotaKey, {
         count: userQuota.count + 1,
         lastAttemptAt: input.createdAt,
@@ -254,6 +269,12 @@ export class MemoryPaymentStore implements PaymentStore {
         fields.currency !== "INR"
       )
         return { outcome: "rejected", reason: "booking_amount_mismatch" };
+      if (fields.serviceId !== order.serviceId)
+        return { outcome: "rejected", reason: "booking_service_changed" };
+      if (Number(fields.version ?? 0) !== order.bookingVersion)
+        return { outcome: "rejected", reason: "booking_version_changed" };
+      if (fields.status !== "pending_verification")
+        return { outcome: "rejected", reason: "booking_not_payable" };
       if (fields.paymentStatus === "paid") {
         const existing = fields.paymentVerification as
           | Record<string, unknown>

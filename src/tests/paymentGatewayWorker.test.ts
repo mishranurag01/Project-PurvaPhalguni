@@ -710,3 +710,77 @@ test("provider cancellation is reported without confirming the booking", async (
   assert.equal(((await verified.json()) as any).status, "cancelled");
   assert.equal(h.store.bookings.get("booking-1")!.fields.paymentStatus, "pending");
 });
+
+test("a second idempotency key recovers the booking's active order instead of creating another", async () => {
+  const h = harness();
+  const first = (await (await h.initiate("idem-key-act-00000001")).json()) as Record<string, any>;
+  // A reload or retry that lost the browser key still cannot mint a second order.
+  clockMs += 20_000; // past the per-user cooldown; quota still allows attempts
+  const secondResponse = await h.initiate("idem-key-act-00000002");
+  assert.equal(secondResponse.status, 201);
+  const second = (await secondResponse.json()) as Record<string, any>;
+  assert.equal(second.orderId, first.orderId, "active order is recovered");
+  assert.equal(h.provider.createCalls, 1, "no second provider checkout");
+  assert.equal(second.checkoutUrl, first.checkoutUrl);
+
+  // A different user's booking is unaffected and creates its own order.
+  const otherUser = await h.request("POST", "/v1/payment-sessions", {
+    token: makeToken(OTHER_CLIENT),
+    body: { bookingId: "booking-2" },
+    headers: { "idempotency-key": "idem-key-act-00000003" },
+  });
+  assert.equal(otherUser.status, 201);
+  assert.notEqual(((await otherUser.json()) as any).orderId, first.orderId);
+  assert.equal(h.provider.createCalls, 2);
+
+  // Once the order is terminal the booking can start a fresh payment.
+  h.provider.markPaid(h.store.orders.get(first.orderId)!.providerReference!);
+  const raw = webhookBody("payment_link.paid", h.store.orders.get(first.orderId)!.providerReference!, AMOUNT_PAISE);
+  const settle = await postWebhook(h, raw, { eventId: "evt_active_terminal" });
+  assert.equal(settle.status, 200);
+  const booking = h.store.bookings.get("booking-1")!;
+  booking.fields = { ...booking.fields, paymentStatus: "pending", paymentVerification: null, version: Number(booking.fields.version) + 1 };
+  clockMs += 20_000; // leave the per-user cooldown before the fresh attempt
+  const fresh = await h.request("POST", "/v1/payment-sessions", {
+    body: { bookingId: "booking-1" },
+    headers: { "idempotency-key": "idem-key-act-00000004" },
+  });
+  assert.equal(fresh.status, 201);
+  assert.notEqual(((await fresh.json()) as any).orderId, first.orderId);
+});
+
+test("settlement refuses a booking whose serviceId, version or status changed after checkout", async () => {
+  const h = harness();
+  const created = (await (await h.initiate("idem-key-stale-000001")).json()) as Record<string, any>;
+  const order = h.store.orders.get(created.orderId)!;
+  h.provider.markPaid(order.providerReference!);
+  const raw = () => webhookBody("payment_link.paid", order.providerReference!, AMOUNT_PAISE);
+
+  // Service changed under the order.
+  const booking = h.store.bookings.get("booking-1")!;
+  booking.fields = { ...booking.fields, serviceId: "service-changed" };
+  let response = await postWebhook(h, raw(), { eventId: "evt_stale_service" });
+  assert.equal(response.status, 400);
+  assert.equal(h.store.bookings.get("booking-1")!.fields.paymentStatus, "pending", "service change refuses settlement");
+  booking.fields = { ...booking.fields, serviceId: SERVICE_ID };
+
+  // Booking materially changed (version bumped, e.g. rescheduled) after checkout.
+  booking.fields = { ...booking.fields, version: 99 };
+  response = await postWebhook(h, raw(), { eventId: "evt_stale_version" });
+  assert.equal(response.status, 400);
+  assert.equal(h.store.bookings.get("booking-1")!.fields.paymentStatus, "pending", "version change refuses settlement");
+  booking.fields = { ...booking.fields, version: 1 };
+
+  // Cancelled booking.
+  booking.fields = { ...booking.fields, status: "cancelled" };
+  response = await postWebhook(h, raw(), { eventId: "evt_stale_cancelled" });
+  assert.equal(response.status, 400);
+  assert.equal(h.store.bookings.get("booking-1")!.fields.paymentStatus, "pending", "cancelled booking refuses settlement");
+  booking.fields = { ...booking.fields, status: "pending_verification" };
+
+  // Unchanged booking still settles.
+  response = await postWebhook(h, raw(), { eventId: "evt_stale_valid" });
+  assert.equal(response.status, 200);
+  assert.equal(h.store.bookings.get("booking-1")!.fields.paymentStatus, "paid", "valid unchanged booking settles");
+  assert.equal(h.store.orders.get(created.orderId)!.status, "paid");
+});

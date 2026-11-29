@@ -200,19 +200,44 @@ export function createPaymentWorker(
   };
 }
 
+/**
+ * One service per distinct environment configuration for the life of the
+ * isolate: the Firestore REST client keeps its service-account token and
+ * signing-key caches, so rebuilding it per request would redo that work.
+ * Only immutable configuration is cached — never request, customer or
+ * payment state, which stays isolated per request.
+ */
+const handlerCache = new Map<string, (request: Request) => Promise<Response>>();
+
 function buildFromEnvironment(env: WorkerBindings) {
   const config = paymentGatewayConfig(env);
   if (!config) return null;
-  const firestore = new FirestoreRest({
-    projectId: config.firebase.projectId,
-    clientEmail: config.firebase.clientEmail,
-    privateKey: config.firebase.privateKey,
-    fetch,
-  });
-  return createPaymentWorker({
-    config,
-    store: new FirestorePaymentStore(firestore),
-  });
+  const cacheKey = [
+    config.environment,
+    config.apiOrigin,
+    config.keyId,
+    config.keySecret,
+    config.webhookSecret,
+    config.checkoutReturnUrl,
+    config.allowedOrigins.join(","),
+    config.firebase.projectId,
+    config.firebase.clientEmail,
+  ].join("\u0000");
+  let handler = handlerCache.get(cacheKey);
+  if (!handler) {
+    const firestore = new FirestoreRest({
+      projectId: config.firebase.projectId,
+      clientEmail: config.firebase.clientEmail,
+      privateKey: config.firebase.privateKey,
+      fetch,
+    });
+    handler = createPaymentWorker({
+      config,
+      store: new FirestorePaymentStore(firestore),
+    });
+    handlerCache.set(cacheKey, handler);
+  }
+  return handler;
 }
 
 export default {

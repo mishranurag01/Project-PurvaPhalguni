@@ -242,7 +242,34 @@ export class FirestorePaymentStore implements PaymentStore {
         updatedAt: input.createdAt,
         expiresAt: input.expiresAt,
       };
+      // One active order per booking: the reservation document is read and
+      // written inside this transaction, so simultaneous requests for the
+      // same booking cannot create two active orders.
+      const reservationPath = `paymentGatewayBookingReservations/${input.booking.bookingId}`;
+      const reservation = await tx.get(reservationPath);
+      const reservedOrderId = String(reservation?.fields.orderId ?? "");
+      if (reservation && reservedOrderId && reservedOrderId !== input.orderId) {
+        const activeSnapshot = await tx.get(`${ORDER_COLLECTION}/${reservedOrderId}`);
+        const active = activeSnapshot ? orderFromSnapshot(activeSnapshot) : null;
+        if (
+          active &&
+          ["creating", "pending"].includes(active.status) &&
+          active.uid === input.booking.uid &&
+          active.environment === input.environment
+        )
+          return { order: active, replay: true };
+      }
+
       tx.create(orderPath, orderFields(order));
+      const reservationFields = {
+        bookingId: input.booking.bookingId,
+        orderId: input.orderId,
+        createdAt: input.createdAt,
+        updatedAt: input.createdAt,
+      };
+      if (reservation)
+        tx.update(reservationPath, reservationFields, reservation.updateTime);
+      else tx.create(reservationPath, reservationFields);
 
       const quota = { count: userCount + 1, lastAttemptAt: input.createdAt, updatedAt: input.createdAt };
       if (userQuota) tx.update(userQuotaPath, quota, userQuota.updateTime);
@@ -368,6 +395,12 @@ export class FirestorePaymentStore implements PaymentStore {
         booking.currency !== "INR"
       )
         return { outcome: "rejected", reason: "booking_amount_mismatch" };
+      if (booking.serviceId !== order.serviceId)
+        return { outcome: "rejected", reason: "booking_service_changed" };
+      if (Number(booking.version ?? 0) !== order.bookingVersion)
+        return { outcome: "rejected", reason: "booking_version_changed" };
+      if (booking.status !== "pending_verification")
+        return { outcome: "rejected", reason: "booking_not_payable" };
       if (booking.paymentStatus === "paid") {
         const existing = booking.paymentVerification as
           | Record<string, unknown>

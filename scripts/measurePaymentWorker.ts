@@ -1,10 +1,14 @@
 /**
- * Local CPU measurement for the payment Worker's expensive steps. Node's
- * process.cpuUsage is a proxy for Workerd CPU time; real numbers require a
- * deploy in the owner's account. Network waits are excluded.
+ * LIMITATION: this benchmark runs in Node, not Workerd. Node CPU time is only a
+ * proxy and does not prove Cloudflare Worker CPU or subrequest usage; actual
+ * Worker measurements require Workerd or an owner-approved staging deployment.
+ * The webhook signature is computed with the same Web Crypto HMAC the Worker
+ * adapter verifies with, so the measured hashing matches production code.
  */
+
+import { hmacSha256Hex } from "../deploy/payments/crypto";
 import { generateKeyPairSync, sign as nodeSign } from "node:crypto";
-import { createHmac } from "node:crypto";
+
 import { verifyFirebaseIdToken } from "../deploy/payments/auth";
 import { FirestoreRest } from "../deploy/payments/firestore";
 
@@ -62,7 +66,7 @@ await measure("Firebase ID token verify (JWK cached)", 300, () =>
 const secret = "webhook-secret";
 const body = JSON.stringify({ event: "payment_link.paid", payload: {} });
 await measure("Webhook HMAC verify + parse", 300, async () => {
-  const signature = createHmac("sha256", secret).update(body).digest("hex");
+  const signature = await hmacSha256Hex(secret, body);
   return { body, signature };
 });
 

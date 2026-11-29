@@ -36,6 +36,12 @@ application server keeps only the manual UPI reconciliation flow.
   confirm a booking.
 - Receipts project the Worker-written order document; they are never built from
   browser claims.
+- Receipt responsibility split: the Payment Gateway Worker owns online payment
+  initiation, independent verification and settlement. Signed PDF receipt
+  rendering and ordinary receipt delivery stay on the Render backend
+  (`src/server/paymentReceipt.ts`). If Render is sleeping, PDF delivery can be
+  delayed; the payment itself is already settled securely in Firestore and must
+  never be treated as unpaid merely because the PDF is not available yet.
 
 ## Firestore access
 
