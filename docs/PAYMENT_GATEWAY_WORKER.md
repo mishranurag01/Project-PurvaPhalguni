@@ -50,6 +50,12 @@ Crypto (`deploy/payments/firestore.ts`). The access token is cached in Worker
 memory until shortly before expiry. Updates use field masks, so a payment write
 cannot replace unrelated booking fields.
 
+Transactional reads go through `documents:batchGet` with the transaction id.
+The REST `documents.get` accepts a `transaction` query parameter on paper, but
+the Firestore emulator (1.22.0) never answers such a request, which stalled
+every transaction in the integration tests; `:batchGet` is the documented
+transactional read and behaves identically against the real service.
+
 Collections (rules deny all client access):
 
 - `paymentGatewayOrders/{orderId}`
@@ -75,19 +81,30 @@ order, so parallel requests cannot exceed them.
 
 ## Configuration
 
+The gateway talks to Cashfree ([`deploy/payments/provider/cashfree.ts`](../deploy/payments/provider/cashfree.ts)):
+`PAYMENT_GATEWAY_API_ORIGIN` is the bare host (`https://sandbox.cashfree.com`
+or `https://api.cashfree.com`) and the provider appends Cashfree's `/pg` base
+path itself. Any other host is rejected. The `x-api-version` header defaults to
+`2025-01-01` (Cashfree still serves it alongside `2026-01-01`).
+
 Vars (non-secret): `PAYMENT_GATEWAY_MODE` (`sandbox` or `production`),
-`PAYMENT_GATEWAY_API_ORIGIN`, `PAYMENT_GATEWAY_KEY_ID`,
-`PAYMENT_GATEWAY_RETURN_URL`, `PAYMENT_GATEWAY_ALLOWED_ORIGINS` (exact https
-origins), `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, plus the limit vars.
+`PAYMENT_GATEWAY_API_ORIGIN`, `PAYMENT_GATEWAY_PUBLIC_ORIGIN` (this Worker's
+own https origin, used for the checkout hand-off page),
+`PAYMENT_GATEWAY_API_VERSION` (optional, `YYYY-MM-DD`, defaults to
+`2025-01-01`), `PAYMENT_GATEWAY_KEY_ID`, `PAYMENT_GATEWAY_RETURN_URL`,
+`PAYMENT_GATEWAY_ALLOWED_ORIGINS` (exact https origins), `FIREBASE_PROJECT_ID`,
+`FIREBASE_CLIENT_EMAIL`, plus the limit vars.
 
 Secrets (set with `wrangler secret put`, never committed):
-`PAYMENT_GATEWAY_KEY_SECRET`, `PAYMENT_GATEWAY_WEBHOOK_SECRET`,
-`FIREBASE_PRIVATE_KEY`.
+`PAYMENT_GATEWAY_KEY_SECRET`, `PAYMENT_GATEWAY_WEBHOOK_SECRET` (optional; falls
+back to the key secret, which is what Cashfree signs with), `FIREBASE_PRIVATE_KEY`.
 
 Fail-closed rules: the config is rejected (503) when the mode is missing,
-origins are not exact https origins, production is used without
-`PAYMENT_GATEWAY_LIVE_ACK=enabled`, or a sandbox points at the live provider
-host.
+origins are not exact https origins, a sandbox points at the live provider host,
+`PAYMENT_GATEWAY_API_VERSION` is malformed, or production is used without
+`PAYMENT_GATEWAY_LIVE_ACK=enabled`. The handler cache key is a SHA-256
+fingerprint of the whole config including `FIREBASE_PRIVATE_KEY`, so rotating
+any secret builds a fresh client instead of reusing a stale one.
 
 ## Deploy (owner approval required)
 
@@ -111,9 +128,9 @@ Local Node measurements of those two steps (`npx tsx scripts/measurePaymentWorke
 2026-11-29):
 
 ```
-Firebase ID token verify (JWK cached): cpu 756.4 µs/op, wall 1707.3 µs/op
-Webhook HMAC verify + parse: cpu 54.3 µs/op, wall 93.8 µs/op
-Service-account JWT sign (token cached after first): cpu 0.9 µs/op, wall 0.9 µs/op
+Firebase ID token verify (JWK cached): cpu 221.5 µs/op, wall 156.5 µs/op
+Webhook HMAC verify + parse: cpu 77.1 µs/op, wall 53.6 µs/op
+Service-account JWT sign (token cached after first): cpu 0.8 µs/op, wall 0.4 µs/op
 ```
 
 Node CPU time is only a proxy: real Workerd CPU and subrequest counts require a
@@ -122,7 +139,8 @@ deploy in the owner's account, and are not yet measured.
 ## Tests
 
 ```bash
-npm run test:payment-gateway
+npm run test:payment-gateway           # provider, Worker, REST client, handler cache
+npm run test:payment-gateway:emulator  # Firestore emulator: reservations, settlement, concurrency
 ```
 
 Covers: missing/foreign/expired tokens, forged audience, ownership, tampered

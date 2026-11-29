@@ -17,6 +17,13 @@ export interface BookingContext {
   currency: "INR";
   serviceId: string;
   createdAt: string;
+  /** Checkout contact details, resolved from the booking then the profile. */
+  customer: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string;
+  };
 }
 
 export interface PaymentOrder {

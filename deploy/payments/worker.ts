@@ -14,7 +14,7 @@ import {
   readJsonBody,
 } from "./http";
 import { PaymentGatewayError } from "./errors";
-import { HostedCheckoutAdapter } from "./provider/hostedCheckoutV1";
+import { CashfreeAdapter } from "./provider/cashfree";
 import type { PaymentProviderAdapter } from "./provider/types";
 import { FirestoreRest } from "./firestore";
 import { FirestorePaymentStore } from "./store/firestoreStore";
@@ -68,12 +68,16 @@ export function createPaymentWorker(
   const fetchImpl = options.fetchImpl ?? fetch;
   const provider =
     options.provider ??
-    new HostedCheckoutAdapter({
+    new CashfreeAdapter({
+      mode: config.environment,
       apiOrigin: config.apiOrigin,
-      keyId: config.keyId,
-      keySecret: config.keySecret,
+      checkoutOrigin: config.checkoutOrigin,
+      clientId: config.keyId,
+      clientSecret: config.keySecret,
       webhookSecret: config.webhookSecret,
+      apiVersion: config.apiVersion,
       fetch: fetchImpl,
+      now: options.clock ? () => options.clock!().getTime() : undefined,
     });
   const service = new PaymentGatewayService({
     config,
@@ -206,44 +210,141 @@ export function createPaymentWorker(
  * signing-key caches, so rebuilding it per request would redo that work.
  * Only immutable configuration is cached — never request, customer or
  * payment state, which stays isolated per request.
+ *
+ * The key is a SHA-256 fingerprint of the complete configuration, including
+ * the Firebase private key, so rotated credentials can never reuse a
+ * Firestore client built with an earlier key. No secret material is stored
+ * or logged as a cache key.
  */
-const handlerCache = new Map<string, (request: Request) => Promise<Response>>();
+type PaymentHandler = (request: Request) => Promise<Response>;
 
-function buildFromEnvironment(env: WorkerBindings) {
-  const config = paymentGatewayConfig(env);
-  if (!config) return null;
-  const cacheKey = [
-    config.environment,
-    config.apiOrigin,
-    config.keyId,
-    config.keySecret,
-    config.webhookSecret,
-    config.checkoutReturnUrl,
-    config.allowedOrigins.join(","),
-    config.firebase.projectId,
-    config.firebase.clientEmail,
-  ].join("\u0000");
-  let handler = handlerCache.get(cacheKey);
-  if (!handler) {
-    const firestore = new FirestoreRest({
-      projectId: config.firebase.projectId,
-      clientEmail: config.firebase.clientEmail,
-      privateKey: config.firebase.privateKey,
-      fetch,
-    });
-    handler = createPaymentWorker({
-      config,
-      store: new FirestorePaymentStore(firestore),
-    });
-    handlerCache.set(cacheKey, handler);
+const HANDLER_CACHE_LIMIT = 8;
+const handlerCache = new Map<string, PaymentHandler>();
+
+export async function handlerCacheKey(
+  config: PaymentGatewayConfig,
+): Promise<string> {
+  return sha256Base64Url(
+    JSON.stringify({
+      environment: config.environment,
+      apiOrigin: config.apiOrigin,
+      apiVersion: config.apiVersion,
+      keyId: config.keyId,
+      keySecret: config.keySecret,
+      webhookSecret: config.webhookSecret,
+      checkoutReturnUrl: config.checkoutReturnUrl,
+      checkoutOrigin: config.checkoutOrigin,
+      allowedOrigins: config.allowedOrigins,
+      limits: config.limits,
+      firebase: config.firebase,
+    }),
+  );
+}
+
+/** Diagnostics only: the number of cached handlers in this isolate. */
+export function handlerCacheSize(): number {
+  return handlerCache.size;
+}
+
+async function buildFromEnvironment(
+  config: PaymentGatewayConfig,
+): Promise<PaymentHandler> {
+  const cacheKey = await handlerCacheKey(config);
+  const cached = handlerCache.get(cacheKey);
+  if (cached) return cached;
+  const firestore = new FirestoreRest({
+    projectId: config.firebase.projectId,
+    clientEmail: config.firebase.clientEmail,
+    privateKey: config.firebase.privateKey,
+    fetch,
+  });
+  const handler = createPaymentWorker({
+    config,
+    store: new FirestorePaymentStore(firestore),
+  });
+  if (handlerCache.size >= HANDLER_CACHE_LIMIT) {
+    const oldest = handlerCache.keys().next().value;
+    if (oldest !== undefined) handlerCache.delete(oldest);
   }
+  handlerCache.set(cacheKey, handler);
   return handler;
+}
+
+/**
+ * Hand-off page for Cashfree hosted checkout. Cashfree's web integration opens
+ * its checkout from the payment session with their JavaScript SDK, so the
+ * Worker serves that page itself: no application server (Render) is involved,
+ * and the session id travels in the URL fragment, which browsers never send to
+ * a server or in a Referer header.
+ */
+const CHECKOUT_PATH = /^\/v1\/checkout\/(pg_[A-Za-z0-9_-]{16,64})$/;
+
+function checkoutHandoff(
+  request: Request,
+  config: PaymentGatewayConfig,
+): Response | null {
+  const url = new URL(request.url);
+  if (!CHECKOUT_PATH.test(url.pathname)) return null;
+  const headers = requestHeaders({
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+  });
+  if (request.method !== "GET")
+    return jsonResponse(
+      405,
+      { error: { code: "method_not_allowed" } },
+      headers,
+    );
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const mode = config.environment === "production" ? "production" : "sandbox";
+  headers["content-security-policy"] = [
+    "default-src 'none'",
+    `script-src 'nonce-${nonce}' https://sdk.cashfree.com`,
+    "connect-src https://*.cashfree.com",
+    "img-src https://*.cashfree.com data:",
+    "style-src 'unsafe-inline'",
+    "frame-src https://*.cashfree.com",
+    "form-action https://*.cashfree.com",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Secure payment</title>
+<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;color:#20303c;background:#faf7f2}p{font-size:1rem}</style>
+</head>
+<body>
+<p id="status" role="status">Opening secure payment…</p>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+<script nonce="${nonce}">
+(function () {
+  var status = document.getElementById("status");
+  var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  var sessionId = params.get("session");
+  window.history.replaceState(null, "", window.location.pathname);
+  if (!sessionId) { status.textContent = "This payment link is incomplete."; return; }
+  if (typeof window.Cashfree !== "function") { status.textContent = "Secure payment could not load. Please try again."; return; }
+  try {
+    var cashfree = window.Cashfree({ mode: "${mode}" });
+    cashfree.checkout({ paymentSessionId: sessionId, redirectTarget: "_self" });
+  } catch (error) {
+    status.textContent = "Secure payment could not start. Please try again.";
+  }
+})();
+</script>
+</body>
+</html>`;
+  return new Response(html, { status: 200, headers });
 }
 
 export default {
   async fetch(request: Request, env: WorkerBindings): Promise<Response> {
-    const handler = buildFromEnvironment(env);
-    if (!handler)
+    const config = paymentGatewayConfig(env);
+    if (!config)
       return jsonResponse(
         503,
         {
@@ -254,6 +355,9 @@ export default {
         },
         requestHeaders({ "retry-after": "30" }),
       );
+    const handoff = checkoutHandoff(request, config);
+    if (handoff) return handoff;
+    const handler = await buildFromEnvironment(config);
     return handler(request);
   },
 };

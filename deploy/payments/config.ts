@@ -20,10 +20,13 @@ export interface PaymentGatewayLimits {
 export interface PaymentGatewayConfig {
   environment: GatewayEnvironmentName;
   apiOrigin: string;
+  apiVersion: string;
   keyId: string;
   keySecret: string;
   webhookSecret: string;
   checkoutReturnUrl: string;
+  /** Public origin of this Worker: hosts the Cashfree checkout hand-off page. */
+  checkoutOrigin: string;
   allowedOrigins: string[];
   limits: PaymentGatewayLimits;
   firebase: {
@@ -33,7 +36,11 @@ export interface PaymentGatewayConfig {
   };
 }
 
-const LIVE_API_HOSTS = new Set(["api.razorpay.com"]);
+/** Cashfree separates its sandbox and production Payments API hosts. */
+const SANDBOX_API_HOST = "sandbox.cashfree.com";
+const PRODUCTION_API_HOST = "api.cashfree.com";
+const API_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DEFAULT_API_VERSION = "2025-01-01";
 const PEM_MARKER = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
 
 function positiveInt(
@@ -85,19 +92,31 @@ export function paymentGatewayConfig(
 
   const apiOrigin = httpsOrigin(env.PAYMENT_GATEWAY_API_ORIGIN);
   const checkoutReturnUrl = httpsUrl(env.PAYMENT_GATEWAY_RETURN_URL);
+  const checkoutOrigin = httpsOrigin(env.PAYMENT_GATEWAY_PUBLIC_ORIGIN);
   const keyId = env.PAYMENT_GATEWAY_KEY_ID?.trim();
   const keySecret = env.PAYMENT_GATEWAY_KEY_SECRET;
-  const webhookSecret = env.PAYMENT_GATEWAY_WEBHOOK_SECRET;
+  // Cashfree signs webhooks with the merchant secret key; allow an explicit
+  // override for future providers without weakening the default.
+  const webhookSecret =
+    env.PAYMENT_GATEWAY_WEBHOOK_SECRET?.trim() || keySecret;
+  const rawVersion = env.PAYMENT_GATEWAY_API_VERSION?.trim();
+  const apiVersion = rawVersion === undefined || rawVersion === ""
+    ? DEFAULT_API_VERSION
+    : API_VERSION_PATTERN.test(rawVersion)
+      ? rawVersion
+      : null;
   const projectId = env.FIREBASE_PROJECT_ID?.trim();
   const clientEmail = env.FIREBASE_CLIENT_EMAIL?.trim();
   const privateKey = env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
 
-  if (!apiOrigin || !checkoutReturnUrl) return null;
+  if (!apiOrigin || !checkoutReturnUrl || !checkoutOrigin || !apiVersion)
+    return null;
   if (!keyId || !keySecret || !webhookSecret) return null;
   if (!projectId || !clientEmail || !privateKey) return null;
   if (!privateKey.startsWith(PEM_MARKER) || privateKey.length < 200) return null;
-  if (mode === "sandbox" && LIVE_API_HOSTS.has(new URL(apiOrigin).hostname))
-    return null;
+  const apiHost = new URL(apiOrigin).hostname;
+  if (mode === "sandbox" && apiHost !== SANDBOX_API_HOST) return null;
+  if (mode === "production" && apiHost !== PRODUCTION_API_HOST) return null;
 
   const allowedOrigins = (env.PAYMENT_GATEWAY_ALLOWED_ORIGINS ?? "")
     .split(",")
@@ -136,10 +155,12 @@ export function paymentGatewayConfig(
   return {
     environment: mode,
     apiOrigin,
+    apiVersion,
     keyId,
     keySecret,
     webhookSecret,
     checkoutReturnUrl,
+    checkoutOrigin,
     allowedOrigins: validOrigins,
     limits,
     firebase: { projectId, clientEmail, privateKey },

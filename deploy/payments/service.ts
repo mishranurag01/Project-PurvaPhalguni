@@ -176,6 +176,7 @@ export class PaymentGatewayService {
         currency: "INR",
         expiresAt: reserved.order.expiresAt,
         returnUrl: `${config.checkoutReturnUrl}?paymentOrder=${reserved.order.id}`,
+        customer: booking.customer,
       });
     } catch (error) {
       await store.failOrder(

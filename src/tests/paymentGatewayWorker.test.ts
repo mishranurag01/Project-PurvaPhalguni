@@ -17,7 +17,8 @@ import { createPaymentWorker } from "../../deploy/payments/worker";
 import { MemoryPaymentStore } from "../../deploy/payments/store/memoryStore";
 
 const PROJECT = "test-project";
-const PROVIDER_ORIGIN = "https://payments-sandbox.example.test";
+const PROVIDER_ORIGIN = "https://sandbox.cashfree.com";
+const GATEWAY_ORIGIN = "https://payments.test";
 const WEBHOOK_SECRET = "whsec_test_value";
 const CLIENT = "client-1";
 const OTHER_CLIENT = "client-2";
@@ -51,6 +52,9 @@ function booking(hash: string) {
   return {
     id: "booking-1",
     clientId: CLIENT,
+    clientName: "Asha Rao",
+    clientEmail: "asha@example.test",
+    clientPhone: "9876543210",
     serviceId: SERVICE_ID,
     amount: AMOUNT_RUPEES,
     currency: "INR",
@@ -105,39 +109,44 @@ function makeToken(
 }
 
 interface FakeProvider {
-  links: Map<
+  orders: Map<
     string,
     {
-      status: "created" | "paid" | "cancelled" | "expired" | "failed";
+      status: "ACTIVE" | "PAID" | "TERMINATED" | "EXPIRED";
       amount: number;
       currency: string;
-      checkoutUrl: string;
       paymentId: string | null;
     }
   >;
   createCalls: number;
   fetchCalls: number;
   authHeaders: string[];
+  apiVersions: string[];
   markPaid: (reference: string) => string;
   markCancelled: (reference: string) => void;
+  markExpired: (reference: string) => void;
 }
 
 function createProvider(): FakeProvider {
-  const links = new Map<string, any>();
+  const orders = new Map<string, any>();
   let counter = 0;
   const provider: FakeProvider = {
-    links,
+    orders,
     createCalls: 0,
     fetchCalls: 0,
     authHeaders: [],
+    apiVersions: [],
     markPaid(reference) {
-      const link = links.get(reference)!;
-      link.status = "paid";
-      link.paymentId = `pay_test_${++counter}`;
-      return link.paymentId;
+      const order = orders.get(reference)!;
+      order.status = "PAID";
+      order.paymentId = `cf_pay_${++counter}`;
+      return order.paymentId;
     },
     markCancelled(reference) {
-      links.get(reference)!.status = "cancelled";
+      orders.get(reference)!.status = "TERMINATED";
+    },
+    markExpired(reference) {
+      orders.get(reference)!.status = "EXPIRED";
     },
   };
   return provider;
@@ -163,59 +172,63 @@ function environment(provider: FakeProvider, overrides: Record<string, string> =
     if (url.origin !== PROVIDER_ORIGIN)
       throw new Error(`Unexpected fetch: ${url.origin}${url.pathname}`);
     calls.provider += 1;
-    provider.authHeaders.push(
-      String((init.headers as Record<string, string>)?.authorization ?? ""),
-    );
-    if (url.pathname === "/v1/payment_links" && init.method === "POST") {
+    const headers = (init.headers ?? {}) as Record<string, string>;
+    provider.authHeaders.push(String(headers["x-client-id"] ?? ""));
+    provider.apiVersions.push(String(headers["x-api-version"] ?? ""));
+    if (url.pathname === "/pg/orders" && init.method === "POST") {
       provider.createCalls += 1;
       const body = JSON.parse(String(init.body)) as Record<string, any>;
-      const id = `plink_test_${provider.createCalls}`;
-      provider.links.set(id, {
-        status: "created",
-        amount: body.amount,
-        currency: body.currency,
-        checkoutUrl: `https://checkout.example.test/${id}`,
+      const id = String(body.order_id);
+      provider.orders.set(id, {
+        status: "ACTIVE",
+        amount: body.order_amount,
+        currency: body.order_currency,
         paymentId: null,
       });
       return Response.json({
-        id,
-        amount: body.amount,
-        currency: body.currency,
-        status: "created",
-        short_url: `https://checkout.example.test/${id}`,
+        cf_order_id: `cf_order_${provider.createCalls}`,
+        order_id: id,
+        order_amount: body.order_amount,
+        order_currency: body.order_currency,
+        order_status: "ACTIVE",
+        payment_session_id: `session_${id}`,
+        order_expiry_time: body.order_expiry_time,
       });
     }
-    const linkMatch = /^\/v1\/payment_links\/([^/]+)$/.exec(url.pathname);
-    if (linkMatch) {
+    const orderMatch = /^\/pg\/orders\/([^/]+)$/.exec(url.pathname);
+    if (orderMatch && init.method === "GET") {
       provider.fetchCalls += 1;
-      const link = provider.links.get(decodeURIComponent(linkMatch[1]));
-      if (!link) return new Response("{}", { status: 404 });
+      const id = decodeURIComponent(orderMatch[1]);
+      const order = provider.orders.get(id);
+      if (!order) return new Response("{}", { status: 404 });
       return Response.json({
-        id: decodeURIComponent(linkMatch[1]),
-        amount: link.amount,
-        currency: link.currency,
-        status: link.status,
-        short_url: link.checkoutUrl,
+        cf_order_id: `cf_order_${id}`,
+        order_id: id,
+        order_amount: order.amount,
+        order_currency: order.currency,
+        order_status: order.status,
       });
     }
-    if (url.pathname === "/v1/payments") {
-      const reference = url.searchParams.get("payment_link_id") ?? "";
-      const link = provider.links.get(reference);
-      return Response.json({
-        items:
-          link?.status === "paid" && link.paymentId
-            ? [
-                {
-                  id: link.paymentId,
-                  status: "captured",
-                  captured: true,
-                  amount: link.amount,
-                  currency: link.currency,
-                  payment_link_id: reference,
-                },
-              ]
-            : [],
-      });
+    const paymentsMatch = /^\/pg\/orders\/([^/]+)\/payments$/.exec(
+      url.pathname,
+    );
+    if (paymentsMatch && init.method === "GET") {
+      const id = decodeURIComponent(paymentsMatch[1]);
+      const order = provider.orders.get(id);
+      return Response.json(
+        order?.status === "PAID" && order.paymentId
+          ? [
+              {
+                cf_payment_id: order.paymentId,
+                order_id: id,
+                payment_status: "SUCCESS",
+                payment_amount: order.amount,
+                payment_currency: order.currency,
+                is_captured: true,
+              },
+            ]
+          : [],
+      );
     }
     throw new Error(`Unhandled provider route: ${url.pathname}`);
   }) as typeof fetch;
@@ -223,9 +236,10 @@ function environment(provider: FakeProvider, overrides: Record<string, string> =
   const config = paymentGatewayConfig({
     PAYMENT_GATEWAY_MODE: "sandbox",
     PAYMENT_GATEWAY_API_ORIGIN: PROVIDER_ORIGIN,
-    PAYMENT_GATEWAY_KEY_ID: "rzp_test_key",
-    PAYMENT_GATEWAY_KEY_SECRET: "test_secret",
+    PAYMENT_GATEWAY_KEY_ID: "cf_sandbox_test_key",
+    PAYMENT_GATEWAY_KEY_SECRET: "cf_sandbox_test_secret",
     PAYMENT_GATEWAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    PAYMENT_GATEWAY_PUBLIC_ORIGIN: GATEWAY_ORIGIN,
     PAYMENT_GATEWAY_RETURN_URL: "https://app.example.test/bookings?payment=return",
     PAYMENT_GATEWAY_ALLOWED_ORIGINS: "https://app.example.test",
     PAYMENT_GATEWAY_USER_DAILY_LIMIT: "5",
@@ -317,42 +331,40 @@ function harness(options: { limits?: Record<string, string>; bookingState?: Reco
 
 function webhookBody(
   event: string,
-  linkId: string,
-  amount: number,
-  paymentId = "pay_forged",
+  orderId: string,
+  amountPaise: number,
+  paymentId = "cf_pay_forged",
 ) {
+  const rupees = Number((amountPaise / 100).toFixed(2));
+  const failed = event === "payment.failed";
   return JSON.stringify({
-    event,
-    created_at: Math.floor(Date.UTC(2026, 0, 1, 0, 6) / 1000),
-    payload:
-      event === "payment_link.paid"
-        ? {
-            payment_link: {
-              entity: {
-                id: linkId,
-                amount,
-                currency: "INR",
-                status: "paid",
-              },
-            },
-          }
-        : {
-            payment: {
-              entity: {
-                id: paymentId,
-                payment_link_id: linkId,
-                amount,
-                currency: "INR",
-                status: event === "payment.failed" ? "failed" : "captured",
-                captured: event !== "payment.failed",
-              },
-            },
-          },
+    data: {
+      order: {
+        order_id: orderId,
+        order_amount: rupees,
+        order_currency: "INR",
+      },
+      payment: {
+        cf_payment_id: paymentId,
+        payment_status: failed ? "FAILED" : "SUCCESS",
+        payment_amount: rupees,
+        payment_currency: "INR",
+        payment_time: "2026-01-01T00:06:00.000Z",
+      },
+    },
+    event_time: "2026-01-01T00:06:00.000Z",
+    type: failed ? "PAYMENT_FAILED_WEBHOOK" : "PAYMENT_SUCCESS_WEBHOOK",
   });
 }
 
-function signed(raw: string, secret = WEBHOOK_SECRET): string {
-  return createHmac("sha256", secret).update(raw).digest("hex");
+function signed(
+  raw: string,
+  secret = WEBHOOK_SECRET,
+  timestamp = String(Math.floor(clockMs / 1000)),
+): string {
+  return createHmac("sha256", secret)
+    .update(`${timestamp}${raw}`)
+    .digest("base64");
 }
 
 function postWebhook(
@@ -360,14 +372,16 @@ function postWebhook(
   raw: string,
   options: { signature?: string; eventId?: string; origin?: string } = {},
 ) {
+  const timestamp = String(Math.floor(clockMs / 1000));
   const headers = new Headers({
     "content-type": "application/json",
-    "x-razorpay-signature": options.signature ?? signed(raw),
-    "x-razorpay-event-id": options.eventId ?? "evt_test_1",
+    "x-webhook-timestamp": timestamp,
+    "x-webhook-signature":
+      options.signature ?? signed(raw, WEBHOOK_SECRET, timestamp),
     ...(options.origin ? { origin: options.origin } : {}),
   });
   return h.worker(
-    new Request("https://payments.test/v1/payment-webhooks", {
+    new Request(`${GATEWAY_ORIGIN}/v1/payment-webhooks`, {
       method: "POST",
       headers,
       body: raw,
@@ -421,7 +435,10 @@ test("initiation charges the catalog amount and duplicate requests reuse one che
   const firstBody = (await first.json()) as Record<string, any>;
   assert.equal(firstBody.amountPaise, AMOUNT_PAISE);
   assert.equal(firstBody.status, "pending");
-  assert.match(firstBody.checkoutUrl, /^https:\/\/checkout\.example\.test\//);
+  assert.match(
+    firstBody.checkoutUrl,
+    /^https:\/\/payments\.test\/v1\/checkout\/pg_[A-Za-z0-9_-]+#session=/,
+  );
   assert.equal(h.provider.createCalls, 1);
 
   const replay = await h.initiate();
@@ -495,7 +512,7 @@ test("payment is confirmed only from independent provider verification", async (
   const stored = h.store.orders.get(created.orderId)!;
   assert.equal(stored.status, "paid");
   assert.equal(stored.verificationSource, "verify");
-  assert.equal(stored.paymentReference, h.provider.links.get(order.providerReference!)!.paymentId);
+  assert.equal(stored.paymentReference, h.provider.orders.get(order.providerReference!)!.paymentId);
 
   const bookingAfter = h.store.bookings.get("booking-1")!.fields;
   assert.equal(bookingAfter.paymentStatus, "paid");
@@ -526,7 +543,7 @@ test("forged or unsigned webhooks change nothing", async () => {
   assert.equal(wrongSecret.status, 401);
   const tampered = await postWebhook(
     h,
-    raw.replace(String(AMOUNT_PAISE), "100"),
+    raw.replace('"payment_amount":499', '"payment_amount":100'),
     { signature: signed(raw, WEBHOOK_SECRET) },
   );
   assert.equal(tampered.status, 401);
@@ -659,7 +676,7 @@ test("routes, methods, headers and origin policies are hardened", async () => {
   assert.equal(health.status, 200);
   const healthBody = (await health.json()) as any;
   assert.equal(healthBody.environment, "sandbox");
-  assert.equal(healthBody.protocol, "hosted-checkout-v1");
+  assert.equal(healthBody.protocol, "cashfree-orders-2025-01-01");
   assert.equal(health.headers.get("cache-control"), "no-store");
   assert.equal(health.headers.get("x-frame-options"), "DENY");
 
@@ -683,7 +700,7 @@ test("routes, methods, headers and origin policies are hardened", async () => {
 
   const webhookOrigin = await postWebhook(
     h,
-    webhookBody("payment_link.paid", "plink_x", 1),
+    webhookBody("payment_link.paid", "pg_unknown0000000000", 1),
     { origin: "https://app.example.test" },
   );
   assert.equal(webhookOrigin.status, 403);

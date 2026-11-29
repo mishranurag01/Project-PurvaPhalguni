@@ -20,6 +20,22 @@ interface Call {
   init: RequestInit;
 }
 
+function bookingDocument() {
+  return {
+    name: `projects/test-project/databases/(default)/documents/bookings/booking-1`,
+    updateTime: "2025-12-31T23:59:00.000000Z",
+    fields: {
+      amount: { integerValue: "499" },
+      currency: { stringValue: "INR" },
+      paymentStatus: { stringValue: "pending" },
+      tags: { arrayValue: { values: [{ stringValue: "a" }] } },
+      pricingSnapshot: {
+        mapValue: { fields: { amount: { integerValue: "499" } } },
+      },
+    },
+  };
+}
+
 function fakeFirestore(options: { conflictOnce?: boolean } = {}) {
   const calls: Call[] = [];
   let tokenCalls = 0;
@@ -57,20 +73,22 @@ function fakeFirestore(options: { conflictOnce?: boolean } = {}) {
         return new Response("{}", { status: 409 });
       return Response.json({ commitTime: "2026-01-01T00:00:00Z" });
     }
+    if (path.endsWith(":batchGet")) {
+      const body = JSON.parse(String(init.body)) as {
+        documents: string[];
+        transaction?: string;
+      };
+      assert.ok(body.transaction, "a transactional read must name its transaction");
+      return Response.json(
+        body.documents.map((name) =>
+          name.endsWith("/documents/bookings/booking-1")
+            ? { found: bookingDocument(), readTime: "2025-12-31T23:59:00.000000Z" }
+            : { missing: name, readTime: "2025-12-31T23:59:00.000000Z" },
+        ),
+      );
+    }
     if (path.endsWith("/documents/bookings/booking-1")) {
-      return Response.json({
-        name: `projects/test-project/databases/(default)/documents/bookings/booking-1`,
-        updateTime: "2025-12-31T23:59:00.000000Z",
-        fields: {
-          amount: { integerValue: "499" },
-          currency: { stringValue: "INR" },
-          paymentStatus: { stringValue: "pending" },
-          tags: { arrayValue: { values: [{ stringValue: "a" }] } },
-          pricingSnapshot: {
-            mapValue: { fields: { amount: { integerValue: "499" } } },
-          },
-        },
-      });
+      return Response.json(bookingDocument());
     }
     return new Response("{}", { status: 404 });
   }) as typeof fetch;
@@ -144,7 +162,7 @@ test("transaction writes only the named fields with an update-time precondition"
   assert.equal(body.writes.length, 1);
   const write = body.writes[0];
   assert.equal(
-    write.name,
+    write.update.name,
     "projects/test-project/databases/(default)/documents/bookings/booking-1",
   );
   assert.deepEqual(write.updateMask.fieldPaths.sort(), [

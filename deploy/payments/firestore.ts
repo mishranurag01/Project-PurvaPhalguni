@@ -29,12 +29,14 @@ interface EncodedValue {
 
 export type FirestoreWrite =
   | {
-      name: string;
-      update: { fields: Record<string, EncodedValue> };
+      update: {
+        name: string;
+        fields: Record<string, EncodedValue>;
+      };
       updateMask: { fieldPaths: string[] };
       currentDocument: { updateTime: string } | { exists: false };
     }
-  | { name: string; delete: null; currentDocument: { exists: true } };
+  | { delete: string; currentDocument: { exists: true } };
 
 export class FirestoreRest {
   private token: { value: string; expiresAt: number } | null = null;
@@ -136,14 +138,45 @@ export class FirestoreRest {
     return `${this.nameBase}/${path}`;
   }
 
+  /**
+   * Reads one document. A transactional read goes through `:batchGet`: the
+   * REST `documents.get` accepts a `transaction` query parameter but the
+   * Firestore emulator (1.22.0) never answers such a request, which stalls
+   * every transaction in the integration tests. `:batchGet` is the documented
+   * transactional read and behaves the same against the real service.
+   */
   async getRaw(
     path: string,
     transaction?: string,
   ): Promise<FirestoreSnapshot | null> {
-    const query = transaction
-      ? `?transaction=${encodeURIComponent(transaction)}`
-      : "";
-    const response = await this.authorized(`/${encodeDocumentPath(path)}${query}`);
+    if (transaction) {
+      const response = await this.authorized(`:batchGet`, {
+        method: "POST",
+        body: JSON.stringify({
+          documents: [this.documentName(encodeDocumentPath(path))],
+          transaction,
+        }),
+      });
+      if (!response.ok)
+        throw new Error(`Firestore read failed (${response.status}).`);
+      const results = (await response.json()) as Array<{
+        found?: {
+          fields?: Record<string, EncodedValue>;
+          updateTime?: string;
+        };
+        missing?: string;
+      }>;
+      const [result] = results;
+      if (!result || result.missing || !result.found) return null;
+      if (!result.found.updateTime)
+        throw new Error("Firestore read missing updateTime.");
+      return {
+        path,
+        fields: decodeFields(result.found.fields ?? {}),
+        updateTime: result.found.updateTime,
+      };
+    }
+    const response = await this.authorized(`/${encodeDocumentPath(path)}`);
     if (response.status === 404) return null;
     if (!response.ok)
       throw new Error(`Firestore read failed (${response.status}).`);
@@ -185,8 +218,9 @@ export class FirestoreRest {
       body: JSON.stringify({ transaction, writes }),
     });
     if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
       const error = new Error(
-        `Firestore commit failed (${response.status}).`,
+        `Firestore commit failed (${response.status}): ${detail}`,
       ) as Error & { retryable?: boolean };
       error.retryable = response.status === 409 || response.status >= 500;
       throw error;
@@ -244,8 +278,10 @@ export class FirestoreTransaction {
 
   create(path: string, fields: FirestoreFields): void {
     this.writes.push({
-      name: this.client.documentName(path),
-      update: { fields: encodeFields(fields) },
+      update: {
+        name: this.client.documentName(path),
+        fields: encodeFields(fields),
+      },
       updateMask: { fieldPaths: Object.keys(fields) },
       currentDocument: { exists: false },
     });
@@ -253,8 +289,10 @@ export class FirestoreTransaction {
 
   update(path: string, fields: FirestoreFields, updateTime: string): void {
     this.writes.push({
-      name: this.client.documentName(path),
-      update: { fields: encodeFields(fields) },
+      update: {
+        name: this.client.documentName(path),
+        fields: encodeFields(fields),
+      },
       updateMask: { fieldPaths: Object.keys(fields) },
       currentDocument: { updateTime },
     });
@@ -262,8 +300,7 @@ export class FirestoreTransaction {
 
   delete(path: string): void {
     this.writes.push({
-      name: this.client.documentName(path),
-      delete: null,
+      delete: this.client.documentName(path),
       currentDocument: { exists: true },
     });
   }
@@ -284,6 +321,7 @@ function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
 function encodeDocumentPath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
+
 
 export function encodeValue(value: unknown): EncodedValue {
   if (value === null || value === undefined) return { nullValue: null };

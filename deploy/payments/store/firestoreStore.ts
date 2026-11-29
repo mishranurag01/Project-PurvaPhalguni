@@ -124,6 +124,9 @@ export class FirestorePaymentStore implements PaymentStore {
     }
     if (catalogAmount !== amount) return null;
 
+    const text = (value: unknown): string =>
+      typeof value === "string" ? value.trim() : "";
+
     return {
       bookingId,
       uid,
@@ -134,6 +137,15 @@ export class FirestorePaymentStore implements PaymentStore {
       currency: "INR",
       serviceId: String(b.serviceId),
       createdAt: b.createdAt as string,
+      customer: {
+        id: uid,
+        name: (text(b.clientName) || text(profile.fields.name) || "Client").slice(
+          0,
+          100,
+        ),
+        email: text(b.clientEmail) || text(profile.fields.email) || null,
+        phone: text(b.clientPhone) || text(profile.fields.phone),
+      },
     };
   }
 

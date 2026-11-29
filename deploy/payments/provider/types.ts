@@ -29,6 +29,14 @@ export interface ProviderEvent {
   occurredAt: string;
 }
 
+/** Contact details a provider needs to render its hosted checkout. */
+export interface ProviderCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string;
+}
+
 export interface CreateCheckoutInput {
   orderId: string;
   bookingId: string;
@@ -36,6 +44,7 @@ export interface CreateCheckoutInput {
   currency: "INR";
   expiresAt: string;
   returnUrl: string;
+  customer: ProviderCustomer;
 }
 
 export interface PaymentProviderAdapter {

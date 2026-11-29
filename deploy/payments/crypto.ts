@@ -64,6 +64,42 @@ export async function hmacSha256Hex(
     .join("");
 }
 
+export async function hmacSha256Base64(
+  secret: string,
+  message: string,
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    utf8(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, utf8(message));
+  return toBase64(new Uint8Array(signature));
+}
+
+/** Constant-time comparison for base64 signatures of any length. */
+export function timingSafeEqualBase64(
+  expected: string,
+  provided: string,
+): boolean {
+  let left: Uint8Array;
+  let right: Uint8Array;
+  try {
+    left = fromBase64(expected.trim());
+    right = fromBase64(provided.trim());
+  } catch {
+    return false;
+  }
+  let difference = left.length === right.length ? 0 : 1;
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (left[index] ?? 0) ^ (right[index] ?? 0);
+  }
+  return difference === 0;
+}
+
 /** Constant-time comparison for hex signatures of any length. */
 export function timingSafeEqualHex(expected: string, provided: string): boolean {
   const a = expected.trim().toLowerCase();

@@ -52,6 +52,13 @@ export function bookingContextFromDocs(
   }
   if (catalogAmount !== amount) return null;
 
+  const text = (value: unknown): string =>
+    typeof value === "string" ? value.trim() : "";
+  const customerName =
+    text(booking.clientName) || text(profile.name) || "Client";
+  const customerEmail =
+    text(booking.clientEmail) || text(profile.email) || null;
+
   return {
     bookingId,
     uid,
@@ -62,5 +69,11 @@ export function bookingContextFromDocs(
     currency: "INR",
     serviceId: String(booking.serviceId),
     createdAt: booking.createdAt,
+    customer: {
+      id: uid,
+      name: customerName.slice(0, 100),
+      email: customerEmail,
+      phone: text(booking.clientPhone) || text(profile.phone),
+    },
   };
 }
