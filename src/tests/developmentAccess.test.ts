@@ -95,15 +95,19 @@ test('explicit remote host/origin opt-in is exact and still binds the chosen int
   } finally {await server.close();}
 });
 
-test('Express development launcher binds loopback and guards API before Vite', {timeout:45000}, async()=>{
+// Boot time is dominated by tsx + Vite startup, not by the policy under test, so the
+// wait is bounded by the test timeout rather than by a fixed budget that fails when
+// the machine is busy (for example while the Firebase emulators are running).
+test('Express development launcher binds loopback and guards API before Vite', {timeout:120000}, async()=>{
   const {spawn}=await import('node:child_process');
   const reserve=http.createServer();await new Promise<void>(resolve=>reserve.listen(0,'127.0.0.1',resolve));
   const port=(reserve.address() as any).port;await new Promise<void>(resolve=>reserve.close(()=>resolve()));
   const child=spawn(process.execPath,['--import','tsx','server.ts'],{cwd:process.cwd(),env:{...process.env,NODE_ENV:'development',PORT:String(port),DEV_REMOTE:'',DEV_BIND_HOST:'',DEV_ALLOWED_HOSTS:'',DEV_ALLOWED_ORIGINS:''},stdio:['ignore','pipe','pipe']});
   let output='';child.stdout.on('data',chunk=>{output+=chunk;});child.stderr.on('data',chunk=>{output+=chunk;});
   try {
-    const deadline=Date.now()+35000;
+    const deadline=Date.now()+100000;
     while(!output.includes('full-stack server running') && Date.now()<deadline && child.exitCode===null) await new Promise(resolve=>setTimeout(resolve,50));
+    assert.equal(child.exitCode,null,`development server exited before listening:\n${output}`);
     assert.ok(output.includes(`http://127.0.0.1:${port}`),output);
     const url=`http://127.0.0.1:${port}/api/auth/me`;
     assert.equal(await request(url,{Host:'localhost'}),401);
