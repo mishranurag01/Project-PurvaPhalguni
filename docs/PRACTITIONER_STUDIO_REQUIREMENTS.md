@@ -28,7 +28,7 @@ The owner wants to know when a booking arrives, review it, manage its status, an
 - React + TypeScript + Vite + Tailwind frontend; Express API; Firebase Auth and Firestore; Cloudflare Pages hosting.
 - Admin: `src/components/admin/AdminPortal.tsx`; booking wizard: `src/components/public/BookingWizard.tsx`.
 - Booking types: `src/types/practice.ts`; context: `src/context/PracticeContext.tsx`; prototype store: `src/services/store.ts`; booking service: `src/services/api/bookingService.ts`; server: `src/server/api.ts`.
-- Firebase: `src/services/firebase.ts`, `firestore.rules`; payment module: `src/server/razorpayIntegration.ts`.
+- Firebase: `src/services/firebase.ts`, `firestore.rules`; payment client: `src/services/payments/paymentGateway.ts`; payment Worker: `deploy/payments/`.
 - Phase 2 starter work on this feature branch: `src/components/admin/StudioManagementPanel.tsx`, `src/services/studio/{bookingRepository,notificationRepository,messageTemplates}.ts`, `src/tests/studioMessageTemplates.test.ts`, and admin notification rules. **These are preliminary and untested**. Review/fix before relying on them.
 - BookingSession currently has `pending_verification|confirmed|rescheduled|completed|cancelled`; `paymentStatus` is `paid|pending|refunded`. Firestore booking writes are denied to browser clients. The old server booking endpoint intentionally returns 503 while secure checkout is not implemented. Do not remove that gate casually.
 - `VISION` was verified ahead of `J.A.R.V.I.S` when this branch was created. Do not assume it remains so.

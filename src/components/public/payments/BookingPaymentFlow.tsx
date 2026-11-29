@@ -9,6 +9,12 @@ import {
 } from "../../../services/studio/customerPayments";
 import { PaymentReceiptActions } from "../PaymentReceiptActions";
 import { ReceiptAcknowledgementActions } from "../ReceiptAcknowledgementActions";
+import {
+  PaymentGatewayClientError,
+  paymentGatewayConfigured,
+  startGatewayCheckout,
+  verifyGatewaySession,
+} from "../../../services/payments/paymentGateway";
 export function BookingPaymentFlow({
   bookingId,
   issuedPublicReference,
@@ -29,6 +35,8 @@ export function BookingPaymentFlow({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [lastPublicReference, setLastPublicReference] = useState(issuedPublicReference || "");
+  const [gatewayBusy, setGatewayBusy] = useState(false);
+  const [gatewayNotice, setGatewayNotice] = useState("");
   const [referenceCopied, setReferenceCopied] = useState(false);
   const publicReference = view?.publicReference || lastPublicReference || issuedPublicReference || "";
   useEffect(() => { setReferenceCopied(false); }, [publicReference]);
@@ -141,6 +149,84 @@ export function BookingPaymentFlow({
     claimOperation.current = null;
     void refresh();
   }, [bookingId]);
+  // Returning from hosted checkout never confirms by itself: the Worker
+  // independently verifies the provider payment before the booking changes.
+  useEffect(() => {
+    if (!paymentGatewayConfigured()) return;
+    let orderId =
+      new URLSearchParams(window.location.search).get("paymentOrder") || "";
+    try {
+      orderId = orderId || sessionStorage.getItem("pf_gateway_order") || "";
+    } catch {
+      /* storage disabled */
+    }
+    if (!/^pg_[A-Za-z0-9_-]{16,64}$/.test(orderId)) return;
+    try {
+      sessionStorage.removeItem("pf_gateway_order");
+    } catch {
+      /* storage disabled */
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("paymentOrder")) {
+      url.searchParams.delete("paymentOrder");
+      window.history.replaceState({}, "", url.toString());
+    }
+    let cancelled = false;
+    setGatewayBusy(true);
+    setGatewayNotice("Checking your payment with the provider…");
+    verifyGatewaySession(orderId)
+      .then((session) => {
+        if (cancelled) return;
+        setGatewayNotice(
+          session.status === "paid"
+            ? "Payment confirmed by the provider."
+            : "The provider has not confirmed this payment yet. Check the status before retrying.",
+        );
+        return refresh();
+      })
+      .catch((e) => {
+        if (!cancelled)
+          setGatewayNotice(
+            e instanceof PaymentGatewayClientError
+              ? e.message
+              : "Could not verify the payment.",
+          );
+      })
+      .finally(() => {
+        if (!cancelled) setGatewayBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingId]);
+  const startOnlinePayment = async () => {
+    setGatewayBusy(true);
+    setError("");
+    setGatewayNotice("");
+    try {
+      const session = await startGatewayCheckout(bookingId);
+      if (!session.checkoutUrl) {
+        setGatewayNotice(
+          "Payment setup is still in progress. Wait a moment and try again.",
+        );
+        return;
+      }
+      try {
+        sessionStorage.setItem("pf_gateway_order", session.orderId);
+      } catch {
+        /* storage disabled */
+      }
+      window.location.assign(session.checkoutUrl);
+    } catch (e) {
+      setGatewayNotice(
+        e instanceof PaymentGatewayClientError
+          ? e.message
+          : "Online payment is unavailable. Use the UPI option below.",
+      );
+    } finally {
+      setGatewayBusy(false);
+    }
+  };
   // No visibility-change/UPI callback can grant success. Status always comes from the backend.
   const initialize = async () => {
     if (running.current) return;
@@ -310,6 +396,24 @@ export function BookingPaymentFlow({
                 </button>
                 {view.status === "unconfigured" && <p role="alert" className="mt-2 text-sm">Payment is not configured on this server. Your booking is saved; contact support before attempting payment.</p>}
                 {view.status === "pending" && <p role="status" className="mt-2 text-sm">Your payment reference is awaiting review. You can view the acknowledgement below.</p>}
+                {paymentGatewayConfigured() && view.amountPaise > 0 && ["ready", "rejected"].includes(view.status) && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      disabled={gatewayBusy || busy}
+                      onClick={() => void startOnlinePayment()}
+                      className="relative w-full min-h-12 rounded-xl border border-[#9d793b] px-5 py-3 font-semibold text-[#231f16] disabled:opacity-60"
+                      style={{ background: "#f5ead0" }}
+                    >
+                      {gatewayBusy ? "Opening secure checkout…" : "Pay securely online"}
+                    </button>
+                    <p className="mt-2 text-sm">
+                      You will finish payment on the payment provider&apos;s secure page.
+                      Returning here does not confirm the payment; the server verifies it independently.
+                    </p>
+                    {gatewayNotice && <p role="status" className="mt-1 text-sm">{gatewayNotice}</p>}
+                  </div>
+                )}
               </div>
             )}
             {stage === 5 && paymentRevealed && ["ready", "rejected"].includes(view.status) && (

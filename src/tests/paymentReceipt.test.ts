@@ -56,7 +56,7 @@ test("official receipt requires verified bank evidence and positive paid amount"
     { amount: 0 },
     { amount: 500 },
     { currency: "USD" },
-    { paymentVerification: { method: "razorpay_verified" } },
+    { paymentVerification: { method: "payment_gateway_verified" } },
     {
       paymentVerification: {
         ...booking.paymentVerification,

@@ -576,7 +576,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-[#526071] mt-1">
-                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : b.paymentStatus === 'not_required' ? 'No payment required (free service)' : b.paymentStatus === 'pending' && b.amount === 0 && b.pricingSnapshot?.amount === 0 ? '₹0 quote — awaiting free-service review' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
+                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'payment_gateway_verified' ? 'Payment gateway verified' : b.paymentStatus === 'not_required' ? 'No payment required (free service)' : b.paymentStatus === 'pending' && b.amount === 0 && b.pricingSnapshot?.amount === 0 ? '₹0 quote — awaiting free-service review' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
                           Service approval: {b.serviceAcceptance?.status === 'accepted' ? 'Accepted' : b.serviceAcceptance?.status === 'declined' ? 'Declined' : 'Pending review'} · Completion: {b.status === 'completed' ? 'Completed' : 'Not completed'}<br />
                           Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
                         </div>

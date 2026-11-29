@@ -4,7 +4,8 @@ import { LEGACY_TOKEN_AAD_PREFIX } from './receipt-legacy-compatibility.mjs';
 const decodeKey = value => {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Receipt token protection configuration is invalid');
   const key = Buffer.from(value, 'base64url');
-  if (key.length !== 32) throw new Error('Receipt token protection configuration is invalid');
+  const requiredKeyBytes = crypto.getCipherInfo('aes-256-gcm')?.keyLength;
+  if (!requiredKeyBytes || key.length !== requiredKeyBytes) throw new Error('Receipt token protection configuration is invalid');
   return key;
 };
 

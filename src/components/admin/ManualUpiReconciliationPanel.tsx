@@ -67,11 +67,11 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
   const freeRequest = booking.amount === 0 && booking.pricingSnapshot?.amount === 0 && booking.pricingSnapshot.source === 'publicCatalog/vision';
   const pendingBooking = booking.status === 'pending_verification';
   const confirmed = booking.status === 'confirmed' && !!booking.slotId;
-  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : booking.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled against bank statement' : booking.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : 'Payment pending — not reconciled';
+  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : booking.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled against bank statement' : booking.paymentVerification?.method === 'payment_gateway_verified' ? 'Payment gateway verified' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : 'Payment pending — not reconciled';
   return <section aria-label="Manual UPI reconciliation and appointment confirmation" className="border-t pt-4 space-y-3 text-sm">
     <h3 className="font-bold">Manual UPI reconciliation</h3>
     <p>{paymentLabel}</p>
-    <p className="text-xs text-[#607982]">Entered references and client screenshots are claims. Amount mismatches may be recorded for review, but cannot be reconciled as full payment. Payment stays pending until an exact settled credit is matched to the independently imported bank ledger. Razorpay is disabled.</p>
+    <p className="text-xs text-[#607982]">Entered references and client screenshots are claims. Amount mismatches may be recorded for review, but cannot be reconciled as full payment. Payment stays pending until an exact settled credit is matched to the independently imported bank ledger. Online gateway payment is not enabled for manual reconciliation.</p>
     {loading && <p role="status">Loading payment review and availability…</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {notice && <p role="status">{notice}</p>}
