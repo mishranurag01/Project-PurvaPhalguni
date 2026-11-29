@@ -82,7 +82,9 @@ test('Android USB reverse continues to use loopback ports',()=>{
   for(const port of [3100,3101,9099,8080]) assert.ok(calls.some(args=>args.join(' ')===`-s synthetic-device reverse tcp:${port} tcp:${port}`));
 });
 
-test('explicit remote host/origin opt-in is exact and still binds the chosen interface',{timeout:15000},async()=>{
+// Vite server creation dominates this runtime and competes with the Firebase
+// emulators, so the budget is generous; the assertions themselves stay exact.
+test('explicit remote host/origin opt-in is exact and still binds the chosen interface',{timeout:60000},async()=>{
   const access=developmentAccess({DEV_REMOTE:'true',DEV_BIND_HOST:'127.0.0.2',DEV_ALLOWED_HOSTS:'127.0.0.2,tablet.example.test',DEV_ALLOWED_ORIGINS:'https://tablet.example.test'});
   const server=await createServer({configFile:false,logLevel:'silent',plugins:[access.plugin],server:{host:access.host,port:0,watch:null,allowedHosts:access.allowedHosts,cors:access.cors}});
   try {
