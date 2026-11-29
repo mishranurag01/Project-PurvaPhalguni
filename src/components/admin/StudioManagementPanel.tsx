@@ -114,7 +114,7 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
   // A phone number is optional in older booking records; never guess one.
   const phone = booking && 'clientPhone' in booking && typeof booking.clientPhone === 'string' ? booking.clientPhone : '';
   const contactConsent = booking && 'whatsappConsent' in booking && booking.whatsappConsent === true;
-  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && booking.paymentVerification?.method === 'manual_upi_reconciled') || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
+  const messageEligible = templateId === 'request_received' ? booking?.status === 'pending_verification' : templateId === 'appointment_cancelled' ? booking?.status === 'cancelled' : booking?.status === 'confirmed' && ((booking.paymentStatus === 'paid' && (booking.paymentVerification?.method === 'manual_upi_reconciled' || booking.paymentVerification?.method === 'payment_gateway_verified')) || (booking.paymentStatus === 'not_required' && booking.confirmationBasis?.kind === 'free_enabled_service')) && !!booking.slotId && !!booking.appointmentStartAt;
   const pendingServiceReviews = bookings.filter(item => item.status !== 'cancelled' && !item.serviceAcceptance?.status).length;
   const decideService = async (decision?: 'accept'|'decline') => {
     if (serviceDecisionBusy || cached) return;
