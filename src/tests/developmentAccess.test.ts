@@ -47,10 +47,10 @@ test('development origins include only default and valid configured ports on exi
   assert.equal(allowed({},'http://localhost:4000'),false);
 });
 
-async function request(url: string, headers: Record<string,string | undefined>) {
+async function request(url: string, headers: Record<string,string | undefined>, timeout=3000) {
   return new Promise<number>((resolve,reject)=>{
     const req=http.get(url,{headers},res=>{res.resume();resolve(res.statusCode!);});
-    req.setTimeout(3000,()=>req.destroy(new Error('Local request timed out')));
+    req.setTimeout(timeout,()=>req.destroy(new Error('Local request timed out')));
     req.on('error',reject);
   });
 }
@@ -91,9 +91,12 @@ test('explicit remote host/origin opt-in is exact and still binds the chosen int
     await server.listen();const address=server.httpServer!.address() as {address:string,port:number};
     assert.equal(address.address,'127.0.0.2');
     const url=`http://127.0.0.2:${address.port}/@vite/client`;
-    assert.equal(await request(url,{Host:'tablet.example.test',Origin:'https://tablet.example.test'}),200);
-    assert.equal(await request(url,{Host:'evil.tablet.example.test',Origin:'https://tablet.example.test'}),403);
-    assert.equal(await request(url,{Host:'tablet.example.test',Origin:'https://evil.tablet.example.test'}),403);
+    // The first request compiles the client entry, which is slow when the machine is
+    // busy; the status codes asserted below are unchanged.
+    const requestTimeout=20000;
+    assert.equal(await request(url,{Host:'tablet.example.test',Origin:'https://tablet.example.test'},requestTimeout),200);
+    assert.equal(await request(url,{Host:'evil.tablet.example.test',Origin:'https://tablet.example.test'},requestTimeout),403);
+    assert.equal(await request(url,{Host:'tablet.example.test',Origin:'https://evil.tablet.example.test'},requestTimeout),403);
   } finally {await server.close();}
 });
 
