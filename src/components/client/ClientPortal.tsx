@@ -590,7 +590,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
                       <div className="space-y-3">
                         {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
-                        {b.paymentStatus === 'paid' && b.paymentVerification?.method === 'manual_upi_reconciled' && <PaymentReceiptActions bookingId={b.id} />}
+                        {b.paymentStatus === 'paid' && (b.paymentVerification?.method === 'manual_upi_reconciled' || b.paymentVerification?.method === 'payment_gateway_verified') && <PaymentReceiptActions bookingId={b.id} />}
                         <ReceiptAcknowledgementActions bookingId={b.id} refreshKey={bookingRefreshKey} />
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
