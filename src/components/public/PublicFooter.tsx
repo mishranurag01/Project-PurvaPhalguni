@@ -87,13 +87,17 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
             ].map(group=><div key={group.title} className="min-w-0 self-start">
               <h5 className="mb-4 font-serif text-base text-[#D9A87B]">{group.title}</h5>
               <ul className="space-y-3">{group.items.map(([label,target])=><li key={label}>
-                <button type="button" className="text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
-                  onClick={()=>{
-                    if(target==='cookies'){window.dispatchEvent(new Event('open-cookie-settings'));return;}
-                    if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
-                    if(target.startsWith('/#')){window.location.assign(appHref(target));return;}
-                    window.location.assign(appHref(target));
-                  }}>{label}</button>
+                {target.startsWith('/') ? (
+                  <a href={appHref(target)} className="inline-flex text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]">
+                    {label}
+                  </a>
+                ) : (
+                  <button type="button" className="text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
+                    onClick={()=>{
+                      if(target==='cookies'){window.dispatchEvent(new Event('open-cookie-settings'));return;}
+                      if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
+                    }}>{label}</button>
+                )}
               </li>)}</ul>
             </div>)}
           </nav>
