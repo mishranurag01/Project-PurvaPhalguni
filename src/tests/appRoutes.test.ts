@@ -55,8 +55,11 @@ test('only explicit application paths are rewritten; APIs, assets and unknown ro
   assert.equal(lines.length, PUBLIC_APP_PATHS.length * 2);
   for (const route of PUBLIC_APP_PATHS) {
     assert.notEqual(resolveAppRoute(route), '/404');
-    for (const suffix of ['', '/']) assert.ok(lines.includes(route + suffix + ' /index.html 200'));
+    for (const suffix of ['', '/']) assert.ok(lines.includes(route + suffix + ' / 200'));
   }
+  // Pages normalises a `/index.html` destination to a 308 back to `/`, which
+  // used to send every nested route to the homepage. Never emit that again.
+  assert.ok(!lines.some(line => line.endsWith('/index.html 200')));
   for (const route of ['/api/session', '/assets/missing.js', '/release.json', '/login-evil', '/admin-evil',
     '/client/unknown', '/policy-unknown', '/unknown', '/ayurveda/unknown']) {
     assert.equal(resolveAppRoute(route), '/404');
@@ -120,5 +123,32 @@ test('refund policy sources, route and download/print wiring remain connected', 
     assert.match(footer, /window\.location\.assign\(appHref\(target\)\)/);
     assert.equal(resolveAppRoute(route), route);
     assert.ok(PUBLIC_APP_PATHS.includes(route as typeof PUBLIC_APP_PATHS[number]));
+  }
+});
+test('Pages Functions stay scoped to the homepage and the API, and the build ships that config', () => {
+  const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
+  assert.equal(routes.version, 1);
+  const include = [...routes.include].sort();
+  assert.deepEqual(include, ['/', '/api', '/api/*', '/index.html']);
+  assert.deepEqual(routes.exclude, []);
+  // Every Pages Function must be reachable: the homepage metadata middleware and
+  // the /api handlers. Narrowing include further disables them on the deployment.
+  for (const file of ['functions/_middleware.js', 'functions/api/wake.ts', 'functions/api/studio/[[path]].ts']) {
+    assert.ok(readFileSync(file, 'utf8').length > 0);
+  }
+  assert.ok(include.some(rule => rule === '/' || rule === '/*'), '_routes.json must route the homepage');
+  assert.ok(include.some(rule => rule.startsWith('/api')), '_routes.json must route the API functions');
+});
+test('every public application path is resolvable and covered by a Cloudflare rewrite', () => {
+  const redirects = cloudflareAppRedirects();
+  // Policy subroutes render inside the /policy page and /affiliated is the
+  // documented alias for /affiliate.
+  const page: Record<string, string> = { '/policy/privacy': '/policy', '/policy/terms': '/policy', '/affiliated': '/affiliate' };
+  for (const route of PUBLIC_APP_PATHS) {
+    const expected = page[route] ?? route;
+    assert.equal(resolveAppRoute(route), expected);
+    assert.equal(resolveAppRoute(route + '/'), expected);
+    assert.ok(redirects.includes(`${route} / 200\n`), `missing rewrite for ${route}`);
+    assert.ok(redirects.includes(`${route}/ / 200\n`), `missing trailing-slash rewrite for ${route}`);
   }
 });

@@ -19,6 +19,11 @@ export const PUBLIC_APP_PATHS = ["/about", "/feedback", "/login", "/policy", "/p
   "/privacy-policy", "/refund-policy", "/terms-and-conditions", "/audio-library", "/gallery", "/wishlist",
   "/client", "/affiliate", "/affiliated", "/admin", "/ram-shalaka",
   "/ayurveda/kapha", "/ayurveda/pitta", "/ayurveda/vata"] as const;
+/**
+ * Cloudflare Pages normalises an `/index.html` destination into a permanent 308
+ * to `/`, so rewriting there sends every nested route back to the homepage.
+ * Rewrite to `/`, which serves the SPA entry point and keeps the requested URL.
+ */
 export function cloudflareAppRedirects() {
-  return PUBLIC_APP_PATHS.flatMap(path => [path + " /index.html 200", path + "/ /index.html 200"]).join("\n") + "\n";
+  return PUBLIC_APP_PATHS.flatMap(path => [path + " / 200", path + "/ / 200"]).join("\n") + "\n";
 }
