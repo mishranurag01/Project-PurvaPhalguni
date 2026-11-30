@@ -280,44 +280,71 @@ try {
     });
   }
   async function login(page: any, url: string) {
-    // A hash-only goto keeps the previous document, whose pending drafts make the
-    // Studio shell revert navigation (StudioWorkspace.tsx guard), so reset first.
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-    await page.keyboard.press("Escape");
-    await page
-      .getByLabel("Email", { exact: true })
-      .waitFor({ timeout: 60000 })
-      .catch(async (error: Error) => {
-        const body = await page.locator('body').innerText().catch(() => '<unreadable>');
-        console.error(
-          `DIAGNOSTIC login(${url}) url=${page.url()} body=${JSON.stringify(body.slice(0, 400))} buttons=${JSON.stringify(await page.getByRole('button').allInnerTexts().catch(() => []))}`,
-        );
-        throw error;
-      });
-    if (new URL(url).origin === studioOrigin) {
-      await page.getByLabel("Email", { exact: true }).fill(email);
-      await page.getByLabel("Password", { exact: true }).fill('SyntheticWrongPassword2026!');
-      await page.getByRole("button", { name: "Sign in to administration", exact: true }).click();
-      await page.getByRole('alert').filter({ hasText: 'Email or password was not accepted.' }).waitFor();
-      assert.equal(await page.locator('.pp-admin-workspace').count(), 0, 'invalid Firebase credentials never open the protected workspace');
-      await page.getByLabel("Password", { exact: true }).fill(password);
-    }
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(password);
     let verifiedUid: string | undefined;
     const recordSession = async (response: any) => {
       if (
         response.url().endsWith("/api/studio/session") &&
         response.status() === 200
-      )
-        verifiedUid = (await response.json()).uid;
+      ) {
+        try {
+          verifiedUid = (await response.json()).uid;
+        } catch {
+          // Ignore non-JSON or unrelated successful responses; the UID check below fails closed.
+        }
+      }
     };
+    // Observe session checks before reload/navigation: an existing Firebase
+    // identity may restore the backend session without showing the login form.
     page.on("response", recordSession);
     try {
-      await page
-        .getByRole("button", { name: "Sign in to administration", exact: true })
-        .click();
+      // A hash-only goto keeps the previous document, whose pending drafts make
+      // the Studio shell revert navigation (StudioWorkspace.tsx guard), so reset first.
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+      await page.keyboard.press("Escape");
+
+      const entryState = await Promise.race([
+        page.getByLabel("Email", { exact: true })
+          .waitFor({ state: "visible", timeout: 60000 })
+          .then(() => "login" as const),
+        page.locator(".pp-admin-workspace")
+          .waitFor({ state: "visible", timeout: 60000 })
+          .then(() => "workspace" as const),
+      ]).catch(async (error: Error) => {
+        const body = await page.locator("body").innerText().catch(() => "<unreadable>");
+        console.error(
+          `DIAGNOSTIC login(${url}) url=${page.url()} body=${JSON.stringify(body.slice(0, 400))} buttons=${JSON.stringify(await page.getByRole("button").allInnerTexts().catch(() => []))}`,
+        );
+        throw error;
+      });
+
+      if (entryState === "workspace") {
+        // A prior Firebase identity can transparently re-establish its backend
+        // session after a transient/expired-session response. Accept this path
+        // only when the server confirms the exact synthetic administrator UID.
+        await waitForAdminWorkspace(page);
+        await eventually(
+          async () => verifiedUid === uid,
+          "server-verified administrator UID after session recovery",
+        );
+        return;
+      }
+
+      if (new URL(url).origin === studioOrigin) {
+        await page.getByLabel("Email", { exact: true }).fill(email);
+        await page.getByLabel("Password", { exact: true }).fill("SyntheticWrongPassword2026!");
+        await page.getByRole("button", { name: "Sign in to administration", exact: true }).click();
+        await page.getByRole("alert").filter({ hasText: "Email or password was not accepted." }).waitFor();
+        assert.equal(
+          await page.locator(".pp-admin-workspace").count(),
+          0,
+          "invalid Firebase credentials never open the protected workspace",
+        );
+        await page.getByLabel("Password", { exact: true }).fill(password);
+      }
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in to administration", exact: true }).click();
       await waitForAdminWorkspace(page);
       await eventually(
         async () => verifiedUid === uid,
