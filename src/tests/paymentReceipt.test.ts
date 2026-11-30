@@ -56,7 +56,7 @@ test("official receipt requires verified bank evidence and positive paid amount"
     { amount: 0 },
     { amount: 500 },
     { currency: "USD" },
-    { paymentVerification: { method: "razorpay_verified" } },
+    { paymentVerification: { method: "payment_gateway_verified" } },
     {
       paymentVerification: {
         ...booking.paymentVerification,
@@ -141,4 +141,71 @@ test("PDF fails clearly rather than corrupting customer names without a configur
   const base={number:"receipt",bookingReference:"request-"+"a".repeat(64),transactionReference:"UTR",customer:"Client",service:"Service",practitioner:"Practitioner",amount:9,currency:"INR" as const,method:"UPI",paymentDate:"2026-11-16",verifiedAt:"2026-11-16T00:00:00Z",bookingStatus:"pending_verification",businessName:"Business",businessAddress:"Address",taxDetails:"Tax"};
   assert.equal(paymentReceiptRows(base).find(([k])=>k==="Booking reference")?.[1],"Contact support for your public reference");
   assert.equal(paymentReceiptRows({...base,publicReference:"PF26-ABCDEFGH"}).find(([k])=>k==="Booking reference")?.[1],"PF26-ABCDEFGH");
+});
+
+// Correction 7: gateway-paid bookings produce receipts only from authoritative
+// settled Payment Gateway evidence, never from browser payment flags.
+import { gatewayReceiptFromEvidence } from "../server/paymentReceipt";
+
+const gatewayBooking = {
+  ...booking,
+  paymentVerification: {
+    method: "payment_gateway_verified",
+    gatewayOrderId: "pg_order_0000000001",
+    paymentReference: "pay_ref_0000000001",
+    verifiedAt: "2026-11-01T10:30:00.000Z",
+  },
+};
+const gatewayOrder = {
+  id: "pg_order_0000000001",
+  bookingId: "qa-booking",
+  status: "paid",
+  amountPaise: 49900,
+  currency: "INR",
+  paymentReference: "pay_ref_0000000001",
+  verifiedAt: "2026-11-01T10:31:00.000Z",
+};
+
+test("a settled gateway payment produces correct receipt evidence", () => {
+  configure();
+  const receipt = gatewayReceiptFromEvidence("qa-booking", gatewayBooking, gatewayOrder);
+  assert.equal(receipt.amount, 499);
+  assert.equal(receipt.currency, "INR");
+  assert.equal(receipt.transactionReference, "pay_ref_0000000001");
+  assert.equal(receipt.customer, "QA Client");
+  assert.equal(receipt.service, "Astrology");
+  assert.equal(receipt.paymentDate, "2026-11-01T10:31:00.000Z");
+  assert.match(receipt.method, /Payment gateway/);
+  assert.match(receipt.number, /^PP-/);
+});
+
+test("an unverified, failed or mismatched gateway payment cannot receive a paid receipt", () => {
+  configure();
+  const cases: Array<Record<string, any>> = [
+    { ...gatewayBooking, paymentStatus: "pending" },
+    { ...gatewayBooking, paymentVerification: { ...gatewayBooking.paymentVerification, method: "payment_gateway_pending" } },
+    { ...gatewayBooking, paymentVerification: { ...gatewayBooking.paymentVerification, gatewayOrderId: "other_order" } },
+    { ...gatewayBooking, paymentVerification: { ...gatewayBooking.paymentVerification, paymentReference: "forged_ref" } },
+    { ...gatewayBooking, amount: 500 },
+    { ...gatewayBooking, currency: "USD" },
+  ];
+  for (const changed of cases)
+    assert.throws(
+      () => gatewayReceiptFromEvidence("qa-booking", changed, gatewayOrder),
+      /verified gateway payment/,
+      `must refuse: ${JSON.stringify(changed.paymentVerification ?? changed.paymentStatus)}`,
+    );
+  for (const changed of [
+    { ...gatewayOrder, status: "pending" },
+    { ...gatewayOrder, status: "failed" },
+    { ...gatewayOrder, bookingId: "other-booking" },
+    { ...gatewayOrder, amountPaise: 1 },
+    { ...gatewayOrder, paymentReference: "other_ref" },
+    undefined,
+  ])
+    assert.throws(
+      () => gatewayReceiptFromEvidence("qa-booking", gatewayBooking, changed),
+      /verified gateway payment/,
+      "order evidence mismatch must be refused",
+    );
 });

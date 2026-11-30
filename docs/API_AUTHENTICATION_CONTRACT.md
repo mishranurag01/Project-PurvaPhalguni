@@ -48,7 +48,7 @@ If a session token is missing, expired, revoked, or invalid, requests immediatel
 | `/api/auth/logout` | POST | Any Auth | Revokes active server session token; clears session cookie. | `200`, `401` |
 | `/api/bookings` | GET | Any Auth | **Client**: only where `clientId == session.userId`.<br>**Affiliate**: only where `affiliateId == session.userId`.<br>**Admin**: all platform bookings. | `200`, `401` |
 | `/api/bookings/:id` | GET | Any Auth | Scoped to booking owner (client), assigned practitioner, or admin. | `200`, `401`, `403`, `404` |
-| `/api/bookings` | POST | Public / Auth | If client authenticated, server overrides `clientId = session.userId`. | `201`, `400` |
+| `/api/bookings` | POST | Public / Auth | If client authenticated, server overrides `clientId = session.userId`. In production or with `STUDIO_BACKEND_ENABLED=true` it stays fail-closed with `SECURE_CHECKOUT_NOT_CONFIGURED`; online checkout goes through the payment gateway Worker (`deploy/payments`). | `201`, `400`, `503` |
 | `/api/bookings/:id/status` | PATCH | Any Auth | **Client**: Can only cancel own booking.<br>**Affiliate**: Can update status of assigned bookings.<br>**Admin**: Full status transition authority. | `200`, `401`, `403`, `404` |
 | `/api/clients/:id` | GET | Client/Affiliate/Admin | **Client**: only if `id == session.userId`.<br>**Affiliate**: only if assigned (`assignedAffiliateId == session.userId`).<br>**Admin**: permitted. | `200`, `401`, `403`, `404` |
 | `/api/clients/:id` | PATCH | Client/Admin | **Client**: can only update own profile (sensitive fields like `role` stripped).<br>**Affiliate**: `403 Forbidden`.<br>**Admin**: permitted. | `200`, `401`, `403`, `404` |

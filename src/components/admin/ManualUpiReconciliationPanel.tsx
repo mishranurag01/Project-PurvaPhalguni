@@ -67,11 +67,11 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
   const freeRequest = booking.amount === 0 && booking.pricingSnapshot?.amount === 0 && booking.pricingSnapshot.source === 'publicCatalog/vision';
   const pendingBooking = booking.status === 'pending_verification';
   const confirmed = booking.status === 'confirmed' && !!booking.slotId;
-  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : booking.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled against bank statement' : booking.paymentVerification?.method === 'razorpay_verified' ? 'Razorpay verified' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : 'Payment pending — not reconciled';
+  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : booking.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled against bank statement' : booking.paymentVerification?.method === 'payment_gateway_verified' ? 'Payment gateway verified' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : 'Payment pending — not reconciled';
   return <section aria-label="Manual UPI reconciliation and appointment confirmation" className="border-t pt-4 space-y-3 text-sm">
     <h3 className="font-bold">Manual UPI reconciliation</h3>
     <p>{paymentLabel}</p>
-    <p className="text-xs text-[#607982]">Entered references and client screenshots are claims. Amount mismatches may be recorded for review, but cannot be reconciled as full payment. Payment stays pending until an exact settled credit is matched to the independently imported bank ledger. Razorpay is disabled.</p>
+    <p className="text-xs text-[#607982]">Entered references and client screenshots are claims. Amount mismatches may be recorded for review, but cannot be reconciled as full payment. Payment stays pending until an exact settled credit is matched to the independently imported bank ledger. Online gateway payment is not enabled for manual reconciliation.</p>
     {loading && <p role="status">Loading payment review and availability…</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -105,7 +105,7 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
       <legend className="font-semibold">Confirm after eligibility and scheduling checks</legend>
       <label className="block">Published availability<select value={slotId} onChange={e=>setSlotId(e.target.value)} className="block w-full border rounded p-2"><option value="">Select an available window</option>{slots.filter(s=>s.serviceId===booking.serviceId).map(s=><option key={s.id} value={s.id}>{s.startAt} to {s.endAt} — {s.practitionerId} (UTC)</option>)}</select></label>
       <label className="block">Confirmation notes<textarea maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className="block w-full border rounded p-2" /></label>
-      <button type="button" disabled={!slotId || !notes.trim() || (!freeRequest && (booking.paymentVerification?.method !== 'manual_upi_reconciled' || booking.paymentStatus !== 'paid'))} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/confirm`,{version:booking.version,slotId,notes})}>{freeRequest ? 'Validate free eligibility and reserve slot' : 'Validate payment and reserve slot to confirm'}</button>
+      <button type="button" disabled={!slotId || !notes.trim() || (!freeRequest && !(booking.paymentStatus === 'paid' && (booking.paymentVerification?.method === 'manual_upi_reconciled' || booking.paymentVerification?.method === 'payment_gateway_verified')))} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/confirm`,{version:booking.version,slotId,notes})}>{freeRequest ? 'Validate free eligibility and reserve slot' : 'Validate payment and reserve slot to confirm'}</button>
     </fieldset>}
     {confirmed && <p>Confirmed: {booking.appointmentStartAt} to {booking.appointmentEndAt} ({booking.appointmentTimezone})</p>}
     {pending && <button type="button" disabled={busy || offline} onClick={()=>void run(pending.path,pending.body)} className="underline">Retry saved operation</button>}

@@ -448,5 +448,21 @@ service cloud.firestore {
       // through Firebase Console or server-side Admin SDK (which bypasses rules).
       allow create, update, delete: if false;
     }
+
+    // 7. Payment gateway records: server-only. The dedicated payment Worker
+    // writes these through its service account after independent provider
+    // verification; browsers never read or write them directly.
+    match /paymentGatewayOrders/{orderId} {
+      allow read, write: if false;
+    }
+    match /paymentGatewayPayments/{reference} {
+      allow read, write: if false;
+    }
+    match /paymentGatewayEvents/{eventId} {
+      allow read, write: if false;
+    }
+    match /paymentQuota/{key} {
+      allow read, write: if false;
+    }
   }
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { soundSynth } from '../../utils/soundAmbience';
 
 interface IntroSequenceProps {
@@ -19,20 +19,16 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
   const finished = useRef(false);
-  const skipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const completeNow = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    completeRef.current();
+  }, []);
 
   useEffect(() => {
     finished.current = false;
-    const complete = () => {
-      if (finished.current) return;
-      finished.current = true;
-      completeRef.current();
-    };
-    const skip = () => {
-      if (skipTimer.current || finished.current) return;
-      setIsOut(true);
-      skipTimer.current = setTimeout(complete, reducedMotion ? 0 : 400);
-    };
+    const complete = completeNow;
+    const skip = completeNow;
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') skip();
     };
@@ -43,11 +39,9 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
     return () => {
       clearTimeout(fade);
       clearTimeout(finish);
-      clearTimeout(skipTimer.current);
-      skipTimer.current = undefined;
       window.removeEventListener('keydown', keydown);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, completeNow]);
 
   // Atmospheric Canvas: Starlight & Drifting Celestial Motes
   useEffect(() => {
@@ -127,6 +121,7 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
       className={`${isOut ? 'out' : ''} ${reducedMotion ? 'reduced-motion' : ''}`}
       role="region"
       aria-label="Purvaphalguni Celestial Opening"
+      onPointerDown={completeNow}
     >
       {/* Background Celestial Canvas */}
       <canvas ref={canvasRef} />

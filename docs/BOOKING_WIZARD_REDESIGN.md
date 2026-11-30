@@ -38,7 +38,7 @@ The existing seed includes fictional birth data for test records. The booking fo
 
 ```sh
 npm run lint
-npx tsx --test src/tests/bookingWizard.test.ts src/tests/bookingValidation.test.ts src/tests/razorpayIntegration.test.ts
+npx tsx --test src/tests/bookingWizard.test.ts src/tests/bookingValidation.test.ts
 npm run test:all
 npm ci --prefix tools/browser --ignore-scripts
 npm exec --prefix tools/browser -- playwright install chromium

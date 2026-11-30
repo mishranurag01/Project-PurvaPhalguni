@@ -2,13 +2,13 @@ name: Verify coordinated administration
 on:
   pull_request:
   push:
-    branches: ["VISION", "feature/**"]
+    branches: ["VISION", "feature/**", "fix/**"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: coordinated-admin-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest

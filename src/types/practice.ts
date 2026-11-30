@@ -168,11 +168,22 @@ export interface ServicePlan {
 
 export interface BookingSession {
   pricingSnapshot?: { amount: number; currency: 'INR'; activeTier: string; source: 'publicCatalog/vision'; recordedAt: string };
-  confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled'; checkedAt: string };
+  confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled' | 'payment_gateway_verified'; checkedAt: string };
   serviceAcceptance?: { status: 'accepted' | 'declined'; actorUid: string; decidedAt: string; eventId: string };
-  paymentMethod?: 'manual_upi' | 'razorpay';
+  paymentMethod?: 'manual_upi' | 'payment_gateway';
   paymentReconciliationStatus?: 'pending' | 'reconciled';
-  paymentVerification?: { method: 'manual_upi_reconciled' | 'razorpay_verified'; bankTransactionId?: string; verifiedBy: string; verifiedAt: string };
+  paymentVerification?: {
+    method: 'manual_upi_reconciled' | 'payment_gateway_verified';
+    bankTransactionId?: string;
+    gatewayOrderId?: string;
+    providerReference?: string;
+    paymentReference?: string;
+    amountPaise?: number;
+    currency?: 'INR';
+    source?: 'webhook' | 'verify';
+    verifiedBy?: string;
+    verifiedAt: string;
+  };
   appointmentStartAt?: string;
   appointmentEndAt?: string;
   slotId?: string;

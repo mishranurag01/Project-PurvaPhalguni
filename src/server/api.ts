@@ -342,14 +342,20 @@ apiRouter.get('/bookings/:id', authenticateToken, (req: Request, res: Response) 
 
 /**
  * POST /api/bookings
- * Creates a new booking.
+ * Creates a new booking outside production and live-backend mode.
+ * In production, or when STUDIO_BACKEND_ENABLED=true, it always answers
+ * 503 SECURE_CHECKOUT_NOT_CONFIGURED: online checkout runs through the payment
+ * gateway Worker (deploy/payments), which verifies payment and consent before
+ * creating the booking. The gate does not depend on Worker configuration, so
+ * enabling the Worker never reopens this legacy route.
  * SECURITY: If created by an authenticated client, server derives clientId from session.userId,
  * completely ignoring any forged clientId in req.body.
  */
 apiRouter.post('/bookings', authenticateToken, (req: Request, res: Response) => {
   // A booking must never be confirmed before trusted payment and per-session
-  // consent verification. The legacy endpoint cannot perform those checks.
-  // Keep production fail-closed until the Razorpay checkout flow is wired.
+  // consent verification. This legacy endpoint cannot perform those checks, so
+  // it stays fail-closed in production and live-backend mode; the 503 contract is
+  // pinned by src/tests/legacyRouteSecurity.test.ts.
   if (process.env.NODE_ENV === 'production' || process.env.STUDIO_BACKEND_ENABLED === 'true') {
     res.status(503).json({
       success: false,

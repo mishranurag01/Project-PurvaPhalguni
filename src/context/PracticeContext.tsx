@@ -90,7 +90,9 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [reviews, setReviews] = useState<ReviewItem[]>(() => PracticeStore.getReviews());
   const [bookings, setBookings] = useState<BookingSession[]>(() => PracticeStore.getBookings());
   const [preselectedService, setPreselectedService] = useState<ServicePlan | null>(null);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const [catalogStatus,setCatalogStatus]=useState<CatalogState['status']>('loading');

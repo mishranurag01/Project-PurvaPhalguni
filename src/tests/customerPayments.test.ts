@@ -6,7 +6,7 @@ import { createApp } from "../server/app";
 import { getFirebaseAdminServices } from "../server/firebaseAdmin";
 import { importBankStatement } from "../server/bankStatementImport";
 import { EXISTING_UPI_QR, verifiedPaymentReceiptAvailable } from "../shared/bookingPayment";
-import { evidenceId } from "../server/manualReconciliation";
+import { evidenceId, manualPaymentAction } from "../server/manualReconciliation";
 import { FirestoreGatewayWebhookStore } from "../server/payments/gateway/firestoreWebhookStore";
 let server: Server,
   base: string,
@@ -489,4 +489,104 @@ test("disabled gateway persistence foundation atomically deduplicates verified e
       ),
     /binding|transition/,
   );
+});
+
+
+async function seedManualQaBooking(id: string, amount = 9) {
+  const { db } = IdentityAccessServices();
+  await db.doc("bookings/" + id).set({
+    clientId: uid, clientName: "QA Client", clientEmail: uid + "@example.test",
+    serviceName: "Astrology", serviceDescription: "QA consultation", serviceId: "service-a",
+    amount, currency: "INR", version: 1, status: "pending_verification", paymentStatus: "pending",
+    date: "2099-01-01", timeSlot: "14:00", appointmentTimezone: "Asia/Kolkata",
+    createdAt: new Date().toISOString(), requestDigest: "server-digest",
+    pricingSnapshot: { source: "publicCatalog/vision", amount, currency: "INR" },
+  });
+  return db;
+}
+
+test("admin record stores a pending claim only; validates fields, booking version, authorization and operation replay", async () => {
+  const id = "manual-record-" + tag;
+  const db = await seedManualQaBooking(id);
+  const operationId = randomUUID();
+  const body = {
+    action: "record", version: 1, operationId, reference: "RECORD-" + tag.toUpperCase(),
+    amount: "9.00", paymentDate: bankDate, notes: "Customer supplied details; awaiting bank match",
+  };
+  await assert.rejects(() => manualPaymentAction(db, uid, id, body), /admin|permission|authorized/i);
+  await assert.rejects(() => manualPaymentAction(db, admin, id, { ...body, amount: "0" }), /amount|INR/i);
+  await assert.rejects(() => manualPaymentAction(db, admin, id, { ...body, amount: "9.001" }), /amount|INR/i);
+  await assert.rejects(() => manualPaymentAction(db, admin, id, { ...body, reference: "bad!" }), /reference/i);
+  await assert.rejects(() => manualPaymentAction(db, admin, id, { ...body, paymentDate: "2026-02-30" }), /date/i);
+  await assert.rejects(() => manualPaymentAction(db, admin, id, { ...body, version: 2 }), /changed|version/i);
+  const first = await manualPaymentAction(db, admin, id, body);
+  assert.deepEqual(first, { success: true, version: 2 });
+  const replay = await manualPaymentAction(db, admin, id, body);
+  assert.deepEqual(replay, first);
+  await assert.rejects(
+    () => manualPaymentAction(db, admin, id, { ...body, notes: "Different payload with same operation ID" }),
+    /Operation ID already used/i,
+  );
+  const booking = await db.doc("bookings/" + id).get();
+  const claim = await db.doc("manualPaymentClaims/" + id).get();
+  assert.equal(booking.get("paymentStatus"), "pending");
+  assert.equal(booking.get("version"), 2);
+  assert.equal(booking.get("paymentReconciliationStatus"), "pending");
+  assert.equal(claim.get("status"), "pending");
+  assert.equal(claim.get("amountPaise"), 900);
+  assert.equal(claim.get("reference"), body.reference);
+});
+
+test("bank statement replay is idempotent and conflicting evidence or reused row IDs are rejected", async () => {
+  const { db } = IdentityAccessServices();
+  const reference = "IMPORT-" + tag.toUpperCase();
+  const statementHash = "c".repeat(64);
+  const rowId = "statement-row-" + tag;
+  const row = {
+    reference, amount: "9.00", paymentDate: bankDate, sourceRecordId: rowId,
+    direction: "credit", status: "settled",
+  };
+  const first = await importBankStatement(db, admin, "payment-qa-account", statementHash, [row]);
+  assert.deepEqual(first, { imported: 1, replayed: 0 });
+  const replay = await importBankStatement(db, admin, "payment-qa-account", statementHash, [row]);
+  assert.deepEqual(replay, { imported: 0, replayed: 1 });
+  await assert.rejects(
+    () => importBankStatement(db, admin, "payment-qa-account", statementHash, [{ ...row, amount: "10.00" }]),
+    /conflict|multiple bank transactions/i,
+  );
+  await assert.rejects(
+    () => importBankStatement(db, admin, "payment-qa-account", statementHash, [{
+      ...row, reference: "OTHER-" + tag.toUpperCase(),
+    }]),
+    /statement row cannot create multiple/i,
+  );
+  const stored = await db.doc("bankTransactions/" + evidenceId(reference)).get();
+  assert.equal(stored.get("amountPaise"), 900);
+  assert.equal(stored.get("sourceRecordId"), rowId);
+});
+
+test("concurrent reconciliation cannot allocate one bank credit to two bookings", async () => {
+  const { db } = IdentityAccessServices();
+  const ids = ["race-a-" + tag, "race-b-" + tag];
+  const reference = "RACE-" + tag.toUpperCase();
+  for (const id of ids) {
+    await seedManualQaBooking(id);
+    await manualPaymentAction(db, admin, id, {
+      action: "record", version: 1, operationId: randomUUID(), reference,
+      amount: "9.00", paymentDate: bankDate, notes: "Concurrent allocation QA",
+    });
+  }
+  await importBankStatement(db, admin, "payment-qa-account", "e".repeat(64), [{
+    reference, amount: "9.00", paymentDate: bankDate, sourceRecordId: "race-row-" + tag,
+    direction: "credit", status: "settled",
+  }]);
+  const outcomes = await Promise.allSettled(ids.map(id => manualPaymentAction(db, admin, id, {
+    action: "reconcile", version: 2, operationId: randomUUID(), notes: "Race allocation test",
+  })));
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
+  const statuses = await Promise.all(ids.map(async id => (await db.doc("bookings/" + id).get()).get("paymentStatus")));
+  assert.equal(statuses.filter(status => status === "paid").length, 1);
+  assert.equal(statuses.filter(status => status === "pending").length, 1);
+  assert.equal((await db.doc("bankTransactions/" + evidenceId(reference)).get()).get("matchedBookingId")?.startsWith("race-"), true);
 });

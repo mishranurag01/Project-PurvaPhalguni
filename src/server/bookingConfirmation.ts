@@ -77,10 +77,12 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (booking.get('serviceAcceptance.status') === 'declined') throw new RequestError(409, 'Service review declined this booking; appointment confirmation is blocked.');
     const verification = booking.get('paymentVerification');
     const free = booking.get('amount') === 0;
+    const gateway = !free && verification?.method === 'payment_gateway_verified';
     const quote = booking.get('pricingSnapshot');
     if (free && (booking.get('currency') !== 'INR' || booking.get('paymentStatus') !== 'pending' || verification || claim.exists ||
         quote?.source !== 'publicCatalog/vision' || quote?.amount !== 0 || quote?.currency !== 'INR' || !Number.isFinite(Date.parse(quote?.recordedAt)))) throw new RequestError(409, 'A server-recorded free quote without payment claims is required.');
-    if (!free && (booking.get('paymentStatus') !== 'paid' || verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
+    if (!free && booking.get('paymentStatus') !== 'paid') throw new RequestError(409, 'Independently reconciled payment is required.');
+    if (!free && !gateway && (verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
     const catalogServices = catalog.get('services');
     const service = Array.isArray(catalogServices) ? catalogServices.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
@@ -92,12 +94,18 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
     const [bank, client, practitioner, lock, appointments] = await Promise.all([
-      free ? Promise.resolve(null) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
+      free ? Promise.resolve(null) : gateway ? tx.get(db.doc('paymentGatewayOrders/' + verification.gatewayOrderId)) : tx.get(db.doc('bankTransactions/' + verification.bankTransactionId)), tx.get(db.doc('users/' + booking.get('clientId'))),
       tx.get(db.doc('users/' + s.practitionerId)), tx.get(lockRef),
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
     ]);
     if (free) {
       if (requestPrice(booking.get('serviceId'), catalog.get('services')).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
+    } else if (gateway) {
+      const order = bank?.data();
+      if (!order || order.status !== 'paid' || order.id !== verification.gatewayOrderId || order.bookingId !== id ||
+          order.amountPaise !== Math.round(booking.get('amount') * 100) || order.currency !== 'INR' ||
+          typeof order.paymentReference !== 'string' || !order.paymentReference || order.paymentReference !== verification.paymentReference ||
+          !Number.isFinite(Date.parse(verification.verifiedAt)) || !Number.isFinite(Date.parse(order.verifiedAt))) throw new RequestError(409, 'Gateway payment evidence no longer matches this booking.');
     } else {
       const credit = bank?.data();
       assertBankEvidence(credit, claim.data()!, id);
@@ -120,12 +128,12 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     tx.update(slotRef, { bookingId:id, reservedAt:now, reservedBy:uid });
     tx.update(ref, { version, status:'confirmed',
       ...(free ? {paymentStatus:'not_required'} : {}),
-      confirmationBasis: { kind:free ? 'free_enabled_service' : 'manual_upi_reconciled', checkedAt:now }, updatedAt:now, confirmedBy:uid, confirmedAt:now,
+      confirmationBasis: { kind:free ? 'free_enabled_service' : gateway ? 'payment_gateway_verified' : 'manual_upi_reconciled', checkedAt:now }, updatedAt:now, confirmedBy:uid, confirmedAt:now,
       appointmentStartAt:s.startAt, appointmentEndAt:s.endAt, appointmentTimezone:s.timezone, slotId:b.slotId,
       date:s.startAt.slice(0,10), timeSlot:s.startAt.slice(11,16), affiliateId:s.practitionerId, affiliateName:practitioner.get('name') || 'Assigned practitioner' });
     tx.create(eventRef, { bookingId:id, action:'appointment_confirmed', actorUid:uid, source:'studio', digest, version,
-      previousStatus:'pending_verification', newStatus:'confirmed', createdAt:now, slotId:b.slotId, confirmationBasis:free ? 'free_enabled_service' : 'manual_upi_reconciled',
-      ...(free ? {} : { paymentMethod:'manual_upi_reconciled', bankTransactionId:verification.bankTransactionId }), notes:b.notes.trim(), startAt:s.startAt, endAt:s.endAt });
+      previousStatus:'pending_verification', newStatus:'confirmed', createdAt:now, slotId:b.slotId, confirmationBasis:free ? 'free_enabled_service' : gateway ? 'payment_gateway_verified' : 'manual_upi_reconciled',
+      ...(free ? {} : gateway ? { paymentMethod:'payment_gateway_verified', gatewayOrderId:verification.gatewayOrderId, paymentReference:verification.paymentReference } : { paymentMethod:'manual_upi_reconciled', bankTransactionId:verification.bankTransactionId }), notes:b.notes.trim(), startAt:s.startAt, endAt:s.endAt });
     tx.create(db.doc('adminNotifications/' + eventId), { bookingId:id, kind:'booking_confirmed', title:'Appointment confirmed', body:free ? 'Free-service eligibility and availability checks passed. Open Studio for details.' : 'Payment and availability checks passed. Open Studio for details.', createdAt:now, readBy:[] });
     signalChange(db, tx, 'studioSignals/slots');
     return { success:true, version };

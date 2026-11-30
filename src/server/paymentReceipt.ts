@@ -25,6 +25,96 @@ export interface PaymentReceipt {
   businessAddress: string;
   taxDetails: string;
 }
+export function receiptBusiness(): {
+  businessName: string;
+  businessAddress: string;
+  taxDetails: string;
+} {
+  const businessName = process.env.RECEIPT_BUSINESS_NAME?.trim();
+  const businessAddress = process.env.RECEIPT_BUSINESS_ADDRESS?.trim();
+  const taxDetails = process.env.RECEIPT_TAX_DETAILS?.trim();
+  if (
+    !businessName ||
+    !businessAddress ||
+    !taxDetails ||
+    [businessName, businessAddress, taxDetails].some((s) => s.length > 500)
+  ) {
+    throw new RequestError(
+      503,
+      "Official receipt business and tax information has not been configured. Contact the administrator.",
+    );
+  }
+  return { businessName, businessAddress, taxDetails };
+}
+
+/**
+ * Gateway receipts project the Worker-written order document, which is only
+ * ever set to paid after independent provider verification.
+ */
+export function gatewayReceiptFromEvidence(
+  id: string,
+  booking: Record<string, any>,
+  order: Record<string, any> | undefined,
+): PaymentReceipt {
+  const v = booking.paymentVerification;
+  const amount = booking.amount;
+  if (
+    booking.paymentStatus !== "paid" ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    booking.currency !== "INR" ||
+    v?.method !== "payment_gateway_verified" ||
+    typeof v.gatewayOrderId !== "string" ||
+    !v.gatewayOrderId ||
+    !order ||
+    order.status !== "paid" ||
+    order.id !== v.gatewayOrderId ||
+    order.bookingId !== id ||
+    order.amountPaise !== amount * 100 ||
+    order.currency !== "INR" ||
+    typeof order.paymentReference !== "string" ||
+    !order.paymentReference ||
+    order.paymentReference !== v.paymentReference ||
+    !Number.isFinite(Date.parse(v.verifiedAt)) ||
+    !Number.isFinite(Date.parse(order.verifiedAt))
+  )
+    throw new RequestError(
+      409,
+      "A verified gateway payment is required for an official receipt.",
+    );
+  for (const value of [booking.clientName, booking.serviceName])
+    if (typeof value !== "string" || !value.trim() || value.length > 150)
+      throw new RequestError(409, "Payment receipt information is incomplete.");
+  const business = receiptBusiness();
+  return {
+    number:
+      "PP-" +
+      createHash("sha256")
+        .update(id + ":" + order.paymentReference)
+        .digest("hex")
+        .toUpperCase(),
+    bookingReference: id,
+    ...(typeof booking.publicReference === "string" &&
+    /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/.test(booking.publicReference)
+      ? { publicReference: booking.publicReference }
+      : {}),
+    transactionReference: order.paymentReference,
+    customer: booking.clientName,
+    service: booking.serviceName,
+    practitioner:
+      booking.affiliateId !== "unassigned" && booking.affiliateName
+        ? booking.affiliateName
+        : "Anurag Mishra",
+    amount,
+    currency: "INR",
+    method: "Payment gateway — independently verified",
+    paymentDate: order.verifiedAt,
+    verifiedAt: v.verifiedAt,
+    bookingStatus: booking.status,
+    ...business,
+  };
+}
+
 export function receiptFromEvidence(
   id: string,
   booking: Record<string, any>,
@@ -55,20 +145,7 @@ export function receiptFromEvidence(
       409,
       "Payment evidence does not belong to this booking.",
     );
-  const businessName = process.env.RECEIPT_BUSINESS_NAME?.trim();
-  const businessAddress = process.env.RECEIPT_BUSINESS_ADDRESS?.trim();
-  const taxDetails = process.env.RECEIPT_TAX_DETAILS?.trim();
-  if (
-    !businessName ||
-    !businessAddress ||
-    !taxDetails ||
-    [businessName, businessAddress, taxDetails].some((s) => s.length > 500)
-  ) {
-    throw new RequestError(
-      503,
-      "Official receipt business and tax information has not been configured. Contact the administrator.",
-    );
-  }
+  const { businessName, businessAddress, taxDetails } = receiptBusiness();
   for (const value of [
     booking.clientName,
     booking.serviceName,
@@ -128,35 +205,45 @@ export async function loadPaymentReceipt(
       !isActiveStatus(profile.get("activeStatus"))
     )
       throw new RequestError(404, "Receipt unavailable.");
-    const bankId = booking.get("paymentVerification.bankTransactionId");
+    const paymentVerification = booking.get("paymentVerification");
+    const persist = async (result: PaymentReceipt): Promise<PaymentReceipt> => {
+      const receiptRef = db.doc("paymentReceipts/" + result.number);
+      const existing = await tx.get(receiptRef);
+      if (existing.exists) {
+        const saved = existing.data() as PaymentReceipt & { clientId: string };
+        if (
+          saved.clientId !== uid ||
+          saved.bookingReference !== id ||
+          saved.transactionReference !== result.transactionReference ||
+          saved.amount !== result.amount
+        )
+          throw new RequestError(
+            409,
+            "Receipt evidence changed. Contact the administrator.",
+          );
+        // Payment/business snapshots are immutable. Show the current appointment status separately.
+        return { ...saved, publicReference: result.publicReference, bookingStatus: result.bookingStatus };
+      }
+      tx.create(receiptRef, { ...result, clientId: uid });
+      return result;
+    };
+
+    if (paymentVerification?.method === "payment_gateway_verified") {
+      const gatewayOrderId = paymentVerification.gatewayOrderId;
+      if (typeof gatewayOrderId !== "string" || !gatewayOrderId)
+        throw new RequestError(409, "Verified payment evidence is required.");
+      const order = await tx.get(db.doc("paymentGatewayOrders/" + gatewayOrderId));
+      return await persist(
+        gatewayReceiptFromEvidence(id, booking.data()!, order.data()),
+      );
+    }
+    const bankId = paymentVerification?.bankTransactionId;
     if (typeof bankId !== "string" || !/^[a-f0-9]{64}$/.test(bankId))
       throw new RequestError(409, "Verified payment evidence is required.");
     const bank = await tx.get(db.doc("bankTransactions/" + bankId));
-    const result = receiptFromEvidence(
-      id,
-      booking.data()!,
-      claim.data(),
-      bank.data(),
+    return await persist(
+      receiptFromEvidence(id, booking.data()!, claim.data(), bank.data()),
     );
-    const ref = db.doc("paymentReceipts/" + result.number);
-    const existing = await tx.get(ref);
-    if (existing.exists) {
-      const saved = existing.data() as PaymentReceipt & { clientId: string };
-      if (
-        saved.clientId !== uid ||
-        saved.bookingReference !== id ||
-        saved.transactionReference !== result.transactionReference ||
-        saved.amount !== result.amount
-      )
-        throw new RequestError(
-          409,
-          "Receipt evidence changed. Contact the administrator.",
-        );
-      // Payment/business snapshots are immutable. Show the current appointment status separately.
-      return { ...saved, publicReference: result.publicReference, bookingStatus: result.bookingStatus };
-    }
-    tx.create(ref, { ...result, clientId: uid });
-    return result;
   });
 }
 export function paymentReceiptRows(r: PaymentReceipt): [string, string][] {
