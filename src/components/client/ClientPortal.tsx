@@ -36,6 +36,7 @@ interface ClientPortalProps {
   client: UserProfile;
   settings: WebsiteSettings;
   onExitPortal: () => void;
+  onBookSession: (profile: UserProfile) => void;
   reducedMotion?: boolean;
 }
 
@@ -43,6 +44,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   client: initialClient,
   settings,
   onExitPortal,
+  onBookSession,
   reducedMotion = false
 }) => {
   if (!initialClient) {
@@ -216,7 +218,15 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onBookSession(client)}
+            className="min-h-11 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B] flex items-center gap-2"
+          >
+            <Calendar className="w-4 h-4 text-[#D9A87B]" />
+            <span>Book a New Session</span>
+          </button>
           <button
             onClick={onExitPortal}
             className="px-3 py-1.5 rounded-lg border border-[#E8E2D8] text-xs font-medium text-[#78716C] hover:text-[#0F172A] flex items-center gap-1.5"
@@ -371,8 +381,15 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <Calendar className="w-8 h-8 text-[#C59B4B] mx-auto mb-2 opacity-50" />
                   <h3 className="text-lg font-serif font-bold text-[#0F172A]">No Upcoming Sessions</h3>
                   <p className="text-xs text-[#526071] mt-1">
-                    Ready to schedule your next reflective reading?
+                    Choose an available consultation and submit a request from your authenticated account.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => onBookSession(client)}
+                    className="mt-4 min-h-11 rounded-xl bg-[#C59B4B] px-5 py-2.5 text-xs font-semibold text-[#171410] hover:bg-[#B58B3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                  >
+                    Explore Available Sessions
+                  </button>
                 </div>
               )}
 
@@ -391,9 +408,9 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                 <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
                   <span className="text-xs text-[#78716C]">Informed Consent</span>
                   <div className="text-base font-serif font-bold text-[#0F172A] mt-1">
-                    {consentActive ? 'Active (v2.4)' : 'Withdrawn'}
+                    {consentActive ? `Active (${client.consentVersion || 'current version'})` : 'Withdrawn'}
                   </div>
-                  <span className="text-[11px] text-emerald-700">Non-medical boundaries confirmed</span>
+                  <span className="text-[11px] text-[#78716C]">{consentCached ? "Consent status unavailable offline" : "Status synced from your consent record"}</span>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-[#E8E2D8]">
@@ -401,7 +418,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <div className="text-base font-serif font-bold text-[#0F172A] mt-1">
                     {summaries.length} Folios
                   </div>
-                  <span className="text-[11px] text-[#78716C]">Temporary Demo Session</span>
+                  <span className="text-[11px] text-[#78716C]">Practitioner-shared records only</span>
                 </div>
               </div>
 
@@ -542,9 +559,18 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {/* TAB 3: BOOKINGS */}
           {activeTab === 'bookings' && (
             <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
-              <h3 className="text-xl font-serif font-bold text-[#0F172A] pb-3 border-b border-[#E8E2D8]">
-                Your Consultation Requests &amp; Sessions
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-3">
+                <h3 className="text-xl font-serif font-bold text-[#0F172A]">
+                  Your Consultation Requests &amp; Sessions
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onBookSession(client)}
+                  className="min-h-11 rounded-xl border border-[#C59B4B] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF3E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
+                >
+                  Book a New Session
+                </button>
+              </div>
               <button type="button" onClick={() => void handleRefreshBookings()} disabled={bookingRefreshBusy}
                 className="min-h-11 rounded-lg border border-[#D9A87B] px-4 py-2 text-sm disabled:opacity-50">
                 {bookingRefreshBusy ? 'Refreshing…' : 'Refresh'}

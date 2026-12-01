@@ -50,6 +50,8 @@ interface BookingWizardProps {
   practitioners: UserProfile[];
   settings: WebsiteSettings;
   preselectedService?: ServicePlan | null;
+  initialClientProfile?: UserProfile | null;
+  cancelLabel?: string;
   onBookingCompleted: (booking: RequestReceipt) => void;
   onCancel: () => void;
   onSignIn?: () => void;
@@ -223,6 +225,8 @@ export function BookingWizard({
   services,
   settings,
   preselectedService = null,
+  initialClientProfile = null,
+  cancelLabel = "Back to home",
   onBookingCompleted,
   onCancel,
 }: BookingWizardProps) {
@@ -247,8 +251,8 @@ export function BookingWizard({
   );
   const service = services.find((s) => s.id === serviceId);
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
-  const [name, setName] = useState(auth.currentUser?.displayName || "");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(initialClientProfile?.name || auth.currentUser?.displayName || "");
+  const [phone, setPhone] = useState(initialClientProfile?.phone || "");
   const [authMode, setAuthMode] = useState<"register" | "signin">(() =>
     typeof window !== "undefined" &&
     bookingReferenceQuery(window.location.search)
@@ -269,8 +273,8 @@ export function BookingWizard({
   }, [cooldown]);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [birthTime, setBirthTime] = useState("");
+  const [birthDate, setBirthDate] = useState(initialClientProfile?.birthDate || "");
+  const [birthTime, setBirthTime] = useState(initialClientProfile?.birthTime || "");
   const [birthClockOpen, setBirthClockOpen] = useState(false);
   const [birthClockHour, setBirthClockHour] = useState(12);
   const [birthClockMinute, setBirthClockMinute] = useState(0);
@@ -324,7 +328,7 @@ export function BookingWizard({
         .filter(Boolean)
         .join(", ")
     : "";
-  const [intention, setIntention] = useState("");
+  const [intention, setIntention] = useState(initialClientProfile?.primaryIntention || "");
   const [consent, setConsent] = useState(false);
   const [nonMedical, setNonMedical] = useState(false);
   const [whatsappConsent, setWhatsappConsent] = useState(false);
@@ -795,7 +799,7 @@ export function BookingWizard({
           disabled={busy}
           className="booking-home"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to home
+          <ArrowLeft className="h-4 w-4" /> {cancelLabel}
         </button>
         <h1>Your Consultation</h1>
         <p>Submitting a request does not confirm an appointment. Payment requires independent bank verification.</p>
@@ -1384,6 +1388,7 @@ export function BookingWizard({
                     {birthError?.field === "birthTime" && <p id="birthTime-error" className="booking-field-error">{birthError.message}</p>}
                     <IndiaBirthLocation
                       value={birthLocation}
+                      initialQuery={initialClientProfile?.birthCity || ""}
                       error={birthError?.field === "birthCity" ? birthError.message : undefined}
                       onChange={(place) => {setBirthLocation(place); setBirthError(null); setError("");}}
                     />

@@ -105,7 +105,7 @@ import { NotAuthenticated } from './components/common/NotAuthenticated';
 import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
-import { ServicePlan } from './types/practice';
+import { ServicePlan, UserProfile } from './types/practice';
 import { ShieldCheck } from 'lucide-react';
 import { FloatingSocialConstellation } from './components/public/FloatingSocialConstellation';
 
@@ -125,6 +125,8 @@ function MainSanctuaryLayout() {
     return () => { window.removeEventListener('online', syncConnectivity); window.removeEventListener('offline', syncConnectivity); };
   }, []);
   const returnTab = useRef<'home' | 'services' | 'about' | 'booking'>('home');
+  const [returnToClientPortal, setReturnToClientPortal] = useState(false);
+  const [bookingClientProfile, setBookingClientProfile] = useState<UserProfile | null>(null);
 
   const {
     currentRole,
@@ -245,6 +247,22 @@ function MainSanctuaryLayout() {
 
   const handleBookService = (service: ServicePlan) => {
     selectServiceForBooking(service);
+  };
+
+  const handleClientBookSession = (profile: UserProfile) => {
+    setBookingClientProfile(profile);
+    setReturnToClientPortal(true);
+    navigateTo('/');
+    setPublicTab('booking');
+  };
+
+  const handleBookingCancel = () => {
+    if (returnToClientPortal) {
+      setReturnToClientPortal(false);
+      navigateTo('/client');
+      return;
+    }
+    setPublicTab('home');
   };
 
   // Visual previews only; never expose simulated failures on production routes.
@@ -458,11 +476,13 @@ function MainSanctuaryLayout() {
                 practitioners={users.filter((u) => u.role === 'affiliate')}
                 settings={settings}
                 preselectedService={preselectedService}
+                initialClientProfile={bookingClientProfile || (currentUser?.role === 'client' ? currentUser : null)}
+                cancelLabel={returnToClientPortal ? 'Back to Client Portal' : 'Back to home'}
                 onSignIn={() => navigateTo('/login')}
                 onBookingCompleted={() => {
                   // Handled via PracticeStore listener
                 }}
-                onCancel={() => setPublicTab('home')}
+                onCancel={handleBookingCancel}
                 reducedMotion={reducedMotion}
               />
               </Suspense>
@@ -497,6 +517,7 @@ function MainSanctuaryLayout() {
                 client={currentUser}
                 settings={settings}
                 onExitPortal={() => signOut()}
+                onBookSession={handleClientBookSession}
                 reducedMotion={reducedMotion}
               />
               </Suspense>
