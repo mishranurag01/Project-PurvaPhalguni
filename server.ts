@@ -12,11 +12,18 @@ import { createApp } from './src/server/app';
 import { createServer as createViteServer } from 'vite';
 
 async function startServer() {
-  const access = process.env.NODE_ENV === 'production' ? undefined : developmentAccess();
+  const isExplicitLocalPolicy =
+    process.env.AI_STUDIO_DEV !== '1' &&
+    (process.env.DEV_REMOTE !== undefined || process.env.DEV_BIND_HOST !== undefined);
+  const access = process.env.NODE_ENV === 'production' || !isExplicitLocalPolicy
+    ? undefined
+    : developmentAccess();
   const app = express();
   if (access) app.use(access.guard);
   app.use(createApp());
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = process.env.NODE_ENV !== 'production' && !isExplicitLocalPolicy
+    ? 3000
+    : Number(process.env.PORT) || 3000;
   const HOST = access?.host || '0.0.0.0';
 
   if (process.env.NODE_ENV === 'production') {

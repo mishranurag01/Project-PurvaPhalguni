@@ -1,10 +1,11 @@
 import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, hasFirebaseApiKey } from './firebase';
 import { publicAdminProjection } from '../shared/publicProjection';
 import { PracticeStore } from './store';
 import { subscribePublicReadModel } from './publicSubscription';
 /** Field-allowlisted trusted publications only. No API polling or private listeners. */
 export function subscribeAdminPublic(onError?: (error: Error) => void) {
+  if (!hasFirebaseApiKey) return () => {};
   let active = true;
   let connected = PracticeStore.hasAdministrationConnection;
   const latest = new Map<string, unknown>();

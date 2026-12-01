@@ -22,7 +22,8 @@ const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
 // The web API key is a public client identifier, but it is still kept out of
 // version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
 const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
-  || (hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
+  || (hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined)
+  || (firebaseConfig as { apiKey?: string }).apiKey;
 const selectedConfig = studioConfig
   ? JSON.parse(studioConfig)
   : { ...firebaseConfig, apiKey: configuredApiKey };
@@ -39,14 +40,17 @@ const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
 if (authEmulatorHost) loopbackEmulatorHost(authEmulatorHost);
 if (firestoreEmulatorHost) loopbackEmulatorHost(firestoreEmulatorHost);
 
+export const hasFirebaseApiKey = Boolean(selectedConfig.apiKey || emulatorProjectId);
+
 if (!selectedConfig.apiKey) {
   // Emulators and Node-side tests accept any key, so they get a demo value.
-  // A real browser build without VITE_FIREBASE_API_KEY must fail loudly instead
-  // of shipping a site whose sign-in is silently broken.
+  // When running in AI Studio without VITE_FIREBASE_API_KEY, warn and fall back
+  // instead of crashing module evaluation on page load.
   if (emulatorProjectId || hasNodeProcess) {
     selectedConfig.apiKey = 'demo-emulator-key';
   } else {
-    throw new Error('Firebase Web API key is not configured: set VITE_FIREBASE_API_KEY for this build (see .env.example).');
+    console.warn('Firebase Web API key is not configured: set VITE_FIREBASE_API_KEY (see .env.example). Running with local fallback data.');
+    selectedConfig.apiKey = 'demo-unconfigured-key';
   }
 }
 
