@@ -1,4 +1,3 @@
-import React from 'react';
 import markdown from '../../content/legal/general-content-policy.md?raw';
 import MarkdownPolicyPage from './MarkdownPolicyPage';
 
