@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { servicePriceAcknowledgement } from '../../shared/publicServiceCatalog';
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
@@ -1201,7 +1202,9 @@ export function BookingWizard({
                             }
                           />
                           I accept the required privacy and account consent for
-                          account creation or Google sign-in.
+                          account creation or Google sign-in. Read the{' '}
+                          <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>{' '}and{' '}
+                          <a href={appHref('/terms-and-conditions')} target="_blank" rel="noopener noreferrer" className="underline">Terms and Conditions</a>.
                         </label>
                         <button
                           type="button"
@@ -1413,7 +1416,8 @@ export function BookingWizard({
                 {step === 4 && (
                   <>
                     <p className="rounded-lg border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
-                      {settings.requiredDisclaimer}
+                      {settings.requiredDisclaimer}{' '}
+                      <a href={appHref('/medical-disclaimer')} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Read the full Medical Disclaimer</a>.
                     </p>
                     <label className="flex min-h-11 items-start gap-3 text-sm">
                       <input
