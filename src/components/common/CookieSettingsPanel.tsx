@@ -172,24 +172,9 @@ export const CookieSettingsPanel: React.FC<{
             </p>
             {expanded && <p className="text-sm text-[#526071]">
               For more information, see our{' '}
-              <a
-                href={appHref('/policy/privacy')}
-                className="text-[#7A5B20] hover:underline"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Privacy Policy
-              </a>{' '}
-              and{' '}
-              <a
-                href={appHref('/policy?document=cookies')}
-                className="text-[#7A5B20] hover:underline"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Cookie Policy
-              </a>
-              .
+              <a href={appHref('/privacy-policy')} className="text-[#7A5B20] hover:underline" target="_blank" rel="noopener noreferrer">
+                Privacy &amp; Cookie Information
+              </a>.
             </p>}
           </div>}
 
