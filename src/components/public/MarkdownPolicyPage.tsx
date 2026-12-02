@@ -74,7 +74,7 @@ function parseMarkdown(source: string): Block[] {
 export default function MarkdownPolicyPage({ markdown, title, contentId }: MarkdownPolicyPageProps) {
   const blocks = parseMarkdown(markdown);
   return (
-    <main id={contentId} className="flex-1 bg-white px-5 py-10 text-[#202020] sm:px-10 sm:py-14 lg:px-16 xl:px-20 dark:bg-[#171717] dark:text-[#f0ede8]">
+    <main id={contentId} aria-label={title} className="flex-1 bg-white px-5 py-10 text-[#202020] sm:px-10 sm:py-14 lg:px-16 xl:px-20 dark:bg-[#171717] dark:text-[#f0ede8]">
       <style>{`
         @media print {
           @page { margin: 16mm; }
