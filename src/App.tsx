@@ -21,6 +21,8 @@ const NotFoundPage = lazy(() => import('./components/public/NotFoundPage'));
 const RefundPolicyPage = lazy(() => import('./components/public/RefundPolicyPage'));
 const TermsAndConditionsPage = lazy(() => import('./components/public/TermsAndConditionsPage'));
 const PrivacyPolicyPage = lazy(() => import('./components/public/PrivacyPolicyPage'));
+const GeneralContentDisclaimerPage = lazy(() => import('./components/public/GeneralContentDisclaimerPage'));
+const MedicalDisclaimerPage = lazy(() => import('./components/public/MedicalDisclaimerPage'));
 import CosmicErrorPage from './components/public/CosmicErrorPage';
 const loadHomeBelowFoldSections = () => import('./components/public/HomeBelowFoldSections').then(module => ({ default: module.HomeBelowFoldSections }));
 const HomeBelowFoldSections = lazy(loadHomeBelowFoldSections);
@@ -106,7 +108,6 @@ import { PermissionDenied } from './components/common/PermissionDenied';
 import { CelestialBackdrop } from './components/CelestialOrb';
 import { CookieConsentManager } from './components/common/CookieConsentManager';
 import { ServicePlan, UserProfile } from './types/practice';
-import { ShieldCheck } from 'lucide-react';
 import { FloatingSocialConstellation } from './components/public/FloatingSocialConstellation';
 
 function MainSanctuaryLayout() {
@@ -146,6 +147,7 @@ function MainSanctuaryLayout() {
     selectServiceForBooking,
     updateSettings
   } = usePractice();
+  const policyDocument = new URLSearchParams(window.location.search).get('document');
 
   // Public sections share the same route. Reset the retained homepage scroll position
   // Services reset here; the booking wizard owns heading focus/scroll after lazy loading.
@@ -341,18 +343,17 @@ function MainSanctuaryLayout() {
         </main>
       )}
 
-      {/* Policy placeholder: no draft legal text is published yet. */}
+      {/* Legacy policy links now render their published Markdown source. */}
       {currentRoute === '/policy' && (
         <div className="relative z-10 flex min-h-screen flex-col">
           <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
-          <main className="flex-1 flex items-center justify-center px-4 py-16">
-            <section className="max-w-xl w-full rounded-3xl border border-[#E8E2D8] bg-white/90 p-8 sm:p-10 text-center shadow-xl shadow-slate-900/5">
-              <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C59B4B]/40 bg-[#FAF3E3]"><ShieldCheck className="h-6 w-6 text-[#C59B4B]" /></div>
-              <h1 className="font-serif text-2xl text-[#0F172A]">Policy Information</h1>
-              <p className="mt-3 text-sm leading-relaxed text-[#64748B]">Our privacy policy and terms are being prepared. The finalized policy will be published here before this page is used to present the complete policy.</p>
-              <button type="button" onClick={() => navigateTo('/login')} className="mt-6 rounded-xl bg-[#0F172A] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#1E293B]">Return to Sign In</button>
-            </section>
-          </main>
+          <Suspense fallback={<main role="status" className="flex-1 bg-[#090909] p-12 text-center text-[#D9A87B]">Loading policy…</main>}>
+            {policyDocument === 'consent' || policyDocument === 'cookies' || policyDocument === 'privacy'
+              ? <PrivacyPolicyPage />
+              : policyDocument === 'terms'
+                ? <TermsAndConditionsPage />
+                : <GeneralContentDisclaimerPage />}
+          </Suspense>
           <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
         </div>
       )}
@@ -376,6 +377,17 @@ function MainSanctuaryLayout() {
             <TermsAndConditionsPage />
             <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
           </Suspense>
+        </div>
+      )}
+
+      {/* Medical disclaimer, rendered from its Markdown source. */}
+      {currentRoute === '/medical-disclaimer' && (
+        <div className="relative z-10 flex min-h-screen flex-col">
+          <PublicHeader settings={settings} activeTab={publicTab} onNavigate={navigatePublic} onOpenSignIn={openSignIn} onReplayIntro={() => { navigateTo('/'); setShowIntro(true); }} reducedMotion={reducedMotion} />
+          <Suspense fallback={<main role="status" className="flex-1 bg-[#090909] p-12 text-center text-[#D9A87B]">Loading Medical Disclaimer…</main>}>
+            <MedicalDisclaimerPage />
+          </Suspense>
+          <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
         </div>
       )}
 
