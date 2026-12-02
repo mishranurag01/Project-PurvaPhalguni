@@ -8,6 +8,7 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
     "/privacy-policy",
     "/refund-policy",
     "/terms-and-conditions",
+    "/medical-disclaimer",
     "/ayurveda/kapha",
     "/ayurveda/pitta",
     "/ayurveda/vata",
@@ -37,7 +38,9 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
     ["/affiliate", "/affiliate"],
     ["/affiliated", "/affiliate"],
     ["/login", "/login"],
-    ["/policy/privacy", "/policy"],
+    ["/policy/privacy", "/privacy-policy"],
+    ["/policy/terms", "/terms-and-conditions"],
+    ["/policy", "/policy"],
     ["/", "/"],
   ])
     assert.equal(resolveAppRoute(route), expected);
@@ -162,7 +165,7 @@ test('every public application path is resolvable and covered by a Cloudflare re
   const redirects = cloudflareAppRedirects();
   // Policy subroutes render inside the /policy page and /affiliated is the
   // documented alias for /affiliate.
-  const page: Record<string, string> = { '/policy/privacy': '/policy', '/policy/terms': '/policy', '/affiliated': '/affiliate' };
+  const page: Record<string, string> = { '/policy/privacy': '/privacy-policy', '/policy/terms': '/terms-and-conditions', '/affiliated': '/affiliate' };
   for (const route of PUBLIC_APP_PATHS) {
     const expected = page[route] ?? route;
     assert.equal(resolveAppRoute(route), expected);
