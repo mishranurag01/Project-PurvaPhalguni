@@ -210,14 +210,21 @@ export async function downloadPolicyPdf(markdown: string, policyTitle: string): 
 
 export async function openPolicyPdf(markdown: string, policyTitle: string): Promise<void> {
   const preview = window.open('about:blank', '_blank');
-  const blob = await createPolicyPdf(markdown, policyTitle);
-  const url = URL.createObjectURL(blob);
-  if (preview) preview.location.href = url;
-  else {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'PurvaPhalguni_' + policyTitle.replace(/[^a-z0-9]+/gi, '_') + '.pdf';
-    anchor.click();
+  try {
+    const blob = await createPolicyPdf(markdown, policyTitle);
+    const url = URL.createObjectURL(blob);
+    if (preview) preview.location.href = url;
+    else {
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'PurvaPhalguni_' + policyTitle.replace(/[^a-z0-9]+/gi, '_') + '.pdf';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }
+    window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  } catch (error) {
+    preview?.close();
+    throw error;
   }
-  window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
 }

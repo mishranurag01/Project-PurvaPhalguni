@@ -119,6 +119,9 @@ test('refund policy sources, route and generated PDF wiring remain connected', (
   assert.doesNotMatch(reader, /dangerouslySetInnerHTML/);
   for (const route of ['/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
     assert.ok(footer.includes("'" + route + "'"), 'Footer retains ' + route);
+    assert.match(footer, /target\.startsWith\('\/'\)\s*\?\s*\(/);
+    assert.match(footer, /href=\{appHref\(target\)\}/);
+    assert.doesNotMatch(footer, /window\.location\.assign\(appHref\(target\)\)/);
     assert.equal(resolveAppRoute(route), route);
     assert.ok(PUBLIC_APP_PATHS.includes(route as typeof PUBLIC_APP_PATHS[number]));
   }
