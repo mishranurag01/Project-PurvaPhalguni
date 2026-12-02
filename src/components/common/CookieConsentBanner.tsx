@@ -31,7 +31,7 @@ export const CookieConsentBanner: React.FC<{ onOpenSettings?: () => void }> = ({
         <button onClick={() => finish(false)} className="min-h-11 flex-1 rounded-full border border-[#C59B4B] px-4 py-2 text-[#7A5B20] hover:bg-[#FAF8F5]">No ×</button>
       </div>
       <button onClick={() => { setVisible(false); onOpenSettings?.(); }} className="mt-5 min-h-11 text-sm font-semibold text-[#7A5B20] underline-offset-4 hover:underline">Customise preferences →</button>
-      <p className="mt-5 text-xs leading-5 text-[#526071]">Read our <a href={appHref('/policy/privacy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a> and <a href={appHref('/policy?document=cookies')} target="_blank" rel="noopener noreferrer" className="underline">Cookie Policy</a>.</p>
+      <p className="mt-5 text-xs leading-5 text-[#526071]">Read our <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy &amp; Cookie Information</a>.</p>
     </div>
   </div>;
 };
