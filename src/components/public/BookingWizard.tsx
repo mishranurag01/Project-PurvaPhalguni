@@ -1201,11 +1201,12 @@ export function BookingWizard({
                               setAccountConsent(e.target.checked)
                             }
                           />
-                          I accept the required privacy and account consent for
-                          account creation or Google sign-in. Read the{' '}
-                          <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>{' '}and{' '}
-                          <a href={appHref('/terms-and-conditions')} target="_blank" rel="noopener noreferrer" className="underline">Terms and Conditions</a>.
+                          <span>I accept the required privacy and account consent for account creation or Google sign-in.</span>
                         </label>
+                        <p className="ml-8 -mt-1 text-xs text-[#64748B]">
+                          Read the <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>{' '}and{' '}
+                          <a href={appHref('/terms-and-conditions')} target="_blank" rel="noopener noreferrer" className="underline">Terms and Conditions</a>.
+                        </p>
                         <button
                           type="button"
                           disabled={authBusy}
