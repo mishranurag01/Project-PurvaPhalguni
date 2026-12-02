@@ -174,3 +174,23 @@ test('every public application path is resolvable and covered by a Cloudflare re
     assert.ok(redirects.includes(`${route}/ / 200\n`), `missing trailing-slash rewrite for ${route}`);
   }
 });
+
+test('published disclaimer policies are reachable from footer and legacy cookie/legal links', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
+  const banner = readFileSync('src/components/common/CookieConsentBanner.tsx', 'utf8');
+  const settings = readFileSync('src/components/common/CookieSettingsPanel.tsx', 'utf8');
+  const general = readFileSync('src/components/public/GeneralContentDisclaimerPage.tsx', 'utf8');
+  const medical = readFileSync('src/components/public/MedicalDisclaimerPage.tsx', 'utf8');
+  assert.match(app, /GeneralContentDisclaimerPage/);
+  assert.match(app, /MedicalDisclaimerPage/);
+  assert.match(app, /policyDocument === 'cookies'/);
+  assert.match(footer, /General Content Disclaimer/);
+  assert.match(footer, /Medical Disclaimer/);
+  assert.match(footer, /Consent Information/);
+  assert.match(general, /general-content-policy\.md\?raw/);
+  assert.match(medical, /medical-disclaimer\.md\?raw/);
+  assert.match(banner, /appHref\('\/privacy-policy'\)/);
+  assert.match(settings, /appHref\('\/privacy-policy'\)/);
+  assert.doesNotMatch(app, /Policy placeholder|Our privacy policy and terms are being prepared/);
+});
