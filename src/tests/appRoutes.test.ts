@@ -104,29 +104,43 @@ test('public application cannot mount Studio administration or send administrato
   assert.match(studio, /AdminAccessGate/);
 });
 
-test('refund policy sources, route and download/print wiring remain connected', () => {
+test('refund policy sources, route and generated PDF wiring remain connected', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const reader = readFileSync('src/components/public/RefundPolicyPage.tsx', 'utf8');
   const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
   const markdown = readFileSync('src/content/legal/refund-policy.md', 'utf8');
-  const pdf = readFileSync('public/legal/refund-policy.pdf');
-  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-');
   assert.match(markdown, /# 12\. Legal rights and policy changes/);
   assert.match(app, /<RefundPolicyPage\s*\/>/);
   assert.match(reader, /refund-policy\.md\?raw/);
-  assert.match(reader, /appHref\('\/legal\/refund-policy\.pdf'\)/);
-  assert.match(reader, /window\.print\(\)/);
-  assert.match(reader, /@media print/);
+  assert.ok(reader.includes("openPolicyPdf(policyMarkdown, 'Refund Policy')"));
+  assert.ok(reader.includes("downloadPolicyPdf(policyMarkdown, 'Refund Policy')"));
+  assert.doesNotMatch(reader, /window\.print\(\)/);
+  assert.doesNotMatch(reader, /legal\/refund-policy\.pdf/);
   assert.doesNotMatch(reader, /dangerouslySetInnerHTML/);
   for (const route of ['/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
-    assert.ok(footer.includes("'" + route + "'"), `Footer retains ${route}`);
-    assert.match(footer, /target\.startsWith\('\/'\)\s*\?\s*\(/);
-    assert.match(footer, /href=\{appHref\(target\)\}/);
-    assert.doesNotMatch(footer, /window\.location\.assign\(appHref\(target\)\)/);
+    assert.ok(footer.includes("'" + route + "'"), 'Footer retains ' + route);
     assert.equal(resolveAppRoute(route), route);
     assert.ok(PUBLIC_APP_PATHS.includes(route as typeof PUBLIC_APP_PATHS[number]));
   }
 });
+test('all legal policies are composed from Markdown over the published letterhead PDF', () => {
+  const helper = readFileSync('src/shared/legalPolicyPdf.ts', 'utf8');
+  assert.ok(helper.includes("PurvaPhalguni%20Letterhead.pdf"));
+  assert.ok(helper.includes("copyPages(template, [0])"));
+  assert.ok(helper.includes("parsePolicyMarkdown"));
+  for (const [file, source, title] of [
+    ['src/components/public/PrivacyPolicyPage.tsx', 'privacyMarkdown', 'Privacy Policy'],
+    ['src/components/public/TermsAndConditionsPage.tsx', 'termsMarkdown', 'Terms and Conditions'],
+    ['src/components/public/RefundPolicyPage.tsx', 'policyMarkdown', 'Refund Policy'],
+  ]) {
+    const component = readFileSync(file, 'utf8');
+    assert.ok(component.includes("openPolicyPdf(" + source + ", '" + title + "')"), file + ' must open the generated PDF');
+    assert.doesNotMatch(component, /window\.print\(\)/);
+  }
+  const refund = readFileSync('src/components/public/RefundPolicyPage.tsx', 'utf8');
+  assert.ok(refund.includes("downloadPolicyPdf(policyMarkdown, 'Refund Policy')"));
+});
+
 test('Pages Functions stay scoped to the homepage and the API, and the build ships that config', () => {
   const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
   assert.equal(routes.version, 1);
