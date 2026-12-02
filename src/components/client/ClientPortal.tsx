@@ -1,3 +1,4 @@
+import { appHref } from '../../shared/appNavigation';
 import { ServicePrice } from '../public/ServicePrice';
 import { formatServiceINR, servicePriceDisplay } from '../../utils/servicePricing';
 import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
@@ -771,11 +772,15 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
               {consentError && <p role="alert" className="text-sm text-red-700">{consentError}</p>}
               {consentCached && <p role="status" className="text-sm">Connect to load current consent before making changes.</p>}
-              <p className="text-xs">Withdrawing consent blocks confirmation. Granting it again does not revive an older request; submit a new request with fresh per-request consent.</p>
+              <p className="text-xs">Withdrawing consent blocks confirmation. Granting it again does not revive an older request; submit a new request with fresh per-request consent. Review the{' '}
+                <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>.
+              </p>
               {/* Non-Medical Notice Banner */}
               <div className="p-4 rounded-xl bg-[#FAF3E3] border border-[#EBDAB5] text-xs text-[#7A5B20] flex items-start gap-3">
                 <HeartPulse className="w-4 h-4 text-[#C59B4B] shrink-0 mt-0.5" />
-                <p>{settings.requiredDisclaimer}</p>
+                <p>{settings.requiredDisclaimer}{' '}
+                  <a href={appHref('/medical-disclaimer')} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Read the Medical Disclaimer</a>.
+                </p>
               </div>
 
               {/* Data Export & Account Deletion Actions */}
