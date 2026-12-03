@@ -162,6 +162,17 @@ Service-account JWT sign (token cached after first): cpu 0.8 µs/op, wall 0.4 µ
 Node CPU time is only a proxy: real Workerd CPU and subrequest counts require a
 deploy in the owner's account, and are not yet measured.
 
+## Build prerequisites
+
+Use Node.js 24.12.0 or newer for repository builds. The Cloudflare Pages preview
+environment is pinned to Node.js 24.22.3; the production Pages environment was
+left unchanged. This avoids engine mismatches in the current Firebase SDK
+packages.
+
+The payment-specific CI gate runs `npm run test:payment-gateway` followed by
+`npm run build:payment-gateway`. The bundle build is local-only: it does not
+deploy a Worker, create routes, or embed credentials.
+
 ## Tests
 
 ```bash
