@@ -53,6 +53,7 @@ jobs:
       - name: Validate dedicated Cashfree payment Worker
         run: |
           npm run test:payment-gateway
+          npm run test:payment-gateway:emulator
           npm run build:payment-gateway
       - name: Run automated tests with Firebase emulators
         run: npm run test:all
