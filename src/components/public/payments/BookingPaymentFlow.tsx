@@ -427,6 +427,28 @@ export function BookingPaymentFlow({
               {view.status.replaceAll("_", " ").toUpperCase()}
             </p>
             <p>{view.message}</p>
+            {stage === 5 &&
+              paymentGatewayConfigured() &&
+              view.amountPaise > 0 &&
+              !paymentVerified &&
+              !view.claim &&
+              ["ready", "rejected", "unconfigured"].includes(view.status) && (
+                <section className="mt-5 rounded-xl border border-[#9d793b]/50 bg-[#f5ead0]/60 p-4">
+                  <button
+                    type="button"
+                    disabled={gatewayBusy || busy}
+                    onClick={() => void startOnlinePayment()}
+                    className="w-full min-h-12 rounded-xl border border-[#9d793b] px-5 py-3 font-semibold text-[#231f16] transition-colors hover:bg-[#ead9b5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9d793b] disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{ background: "#f5ead0" }}
+                  >
+                    {gatewayBusy ? "Opening secure checkout…" : "Pay securely online"}
+                  </button>
+                  <p id="online-payment-help" className="mt-2 text-sm leading-6 text-[#514735]">
+                    Secure checkout is separate from manual UPI verification. The amount is fixed by the published service catalogue. If checkout is interrupted or payment is pending, check the status before trying again.
+                  </p>
+                  {gatewayNotice && <p role="status" className="mt-2 text-sm">{gatewayNotice}</p>}
+                </section>
+              )}
               </>
             )}
             {stage === 5 && view.expiresAt && view.amountPaise > 0 && <p>Payment window deadline: {new Date(view.expiresAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Submitted claims remain available for review after this deadline.</p>}

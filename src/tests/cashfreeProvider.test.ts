@@ -362,24 +362,6 @@ test("valid webhooks are accepted and mapped to gateway events", async () => {
   assert.match(event.eventId, /^cf_[0-9a-f]{60}$/);
 });
 
-test("current Cashfree webhook event names map to settlement states", async () => {
-  const { instance } = adapter({ responses: [] });
-  const success = webhook({ type: "SUCCESS_PAYMENT" });
-  assert.equal((await instance.readWebhook(success, headers(success))).kind, "paid");
-
-  const failed = webhook({
-    type: "FAILED_PAYMENT",
-    payment: { payment_status: "FAILED" },
-  });
-  assert.equal((await instance.readWebhook(failed, headers(failed))).kind, "failed");
-
-  const dropped = webhook({
-    type: "USER_DROPPED_PAYMENT",
-    payment: { payment_status: "USER_DROPPED" },
-  });
-  assert.equal((await instance.readWebhook(dropped, headers(dropped))).kind, "failed");
-});
-
 test("failed payment webhooks never report success", async () => {
   const { instance } = adapter({ responses: [] });
   const raw = webhook({

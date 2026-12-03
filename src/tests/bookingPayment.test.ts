@@ -24,6 +24,23 @@ import {
   assertPaymentBinding,
 } from "../server/payments/gateway/webhooks";
 const merchant = { upiId: EXISTING_UPI_QR.upiId, name: EXISTING_UPI_QR.name };
+
+test("Cashfree checkout is available alongside the normal saved-booking payment view", () => {
+  const component = readFileSync(
+    new URL("../components/public/payments/BookingPaymentFlow.tsx", import.meta.url),
+    "utf8",
+  );
+  const normalView = component.indexOf("{view && (");
+  const onlineCheckout = component.indexOf("Pay securely online", normalView);
+  assert.ok(normalView >= 0, "the saved-booking payment view must exist");
+  assert.ok(onlineCheckout > normalView, "online checkout must be offered after the booking payment view loads");
+  const checkoutBlock = component.slice(normalView, onlineCheckout);
+  assert.match(checkoutBlock, /paymentGatewayConfigured\(\)/);
+  assert.match(checkoutBlock, /view\.amountPaise > 0/);
+  assert.match(checkoutBlock, /!view\.claim/);
+  assert.match(checkoutBlock, /!paymentVerified/);
+});
+
 test("existing Google Pay asset actually decodes to the audited fixed nine-rupee merchant URI", () => {
   const svg = readFileSync(
     new URL("../../public/" + EXISTING_UPI_QR.asset, import.meta.url),

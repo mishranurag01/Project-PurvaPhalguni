@@ -137,13 +137,10 @@ deployment, add these values in Wrangler/Cloudflare as appropriate:
   provides a separate webhook signing secret; otherwise it falls back to the
   Cashfree Secret Key.
 
-After setting those values, deploy the generated artifact and check
-`/healthz`. Register the Cashfree sandbox webhook endpoint
-`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`
-for `SUCCESS_PAYMENT`, `FAILED_PAYMENT` and `USER_DROPPED_PAYMENT` using
-Cashfree API version `2025-01-01`. The Worker validates the raw-body HMAC
-signature and independently verifies successful payments before settlement.
-Then set the website build variable
+After setting those values, deploy the generated artifact, check
+`/healthz`, configure the Cashfree sandbox webhook URL as
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`,
+then set the website build variable
 `VITE_PAYMENT_GATEWAY_URL=https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`.
 The browser URL is public and contains no credential material.
 
