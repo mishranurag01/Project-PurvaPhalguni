@@ -8,6 +8,7 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
     "/privacy-policy",
     "/refund-policy",
     "/terms-and-conditions",
+    "/medical-disclaimer",
     "/ayurveda/kapha",
     "/ayurveda/pitta",
     "/ayurveda/vata",
@@ -37,7 +38,9 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
     ["/affiliate", "/affiliate"],
     ["/affiliated", "/affiliate"],
     ["/login", "/login"],
-    ["/policy/privacy", "/policy"],
+    ["/policy/privacy", "/privacy-policy"],
+    ["/policy/terms", "/terms-and-conditions"],
+    ["/policy", "/policy"],
     ["/", "/"],
   ])
     assert.equal(resolveAppRoute(route), expected);
@@ -55,8 +58,11 @@ test('only explicit application paths are rewritten; APIs, assets and unknown ro
   assert.equal(lines.length, PUBLIC_APP_PATHS.length * 2);
   for (const route of PUBLIC_APP_PATHS) {
     assert.notEqual(resolveAppRoute(route), '/404');
-    for (const suffix of ['', '/']) assert.ok(lines.includes(route + suffix + ' /index.html 200'));
+    for (const suffix of ['', '/']) assert.ok(lines.includes(route + suffix + ' / 200'));
   }
+  // Pages normalises a `/index.html` destination to a 308 back to `/`, which
+  // used to send every nested route to the homepage. Never emit that again.
+  assert.ok(!lines.some(line => line.endsWith('/index.html 200')));
   for (const route of ['/api/session', '/assets/missing.js', '/release.json', '/login-evil', '/admin-evil',
     '/client/unknown', '/policy-unknown', '/unknown', '/ayurveda/unknown']) {
     assert.equal(resolveAppRoute(route), '/404');
@@ -101,24 +107,90 @@ test('public application cannot mount Studio administration or send administrato
   assert.match(studio, /AdminAccessGate/);
 });
 
-test('refund policy sources, route and download/print wiring remain connected', () => {
+test('refund policy sources, route and generated PDF wiring remain connected', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const reader = readFileSync('src/components/public/RefundPolicyPage.tsx', 'utf8');
   const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
   const markdown = readFileSync('src/content/legal/refund-policy.md', 'utf8');
-  const pdf = readFileSync('public/legal/refund-policy.pdf');
-  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-');
   assert.match(markdown, /# 12\. Legal rights and policy changes/);
   assert.match(app, /<RefundPolicyPage\s*\/>/);
   assert.match(reader, /refund-policy\.md\?raw/);
-  assert.match(reader, /appHref\('\/legal\/refund-policy\.pdf'\)/);
-  assert.match(reader, /window\.print\(\)/);
-  assert.match(reader, /@media print/);
+  assert.ok(reader.includes("openPolicyPdf(policyMarkdown, 'Refund Policy')"));
+  assert.ok(reader.includes("downloadPolicyPdf(policyMarkdown, 'Refund Policy')"));
+  assert.doesNotMatch(reader, /window\.print\(\)/);
+  assert.doesNotMatch(reader, /legal\/refund-policy\.pdf/);
   assert.doesNotMatch(reader, /dangerouslySetInnerHTML/);
   for (const route of ['/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
-    assert.ok(footer.includes("'" + route + "'"), `Footer retains ${route}`);
-    assert.match(footer, /window\.location\.assign\(appHref\(target\)\)/);
+    assert.ok(footer.includes("'" + route + "'"), 'Footer retains ' + route);
+    assert.match(footer, /target\.startsWith\('\/'\)\s*\?\s*\(/);
+    assert.match(footer, /href=\{appHref\(target\)\}/);
+    assert.doesNotMatch(footer, /window\.location\.assign\(appHref\(target\)\)/);
     assert.equal(resolveAppRoute(route), route);
     assert.ok(PUBLIC_APP_PATHS.includes(route as typeof PUBLIC_APP_PATHS[number]));
   }
+});
+test('all legal policies are composed from Markdown over the published letterhead PDF', () => {
+  const helper = readFileSync('src/shared/legalPolicyPdf.ts', 'utf8');
+  assert.ok(helper.includes("PurvaPhalguni%20Letterhead.pdf"));
+  assert.ok(helper.includes("copyPages(template, [0])"));
+  assert.ok(helper.includes("parsePolicyMarkdown"));
+  for (const [file, source, title] of [
+    ['src/components/public/PrivacyPolicyPage.tsx', 'privacyMarkdown', 'Privacy Policy'],
+    ['src/components/public/TermsAndConditionsPage.tsx', 'termsMarkdown', 'Terms and Conditions'],
+    ['src/components/public/RefundPolicyPage.tsx', 'policyMarkdown', 'Refund Policy'],
+  ]) {
+    const component = readFileSync(file, 'utf8');
+    assert.ok(component.includes("openPolicyPdf(" + source + ", '" + title + "')"), file + ' must open the generated PDF');
+    assert.doesNotMatch(component, /window\.print\(\)/);
+  }
+  const refund = readFileSync('src/components/public/RefundPolicyPage.tsx', 'utf8');
+  assert.ok(refund.includes("downloadPolicyPdf(policyMarkdown, 'Refund Policy')"));
+});
+
+test('Pages Functions stay scoped to the homepage and the API, and the build ships that config', () => {
+  const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
+  assert.equal(routes.version, 1);
+  const include = [...routes.include].sort();
+  assert.deepEqual(include, ['/', '/api', '/api/*', '/index.html']);
+  assert.deepEqual(routes.exclude, []);
+  // Every Pages Function must be reachable: the homepage metadata middleware and
+  // the /api handlers. Narrowing include further disables them on the deployment.
+  for (const file of ['functions/_middleware.js', 'functions/api/wake.ts', 'functions/api/studio/[[path]].ts']) {
+    assert.ok(readFileSync(file, 'utf8').length > 0);
+  }
+  assert.ok(include.some(rule => rule === '/' || rule === '/*'), '_routes.json must route the homepage');
+  assert.ok(include.some(rule => rule.startsWith('/api')), '_routes.json must route the API functions');
+});
+test('every public application path is resolvable and covered by a Cloudflare rewrite', () => {
+  const redirects = cloudflareAppRedirects();
+  // Policy subroutes render inside the /policy page and /affiliated is the
+  // documented alias for /affiliate.
+  const page: Record<string, string> = { '/policy/privacy': '/privacy-policy', '/policy/terms': '/terms-and-conditions', '/affiliated': '/affiliate' };
+  for (const route of PUBLIC_APP_PATHS) {
+    const expected = page[route] ?? route;
+    assert.equal(resolveAppRoute(route), expected);
+    assert.equal(resolveAppRoute(route + '/'), expected);
+    assert.ok(redirects.includes(`${route} / 200\n`), `missing rewrite for ${route}`);
+    assert.ok(redirects.includes(`${route}/ / 200\n`), `missing trailing-slash rewrite for ${route}`);
+  }
+});
+
+test('published disclaimer policies are reachable from footer and legacy cookie/legal links', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
+  const banner = readFileSync('src/components/common/CookieConsentBanner.tsx', 'utf8');
+  const settings = readFileSync('src/components/common/CookieSettingsPanel.tsx', 'utf8');
+  const general = readFileSync('src/components/public/GeneralContentDisclaimerPage.tsx', 'utf8');
+  const medical = readFileSync('src/components/public/MedicalDisclaimerPage.tsx', 'utf8');
+  assert.match(app, /GeneralContentDisclaimerPage/);
+  assert.match(app, /MedicalDisclaimerPage/);
+  assert.match(app, /policyDocument === 'cookies'/);
+  assert.match(footer, /General Content Disclaimer/);
+  assert.match(footer, /Medical Disclaimer/);
+  assert.match(footer, /Consent Information/);
+  assert.match(general, /general-content-policy\.md\?raw/);
+  assert.match(medical, /medical-disclaimer\.md\?raw/);
+  assert.match(banner, /appHref\('\/privacy-policy'\)/);
+  assert.match(settings, /appHref\('\/privacy-policy'\)/);
+  assert.doesNotMatch(app, /Policy placeholder|Our privacy policy and terms are being prepared/);
 });

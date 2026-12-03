@@ -37,12 +37,13 @@ export async function loadIndiaLocationLetter(letter: string): Promise<Row[]> {
   }
   return inFlight.get(letter)!;
 }
-export function IndiaBirthLocation({ value, onChange, error }: {
+export function IndiaBirthLocation({ value, onChange, error, initialQuery = "" }: {
   value: IndiaBirthPlace | null;
   onChange: (place: IndiaBirthPlace | null) => void;
   error?: string;
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -123,6 +124,7 @@ export function IndiaBirthLocation({ value, onChange, error }: {
         </div>
       )}
       {error && <p id="birthCity-error" className="booking-field-error">{error}</p>}
+      {!value && initialQuery && <p className="mt-2 text-xs text-[#73736C]">Saved profile city: {initialQuery}. Select the matching suggestion to confirm the birthplace and its approximate coordinates.</p>}
       <p className="mt-2 text-xs text-[#73736C]">
         Currently available for India only. More countries may be added later.
         Location data © <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline">GeoNames</a> (CC BY 4.0). Coordinates may be approximate.

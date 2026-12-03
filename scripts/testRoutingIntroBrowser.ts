@@ -9,8 +9,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || '../tools/bro
 const root = path.resolve('dist');
 const redirects = readFileSync(path.join(root, '_redirects'), 'utf8');
 for (const route of ['/about', '/feedback', '/ram-shalaka', '/ayurveda/vata']) {
-  assert.ok(redirects.includes(`${route} /index.html 200\n`));
+  assert.ok(redirects.includes(`${route} / 200\n`));
 }
+assert.ok(!redirects.includes('/index.html 200'), 'Pages would 308 /index.html back to /');
 const app = express();
 app.use('/api', (_req, res) => res.status(503).json({ error: 'Offline test backend' }));
 app.use(express.static(root));
