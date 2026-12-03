@@ -122,6 +122,7 @@ interface FakeProvider {
   fetchCalls: number;
   authHeaders: string[];
   apiVersions: string[];
+  returnUrls: string[];
   markPaid: (reference: string) => string;
   markCancelled: (reference: string) => void;
   markExpired: (reference: string) => void;
@@ -136,6 +137,7 @@ function createProvider(): FakeProvider {
     fetchCalls: 0,
     authHeaders: [],
     apiVersions: [],
+    returnUrls: [],
     markPaid(reference) {
       const order = orders.get(reference)!;
       order.status = "PAID";
@@ -178,6 +180,7 @@ function environment(provider: FakeProvider, overrides: Record<string, string> =
     if (url.pathname === "/pg/orders" && init.method === "POST") {
       provider.createCalls += 1;
       const body = JSON.parse(String(init.body)) as Record<string, any>;
+      provider.returnUrls.push(String(body.order_meta?.return_url ?? ""));
       const id = String(body.order_id);
       provider.orders.set(id, {
         status: "ACTIVE",
@@ -435,6 +438,11 @@ test("initiation charges the catalog amount and duplicate requests reuse one che
   const firstBody = (await first.json()) as Record<string, any>;
   assert.equal(firstBody.amountPaise, AMOUNT_PAISE);
   assert.equal(firstBody.status, "pending");
+  const returnedTo = new URL(h.provider.returnUrls[0]);
+  assert.equal(returnedTo.origin, "https://app.example.test");
+  assert.equal(returnedTo.searchParams.get("payment"), "return");
+  assert.equal(returnedTo.searchParams.get("booking"), "booking-1");
+  assert.equal(returnedTo.searchParams.get("paymentOrder"), firstBody.orderId);
   assert.match(
     firstBody.checkoutUrl,
     /^https:\/\/payments\.test\/v1\/checkout\/pg_[A-Za-z0-9_-]+#session=/,

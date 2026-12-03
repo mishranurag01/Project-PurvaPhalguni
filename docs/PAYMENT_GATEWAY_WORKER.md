@@ -114,9 +114,35 @@ cd build/payment-gateway
 npx wrangler deploy                 # only after owner approval and secrets set
 ```
 
-The generated `wrangler.json` has `routes: []`, `workers_dev: false` and
-`preview_urls: false`. Attaching a hostname and enabling production is an owner
-decision.
+The test build exposes the Worker on the account's `workers.dev` hostname and
+keeps `preview_urls: false`. For the connected account, the test endpoint is
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`. The
+`purvaphalguni.com` zone is not attached to the currently connected Cloudflare
+account, so a branded `payments-test.purvaphalguni.com` custom domain cannot be
+created from that account yet. The generated config remains sandbox-only.
+Do not set `VITE_PAYMENT_GATEWAY_URL` until the Worker is deployed and its
+`/healthz` endpoint reports a configured sandbox environment.
+
+The generated config supplies the safe, non-secret sandbox endpoint, return
+origin, exact CORS allowlist, API version and Firebase project ID. Before
+deployment, add these values in Wrangler/Cloudflare as appropriate:
+
+- Variable `PAYMENT_GATEWAY_KEY_ID`: Cashfree sandbox App ID.
+- Variable `FIREBASE_CLIENT_EMAIL`: service-account client email for the same
+  Firebase project used by the test website.
+- Encrypted secret `PAYMENT_GATEWAY_KEY_SECRET`: Cashfree sandbox Secret Key.
+- Encrypted secret `FIREBASE_PRIVATE_KEY`: matching Firebase service-account
+  private key. Store it as a Worker secret, not a Pages variable.
+- Optional encrypted secret `PAYMENT_GATEWAY_WEBHOOK_SECRET`: only if Cashfree
+  provides a separate webhook signing secret; otherwise it falls back to the
+  Cashfree Secret Key.
+
+After setting those values, deploy the generated artifact, check
+`/healthz`, configure the Cashfree sandbox webhook URL as
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`,
+then set the website build variable
+`VITE_PAYMENT_GATEWAY_URL=https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`.
+The browser URL is public and contains no credential material.
 
 ## Worker runtime limits
 

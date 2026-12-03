@@ -5,6 +5,7 @@ on:
     branches:
       - backup/before-auth-fixes
       - VISION
+      - fix-and-improvements
       - 'fix/**'
       - 'feat/**'
       - 'reconciliation/**'
@@ -12,6 +13,7 @@ on:
     branches:
       - main
       - J.A.R.V.I.S
+      - fix-and-improvements
   workflow_dispatch:
 
 permissions:

@@ -1,16 +1,49 @@
 # Payment integration roadmap
 
-> Current payment extension: see [Booking Payment Parts A/B](BOOKING_PAYMENT_PARTS_A_B.md). It supersedes the earlier five-stage/no-customer-payment description below; historical validation results remain unchanged.
+## Current payment architecture
 
+The active online payment implementation is the dedicated Cloudflare Worker
+under `deploy/payments/`, using Cashfree hosted web checkout. The Worker owns
+order creation, idempotency, provider verification, signed webhook validation
+and atomic Firestore settlement. The Render application server remains
+responsible for the existing booking APIs, manual UPI reconciliation and PDF
+receipt rendering/delivery; payment verification itself does not depend on
+Render being awake.
 
-## Current mode: manual UPI verification
+The test environment is:
 
-Booking requests must remain pending until an authorized administrator independently reconciles a bank/UPI transaction and confirms an available appointment slot. A client-supplied UTR or screenshot is untrusted. Store the verification decision, verifier identity, time, reference, amount and audit trail on a trusted backend; reject duplicate transaction references. Require recorded, valid consent. Do not allow browser clients to mark payments as paid or bookings as confirmed.
+- Website: `https://test.purvaphalguni.com`
+- Cashfree: Sandbox only
+- Worker: `https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`
+- Firebase project: `purvaphalguni092`
 
-## Future mode: Razorpay
+The Worker URL is available only after the Worker has been deployed and
+configured. Keep `VITE_PAYMENT_GATEWAY_URL` empty until its health check
+reports a configured sandbox environment.
 
-Implement a server-side provider adapter that creates orders from server-derived INR prices (in paise), stores provider order IDs against pending booking requests, verifies checkout signatures, independently checks captured payment status, verifies webhook signatures against the raw body, and processes webhook events idempotently. Reconcile amount, currency, order, payment and booking reference before confirmation. Secrets remain server-side only; never use VITE_ variables for secrets. Keep live Razorpay checkout disabled until merchant onboarding, secure persistence, consent checks, tests and deployment are ready.
+## Required test coverage before accepting the integration
 
-## Before merging VISION into J.A.R.V.I.S
+1. Signed-in booking owner can create or resume one idempotent Cashfree order.
+2. The server derives the amount from the booking and published service catalog.
+3. Cashfree checkout returns to the website with both the booking recovery
+   reference and payment order reference, so the booking/payment screen reopens.
+4. A redirect alone never marks a booking paid; the Worker independently checks
+   Cashfree and signed webhooks are validated against the raw request body.
+5. Duplicate, delayed, failed, cancelled, expired and out-of-order events do
+   not create duplicate settlement or incorrect booking confirmation.
+6. Firestore rules deny browser reads/writes to gateway orders, payment
+   evidence, webhook events and quotas.
+7. Receipts are issued only after verified settlement; a sleeping Render
+   instance may delay PDF delivery but must not reverse or hide the payment
+   verdict.
 
-Audit unused code and dependencies, production bundle size, Firestore rules, payment and consent workflows, Shri Ram Shalaka authenticity and the six-service animation regression. Do not merge or deploy until the checks pass.
+## Production is a separate release
+
+Do not enable Cashfree production credentials on the test site. Production
+requires the production domain, a production Worker configuration and secrets,
+Cashfree merchant onboarding/domain approval, production webhook registration,
+and a separate end-to-end release verification. The sandbox configuration
+must never be promoted by merely changing one environment variable.
+
+Manual UPI reconciliation remains available as a separately verified fallback.
+A client-submitted UTR or screenshot is never proof of payment.
