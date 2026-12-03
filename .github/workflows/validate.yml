@@ -50,6 +50,10 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npm run lint
+      - name: Validate dedicated Cashfree payment Worker
+        run: |
+          npm run test:payment-gateway
+          npm run build:payment-gateway
       - name: Run automated tests with Firebase emulators
         run: npm run test:all
       - name: Test encrypted Firestore backup format and restore guards
