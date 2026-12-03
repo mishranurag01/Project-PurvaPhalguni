@@ -173,6 +173,11 @@ The payment-specific CI gate runs `npm run test:payment-gateway` followed by
 `npm run build:payment-gateway`. The bundle build is local-only: it does not
 deploy a Worker, create routes, or embed credentials.
 
+Keep the root lockfile integrity-pinned. Apply dependency security updates with
+`npm audit fix --package-lock-only`, review the resulting lockfile diff, and
+commit the generated registry SHA-512 integrity metadata. Do not silence audit
+findings or hand-edit package integrity values.
+
 ## Tests
 
 ```bash
