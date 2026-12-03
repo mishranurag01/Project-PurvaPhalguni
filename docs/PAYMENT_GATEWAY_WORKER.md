@@ -169,6 +169,10 @@ environment is pinned to Node.js 24.22.3; the production Pages environment was
 left unchanged. This avoids engine mismatches in the current Firebase SDK
 packages.
 
+The test Pages environment is pinned to Node.js 24.22.3. Before promoting a
+payment change, verify the dependency audit, run the payment acceptance suite,
+and build the Worker bundle.
+
 The payment-specific CI gate runs `npm run test:payment-gateway` followed by
 `npm run build:payment-gateway`. The bundle build is local-only: it does not
 deploy a Worker, create routes, or embed credentials.
