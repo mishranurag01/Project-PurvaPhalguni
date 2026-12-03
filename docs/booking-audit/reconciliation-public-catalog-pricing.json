@@ -1,0 +1,106 @@
+{
+  "publicCatalog/vision": {
+    "updateTime": "2026-10-25T15:59:14.443206Z",
+    "services": [
+      {
+        "id": "service-c",
+        "code": null,
+        "price": 299,
+        "currency": "INR",
+        "isActive": true,
+        "visionPricing": {
+          "original": 399,
+          "discounted": 299,
+          "festive": 0,
+          "showOriginal": true,
+          "showDiscounted": true,
+          "serviceEnabled": true,
+          "buttonLabel": "Explore service"
+        }
+      },
+      {
+        "id": "service-a",
+        "code": null,
+        "price": 499,
+        "currency": "INR",
+        "isActive": true,
+        "visionPricing": {
+          "original": 799,
+          "discounted": 499,
+          "festive": 499,
+          "showOriginal": false,
+          "showDiscounted": false,
+          "serviceEnabled": true,
+          "buttonLabel": "Explore service"
+        }
+      },
+      {
+        "id": "service-m",
+        "code": null,
+        "price": 799,
+        "currency": "INR",
+        "isActive": false,
+        "visionPricing": {
+          "original": 999,
+          "discounted": 799,
+          "festive": 799,
+          "showOriginal": false,
+          "showDiscounted": false,
+          "serviceEnabled": false,
+          "buttonLabel": "Coming soon"
+        }
+      },
+      {
+        "id": "service-ma",
+        "code": null,
+        "price": 1199,
+        "currency": "INR",
+        "isActive": false,
+        "visionPricing": {
+          "original": 4999,
+          "discounted": 1199,
+          "festive": 1199,
+          "showOriginal": false,
+          "showDiscounted": false,
+          "serviceEnabled": false,
+          "buttonLabel": "Coming soon"
+        }
+      },
+      {
+        "id": "service-mca",
+        "code": null,
+        "price": 999,
+        "currency": "INR",
+        "isActive": false,
+        "visionPricing": {
+          "original": 3999,
+          "discounted": 999,
+          "festive": 999,
+          "showOriginal": false,
+          "showDiscounted": false,
+          "serviceEnabled": false,
+          "buttonLabel": "Coming soon"
+        }
+      },
+      {
+        "id": "service-mac",
+        "code": null,
+        "price": 1499,
+        "currency": "INR",
+        "isActive": false,
+        "visionPricing": {
+          "original": 7999,
+          "discounted": 1499,
+          "festive": 1499,
+          "showOriginal": false,
+          "showDiscounted": false,
+          "serviceEnabled": false,
+          "buttonLabel": "Coming soon"
+        }
+      }
+    ]
+  },
+  "publicAdministration/services": {
+    "readError": "HTTP Error 403: Forbidden"
+  }
+}

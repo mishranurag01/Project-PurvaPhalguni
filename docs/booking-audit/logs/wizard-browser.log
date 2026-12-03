@@ -1,0 +1,40 @@
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 1706 modules transformed.
+
+(!) outDir /tmp/booking-browser-build-S2MMw2 is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../../tmp/booking-browser-build-S2MMw2/.booking-browser.html                   0.37 kB │ gzip:   0.25 kB
+../../../tmp/booking-browser-build-S2MMw2/assets/.booking-browser-BhaPzTPC.css  118.17 kB │ gzip:  22.46 kB
+../../../tmp/booking-browser-build-S2MMw2/assets/pushNotifications-BAZ02wik.js   28.51 kB │ gzip:   8.87 kB
+../../../tmp/booking-browser-build-S2MMw2/assets/.booking-browser-cA-wRlG-.js   866.17 kB │ gzip: 262.05 kB
+
+✓ built in 5.20s
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 3.0s of this 5.1s build (58%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin @tailwindcss/vite:generate:build transform (47%, 2.4s, 1 call)
+Additional callback time came from callbacks under 1s.
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+
+PASS isolated A4 print document: authentic fixture fields, no website controls
+PASS 320px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 360px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 375px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 430px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 768px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 1024px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS 1440px: six stages, sole practitioner, picker activation, time summary, password confirmation, exclusive account modes, no duplicate contacts, back navigation, no horizontal overflow
+PASS modal visibility across 7 widths + landscape, focus containment/restoration, background wheel isolation, directional animation, bounded wheel and keyboard, Escape/cancel
+PASS precise birth errors/focus, stale edited location rejected, explicit Delhi Jaunapur selection with unresolved coordinates
+PASS backend-reconciled emulator receipt download and print actions, with appointment still pending
+PASS free service end-to-end: no UPI checkout, no paid receipt, read-only zero-value acknowledgement
+PASS existing verified account login on mobile viewport
+PASS emulator registration, client provisioning, unverified backend rejection, consultation details, consent, verification send/cooldown/refresh, final unpaid request, IST storage and locked receipt

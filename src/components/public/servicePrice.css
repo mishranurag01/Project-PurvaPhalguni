@@ -1,0 +1,23 @@
+/* Amount typography is isolated from surrounding headings, labels and chrome.
+   Match the existing refund reader's locally installed serif/fallback convention. */
+.service-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2em .4em;
+  max-width: 100%;
+  line-height: 1.3;
+  vertical-align: baseline;
+}
+.service-price-reference, .service-price-payable {
+  font-family: "Liberation Serif", "Times New Roman", "Nimbus Roman", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+.service-price-reference { color: #776f64; font-weight: 400; text-decoration: line-through; }
+.service-price-original { font-size: .8em; }
+.service-price-discounted { font-size: .9em; }
+.service-price-payable { font-size: 1em; font-weight: 700; }
+.service-price-discount { color: #047857; font-size: max(11px, .6em); font-weight: 600; white-space: nowrap; }
+.service-price-notice { flex-basis: 100%; color: #92400e; font-size: 12px; font-family: var(--font-sans); font-weight: 400; }

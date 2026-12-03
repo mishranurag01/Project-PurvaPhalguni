@@ -1,0 +1,1 @@
+GeoNames India postal-code data (IN.zip), CC BY 4.0. Attribution: https://www.geonames.org/ . Columns: [place,district,state,postalCode,latitude,longitude,accuracy]. These are approximate postal-place coordinates, not exact birthplace coordinates. Generated from user-supplied IN.zip. Install JSON files in public/locations/india/ .

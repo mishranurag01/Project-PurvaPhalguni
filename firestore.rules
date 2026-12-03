@@ -1,0 +1,468 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Phase 7.2 read models: publicAdministration/{settings,reviews}
+    // contains only {schemaVersion:1,value:<trusted public field projection>}.
+    // administrationSignals/current contains resource revision counters and a
+    // trusted profile-schema readiness flag, never profile contents;
+    // studioSignals/{templates,slots} and studioPreferenceSignals/{uid} contain
+    // {revision:number}. All publications/signals are trusted-server writes.
+    function validPublicEnvelope(data) {
+      return data.keys().hasOnly(['schemaVersion', 'value']) &&
+        data.keys().hasAll(['schemaVersion', 'value']) && data.schemaVersion == 1;
+    }
+    match /publicAdministration/{key} {
+      allow get: if key in ['settings', 'reviews'] &&
+        (resource == null || validPublicEnvelope(resource.data));
+      allow list, create, update, delete: if false;
+    }
+    match /administrationSignals/current {
+      allow get: if isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioSignals/{key} {
+      allow get: if key in ['templates', 'slots'] && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+    match /studioPreferenceSignals/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid && isStudioAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Security Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Reads trusted persisted state, never role/status claims from a stale token.
+    // get()/exists() do not invoke allow rules, so this is not recursive.
+    function isActiveClient() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(path) &&
+        get(path).data.id == request.auth.uid &&
+        get(path).data.role == 'client' &&
+        get(path).data.get('activeStatus', 'active') == 'active';
+    }
+
+    // Privacy exception: no read access is needed to submit this exact patch.
+    function restrictedClientWithdrawal() {
+      return existing().id == request.auth.uid && existing().role == 'client' &&
+        existing().get('activeStatus', 'active') in ['suspended', 'deactivated'] &&
+        existing().get('consentGiven', false) == true &&
+        incoming().consentGiven == false && incoming().consentWithdrawn == true &&
+        incoming().consentUpdatedAt == request.time &&
+        incoming().lastConsentWithdrawalAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(
+          ['consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt']);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // App records currently use ISO-8601 strings; serverTimestamp() values are
+    // accepted too for trusted callers and migrations.
+    function isValidTimestamp(value) {
+      return value is timestamp ||
+        (value is string && value.size() <= 35 &&
+          value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$'));
+    }
+
+    function isAdmin() {
+      // Both administration shells and direct SDK access honor active membership.
+      return isStudioAdmin();
+    }
+
+    // Studio read models match the trusted API's active membership checks.
+    function isStudioAdmin() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+
+      return isSignedIn() && exists(adminPath) &&
+        get(adminPath).data.get('activeStatus', 'active') == 'active' && get(adminPath).data.get('enabled', true) == true &&
+        (!exists(profilePath) || get(profilePath).data.get('activeStatus', 'active') == 'active');
+    }
+
+    // Public footer contact details: public read, trusted backend writes only.
+    // Only explicitly public contact fields may be stored here; no private settings.
+    match /publicSettings/contact {
+      allow get: if true;
+      allow list, delete: if false;
+      // Publication is validated and versioned by the shared trusted backend.
+      allow create, update: if false;
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'role']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'role', 'phone', 'birthDate', 'birthTime', 'birthCity', 'primaryIntention', 'assignedAffiliateId', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt', 'createdAt', 'activeStatus', 'consentDate', 'consentVersion', 'latitude', 'longitude', 'timezone']) &&
+        (!('consentDate' in data) || (data.consentDate is string && data.consentDate.size() <= 10)) &&
+        (!('consentVersion' in data) || (data.consentVersion is string && data.consentVersion.size() <= 80)) &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 100)) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.email is string && data.email.size() <= 256 &&
+        data.name is string && data.name.size() <= 120 &&
+        data.role in ['client', 'affiliate', 'admin'] &&
+        (!('activeStatus' in data) || data.activeStatus in ['active', 'pending', 'suspended', 'deactivated']) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 10 && data.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        (!('birthTime' in data) || (data.birthTime is string && data.birthTime.size() <= 5 && data.birthTime.matches('^[0-9]{2}:[0-9]{2}$'))) &&
+        (!('birthCity' in data) || (data.birthCity is string && data.birthCity.size() <= 200)) &&
+        (!('primaryIntention' in data) || (data.primaryIntention is string && data.primaryIntention.size() <= 2000)) &&
+        (!('assignedAffiliateId' in data) || (data.assignedAffiliateId is string && data.assignedAffiliateId.size() <= 128)) &&
+        (!('consentGiven' in data) || data.consentGiven is bool) &&
+        (!('consentWithdrawn' in data) || data.consentWithdrawn is bool) &&
+        (!('consentUpdatedAt' in data) || data.consentUpdatedAt is timestamp) &&
+        (!('lastConsentWithdrawalAt' in data) || data.lastConsentWithdrawalAt is timestamp) &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt));
+    }
+
+    // Consent audit markers are server timestamps; withdrawal history cannot be erased.
+    function validConsentChange() {
+      return !incoming().diff(existing()).affectedKeys().hasAny(['consentGiven','consentWithdrawn','consentUpdatedAt','lastConsentWithdrawalAt']) ||
+        (incoming().consentGiven is bool && incoming().consentWithdrawn == !incoming().consentGiven &&
+         incoming().consentUpdatedAt == request.time &&
+         ((incoming().consentWithdrawn && incoming().lastConsentWithdrawalAt == request.time) ||
+          (!incoming().consentWithdrawn && incoming().get('lastConsentWithdrawalAt', null) == existing().get('lastConsentWithdrawalAt', null))));
+    }
+    function bookingAffiliateAccess(data) {
+      return isSignedIn() && data.get('affiliateId','') == request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeStatus','active') == 'active' &&
+        exists(/databases/$(database)/documents/users/$(data.clientId)) &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.get('consentWithdrawn',false) == false &&
+        hasClientAssignment(data.clientId, request.auth.uid);
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'clientId', 'affiliateId', 'serviceId', 'status', 'amount']) &&
+        data.keys().hasOnly(['id', 'clientId', 'clientName', 'clientEmail', 'affiliateId', 'affiliateName', 'serviceId', 'serviceName', 'status', 'paymentStatus', 'amount', 'clientIntention', 'createdAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.clientId is string && data.clientId.size() <= 128 &&
+        data.affiliateId is string && data.affiliateId.size() <= 128 &&
+        data.serviceId is string && data.serviceId.size() <= 64 &&
+        data.status in ['confirmed', 'rescheduled', 'completed', 'cancelled'] &&
+        data.amount is number && data.amount >= 0 &&
+        (!('clientIntention' in data) || (data.clientIntention is string && data.clientIntention.size() <= 1000));
+    }
+
+    function isValidSummary(data) {
+      return data.keys().hasAll(['id', 'bookingId', 'clientId', 'authorId', 'title', 'coreAstrologicalFocus', 'isSharedWithClient']) &&
+        data.keys().hasOnly(['id', 'bookingId', 'clientId', 'authorId', 'authorName', 'title', 'coreAstrologicalFocus', 'cartomancySpreads', 'reflectiveInsights', 'suggestedContemplations', 'isSharedWithClient', 'createdAt', 'updatedAt', 'sharedAt', 'approvedBy']) &&
+        data.id is string && data.id.size() <= 128 &&
+        isValidId(data.bookingId) &&
+        isValidId(data.clientId) &&
+        isValidId(data.authorId) &&
+        data.title is string && data.title.size() <= 200 &&
+        data.coreAstrologicalFocus is string && data.coreAstrologicalFocus.size() <= 5000 &&
+        data.isSharedWithClient is bool && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() > 0 && data.approvedBy.size() <= 128)) &&
+        (!('cartomancySpreads' in data) || (data.cartomancySpreads is string && data.cartomancySpreads.size() <= 10000)) &&
+        (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120)) &&
+        (!('reflectiveInsights' in data) || (data.reflectiveInsights is string && data.reflectiveInsights.size() <= 10000)) &&
+        (!('suggestedContemplations' in data) || (data.suggestedContemplations is list && isValidContemplations(data.suggestedContemplations))) &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt)) &&
+        (!('sharedAt' in data) || isValidTimestamp(data.sharedAt));
+    }
+
+    // Rules cannot iterate over a list, so validate each allowed slot. This
+    // keeps summary arrays small and ensures the app receives strings only.
+    function isValidContemplations(items) {
+      return items.size() <= 20 &&
+        (items.size() < 1 || (items[0] is string && items[0].size() <= 300)) &&
+        (items.size() < 2 || (items[1] is string && items[1].size() <= 300)) &&
+        (items.size() < 3 || (items[2] is string && items[2].size() <= 300)) &&
+        (items.size() < 4 || (items[3] is string && items[3].size() <= 300)) &&
+        (items.size() < 5 || (items[4] is string && items[4].size() <= 300)) &&
+        (items.size() < 6 || (items[5] is string && items[5].size() <= 300)) &&
+        (items.size() < 7 || (items[6] is string && items[6].size() <= 300)) &&
+        (items.size() < 8 || (items[7] is string && items[7].size() <= 300)) &&
+        (items.size() < 9 || (items[8] is string && items[8].size() <= 300)) &&
+        (items.size() < 10 || (items[9] is string && items[9].size() <= 300)) &&
+        (items.size() < 11 || (items[10] is string && items[10].size() <= 300)) &&
+        (items.size() < 12 || (items[11] is string && items[11].size() <= 300)) &&
+        (items.size() < 13 || (items[12] is string && items[12].size() <= 300)) &&
+        (items.size() < 14 || (items[13] is string && items[13].size() <= 300)) &&
+        (items.size() < 15 || (items[14] is string && items[14].size() <= 300)) &&
+        (items.size() < 16 || (items[15] is string && items[15].size() <= 300)) &&
+        (items.size() < 17 || (items[16] is string && items[16].size() <= 300)) &&
+        (items.size() < 18 || (items[17] is string && items[17].size() <= 300)) &&
+        (items.size() < 19 || (items[18] is string && items[18].size() <= 300)) &&
+        (items.size() < 20 || (items[19] is string && items[19].size() <= 300));
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['id', 'clientId', 'authorId', 'text', 'isPrivate', 'category']) &&
+        data.keys().hasOnly(['id', 'clientId', 'authorId', 'text', 'isPrivate', 'category', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 128 &&
+        isValidId(data.clientId) &&
+        isValidId(data.authorId) &&
+        data.text is string && data.text.size() <= 10000 &&
+        data.isPrivate == true &&
+        data.category in ['General', 'Constitutional Tendencies', 'Dasha Dynamics', 'Cartomancy Reflections'] &&
+        (!('createdAt' in data) || isValidTimestamp(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function messagingEnabled(profile) {
+      return profile.get('permissions', {}).get('canDirectMessageClients', false) == true;
+    }
+    // approvedBy is written only by a trusted administrator. Any practitioner
+    // edit must remove it, invalidating approval of the previous content.
+    function summaryVisible(data) {
+      return data.isSharedWithClient == true &&
+        (data.get('approvedBy', '') != '' ||
+         get(/databases/$(database)/documents/users/$(data.authorId)).data.get('permissions', {}).get('requireAdminSummaryReview', true) == false);
+    }
+    function validSummaryPublication(data) {
+      return isAdmin() ||
+        (!('approvedBy' in data) &&
+         (!data.isSharedWithClient ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('permissions', {}).get('requireAdminSummaryReview', true) == false));
+    }
+
+    function canReadMessage(data) {
+      let caller = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let otherId = data.senderId == request.auth.uid ? data.recipientId : data.senderId;
+      let other = get(/databases/$(database)/documents/users/$(otherId)).data;
+      return caller.get('activeStatus', 'active') == 'active' &&
+        other.get('activeStatus', 'active') == 'active' &&
+        (data.senderId == request.auth.uid || data.recipientId == request.auth.uid) &&
+        ((caller.role == 'client' && other.role == 'affiliate' && messagingEnabled(other) && hasClientAssignment(request.auth.uid, otherId)) ||
+         (caller.role == 'affiliate' && other.role == 'client' && messagingEnabled(caller) && hasClientAssignment(otherId, request.auth.uid)));
+    }
+
+    function hasClientAssignment(clientId, affiliateId) {
+      return exists(/databases/$(database)/documents/users/$(affiliateId)) &&
+        get(/databases/$(database)/documents/users/$(affiliateId)).data.get('activeStatus', 'active') == 'active' &&
+        exists(/databases/$(database)/documents/users/$(clientId)) &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.role == 'client' &&
+        // Match backend isActiveStatus: legacy missing status remains active.
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('activeStatus', 'active') == 'active' &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentGiven',false) == true &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.get('consentWithdrawn',false) == false &&
+        get(/databases/$(database)/documents/users/$(clientId)).data.assignedAffiliateId == affiliateId;
+    }
+
+    function hasValidAffiliateAssignment(data) {
+      return !('assignedAffiliateId' in data) ||
+        (isValidId(data.assignedAffiliateId) &&
+          exists(/databases/$(database)/documents/users/$(data.assignedAffiliateId)) &&
+          get(/databases/$(database)/documents/users/$(data.assignedAffiliateId)).data.role == 'affiliate');
+    }
+
+    function hasValidSummaryBooking(data) {
+      return exists(/databases/$(database)/documents/users/$(data.clientId)) &&
+        get(/databases/$(database)/documents/users/$(data.clientId)).data.role == 'client' &&
+        exists(/databases/$(database)/documents/bookings/$(data.bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.clientId == data.clientId &&
+        (isAdmin() || (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(data.clientId, request.auth.uid) &&
+          get(/databases/$(database)/documents/bookings/$(data.bookingId)).data.affiliateId == request.auth.uid
+        ));
+    }
+
+    // 1. Users Collection: Strict PII Isolation
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && ((request.auth.uid == userId && (resource == null || isActiveClient() || existing().role == 'affiliate')) || isAdmin());
+      allow list: if isSignedIn() && ((resource.data.id == request.auth.uid && (isActiveClient() || resource.data.role == 'affiliate')) || isAdmin());
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
+                    incoming().id == userId && incoming().createdAt == request.time &&
+                    !('consentUpdatedAt' in incoming()) && !('lastConsentWithdrawalAt' in incoming()) &&
+                    !('consentDate' in incoming()) && !('consentVersion' in incoming()) &&
+                    ((isAdmin() && hasValidAffiliateAssignment(incoming())) ||
+                      (request.auth.uid == userId && incoming().role == 'client' && !('activeStatus' in incoming()) && !('assignedAffiliateId' in incoming())));
+      allow update: if isValidId(userId) && isSignedIn() && incoming().id == userId && isValidUserProfile(incoming()) && validConsentChange() && (
+        (isAdmin() && hasValidAffiliateAssignment(incoming()) &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)) ||
+        (
+          request.auth.uid == userId &&
+          (isActiveClient() || existing().role == 'affiliate' || restrictedClientWithdrawal()) &&
+          incoming().id == existing().id &&
+          incoming().role == existing().role &&
+          incoming().get('assignedAffiliateId',null) == existing().get('assignedAffiliateId',null) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'consentGiven', 'consentWithdrawn', 'consentUpdatedAt', 'lastConsentWithdrawalAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Bookings Collection
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        isStudioAdmin() ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid) ||
+        bookingAffiliateAccess(resource.data)
+      );
+      allow list: if isSignedIn() && (
+        isStudioAdmin() ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid) ||
+        bookingAffiliateAccess(resource.data)
+      );
+      // Booking writes are performed only by trusted server-side services.
+      // Client SDK requests cannot establish payment verification or consent.
+      allow create, update, delete: if false;
+    }
+
+    // Studio notification inbox: trusted server writes only. No browser may
+    // forge alerts, read another role's alerts, or mark payments as verified.
+    match /adminNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isStudioAdmin();
+      // Collection queries cannot prove per-document ID validation. Membership
+      // is the authorization boundary; all notification writes stay server-only.
+      allow list: if isStudioAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 3. Reading Summaries Collection
+    match /readingSummaries/{summaryId} {
+      allow get: if isValidId(summaryId) && isSignedIn() && (
+        isAdmin() ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid && summaryVisible(resource.data))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid)) ||
+        (isActiveClient() && resource.data.clientId == request.auth.uid && summaryVisible(resource.data))
+      );
+      allow create: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
+        incoming().id == summaryId && incoming().authorId == request.auth.uid &&
+        'createdAt' in incoming() && 'updatedAt' in incoming() &&
+        hasValidSummaryBooking(incoming()) && validSummaryPublication(incoming()) &&
+        (!('approvedBy' in incoming()) || incoming().approvedBy == request.auth.uid);
+      allow update: if isValidId(summaryId) && isSignedIn() && isValidSummary(incoming()) &&
+        incoming().id == summaryId && existing().id == summaryId &&
+        incoming().authorId == existing().authorId && incoming().clientId == existing().clientId &&
+        incoming().bookingId == existing().bookingId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        hasValidSummaryBooking(incoming()) && validSummaryPublication(incoming()) &&
+        (!('approvedBy' in incoming()) || (isAdmin() && incoming().approvedBy == request.auth.uid)) &&
+        (isAdmin() || existing().authorId == request.auth.uid);
+      allow delete: if isValidId(summaryId) && (isAdmin() || (isSignedIn() &&
+        existing().authorId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        hasValidSummaryBooking(existing())));
+    }
+
+    // 4. Practitioner Notes: Strictly Private, Client Never Has Read Access
+    match /practitionerNotes/{noteId} {
+      allow get: if isValidId(noteId) && isSignedIn() && (
+        isAdmin() ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (resource.data.authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(resource.data.clientId, request.auth.uid))
+      );
+      allow create: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) &&
+        incoming().id == noteId && incoming().authorId == request.auth.uid &&
+        'createdAt' in incoming() && 'updatedAt' in incoming() &&
+        (isAdmin() || (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(incoming().clientId, request.auth.uid)
+        ));
+      allow update: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
+        incoming().id == noteId && existing().id == noteId &&
+        incoming().authorId == existing().authorId && incoming().clientId == existing().clientId &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+        (isAdmin() || (existing().authorId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+          hasClientAssignment(existing().clientId, request.auth.uid))));
+      allow delete: if isValidId(noteId) && (isAdmin() || (isSignedIn() &&
+        existing().authorId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'affiliate' &&
+        hasClientAssignment(existing().clientId, request.auth.uid)));
+    }
+
+    // 5. Direct Messages Collection
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      allow list: if isSignedIn() && (isAdmin() || canReadMessage(existing()));
+      // Persisted ingestion is server-only: Rules cannot check Auth disablement
+      // or token revocation. The session-memory UI does not ingest here.
+      allow create, update, delete: if false;
+    }
+
+    // Six public services share this exact document. It contains no customer,
+    // payment, credential or administrator metadata; trusted Save Changes publishes it.
+    // Legacy {services:[...]} is readable until a normal Studio save adds revision metadata.
+    // Read predicate protects the public field boundary. Complete amount/tier/type
+    // validation belongs to the trusted publisher; all browser writes are denied.
+    // Repeating that full validator for six rows exceeds Rules' expression budget.
+    function validCatalogRow(data) {
+      let pricing = data.visionPricing;
+      return data.keys().hasOnly(['id','code','name','shortDesc','fullDesc','duration','durationMinutes','price','currency','includes','preparationInstructions','isActive','isPopular','visionPricing']) &&
+        pricing.keys().hasOnly(['original','discounted','festive','showOriginal','showDiscounted','serviceEnabled','buttonLabel','activeTier']) &&
+        data.id in ['service-c','service-a','service-m','service-ma','service-mca','service-mac'] &&
+        data.price is number && data.currency == 'INR' && data.isActive is bool;
+    }
+    function validServiceCatalog(data) {
+      return data.keys().hasAll(['services']) &&
+        ((!('schemaVersion' in data) && data.keys().hasOnly(['services'])) ||
+          (data.keys().hasAll(['schemaVersion','revision','publishedAt']) &&
+           data.keys().hasOnly(['schemaVersion','revision','publishedAt','services']) &&
+           data.schemaVersion == 1 && data.revision is int && data.revision > 0 && data.publishedAt is string)) &&
+        data.services is list && data.services.size() == 6 &&
+        validCatalogRow(data.services[0]) && validCatalogRow(data.services[1]) && validCatalogRow(data.services[2]) &&
+        validCatalogRow(data.services[3]) && validCatalogRow(data.services[4]) && validCatalogRow(data.services[5]);
+    }
+    match /publicCatalog/vision {
+      allow get: if resource == null || validServiceCatalog(resource.data);
+      allow list, create, update, delete: if false; // Admin SDK after transaction membership check only.
+    }
+
+    // 6. Trusted Admins Collection: Read-Only for verification, writes strictly admin
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      // Admin bootstrap/delegation is performed by a trusted project owner
+      // through Firebase Console or server-side Admin SDK (which bypasses rules).
+      allow create, update, delete: if false;
+    }
+
+    // 7. Payment gateway records: server-only. The dedicated payment Worker
+    // writes these through its service account after independent provider
+    // verification; browsers never read or write them directly.
+    match /paymentGatewayOrders/{orderId} {
+      allow read, write: if false;
+    }
+    match /paymentGatewayPayments/{reference} {
+      allow read, write: if false;
+    }
+    match /paymentGatewayEvents/{eventId} {
+      allow read, write: if false;
+    }
+    match /paymentQuota/{key} {
+      allow read, write: if false;
+    }
+  }
+}

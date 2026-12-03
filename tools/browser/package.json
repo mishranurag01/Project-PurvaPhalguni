@@ -1,0 +1,10 @@
+{
+  "name": "purvaphalguni-browser-verification",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Existing CI browser tools isolated from application dependency resolution",
+  "dependencies": {
+    "axe-core": "4.14.0",
+    "playwright": "^1.62.1"
+  }
+}

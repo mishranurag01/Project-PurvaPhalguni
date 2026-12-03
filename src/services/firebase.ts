@@ -1,0 +1,144 @@
+import { loopbackEmulatorHost } from '../shared/emulatorHosts';
+/**
+ * Firebase Client SDK Initialization & Error Handling
+ * Uses the Firebase project configured in firebase-applet-config.json.
+ */
+
+import { initializeApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+
+// Emulator routing is enabled only when the Firebase CLI explicitly supplies its
+// emulator environment variables. Production/browser initialization is unchanged.
+const hasNodeProcess = typeof process !== 'undefined';
+// Studio builds may opt into loopback-only demo emulators. Public builds leave
+// these defines absent and retain their existing configuration/behavior.
+const studioEmulators = import.meta.env?.VITE_STUDIO_LOCAL_EMULATORS === 'true';
+if (studioEmulators && typeof window !== 'undefined' && !['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)) {
+  throw new Error('The local Studio build can run only on a loopback host.');
+}
+const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
+// The web API key is a public client identifier, but it is still kept out of
+// version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
+const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
+  || (hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
+const selectedConfig = studioConfig
+  ? JSON.parse(studioConfig)
+  : { ...firebaseConfig, apiKey: configuredApiKey };
+const authEmulatorHost = hasNodeProcess
+  ? process.env.FIREBASE_AUTH_EMULATOR_HOST
+  : studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined;
+const firestoreEmulatorHost = hasNodeProcess
+  ? process.env.FIRESTORE_EMULATOR_HOST
+  : studioEmulators ? (import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined;
+const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
+  ? (hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)
+  : undefined;
+
+if (authEmulatorHost) loopbackEmulatorHost(authEmulatorHost);
+if (firestoreEmulatorHost) loopbackEmulatorHost(firestoreEmulatorHost);
+
+if (!selectedConfig.apiKey) {
+  // Emulators and Node-side tests accept any key, so they get a demo value.
+  // A real browser build without VITE_FIREBASE_API_KEY must fail loudly instead
+  // of shipping a site whose sign-in is silently broken.
+  if (emulatorProjectId || hasNodeProcess) {
+    selectedConfig.apiKey = 'demo-emulator-key';
+  } else {
+    throw new Error('Firebase Web API key is not configured: set VITE_FIREBASE_API_KEY for this build (see .env.example).');
+  }
+}
+
+// The CLI's demo project ID keeps local tests isolated from the configured live project.
+export const app = initializeApp(
+  emulatorProjectId
+    ? { ...selectedConfig, projectId: emulatorProjectId }
+    : selectedConfig
+);
+
+// Use the default Firestore database for this Firebase project.
+// Loopback browser emulators use long polling to avoid streamed WebChannel stalls
+// in the acceptance harness. Production and Node clients keep SDK defaults.
+export const db = typeof window !== 'undefined' && firestoreEmulatorHost
+  ? initializeFirestore(app, { experimentalForceLongPolling: true })
+  : getFirestore(app);
+
+// Initialize Firebase Auth.
+export const auth = getAuth(app);
+
+if (authEmulatorHost) {
+  connectAuthEmulator(auth, `http://${authEmulatorHost}`, { disableWarnings: true });
+}
+
+if (firestoreEmulatorHost) {
+  const separator = firestoreEmulatorHost.lastIndexOf(':');
+  const host = firestoreEmulatorHost.slice(0, separator);
+  const port = Number(firestoreEmulatorHost.slice(separator + 1));
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('Invalid FIRESTORE_EMULATOR_HOST. Expected host:port.');
+  }
+  connectFirestoreEmulator(db, host, port);
+}
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
+    operationType,
+    path
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function testConnection(): Promise<boolean> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+      return false;
+    }
+    // A missing document or a permission-denied response still confirms that
+    // the client reached Firestore; security rules may intentionally deny it.
+    return true;
+  }
+}

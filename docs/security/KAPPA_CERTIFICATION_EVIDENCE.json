@@ -1,0 +1,205 @@
+{
+  "phase": "Kappa re-certification",
+  "reviewedAt": "2026-11-07T16:13:18.975079+00:00",
+  "repositorySecurity": "PASS",
+  "productionReadiness": "NOT VERIFIED",
+  "remainingConfirmedFindings": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "findingResolutions": {
+    "KAPPA-M01": "CLOSED"
+  },
+  "initialCertification": {
+    "phase": "Kappa",
+    "reviewedAt": "2026-11-07T14:08:50.490171+00:00",
+    "repositorySecurity": "FAIL",
+    "productionReadiness": "BLOCKED",
+    "remainingConfirmedFindings": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "KAPPA-M01",
+        "severity": "medium",
+        "title": "Trailing slash bypasses authoritative chart authorization",
+        "locations": [
+          "src/server/authoritativeLegacy.ts:28",
+          "src/server/authoritativeLegacy.ts:33",
+          "src/server/api.ts:1365",
+          "src/server/authMiddleware.ts:343"
+        ],
+        "trustedState": {
+          "assignmentMatches": false,
+          "consentGiven": false,
+          "consentWithdrawn": true
+        },
+        "results": [
+          {
+            "path": "/api/charts/generate",
+            "expectedStatus": 403,
+            "actualStatus": 403
+          },
+          {
+            "path": "/api/charts/generate/",
+            "expectedStatus": 403,
+            "actualStatus": 200
+          },
+          {
+            "path": "/api/CHARTS/GENERATE/",
+            "expectedStatus": 403,
+            "actualStatus": 200
+          }
+        ],
+        "environment": "loopback demo Auth/Firestore emulators; synthetic identities; local chart engine",
+        "status": "CONFIRMED_OPEN"
+      }
+    ],
+    "iotaEvidenceReused": {
+      "automatedPassed": 427,
+      "browserChecksPassed": 49,
+      "originalProbesPassed": 14,
+      "coveredSourceHashesMatched": 379,
+      "sourceHashMismatches": 0
+    },
+    "newSecretReview": {
+      "reports": {
+        "candidates": 1,
+        "classification": "generated source hash, verified against source SHA256"
+      },
+      "ruleSnapshots": {
+        "candidates": 2,
+        "classification": "private-key header detector pattern and public Slack documentation placeholder; no private key material"
+      }
+    },
+    "staging": {
+      "stagedPaths": [],
+      "rawScanArtifactsStaged": false,
+      "secretValuesPrinted": false
+    },
+    "scope": "independent repository review only; no application remediation or production verification",
+    "sourceChangesMade": false
+  },
+  "recertification": {
+    "reviewedAt": "2026-11-07T16:13:18.975079+00:00",
+    "repositorySecurity": "PASS",
+    "productionReadiness": "NOT VERIFIED",
+    "remainingConfirmedFindings": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "resolvedFinding": "KAPPA-M01",
+    "resolution": "Shared route/method policy and terminal live-mode authority barrier; Firestore authorization retained",
+    "before": [
+      {
+        "path": "/api/charts/generate",
+        "status": 403
+      },
+      {
+        "path": "/api/charts/generate/",
+        "status": 200
+      },
+      {
+        "path": "/api/CHARTS/GENERATE/",
+        "status": 200
+      }
+    ],
+    "after": [
+      {
+        "case": "reassignment",
+        "results": [
+          {
+            "path": "/charts/generate",
+            "status": 403
+          },
+          {
+            "path": "/charts/generate/",
+            "status": 403
+          },
+          {
+            "path": "/CHARTS/GENERATE/",
+            "status": 403
+          },
+          {
+            "path": "/ch%61rts/%67enerate/",
+            "status": 403
+          },
+          {
+            "path": "/charts/generate%2f",
+            "status": 403
+          }
+        ]
+      },
+      {
+        "case": "withdrawnConsent",
+        "results": [
+          {
+            "path": "/charts/generate",
+            "status": 403
+          },
+          {
+            "path": "/charts/generate/",
+            "status": 403
+          },
+          {
+            "path": "/CHARTS/GENERATE/",
+            "status": 403
+          },
+          {
+            "path": "/ch%61rts/%67enerate/",
+            "status": 403
+          },
+          {
+            "path": "/charts/generate%2f",
+            "status": 403
+          }
+        ]
+      }
+    ],
+    "focusedTests": {
+      "routeSecurity": 10,
+      "studioApi": 21,
+      "epsilonSecurity": 8,
+      "summaryAuthorization": 1,
+      "apiResilience": 8,
+      "distinctPassed": 48,
+      "remainingFailed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "lint": "PASS",
+    "focusedSemgrep": {
+      "files": 4,
+      "findings": 0,
+      "errors": 0,
+      "latestPolicyAndTestRecheck": 2
+    },
+    "focusedGitleaks": {
+      "files": 4,
+      "candidates": 0
+    },
+    "supplyChain": {
+      "packageEntries": 476,
+      "actionPins": 17,
+      "failures": 0
+    },
+    "sourceHashes": {
+      "src/server/legacyRoutePolicy.ts": "7fd3e24e8b7b1d2d160fab8f7a99b4b773930b10ae773f8d6c37c88fa42b0430",
+      "src/server/authoritativeLegacy.ts": "ee5d70967a3812c272742528e85aad0baffe6af37397c9cd18a94d0a74a95775",
+      "src/server/api.ts": "cebb2f877789924b51c0ad089bffa625920911bff8d8451ccb228cca5111add9",
+      "src/tests/legacyRouteSecurity.test.ts": "3ade1abe0048117f32c460ebb349ae1637ed4cfa52f5891ebe25df9b847170fe",
+      "package.json": "ae74ef0c8c67b15b5b005c57d718a3fc0c06ccba7604d351125f96135130ca85"
+    },
+    "details": "docs/security/KAPPA_M01_RECERTIFICATION.md",
+    "originalReviewPreserved": true,
+    "productionAccess": false,
+    "gitMutations": false
+  }
+}

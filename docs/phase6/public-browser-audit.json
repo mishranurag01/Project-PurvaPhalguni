@@ -1,0 +1,91 @@
+{
+  "checks": [
+    "cookie settings supports Escape and returns to the unanswered consent choice",
+    "consent modal contains keyboard focus and restores focus after dismissal",
+    "320: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+    "375: celestial hero and six original service cards present",
+    "375: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+    "1440: celestial hero and six original service cards present",
+    "1440: all 225 mapped cells have minimum targets, enlargement and keyboard selection",
+    "/admin: unauthenticated visitor cannot see private administration",
+    "/client: unauthenticated visitor cannot see private administration",
+    "/affiliate: unauthenticated visitor cannot see private administration",
+    "no uncaught browser exceptions during public route audit"
+  ],
+  "functionalErrors": [],
+  "findings": [],
+  "measurements": [
+    {
+      "url": "/ram-shalaka",
+      "width": 320,
+      "domContentLoadedMs": 139,
+      "resourceBytes": 1129036
+    },
+    {
+      "url": "/",
+      "width": 375,
+      "domContentLoadedMs": 102,
+      "resourceBytes": 1287141
+    },
+    {
+      "url": "/ayurveda/kapha",
+      "width": 375,
+      "domContentLoadedMs": 105,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/pitta",
+      "width": 375,
+      "domContentLoadedMs": 81,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/vata",
+      "width": 375,
+      "domContentLoadedMs": 95,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ram-shalaka",
+      "width": 375,
+      "domContentLoadedMs": 133,
+      "resourceBytes": 1124089
+    },
+    {
+      "url": "/",
+      "width": 1440,
+      "domContentLoadedMs": 112,
+      "resourceBytes": 1287141
+    },
+    {
+      "url": "/ayurveda/kapha",
+      "width": 1440,
+      "domContentLoadedMs": 85,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/pitta",
+      "width": 1440,
+      "domContentLoadedMs": 72,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ayurveda/vata",
+      "width": 1440,
+      "domContentLoadedMs": 97,
+      "resourceBytes": 1128207
+    },
+    {
+      "url": "/ram-shalaka",
+      "width": 1440,
+      "domContentLoadedMs": 90,
+      "resourceBytes": 1124089
+    }
+  ],
+  "limitations": [
+    "Synthetic unavailable external providers",
+    "Local timings are not field Core Web Vitals",
+    "Automated axe findings require owner review; not a WCAG certification",
+    "No actual production or device delivery tested"
+  ]
+}

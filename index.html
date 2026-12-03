@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PURVAPHALGUNI — Medical Astrology &amp; Cartomancy</title>
+    <meta name="description" content="PURVAPHALGUNI — Medical Astrology &amp; Cartomancy. Where celestial patterns meet the language of health and human experience in a sophisticated private observatory." />
+<link rel="canonical" href="https://purvaphalguni.com/" />
+<!-- Open Graph: WhatsApp, Facebook, LinkedIn -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="PurvaPhalguni" />
+<meta property="og:locale" content="en_IN" />
+<meta property="og:url" content="https://purvaphalguni.com/" />
+<meta property="og:title" content="PurvaPhalguni | Where Science Meets the Cosmos" />
+<meta property="og:description" content="Explore medical astrology, tarot, runes, Ayurveda and celestial wisdom through PurvaPhalguni." />
+<!-- Original image: No cropping or compression -->
+<meta property="og:image" content="https://purvaphalguni.com/og-cover.png" />
+<meta property="og:image:secure_url" content="https://purvaphalguni.com/og-cover.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1536" />
+<meta property="og:image:height" content="931" />
+<meta property="og:image:alt" content="PurvaPhalguni celestial illustration featuring astrology, tarot, runes, Ayurveda and medical science." />
+<!-- X / Twitter -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="PurvaPhalguni | Where Science Meets the Cosmos" />
+<meta name="twitter:description" content="Explore astrology, tarot, runes, Ayurveda and medical science." />
+<meta name="twitter:image" content="https://purvaphalguni.com/og-cover.png" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="stylesheet" href="/fonts/public-fonts.css" />
+    <style>
+      /* The testing notice occupies its own full-width row, so it never covers the brand header. */
+      #testing-phase-compact, #testing-phase-popup, #testing-phase-backdrop { box-sizing: border-box; }
+      #testing-phase-compact {
+        appearance: none;
+        display: none;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        width: 100%;
+        min-height: 32px;
+        align-items: center;
+        justify-content: center;
+        padding: 7px 12px;
+        border: 0;
+        border-bottom: 1px solid rgba(217,168,123,.5);
+        border-radius: 0;
+        background: #141927;
+        color: #f2d8b9;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font: 500 clamp(8px, 2.35vw, 12px)/1.25 Inter, system-ui, sans-serif;
+        letter-spacing: 0;
+      }
+      .pf-testing-seen #testing-phase-compact,
+      .pf-testing-first #testing-phase-compact { display: flex; }
+      #testing-phase-compact {
+        opacity: 1;
+        transform: translateY(0);
+        transition: opacity 900ms ease 700ms, transform 1100ms cubic-bezier(.16,1,.3,1) 650ms;
+      }
+      .pf-testing-first:not(.pf-testing-dismissed) #testing-phase-compact {
+        opacity: 0;
+        transform: translateY(-100%);
+        visibility: hidden;
+        transition-delay: 0ms;
+      }
+      .pf-testing-first.pf-testing-dismissed #testing-phase-compact {
+        opacity: 1;
+        transform: translateY(0);
+        visibility: visible;
+      }
+      #testing-phase-backdrop {
+        display: none;
+        pointer-events: none;
+        position: fixed;
+        z-index: 49;
+        inset: 0;
+        background: rgba(15,19,31,.38);
+        -webkit-backdrop-filter: blur(7px);
+        backdrop-filter: blur(7px);
+        opacity: 0;
+        transition: opacity 650ms ease;
+      }
+      .pf-testing-first:not(.pf-testing-dismissed) #testing-phase-backdrop {
+        display: block;
+        opacity: 1;
+      }
+      .pf-testing-first.pf-testing-dismissed #testing-phase-backdrop {
+        display: block;
+        opacity: 0;
+      }
+      .pf-testing-reopened.pf-testing-reopened #testing-phase-backdrop {
+        display: block;
+        opacity: 1;
+      }
+      /* The notice is a press-and-hold control, not selectable/copyable text. */
+      #testing-phase-popup, #testing-phase-popup * {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #testing-phase-popup { touch-action: pan-y; }
+      #testing-phase-popup {
+        display: none;
+        position: fixed;
+        z-index: 51;
+        top: 0;
+        left: 50%;
+        width: min(1080px, calc(100vw - 48px));
+        padding: clamp(26px, 3vw, 36px) clamp(28px, 4vw, 58px) clamp(24px, 3vw, 34px);
+        border: 1px solid rgba(255,255,255,.95);
+        border-radius: 16px;
+        background: rgba(255,255,255,.91);
+        -webkit-backdrop-filter: blur(18px) saturate(125%);
+        backdrop-filter: blur(18px) saturate(125%);
+        box-shadow: 0 24px 85px rgba(9,15,26,.22), inset 0 1px 0 rgba(255,255,255,.95);
+        text-align: center;
+        opacity: 1;
+        transform: translate(-50%, calc(50vh - 50%));
+        will-change: transform, opacity;
+        transition: opacity 1350ms ease, transform 1500ms cubic-bezier(.16,1,.3,1), visibility 0s linear 1500ms;
+      }
+      .pf-testing-first:not(.pf-testing-dismissed) #testing-phase-popup { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .pf-testing-first.pf-testing-dismissed #testing-phase-popup {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        visibility: hidden;
+        transform: translate(-50%, -118%) scale(.96);
+        pointer-events: none;
+      }
+      .pf-testing-reopened.pf-testing-reopened #testing-phase-popup {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        opacity: 1;
+        visibility: visible;
+        transform: translate(-50%, calc(50vh - 50%));
+        pointer-events: auto;
+        transition: opacity 300ms ease, transform 350ms cubic-bezier(.16,1,.3,1);
+      }
+      #testing-phase-popup::before { content: ""; width: 46px; height: 2px; margin-bottom: 15px; border-radius: 2px; background: #b88d62; }
+      #testing-phase-popup::after { content: "PURVAPHALGUNI  ·  EARLY ACCESS"; margin-top: 17px; color: #8c725b; font: 600 10px/1.5 Inter, system-ui, sans-serif; letter-spacing: .16em; }
+      #testing-phase-popup strong { display: block; color: #242735; font: 600 clamp(31px, 5vw, 40px)/1.15 "Cormorant Garamond", Georgia, serif; letter-spacing: .005em; text-wrap: balance; }
+      #testing-phase-popup span { display: block; max-width: 960px; margin-top: 14px; color: #414550; font: 400 clamp(15px, 2.4vw, 16px)/1.75 Inter, system-ui, sans-serif; letter-spacing: 0; text-wrap: pretty; }
+      #testing-phase-countdown {
+        margin-top: 18px;
+        color: #82796f;
+        font: 400 11px/1.4 Inter, system-ui, sans-serif;
+        letter-spacing: .025em;
+        opacity: .85;
+      }
+      .pf-testing-reopened #testing-phase-countdown { display: none; }
+      #testing-phase-dismiss {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(36,39,53,.08);
+        color: #242735;
+        font: 400 27px/1 system-ui, sans-serif;
+        cursor: pointer;
+      }
+      #testing-phase-dismiss:focus-visible { outline: 2px solid #8c725b; outline-offset: 2px; }
+      @media (max-width: 600px) {
+        #testing-phase-compact { padding-inline: 8px; font-size: clamp(8px, 2.35vw, 10px); }
+        .pf-testing-first:not(.pf-testing-dismissed) #testing-phase-popup { width: calc(100vw - 28px); padding: 28px 22px; }
+        #testing-phase-popup::after { font-size: 9px; letter-spacing: .11em; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #testing-phase-popup, #testing-phase-backdrop { transition-duration: 1ms; }
+      }
+    </style>
+  </head>
+  <body class="bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#EBDAB5] selection:text-[#0F172A]">
+    <button id="testing-phase-compact" type="button" title="Tap to read the testing phase notice again">Testing Phase — Site under development; some features may not work as expected.</button>
+    <div id="testing-phase-backdrop" aria-hidden="true"></div>
+    <div id="testing-phase-popup" role="status"><button id="testing-phase-dismiss" type="button" aria-label="Close testing notice">×</button><strong>A Note Before You Explore</strong><span>PurvaPhalguni is currently in its development and testing phase. As you explore this website, please understand that some features, services, and responses may be incomplete or may not yet behave as expected.</span><small id="testing-phase-countdown" aria-live="off">This notice closes in 10 seconds · Hold to pause</small></div>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
+

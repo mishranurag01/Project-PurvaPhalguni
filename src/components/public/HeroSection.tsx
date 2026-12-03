@@ -1,0 +1,125 @@
+import { DailyAffirmation } from './DailyAffirmation';
+import React, { useRef } from 'react';
+import { WebsiteSettings } from '../../types/practice';
+import { MagneticButton } from '../MagneticButton';
+import { ArrowRight, Compass, Orbit } from 'lucide-react';
+import { useOffscreenAnimationPause } from '../../hooks/useOffscreenAnimationPause';
+
+interface HeroSectionProps {
+  settings: WebsiteSettings;
+  onBookClick: () => void;
+  onExploreServices: () => void;
+  reducedMotion?: boolean;
+}
+
+const backgroundStars = Array.from({ length: 76 }, (_, i) => ({
+  x: ((i * 73 + 17) % 997) / 9.97,
+  y: ((i * 137 + 43) % 991) / 9.91,
+}));
+const zodiacSigns = ['♈︎', '♉︎', '♊︎', '♋︎', '♌︎', '♍︎', '♎︎', '♏︎', '♐︎', '♑︎', '♒︎', '♓︎'];
+
+const CelestialInstrument = React.memo(function CelestialInstrument({ reducedMotion }: { reducedMotion: boolean }) {
+  const tickMarks = Array.from({ length: 60 }, (_, i) => {
+    const angle = (i * 6 + 90) * Math.PI / 180;
+    const major = i % 5 === 0;
+    const inner = major ? 177 : 180;
+    const outer = major ? 184 : 183;
+    return {
+      x1: 220 + Math.cos(angle) * inner,
+      y1: 220 + Math.sin(angle) * inner,
+      x2: 220 + Math.cos(angle) * outer,
+      y2: 220 + Math.sin(angle) * outer,
+    };
+  });
+
+  return (
+    <div data-hero-instrument className="relative mx-auto w-full max-w-[520px] aspect-square select-none">
+      <div role="img" aria-label="Rotating celestial zodiac wheel with twelve zodiac signs" className={`pp-celestial-rotation-layer h-full w-full ${reducedMotion ? '' : 'pp-celestial-rotation-active animate-celestial-spin'}`}>
+        <svg
+          className="block h-full w-full"
+          viewBox="0 0 440 440"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          style={{ color: '#D9B99F', ['--wheel-bg' as string]: '#090909', ['--wheel-ink' as string]: '#E7C5AC' }}
+        >
+        <circle cx="220" cy="220" r="200" fill="var(--wheel-bg)" />
+        <g stroke="currentColor" strokeWidth=".7">
+          {[195, 184, 146, 139].map(r => <circle key={r} cx="220" cy="220" r={r} />)}
+          <circle cx="220" cy="220" r="104" strokeDasharray="1 5" />
+          {tickMarks.map((tick, i) => <path key={i} d={`M${tick.x1.toFixed(2)} ${tick.y1.toFixed(2)} L${tick.x2.toFixed(2)} ${tick.y2.toFixed(2)}`} />)}
+          {Array.from({ length: 12 }, (_, i) => {
+            const angle = (i * 30 + 90) * Math.PI / 180;
+            return <path key={i} d={`M${(220 + Math.cos(angle) * 146).toFixed(2)} ${(220 + Math.sin(angle) * 146).toFixed(2)} L${(220 + Math.cos(angle) * 184).toFixed(2)} ${(220 + Math.sin(angle) * 184).toFixed(2)}`} />;
+          })}
+        </g>
+        {zodiacSigns.map((sign, i) => {
+          const angle = (i * 30 - 75) * Math.PI / 180;
+          return <text key={sign} x={220 + Math.cos(angle) * 165} y={227 + Math.sin(angle) * 165} textAnchor="middle" fill="var(--wheel-ink)" fontSize="22" fontFamily="Georgia,serif">{sign}</text>;
+        })}
+        <g stroke="var(--wheel-ink)" strokeWidth=".85">
+          <path d="M220 99 L250 190 L341 220 L250 250 L220 341 L190 250 L99 220 L190 190 Z" />
+          <path d="M140 140 L220 176 L300 140 L264 220 L300 300 L220 264 L140 300 L176 220 Z" />
+          <circle cx="220" cy="220" r="46" fill="var(--wheel-bg)" />
+          <circle cx="220" cy="220" r="38" />
+          <path d="M226 192 A29 29 0 1 0 247 236 A28 28 0 0 1 226 192" fill="#a9b895" stroke="none" />
+        </g>
+        <g fill="#899976">
+          <circle cx="176" cy="120" r="2" />
+          <circle cx="316" cy="265" r="2" />
+          <circle cx="140" cy="279" r="2" />
+          <path d="M255 204 l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" />
+        </g>
+        </svg>
+      </div>
+      <div className="pointer-events-none absolute left-1/2 top-[5%] -translate-x-1/2 whitespace-nowrap bg-[#FAF8F5] px-3 py-1 font-mono text-[10px] uppercase tracking-[.28em] text-[#8B5E38]">The celestial atlas</div>
+      <div className="pointer-events-none absolute bottom-[8%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#090909] px-4 py-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#D9C6B7]">Twelve houses · One perspective</div>
+    </div>
+  );
+});
+
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  onBookClick,
+  onExploreServices,
+  reducedMotion = false
+}) => {
+  const animationRef = useRef<HTMLElement>(null);
+  useOffscreenAnimationPause(animationRef, reducedMotion);
+
+  return <section ref={animationRef} className="pp-animation-owner relative isolate overflow-hidden bg-[#090909] border-b border-[#A47A5B]/30" aria-labelledby="pp-hero-heading">
+    <div className={`absolute inset-0 pointer-events-none overflow-hidden ${reducedMotion ? '' : 'pp-hero-stars--animated'}`} aria-hidden="true">
+      {backgroundStars.map((star, i) => (
+        <span key={i} className={`pp-hero-star absolute rounded-full bg-[#F8E8CD] opacity-[.55] ${i % 9 === 0 ? 'size-0.5' : 'size-px'}`} style={{ left: `${star.x}%`, top: `${star.y}%` }} />
+      ))}
+    </div>
+    <div className="absolute top-0 left-0 right-0 h-px bg-[#D9A87B]/40" />
+    <div className="w-full max-w-[1920px] mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20 pt-10 pb-12 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-16">
+      <div className="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] items-center gap-8 xl:gap-10 2xl:gap-14 text-left">
+        <div className="relative z-10 min-w-0 text-left xl:-translate-y-4">
+          <h1 id="pp-hero-heading" className="font-serif text-[#F8F1E7] text-[clamp(3.1rem,4.7vw,5.8rem)] leading-[.98] tracking-[-.035em] max-w-[850px]" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
+            <span className="block">The sky is a map.</span>
+            <em className="font-light text-[#E5B78B]">Not a verdict.</em>
+          </h1>
+          <p className="mt-6 text-[#C8CAD6] text-base md:text-lg leading-[1.8] max-w-[590px]">
+          Where stars and mortal spirits softly meet, <br />
+          Purva Phalguni wakes a quiet beat. <br />
+          Pairing clinical diagnosis with the astral art, <br />
+          To read the body’s ledger and the starry chart & cards. <br />
+          </p>
+          <div className="flex flex-wrap gap-3 mt-9">
+            <MagneticButton variant="celestial" onClick={onBookClick} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm group">
+              <Compass className="w-4 h-4" /><span>Explore</span><ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </MagneticButton>
+            <MagneticButton variant="celestial-outline" onClick={onExploreServices} reducedMotion={reducedMotion} className="px-6 py-3.5 text-sm border border-[#D9A87B]/60">
+              <Orbit className="w-4 h-4" /><span>Services</span>
+            </MagneticButton>
+          </div>
+          <DailyAffirmation />
+        </div>
+        <div className="relative min-w-0 w-full max-w-[560px] mx-auto">
+          <CelestialInstrument reducedMotion={reducedMotion} />
+        </div>
+      </div>
+    </div>
+  </section>;
+};
