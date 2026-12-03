@@ -81,7 +81,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               { title:'Services & Resources', items:[
                 ['Book a Consultation','booking'],['Audio Library','/audio-library'],['Gallery','/gallery'],["Founder's Wishlist",'/wishlist'],['Cookie Settings','cookies']] },
               { title:'Legal & Policies', items:[
-                ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent & Privacy Information','/policy?document=consent'],['General Content Disclaimer','/policy?document=disclaimer'],['Medical Disclaimer','/medical-disclaimer']] }
+                ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent Information','/policy?document=consent'],['General Content Disclaimer','/policy?document=disclaimer'],['Medical Disclaimer','/medical-disclaimer']] }
             ].map(group=><div key={group.title} className="min-w-0 self-start">
               <h5 className="mb-4 font-serif text-base text-[#D9A87B]">{group.title}</h5>
               <ul className="space-y-3">{group.items.map(([label,target])=><li key={label}>

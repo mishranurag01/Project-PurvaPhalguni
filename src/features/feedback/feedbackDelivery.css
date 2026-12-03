@@ -1,7 +1,0 @@
-.feedback-mark { width: 88px; height: 88px; margin: 0 auto 24px; color: #c6a66b; }
-.feedback-mark svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.feedback-ring { stroke-dasharray: 208; animation: feedback-ring .6s ease-out both; transform-origin: center; }
-.feedback-tick { stroke-dasharray: 65; animation: feedback-tick .35s .5s ease-out both; }
-@keyframes feedback-ring { from { stroke-dashoffset: 208; transform: rotate(-90deg); } to { stroke-dashoffset: 0; transform: rotate(0); } }
-@keyframes feedback-tick { from { stroke-dashoffset: 65; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .feedback-ring, .feedback-tick { animation: none; } }

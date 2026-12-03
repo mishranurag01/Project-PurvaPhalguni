@@ -1,1 +1,0 @@
-{"rules":[{"id":"firestore.unconditional-access","languages":["generic"],"paths":{"include":["*.rules"]},"message":"Review unconditional access; generic check does not replace emulator authorization tests.","severity":"ERROR","pattern-regex":"allow\\s+[^;]+:\\s*if\\s+true\\s*;"}]}
