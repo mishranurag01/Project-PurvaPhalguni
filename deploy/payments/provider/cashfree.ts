@@ -43,6 +43,11 @@ const PAYMENT_FAILURE_STATUSES = new Set([
 ]);
 
 const WEBHOOK_EVENTS: Record<string, ProviderEvent["kind"]> = {
+  // Current Cashfree PG webhook notification types (API 2023-08-01+).
+  SUCCESS_PAYMENT: "paid",
+  FAILED_PAYMENT: "failed",
+  USER_DROPPED_PAYMENT: "failed",
+  // Retain legacy event names for older merchant webhook configurations.
   PAYMENT_SUCCESS_WEBHOOK: "paid",
   PAYMENT_FAILED_WEBHOOK: "failed",
   PAYMENT_USER_DROPPED_WEBHOOK: "failed",
