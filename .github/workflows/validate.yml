@@ -52,6 +52,12 @@ jobs:
         run: npm run lint
       - name: Run automated tests with Firebase emulators
         run: npm run test:all
+      - name: Test Cashfree provider and payment Worker
+        run: npm run test:payment-gateway
+      - name: Test payment Worker Firestore transactions against emulator
+        run: npm run test:payment-gateway:emulator
+      - name: Build deployable payment Worker artifact (no deployment)
+        run: npm run build:payment-gateway
       - name: Test encrypted Firestore backup format and restore guards
         run: npm run test:firestore-backup
       - name: Test Firestore backup and restore against emulator

@@ -39,6 +39,22 @@ function config(overrides: Record<string, string> = {}) {
   return value!;
 }
 
+test("checkout return URL must use an exact allowlisted website origin", () => {
+  assert.equal(
+    paymentGatewayConfig({
+      ...BASE,
+      PAYMENT_GATEWAY_RETURN_URL: "https://unexpected.example.test/return",
+    }),
+    null,
+  );
+  assert.ok(
+    paymentGatewayConfig({
+      ...BASE,
+      PAYMENT_GATEWAY_RETURN_URL: "https://app.example.test/return?existing=1",
+    }),
+  );
+});
+
 test("identical configuration yields an identical cache key", async () => {
   const first = await handlerCacheKey(config());
   const second = await handlerCacheKey(config());

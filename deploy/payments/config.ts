@@ -127,6 +127,8 @@ export function paymentGatewayConfig(
     .map(httpsOrigin)
     .filter((origin): origin is string => origin !== null);
   if (validOrigins.length !== allowedOrigins.length) return null;
+  // Cashfree must return customers only to an origin explicitly allowed by CORS.
+  if (!validOrigins.includes(new URL(checkoutReturnUrl).origin)) return null;
 
   const limits: PaymentGatewayLimits = {
     perUserDaily: positiveInt(env.PAYMENT_GATEWAY_USER_DAILY_LIMIT, 5, 50),
