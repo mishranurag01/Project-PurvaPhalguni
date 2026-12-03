@@ -1,5 +1,5 @@
 import React from 'react';
-import { appHref } from '../../shared/appNavigation';
+import { downloadPolicyPdf, openPolicyPdf } from '../../shared/legalPolicyPdf';
 import policyMarkdown from '../../content/legal/refund-policy.md?raw';
 
 type Block = { kind: 'heading' | 'paragraph' | 'list' | 'table'; text?: string; level?: number; items?: string[]; rows?: string[][] };
@@ -73,8 +73,8 @@ export default function RefundPolicyPage() {
       <div className="refund-policy-actions mb-10 flex flex-wrap items-center justify-between gap-4 border-b pb-6">
         <span className="text-xs uppercase tracking-[0.2em]">PurvaPhalguni · Legal</span>
         <div className="flex flex-wrap gap-3">
-          <a href={appHref('/legal/refund-policy.pdf')} download="PurvaPhalguni_Refund_Policy.pdf" className="rounded-lg border px-4 py-2 text-sm">Download PDF</a>
-          <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] hover:bg-[#D9A87B]/10">Print</button>
+          <button type="button" onClick={() => void openPolicyPdf(policyMarkdown, 'Refund Policy')} className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">Open / Print PDF</button>
+          <button type="button" onClick={() => void downloadPolicyPdf(policyMarkdown, 'Refund Policy')} className="rounded-lg border border-[#D9A87B]/60 px-4 py-2 text-sm text-[#D9A87B] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9A87B]">Download PDF</button>
         </div>
       </div>
       {blocks.map((block, index) => {

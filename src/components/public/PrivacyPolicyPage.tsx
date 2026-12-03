@@ -1,5 +1,6 @@
 import React from 'react';
 import privacyMarkdown from '../../content/legal/PurvaPhalguni_Privacy_Policy_Final.md?raw';
+import { openPolicyPdf } from '../../shared/legalPolicyPdf';
 
 type Block = {
   kind: 'heading' | 'paragraph' | 'list' | 'table';
@@ -138,10 +139,10 @@ export default function PrivacyPolicyPage() {
           <span className="text-xs uppercase tracking-[0.2em]">PurvaPhalguni · Legal</span>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="rounded-lg border border-[#aa9274] px-4 py-2 text-sm text-[#624523] transition-colors hover:bg-[#D9A87B]/10 dark:border-[#a58a69] dark:text-[#dfbd91]"
+            onClick={() => void openPolicyPdf(privacyMarkdown, 'Privacy Policy')}
+            className="min-h-11 rounded-lg border border-[#aa9274] px-4 py-2 text-sm text-[#624523] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#aa9274] dark:border-[#a58a69] dark:text-[#dfbd91]"
           >
-            Print / Save as PDF
+            Open / Print PDF
           </button>
         </div>
 
