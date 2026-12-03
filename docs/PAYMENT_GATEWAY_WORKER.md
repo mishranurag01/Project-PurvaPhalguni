@@ -106,7 +106,7 @@ origins are not exact https origins, a sandbox points at the live provider host,
 fingerprint of the whole config including `FIREBASE_PRIVATE_KEY`, so rotating
 any secret builds a fresh client instead of reusing a stale one.
 
-## Deploy (owner approval required)
+## Deploy sandbox Worker (after secrets are configured)
 
 ```bash
 npm run build:payment-gateway      # writes build/payment-gateway, no routes
@@ -137,10 +137,12 @@ deployment, add these values in Wrangler/Cloudflare as appropriate:
   provides a separate webhook signing secret; otherwise it falls back to the
   Cashfree Secret Key.
 
-After setting those values, deploy the generated artifact, check
-`/healthz`, configure the Cashfree sandbox webhook URL as
-`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`,
-then set the website build variable
+After setting those values, deploy the generated artifact and confirm
+`/healthz` reports a configured sandbox environment. Register three Cashfree
+Payment Gateway webhook entries at
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`:
+`SUCCESS_PAYMENT`, `FAILED_PAYMENT` and `USER_DROPPED_PAYMENT`, each using
+API version `2025-01-01` and the default retry policy. Then set the website build variable
 `VITE_PAYMENT_GATEWAY_URL=https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`.
 The browser URL is public and contains no credential material.
 
@@ -164,10 +166,12 @@ deploy in the owner's account, and are not yet measured.
 
 ## Build prerequisites
 
-Use Node.js 24.12.0 or newer for repository builds. The Cloudflare Pages preview
-environment is pinned to Node.js 24.22.3; the production Pages environment was
-left unchanged. This avoids engine mismatches in the current Firebase SDK
-packages.
+Use Node.js 24.12.0 or newer for repository builds. Both Cloudflare Pages
+deployment environments for this test project are pinned to Node.js 24.22.3.
+The Pages primary deployment serves `test.purvaphalguni.com` from
+`fix-and-improvements`; `main`, `VISION` and `J.A.R.V.I.S` remain preview
+branches. The apex `purvaphalguni.com` domain is not attached to this project.
+This avoids engine mismatches in the current Firebase SDK packages.
 
 The test Pages environment is pinned to Node.js 24.22.3. Before promoting a
 payment change, verify the dependency audit, run the payment acceptance suite,
