@@ -358,23 +358,23 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                     <p className="text-xs text-[#526071] mt-1">
                       Practitioner: <strong>{bookings.find((b) => b.status === 'confirmed')?.affiliateName}</strong> · Time: <strong>{bookings.find((b) => b.status === 'confirmed')?.timeSlot}</strong>
                     </p>
+                    <p className="text-xs text-[#526071] mt-2">
+                      Consultation: <strong>{bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text' ? 'Online · Text' : bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'in_person' ? 'In person' : 'To be confirmed'}</strong>
+                      {bookings.find((b) => b.status === 'confirmed')?.communicationChannel ? <> · Preferred channel: <strong className="capitalize">{bookings.find((b) => b.status === 'confirmed')?.communicationChannel}</strong></> : null}
+                    </p>
                     <p className="text-xs text-[#64748B] mt-2 italic">
                       "{bookings.find((b) => b.status === 'confirmed')?.clientIntention}"
                     </p>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-[#E8E2D8] flex items-center justify-between">
-                    <span className="text-[11px] text-[#78716C]">
-                      Video link activates 10 minutes prior to session.
-                    </span>
-                    <a
-                      href={bookings.find((b) => b.status === 'confirmed')?.meetingUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 bg-[#0F172A] text-white rounded-lg text-xs font-medium hover:bg-[#1E293B]"
-                    >
-                      Enter Video Haven
-                    </a>
+                  <div className="mt-6 border-t border-[#E8E2D8] pt-4">
+                    <p className="text-[11px] text-[#78716C]">
+                      {bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text'
+                        ? 'Your selected text channel is recorded with this booking. No message is sent automatically.'
+                        : bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'in_person'
+                          ? 'In-person location and arrival arrangements will be shared separately.'
+                          : 'Your consultation arrangements will be confirmed by the practitioner.'}
+                    </p>
                   </div>
                 </div>
               ) : (
