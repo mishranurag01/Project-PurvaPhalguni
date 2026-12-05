@@ -980,7 +980,7 @@ try {
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
       .click();
-    await page.getByRole("radio", { name: /In-person consultation/ }).check();
+    await login.getByRole("radio", { name: /In-person consultation/ }).check();
     await login.getByRole("button", { name: "Continue", exact: true }).click();
     await login.getByLabel("Preferred date (IST)").fill("2099-01-01");
     await login.getByRole("button", { name: "14:00", exact: true }).click();
