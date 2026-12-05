@@ -524,6 +524,7 @@ export function BookingWizard({
           if (paymentOwnerUid.current) {
             setName(""); setPhone(""); setDate(""); setTime(""); setAccountEmail("");
             setBirthDate(""); setBirthTime(""); setBirthLocation(null); setIntention("");
+            setConsultationMode(""); setCommunicationChannel("");
             setConsent(false); setNonMedical(false); setWhatsappConsent(false); setStep(1);
           }
         }
