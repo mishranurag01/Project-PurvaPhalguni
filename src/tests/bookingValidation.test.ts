@@ -12,6 +12,7 @@ test('request validates dates, UTC preference, phone, consent and forbidden paym
   assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'telegram'}).communicationChannel,'telegram');
   assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'email'}).communicationChannel,'email');
   assert.throws(() => normalizeRequest({...input,consultationMode:'online_text'}));
+  assert.throws(() => normalizeRequest({...input,clientPhone:'',consultationMode:'online_text',communicationChannel:'whatsapp'}));
   assert.throws(() => normalizeRequest({...input,consultationMode:'online_video'}));
   assert.throws(() => normalizeRequest({...input,consultationMode:'in_person',communicationChannel:'whatsapp'}));
   assert.equal(valid.requestedStartAt,'2099-01-01T14:00:00.000Z');
