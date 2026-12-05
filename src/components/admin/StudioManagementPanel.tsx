@@ -3,7 +3,7 @@ import { WorkspaceState } from "./WorkspaceState";
 import { useId } from "react";
 import { watchStudioSignal } from '../../services/studio/changeSubscriptions';
 import { NotificationControls } from './NotificationControls';
-import { ManualUpiReconciliationPanel } from './ManualUpiReconciliationPanel';
+import { PaymentMonitoringPanel } from './PaymentMonitoringPanel';
 import { submitServiceDecision } from '../../services/studio/serviceAcceptance';
 import React, { useEffect, useState, useRef } from 'react';
 import { loadAdminBooking, subscribeAdminBookings } from '../../services/studio/bookingRepository';
@@ -165,7 +165,7 @@ export function StudioManagementPanel({mode='all',initialBookingId='',onBookingO
           {pendingServiceDecision && !serviceDecisionBusy && <button type="button" className="underline" onClick={() => void decideService()}>Retry saved {pendingServiceDecision.decision} for {pendingServiceDecision.bookingId}</button>}
           {serviceDecisionError && <p role="alert">{serviceDecisionError}</p>}
         </div>}
-        {booking && mode!=='messages' && <div hidden={hasContextTabs && activePanel !== 'bookings'}><ManualUpiReconciliationPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} /></div>}
+        {booking && mode!=='messages' && <div hidden={hasContextTabs && activePanel !== 'bookings'}><PaymentMonitoringPanel key={booking.id} booking={booking} offline={cached} onChanged={async () => { const latest = await loadAdminBooking(booking.id); setLinkedBooking(latest); setBookings(items => items.map(item => item.id === latest.id ? latest : item)); }} /></div>}
         {booking && mode!=='messages' && <div className="space-y-2 text-sm">
           <p>Use the reconciliation workflow below for payment evidence and scheduling. A review or cancellation action never verifies payment.</p>
           <label className="block">Review / cancellation reason<textarea maxLength={500} value={reason} disabled={busy || !!pendingAction} onChange={event => setReason(event.target.value)} className="block w-full border rounded p-2" /></label>

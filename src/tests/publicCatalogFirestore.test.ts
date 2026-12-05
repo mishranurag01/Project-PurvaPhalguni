@@ -21,7 +21,7 @@ import {getFirestore,type Firestore,type Transaction} from 'firebase-admin/fires
 import {DEMO_SERVICES} from '../services/demoData';
 import {normalizeCatalogServices} from '../shared/publicServiceCatalog';
 import {writeAdminResource,readAdminResource} from '../server/adminResources';
-import {customerPayment} from '../server/payments/manual/customerPayments';
+import {customerPayment} from '../server/payments/customerPayments';
 let env:RulesTestEnvironment,db:Firestore;const projectId='demo-purvaphalguni';
 const app=initializeApp({projectId},'d004-focused-publication');
 const rows=()=>normalizeCatalogServices(structuredClone(DEMO_SERVICES));
@@ -118,9 +118,9 @@ test('issued quote keeps its amount across live catalog changes; free/expired fi
  const input=rows();input[1].price=700;input[1].visionPricing!.discounted=700;await save(input);
  const view=await customerPayment(db,'quote-customer','d004-quote');assert.equal(view.amountPaise,900);
  await db.doc('bookings/d004-quote').update({paymentExpiresAt:new Date(Date.now()-1000).toISOString()});
- const expired=await customerPayment(db,'quote-customer','d004-quote');assert.equal(expired.status,'expired');assert.equal(expired.upiUri,null);assert.equal(expired.amountPaise,900);
+ const expired=await customerPayment(db,'quote-customer','d004-quote');assert.equal(expired.status,'expired');assert.equal(expired.amountPaise,900);
  await db.doc('bookings/d004-free').set({...common,amount:0,pricingSnapshot:{...common.pricingSnapshot,amount:0}});
- const free=await customerPayment(db,'quote-customer','d004-free',true);assert.equal(free.status,'not_required');assert.equal(free.receiptReady,false);assert.equal(free.upiUri,null);
+ const free=await customerPayment(db,'quote-customer','d004-free');assert.equal(free.status,'not_required');assert.equal(free.receiptReady,false);
 });
 
 // Real snapshot transport and existing public store, not a mocked catalog callback.
@@ -152,7 +152,7 @@ test('Studio publication reaches the shared listener and every public pricing co
   ];
   for(const markup of html){assert.match(markup,/Payable price: <\/span>₹17/);assert.match(markup,/Original price: <\/span>₹799/);assert.match(markup,/Discounted reference price: <\/span>₹499/);}
   assert.equal((html[0].match(/<s /g)||[]).length,2);
-  const request={workflow:'unpaid_request',idempotencyKey:'catalog-flow-quote-0001',serviceId:selected.id,clientName:'QA',clientPhone:'',whatsappConsent:false,date:'2099-01-01',time:'12:00',timezone:'Asia/Kolkata',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City'}};
+  const request={workflow:'unpaid_request',idempotencyKey:'catalog-flow-quote-0001',serviceId:selected.id,clientName:'QA',clientPhone:'',whatsappConsent:false,date:'2099-01-01',time:'12:00',timezone:'Asia/Kolkata',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'New Delhi',latitude:28.6139,longitude:77.209}};
   const published=(await db.doc('publicCatalog/vision').get()).get('services');
   assert.throws(()=>validateBookingQuote(normalizeRequest({...request,priceAcknowledgement:previousAck}),published),CatalogChangedError);
   assert.equal(validateBookingQuote(normalizeRequest({...request,priceAcknowledgement:servicePriceAcknowledgement(selected)}),published).amount,17);

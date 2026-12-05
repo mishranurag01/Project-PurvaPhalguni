@@ -171,6 +171,8 @@ export interface BookingSession {
   confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled' | 'payment_gateway_verified'; checkedAt: string };
   serviceAcceptance?: { status: 'accepted' | 'declined'; actorUid: string; decidedAt: string; eventId: string };
   paymentMethod?: 'manual_upi' | 'payment_gateway';
+  /** gateway = trusted provider verification; absent/manual_upi = retired UPI workflow (historical). */
+  paymentChannel?: 'gateway' | 'manual_upi';
   paymentReconciliationStatus?: 'pending' | 'reconciled';
   paymentVerification?: {
     method: 'manual_upi_reconciled' | 'payment_gateway_verified';

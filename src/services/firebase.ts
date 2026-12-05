@@ -12,28 +12,32 @@ import firebaseConfig from '../../firebase-applet-config.json';
 // Emulator routing is enabled only when the Firebase CLI explicitly supplies its
 // emulator environment variables. Production/browser initialization is unchanged.
 const hasNodeProcess = typeof process !== 'undefined';
+// A bundled `process` shim (from server-side imports) must not make a browser
+// build read Node-only emulator settings: in the browser only the Vite defines
+// apply, outside it only the CLI environment.
+const inBrowser = typeof window !== 'undefined';
 // Studio builds may opt into loopback-only demo emulators. Public builds leave
 // these defines absent and retain their existing configuration/behavior.
-const studioEmulators = import.meta.env?.VITE_STUDIO_LOCAL_EMULATORS === 'true';
-if (studioEmulators && typeof window !== 'undefined' && !['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)) {
+const studioEmulators = import.meta.env.VITE_STUDIO_LOCAL_EMULATORS === 'true';
+if (studioEmulators && inBrowser && !['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)) {
   throw new Error('The local Studio build can run only on a loopback host.');
 }
-const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
+const studioConfig = import.meta.env.VITE_STUDIO_FIREBASE_CONFIG;
 // The web API key is a public client identifier, but it is still kept out of
 // version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
-const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
-  || (hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
+const configuredApiKey = import.meta.env.VITE_FIREBASE_API_KEY
+  || (!inBrowser && hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
 const selectedConfig = studioConfig
   ? JSON.parse(studioConfig)
   : { ...firebaseConfig, apiKey: configuredApiKey };
-const authEmulatorHost = hasNodeProcess
-  ? process.env.FIREBASE_AUTH_EMULATOR_HOST
-  : studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined;
-const firestoreEmulatorHost = hasNodeProcess
-  ? process.env.FIRESTORE_EMULATOR_HOST
-  : studioEmulators ? (import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined;
+const authEmulatorHost = inBrowser
+  ? (studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined)
+  : (hasNodeProcess ? process.env.FIREBASE_AUTH_EMULATOR_HOST : undefined);
+const firestoreEmulatorHost = inBrowser
+  ? (studioEmulators ? (import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined)
+  : (hasNodeProcess ? process.env.FIRESTORE_EMULATOR_HOST : undefined);
 const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
-  ? (hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)
+  ? (!inBrowser && hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)
   : undefined;
 
 if (authEmulatorHost) loopbackEmulatorHost(authEmulatorHost);

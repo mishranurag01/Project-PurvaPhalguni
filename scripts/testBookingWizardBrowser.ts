@@ -40,8 +40,6 @@ if (useEmulators) {
         : service,
     ),
   });
-  process.env.BOOKING_UPI_ID = "mishranurag01@okicici";
-  process.env.BOOKING_UPI_MERCHANT_NAME = "Anurag Mishra";
 }
 const fixture = ".booking-browser-fixture.tsx";
 writeFileSync(
@@ -441,6 +439,8 @@ try {
       email,
     );
     assert.equal(await page.locator("input[type=password]").count(), 0);
+    // The form stays disabled until the server draft is registered; wait for it.
+    await page.waitForFunction(()=>!document.querySelector(".booking-stage fieldset[disabled]"),null,{timeout:60000});
     await captureResponsive(page, "contact");
     await page
       .getByLabel("Phone (optional; include + and country code)")
@@ -621,15 +621,17 @@ try {
     assert.equal(await page.getByRole("alert").count(),0);
     const location = page.getByRole("combobox", {name:"Birth Location",exact:true});
     await location.fill("Jaunapur");
+    await page.getByText("No matching Indian location found.",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("option").count(),0,"the low-confidence Jaunapur postal row must never be offered");
     await location.press("Escape");
     await submit.click();
     await page.locator("#birthCity-error").waitFor();
     assert.equal(await location.evaluate((e:Element)=>e===document.activeElement),true);
-    await location.fill("Jaunapur");
-    await page.getByRole("option").filter({hasText:"Delhi"}).click();
-    await page.getByText(/Exact coordinates need practitioner review/).waitFor();
+    await location.fill("Delhi");
+    await page.getByRole("option").filter({hasText:"Delhi Sadar Bazar"}).first().click();
+    await page.getByText(/Approximate postal coordinates recorded/).waitFor();
     await captureResponsive(page,"details-valid");
-    console.log("PASS precise birth errors/focus, stale edited location rejected, explicit Delhi Jaunapur selection with unresolved coordinates");
+    console.log("PASS precise birth errors/focus, withheld low-confidence location, explicit Delhi selection with recorded coordinates");
     await page.waitForFunction(()=>!document.body.textContent?.includes("Saving latest changes") && document.body.textContent?.includes("Expires:"));
     const savedDraft=await emulatorServices.db.doc("bookingDrafts/"+account.uid).get();
     assert.equal(savedDraft.get("fields.birthDate"),"2000-01-01");
@@ -708,7 +710,7 @@ try {
     assert.equal(booking.get("clientId"), account.uid);
     assert.equal(
       await page
-        .getByRole("button", { name: "Download payment receipt PDF" })
+        .getByRole("button", { name: "Download verified payment receipt PDF" })
         .count(),
       0,
     );
@@ -724,41 +726,45 @@ try {
         exact: true,
       })
       .click();
-    const upiLink = page.getByRole("link", {
-      name: "Continue with UPI App",
-      exact: true,
-    });
-    await upiLink.waitFor();
+    await page.getByRole("heading", { name: "Payment pending", exact: true }).waitFor();
+    // Payment is confirmed only by the provider's trusted server-side
+    // verification: the browser has no field, link or code to submit one.
+    assert.equal(await page.getByLabel(/Payment reference|UTR/i).count(), 0);
+    assert.equal(await page.getByRole("link", { name: /UPI/i }).count(), 0);
+    assert.equal(await page.locator('img[alt*="QR"]').count(), 0);
     assert.equal(
-      new URL(await upiLink.getAttribute("href")).searchParams.get("am"),
-      "9.00",
+      await page.getByText(/No payment reference or screenshot is needed/).count(),
+      1,
     );
     assert.equal(
-      await page.locator('img[alt*="Google Pay UPI QR"]').count(),
+      await page.getByText(/Online checkout is not switched on in this environment yet/).count(),
       1,
     );
     const desktop=await browser.newPage({storageState:await page.context().storageState({indexedDB:true}),viewport:{width:1440,height:950},reducedMotion:"reduce"});
     await desktop.route("**/*",(route:any)=>new URL(route.request().url()).hostname==="127.0.0.1"?route.continue():route.abort());
     await desktop.goto("http://127.0.0.1:4197/.booking-browser.html?booking="+result.id);
     await desktop.getByRole("button",{name:"Continue to Payment",exact:true}).click();
-    await desktop.locator('img[alt*="Google Pay UPI QR"]').waitFor();
-    assert.equal(await desktop.getByRole("link",{name:"Continue with UPI App",exact:true}).count(),0);
+    await desktop.getByRole("heading",{name:"Payment pending",exact:true}).waitFor();
+    assert.equal(await desktop.getByLabel(/Payment reference|UTR/i).count(),0);
+    assert.equal(await desktop.getByRole("link",{name:/UPI/i}).count(),0);
     await desktop.route("**/api/bookings/*/payment",async(route:any)=>{
       const response=await route.fetch();
       await route.fulfill({response,json:{...await response.json(),expiresAt:new Date(Date.now()+300).toISOString()}});
     });
     await desktop.getByRole("button",{name:"Refresh payment status",exact:true}).click();
-    await desktop.getByText("EXPIRED",{exact:true}).waitFor();
-    assert.equal(await desktop.locator('img[alt*="Google Pay UPI QR"]').count(),0);
+    await desktop.getByRole("heading",{name:"Payment requires attention",exact:true}).waitFor();
+    await desktop.getByText(/The payment window for this booking has closed/).waitFor();
+    assert.equal(await desktop.getByLabel(/Payment reference|UTR/i).count(),0);
+    assert.equal(await desktop.getByRole("link",{name:/UPI/i}).count(),0);
     await desktop.unroute("**/api/bookings/*/payment");
     await desktop.route("**/api/bookings/*/payment",(route:any)=>route.abort());
     await desktop.getByRole("button",{name:"Refresh payment status",exact:true}).click();
     await desktop.getByRole("alert").waitFor();
-    assert.equal(await desktop.locator('img[alt*="Google Pay UPI QR"]').count(),0);
+    assert.equal(await desktop.getByLabel(/Payment reference|UTR/i).count(),0);
     await desktop.locator(".payment-reference strong").filter({hasText:result.publicReference}).waitFor();
     await desktop.close();
-    console.log("PASS payment deadline and failed refresh hide cached payment instructions while preserving the public reference");
-    console.log("PASS desktop QR and mobile UPI-app link are device appropriate");
+    console.log("PASS payment deadline and failed refresh never expose a way to submit a payment reference");
+    console.log("PASS payment stage offers no UPI link, QR code or reference field at mobile or desktop width");
     await captureResponsive(page, "payment");
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage))
@@ -770,9 +776,7 @@ try {
         encodeURIComponent(result.id),
     );
     await page.getByRole("button",{name:"Continue to Payment",exact:true}).click();
-    await page
-      .getByRole("link", { name: "Continue with UPI App", exact: true })
-      .waitFor();
+    await page.getByRole("heading", { name: "Payment pending", exact: true }).waitFor();
     assert.equal(
       (
         await emulatorServices.db
@@ -782,52 +786,24 @@ try {
       ).size,
       1,
     );
-    await page
-      .getByRole("link", { name: "Continue with UPI App", exact: true })
-      .evaluate((element: HTMLAnchorElement) =>
-        element.addEventListener("click", (event) => event.preventDefault()),
-      );
-    await page
-      .getByRole("link", { name: "Continue with UPI App", exact: true })
-      .click();
-    await page.getByText(/If no UPI app opens, copy the UPI ID/).waitFor();
-    const reference = "EMULATOR-ONLY-" + Date.now();
-    const paymentDate = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
-    await page
-      .getByLabel("Payment reference / UTR", { exact: true })
-      .fill(reference);
-    await page.getByText("Paid on a different date?",{exact:true}).click();
-    await page
-      .getByLabel("Actual bank payment date", { exact: true })
-      .fill(paymentDate);
-    await page
-      .getByRole("button", {
-        name: "Submit reference for verification",
-        exact: true,
-      })
-      .click();
-    await page.getByText("PENDING", { exact: true }).waitFor();
+    assert.equal(await page.getByLabel(/Payment reference|UTR/i).count(), 0);
+    assert.equal(await page.getByText(/If no UPI app opens/).count(), 0);
     assert.equal(
       await page
         .getByRole("button", {
-          name: "Download payment receipt PDF",
+          name: "Download verified payment receipt PDF",
           exact: true,
         })
         .count(),
       0,
     );
     await page.reload();
-    await page.getByText("PENDING", { exact: true }).waitFor();
-    assert.equal(
-      await page
-        .getByRole("link", { name: "Continue with UPI App", exact: true })
-        .count(),
-      0,
-    );
+    await page.getByRole("heading", { name: "Payment pending", exact: true }).waitFor();
+    assert.equal(await page.getByLabel(/Payment reference|UTR/i).count(), 0);
     assert.equal(
       await page
         .getByRole("button", {
-          name: "Download payment receipt PDF",
+          name: "Download verified payment receipt PDF",
           exact: true,
         })
         .count(),
@@ -835,71 +811,58 @@ try {
     );
     await captureResponsive(page, "payment-pending");
     await page
-      .getByRole("button", { name: "View acknowledgement", exact: true })
+      .getByRole("button", { name: "View booking acknowledgement", exact: true })
       .click();
     await page
       .getByRole("heading", { name: "Receipt / Confirmation", exact: true })
       .waitFor();
     assert.equal(await page.locator("form,input,textarea").count(), 0);
     await captureResponsive(page, "request-received");
-    // Synthetic ledger provenance is created only in the guarded disposable emulators.
-    const adminUid = "booking-browser-admin";
-    await emulatorServices.db.doc("admins/" + adminUid).set({ enabled: true });
-    await emulatorServices.db
-      .doc("users/" + adminUid)
-      .set({ id: adminUid, role: "admin", activeStatus: "active" });
-
-    const { manualPaymentAction } = await import(
-      "../src/server/manualReconciliation"
-    );
-    const { importBankStatement } = await import(
-      "../src/server/bankStatementImport"
-    );
-    await importBankStatement(
-      emulatorServices.db,
-      adminUid,
-      "studio-demo-receiving",
-      "a".repeat(64),
-      [
-        {
-          reference,
-          amount: "9.00",
-          paymentDate,
-          sourceRecordId: reference,
-          direction: "credit",
-          status: "settled",
-        },
-      ],
-    );
-    const pending = await emulatorServices.db
+    // Only the payment Worker writes these records. The harness seeds exactly
+    // what a verified provider payment produces; the Worker's own settlement
+    // path is covered by the dedicated gateway suite.
+    const gatewayOrderId = "pg_" + crypto.randomUUID().replace(/-/g, "");
+    const reference = "GATEWAY-VERIFIED-" + Date.now();
+    const verifiedAt = new Date().toISOString();
+    const seededBooking = await emulatorServices.db
       .doc("bookings/" + result.id)
       .get();
-    await manualPaymentAction(emulatorServices.db, adminUid, result.id, {
-      action: "reconcile",
-      version: pending.get("version"),
-      operationId: crypto.randomUUID(),
-      notes: "Synthetic emulator bank reconciliation only",
+    await emulatorServices.db.doc("paymentGatewayOrders/" + gatewayOrderId).set({
+      id: gatewayOrderId,
+      bookingId: result.id,
+      status: "paid",
+      amountPaise: Math.round(Number(seededBooking.get("amount")) * 100),
+      currency: "INR",
+      paymentReference: reference,
+      verifiedAt,
+      updatedAt: verifiedAt,
+    });
+    await emulatorServices.db
+      .doc("paymentGatewayBookingReservations/" + result.id)
+      .set({ orderId: gatewayOrderId, bookingId: result.id });
+    await emulatorServices.db.doc("bookings/" + result.id).update({
+      paymentStatus: "paid",
+      paymentVerification: {
+        method: "payment_gateway_verified",
+        gatewayOrderId,
+        paymentReference: reference,
+        verifiedAt,
+      },
     });
     process.env.RECEIPT_BUSINESS_NAME =
       "Fictional Emulator Business - TEST ONLY";
     process.env.RECEIPT_BUSINESS_ADDRESS = "Fictional emulator address";
     process.env.RECEIPT_TAX_DETAILS =
       "QA only - no real financial or tax validity";
-    await page
-      .getByRole("button", { name: "Refresh payment status", exact: true })
-      .click();
+    await page.reload();
     await page
       .getByRole("heading", { name: "Payment verified", exact: true })
       .waitFor();
     assert.equal(
-      await page
-        .getByText(
-          "Reference submitted for independent bank verification. This is not a paid receipt.",
-          { exact: true },
-        )
-        .count(),
+      await page.getByRole("button", { name: "Submit reference for verification", exact: true }).count(),
       0,
     );
+    assert.equal(await page.getByLabel(/Payment reference|UTR/i).count(), 0);
     await captureResponsive(page, "receipt-verified");
     await page.reload();
     await page
@@ -927,7 +890,7 @@ try {
     const downloadPromise = page.waitForEvent("download");
     await page
       .getByRole("button", {
-        name: "Download payment receipt PDF",
+        name: "Download verified payment receipt PDF",
         exact: true,
       })
       .click();
@@ -941,7 +904,7 @@ try {
     });
     const printPopup = page.waitForEvent("popup");
     await page
-      .getByRole("button", { name: "Print payment receipt", exact: true })
+      .getByRole("button", { name: "Print verified payment receipt", exact: true })
       .click();
     const printWindow = await printPopup;
     await printWindow.getByText(reference, { exact: true }).waitFor();

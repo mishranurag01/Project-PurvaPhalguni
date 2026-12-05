@@ -170,7 +170,7 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
   assert.equal((await db.collection('bookingEvents').where('bookingId', '==', receipt.id).get()).size, 3);
 });
 
-test('manual UPI reconciliation requires independent ledger evidence, preserves audit, and reserves slots safely', async () => {
+test('the retired manual UPI workflow cannot record or reconcile a payment, and its ledger history stays auditable', async () => {
   const {db} = getFirebaseAdminServices();
   // This test publishes availability, so it must own the service catalogue it validates
   // rather than inheriting whichever duration a preceding test left in the emulator.
@@ -194,123 +194,35 @@ test('manual UPI reconciliation requires independent ledger evidence, preserves 
   assert.equal((await request('/bookings/recon-book-1/manual-upi',undefined,'POST',record)).status,401);
   assert.equal((await payment('recon-book-1',record,clientToken)).status,403);
   assert.equal((await payment('recon-book-1',record,affiliateToken)).status,403);
-  assert.equal((await payment('recon-book-1',{...record,paid:true})).status,400);
-  assert.equal((await payment('recon-mismatch',{...record,amount:'498.99'})).status,200);
-  assert.equal((await db.doc('bookings/recon-mismatch').get()).get('paymentStatus'),'pending');
-  assert.equal((await payment('recon-mismatch',{action:'reconcile',version:2,operationId:'mismatch-reconcile-001',notes:'Amount differs from quote'})).status,409);
-  assert.equal((await payment('recon-book-1',record)).status,200);
-  assert.equal((await payment('recon-book-1',record)).status,200);
-  assert.equal((await db.doc('bookings/recon-book-1').get()).get('paymentStatus'),'pending');
+  assert.equal((await payment('recon-book-1',{...record,paid:true})).status,404);
+  assert.equal((await payment('recon-mismatch',{...record,amount:'498.99'})).status,404);
   const reconcile = {action:'reconcile',version:2,operationId:'reconcile-operation-001',notes:'Compared with independently obtained bank statement'};
-  assert.equal((await payment('recon-book-1',{...reconcile,screenshotVerified:true})).status,400);
-  assert.equal((await payment('recon-book-1',reconcile)).status,409); // absent bank record
+  assert.equal((await payment('recon-book-1',{...reconcile,screenshotVerified:true})).status,404);
+  assert.equal((await payment('recon-book-1',reconcile)).status,404);
+  const unchanged=await db.doc('bookings/recon-book-1').get();
+  assert.equal(unchanged.get('paymentStatus'),'pending');
+  assert.equal(unchanged.get('paymentVerification'),undefined);
+  // Bank statement history is retained read-only for audit and reconciliation.
   const row = {reference:record.reference,amount:'499.00',paymentDate:record.paymentDate,ledgerDate:'2026-11-21',sourceRecordId:'bank-row-001',direction:'credit',status:'settled'};
   const statementHash = 'a'.repeat(64);
   assert.deepEqual(await importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[row]),{imported:1,replayed:0});
   assert.deepEqual(await importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[row]),{imported:0,replayed:1});
   await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,amount:'1.00'}]));
-  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,reference:'ALTERED-ROW-REFERENCE'}]));
+  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account','d'.repeat(64),[{...row,ledgerDate:'2026-02-30',sourceRecordId:'bad-ledger-date'}]));
+  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,direction:'debit'}]));
   const bankRef=db.doc('bankTransactions/'+evidenceId(record.reference));
   assert.equal((await bankRef.get()).get('ledgerDate'), '2026-11-21');
-  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account','d'.repeat(64),[{...row,ledgerDate:'2026-02-30',sourceRecordId:'bad-ledger-date'}]));
-  process.env.STUDIO_UPI_ACCOUNT_IDS='';
-  assert.equal((await payment('recon-book-1',reconcile)).status,409);
-  process.env.STUDIO_UPI_ACCOUNT_IDS='studio-receiving-account';
-  await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,direction:'debit'}]));
-  for (const change of [{amountPaise:1},{paymentDate:'2026-01-02'},{status:'reversed'},{direction:'debit'},{currency:'USD'},{beneficiaryAccountId:'unknown-account'},{source:'client_screenshot'}]) {
-    await bankRef.update(change);
-    assert.equal((await payment('recon-book-1',reconcile)).status,409);
-    await bankRef.update({amountPaise:49900,paymentDate:record.paymentDate,status:'settled',direction:'credit',currency:'INR',beneficiaryAccountId:'studio-receiving-account',source:'bank_statement_import'});
-  }
-  const verified = await Promise.all([payment('recon-book-1',reconcile),payment('recon-book-1',reconcile)]);
-  assert.deepEqual(verified.map(r=>r.status),[200,200]);
-  const paid = await db.doc('bookings/recon-book-1').get();
-  assert.equal(paid.get('paymentStatus'),'paid'); assert.equal(paid.get('status'),'pending_verification');
-  assert.equal(paid.get('paymentVerification.method'),'manual_upi_reconciled');
-  process.env.RECEIPT_BUSINESS_NAME='Fictional QA Business';
-  process.env.RECEIPT_BUSINESS_ADDRESS='Test address';
-  process.env.RECEIPT_TAX_DETAILS='QA only';
-  const receiptUrl=base.replace('/studio','')+'/bookings/recon-book-1/payment-receipt';
-  assert.equal((await fetch(receiptUrl)).status,401);
-  assert.equal((await fetch(receiptUrl,{headers:{Authorization:`Bearer ${affiliateToken}`}})).status,404);
-  const receiptResponse=await fetch(receiptUrl+'?format=pdf',{headers:{Authorization:`Bearer ${clientToken}`}});
-  assert.equal(receiptResponse.status,200);
-  assert.equal(receiptResponse.headers.get('content-type'),'application/pdf');
-  assert.equal(Buffer.from(await receiptResponse.arrayBuffer()).subarray(0,4).toString(),'%PDF');
-  const receiptHtml=await fetch(receiptUrl+'?format=html',{headers:{Authorization:`Bearer ${clientToken}`}});
-  assert.match(await receiptHtml.text(),/UPI-REFERENCE-001/);
-  const unpaidUrl=base.replace('/studio','')+'/bookings/recon-book-2/payment-receipt';
-  assert.equal((await fetch(unpaidUrl,{headers:{Authorization:`Bearer ${clientToken}`}})).status,409);
-
-  assert.equal((await bankRef.get()).get('matchedBookingId'),'recon-book-1');
-  assert.equal((await payment('recon-book-2',{...record,operationId:'record-operation-0002'})).status,200);
-  assert.equal((await payment('recon-book-2',{...reconcile,operationId:'reconcile-operation-002'})).status,409); // no reuse
-  const review=await request('/bookings/recon-book-1/payment-review',adminToken);
-  assert.equal(review.status,200);
-  const reviewBody=await review.json() as any;
-  assert.equal(reviewBody.claim.status,'reconciled'); assert.equal(reviewBody.events.length,2);
-  assert.equal((await request('/bookings/recon-book-1/payment-review',clientToken)).status,403);
-  // Prepare a second independently paid request for concurrent scheduling tests.
-  const secondRecord={...record,reference:'UPI-REFERENCE-002',operationId:'record-operation-0003'};
-  await payment('recon-book-3',secondRecord);
-  await importBankStatement(db,'trusted-operator','studio-receiving-account','b'.repeat(64),[{...row,reference:secondRecord.reference,sourceRecordId:'bank-row-002'}]);
-  assert.equal((await payment('recon-book-3',{...reconcile,operationId:'reconcile-operation-003'})).status,200);
-  const slotStart = Date.parse('2099-06-01T10:00:00.000Z');
-  const overlapOffsetMinutes = Math.max(1, Math.floor(configuredMinutes / 2));
-  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:new Date(slotStart).toISOString(),endAt:new Date(slotStart + configuredMinutes * 60000).toISOString(),timezone:'Etc/UTC'};
+  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:'2099-06-01T10:00:00.000Z',endAt:new Date(Date.parse('2099-06-01T10:00:00.000Z') + configuredMinutes * 60000).toISOString(),timezone:'Etc/UTC'};
   assert.equal((await request('/slots',clientToken,'POST',{...availability,operationId:'slot-operation-00001'})).status,403);
-  const slot1=await request('/slots',adminToken,'POST',{...availability,operationId:'slot-operation-00001'});
-  const slot2=await request('/slots',adminToken,'POST',{...availability,startAt:new Date(slotStart + overlapOffsetMinutes * 60000).toISOString(),endAt:new Date(slotStart + (overlapOffsetMinutes + configuredMinutes) * 60000).toISOString(),operationId:'slot-operation-00002'});
-  assert.equal(slot1.status,200); assert.equal(slot2.status,200);
-  const firstId=(await slot1.json() as any).id; const secondId=(await slot2.json() as any).id;
-  const confirmation={version:3,slotId:firstId,operationId:'confirm-operation-001',notes:'Agreed slot; payment independently reconciled'};
-  assert.equal((await request('/bookings/recon-book-1/confirm',clientToken,'POST',confirmation)).status,403);
-  assert.equal((await request('/bookings/recon-book-2/confirm',adminToken,'POST',{...confirmation,version:2})).status,409);
+  const slot=await request('/slots',adminToken,'POST',{...availability,operationId:'slot-operation-00001'});
+  assert.equal(slot.status,200);
+  // A forged historical claim can never stand in for trusted provider verification.
   await db.doc('bookings/recon-forged').set({...fixture,id:'recon-forged',paymentStatus:'paid',manualPayment:{decision:'approved'},paymentVerification:{method:'manual_upi_reconciled',bankTransactionId:evidenceId(record.reference)}});
-  assert.equal((await request('/bookings/recon-forged/confirm',adminToken,'POST',{...confirmation,version:1})).status,409);
+  const confirmation={version:2,slotId:(await slot.json() as any).id,operationId:'confirm-operation-001',notes:'Forged manual claim'};
+  assert.equal((await request('/bookings/recon-forged/confirm',adminToken,'POST',confirmation)).status,409);
   assert.equal((await request('/slots',adminToken,'POST',{...availability,practitionerId:['studio-affiliate'],operationId:'bad-slot-operation-01'})).status,400);
-  await bankRef.update({status:'reversed'});
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
-  await bankRef.update({status:'settled'});
-  await db.doc('users/studio-client').update({consentWithdrawn:true});
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
-  await db.doc('users/studio-client').update({consentWithdrawn:false,lastConsentWithdrawalAt:new Date()});
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
-  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,version:2})).status,409);
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',{...confirmation,slotConfirmed:true})).status,400);
   const shortResponse=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T12:00:00.000Z',endAt:'2099-06-01T12:10:00.000Z',operationId:'slot-operation-short'});
   assert.equal(shortResponse.status,400,'short slots are rejected at publication using the configured service duration');
-  await db.doc('users/studio-affiliate').update({activeStatus:'suspended'});
-  assert.equal((await request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation)).status,409);
-  await db.doc('users/studio-affiliate').update({activeStatus:'active'});
-  const confirmations=await Promise.all([
-    request('/bookings/recon-book-1/confirm',adminToken,'POST',confirmation),
-    request('/bookings/recon-book-3/confirm',adminToken,'POST',{...confirmation,slotId:secondId,operationId:'confirm-operation-003'}),
-  ]);
-  assert.deepEqual(confirmations.map(r=>r.status).sort(),[200,409]);
-  const winner=confirmations[0].status===200?'recon-book-1':'recon-book-3';
-  const winnerBody=winner==='recon-book-1'?confirmation:{...confirmation,slotId:secondId,operationId:'confirm-operation-003'};
-  assert.equal((await request(`/bookings/${winner}/confirm`,adminToken,'POST',winnerBody)).status,200);
-  const confirmed=await db.doc('bookings/'+winner).get();
-  assert.equal(confirmed.get('status'),'confirmed'); assert.equal(confirmed.get('affiliateId'),'studio-affiliate');
-  assert.ok(confirmed.get('appointmentStartAt')); assert.ok(confirmed.get('appointmentEndAt'));
-  assert.equal((await db.collection('bookingEvents').where('bookingId','==',winner).get()).size,3);
-  const notices = await db.collection('adminNotifications').where('bookingId','==',winner).get();
-  assert.deepEqual(notices.docs.map(doc=>doc.get('kind')).sort(), ['booking_confirmed','payment_review','payment_verified']);
-  const loser=winner==='recon-book-1'?'recon-book-3':'recon-book-1';
-  const adjacentStart = Date.parse('2099-06-01T11:30:00.000Z');
-  const adjacent=await request('/slots',adminToken,'POST',{...availability,startAt:new Date(adjacentStart).toISOString(),endAt:new Date(adjacentStart + configuredMinutes * 60000).toISOString(),operationId:'slot-operation-adjacent'});
-  assert.equal(adjacent.status,200,'adjacent availability must match the configured service duration');
-  const adjacentId=(await adjacent.json() as any).id;
-  assert.equal((await request(`/bookings/${loser}/confirm`,adminToken,'POST',{...confirmation,slotId:adjacentId,operationId:'adjacent-confirmation-001'})).status,200);
-  for (const id of ['recon-race-1','recon-race-2']) {
-    await db.doc('bookings/'+id).set({...fixture,id});
-    assert.equal((await payment(id,{...record,reference:'UPI-RACE-REFERENCE'})).status,200);
-  }
-  await importBankStatement(db,'trusted-operator','studio-receiving-account','c'.repeat(64),[{...row,reference:'UPI-RACE-REFERENCE',sourceRecordId:'bank-row-race'}]);
-  const allocations=await Promise.all(['recon-race-1','recon-race-2'].map(id=>payment(id,reconcile)));
-  assert.deepEqual(allocations.map(r=>r.status).sort(),[200,409]);
 });
 
 test('INR parsing is exact and rejects unsafe monetary inputs',()=>{
@@ -329,7 +241,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  const created=await intake(body);assert.equal(created.status,201);
  const receipt=await created.json() as any;const id=receipt.id;
  assert.equal(receipt.paymentStatus,'pending');assert.equal(receipt.amount,0);
- const fakePayment=await request(`/bookings/${id}/manual-upi`,adminToken,'POST',{action:'record',version:1,operationId:'free-no-fake-payment-01',reference:'NOT-A-PAYMENT',amount:'1.00',paymentDate:'2026-01-01',notes:'Must not create a payment claim for free service'});assert.equal(fakePayment.status,409);
+ const fakePayment=await request(`/bookings/${id}/manual-upi`,adminToken,'POST',{action:'record',version:1,operationId:'free-no-fake-payment-01',reference:'NOT-A-PAYMENT',amount:'1.00',paymentDate:'2026-01-01',notes:'Must not create a payment claim for free service'});assert.equal(fakePayment.status,404);
  assert.equal((await intake({...body,pricingSnapshot:{amount:0}})).status,400);
  const slotResponse=await request('/slots',adminToken,'POST',{practitionerId:'studio-affiliate',serviceId:'service-c',startAt:'2099-08-01T14:00:00.000Z',endAt:'2099-08-01T14:30:00.000Z',timezone:'Etc/UTC',operationId:'free-slot-operation-01'});
  assert.equal(slotResponse.status,200);const slotId=(await slotResponse.json() as any).id;

@@ -1,6 +1,6 @@
 import { validateBookingQuote, CatalogChangedError } from './bookingQuote';
-import { ensurePublicReference } from "./payments/manual/customerPayments";
-import { customerPaymentsRouter } from "./payments/manual/routes";
+import { ensurePublicReference } from "./payments/customerPayments";
+import { customerPaymentsRouter } from "./payments/routes";
 import { createReceiptOwnerRouter } from "./receiptServices";
 import { createServiceAcceptanceRouter } from "./serviceAcceptance";
 import { bookingDraftRouter, discardExpiredDraft } from "./bookingDrafts";
@@ -298,6 +298,8 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         appointmentTimezone: input.timezone,
         status: "pending_verification",
         paymentStatus: "pending",
+        // Marks the trusted payment path; legacy bookings without it were paid via UPI reconciliation.
+        paymentChannel: "gateway",
         amount: service.amount,
         currency: "INR",
         version: 1,

@@ -1,0 +1,12 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {BookingWizard} from './src/components/public/BookingWizard';
+import {PublicHeader} from './src/components/public/PublicHeader';
+import {PaymentReceiptActions} from './src/components/public/PaymentReceiptActions';
+import {onAuthStateChanged} from 'firebase/auth';
+import {auth} from './src/services/firebase';
+onAuthStateChanged(auth,user=>document.documentElement.dataset.authReady=user?.uid || 'signed-out');
+import {DEMO_SERVICES,DEMO_SETTINGS} from './src/services/demoData';
+import './src/index.css';
+const receiptId=new URLSearchParams(location.search).get('receiptId');
+createRoot(document.getElementById('root')!).render(receiptId ? <PaymentReceiptActions bookingId={receiptId} /> : <div className="booking-shell"><PublicHeader settings={DEMO_SETTINGS} activeTab="booking" onNavigate={()=>{}} onOpenSignIn={()=>{}} reducedMotion /><BookingWizard services={DEMO_SERVICES} practitioners={[]} settings={DEMO_SETTINGS} onCancel={()=>{}} onBookingCompleted={()=>{}} reducedMotion /></div>);
