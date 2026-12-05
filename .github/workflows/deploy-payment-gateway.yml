@@ -1,0 +1,75 @@
+name: Deploy Cashfree Sandbox Payment Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cashfree-sandbox-worker-fix-and-improvements
+  cancel-in-progress: false
+
+jobs:
+  deploy-sandbox-worker:
+    name: Build and deploy Sandbox Worker
+    if: github.ref == 'refs/heads/fix-and-improvements'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Enforce approved branch
+        shell: bash
+        run: |
+          test "${GITHUB_REF}" = "refs/heads/fix-and-improvements" || {
+            echo "Refusing deployment: only fix-and-improvements is authorized."
+            exit 1
+          }
+
+      - name: Check out approved branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix-and-improvements
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build Worker bundle and configuration
+        run: npm run build:payment-gateway
+
+      - name: Verify Sandbox-only deployment configuration
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(fs.readFileSync('build/payment-gateway/wrangler.json', 'utf8'));
+          if (config.name !== 'purvaphalguni-payment-gateway') throw new Error('Unexpected Worker name');
+          if (config.vars?.PAYMENT_GATEWAY_MODE !== 'sandbox') throw new Error('Refusing non-Sandbox deployment');
+          if (config.vars?.PAYMENT_GATEWAY_API_ORIGIN !== 'https://sandbox.cashfree.com') throw new Error('Unexpected Cashfree API origin');
+          if (config.vars?.PAYMENT_GATEWAY_RETURN_URL !== 'https://test.purvaphalguni.com/') throw new Error('Unexpected return URL');
+          if (config.vars?.PAYMENT_GATEWAY_ALLOWED_ORIGINS !== 'https://test.purvaphalguni.com') throw new Error('Unexpected allowed origin');
+          if (config.routes?.length) throw new Error('Custom routes are not authorized');
+          if (config.workers_dev !== true || config.preview_urls !== false) throw new Error('Unexpected Worker exposure settings');
+          console.log('PASS: Sandbox-only config verified; no custom routes or preview URLs.');
+          NODE
+
+      - name: Require deployment credentials
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config build/payment-gateway/wrangler.json
