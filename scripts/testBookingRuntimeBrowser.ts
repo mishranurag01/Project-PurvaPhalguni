@@ -106,14 +106,14 @@ try {
   console.log('PASS live URL: stable public reference after refresh and forced payment API failure; same-key replay creates no duplicate.');
 
   await page.unroute('**/api/bookings/*/payment');
-  const modernBody={...body,serviceId:'service-c',priceAcknowledgement:servicePriceAcknowledgement(catalog.find((s:any)=>s.id==='service-c')),date:'2099-10-13',idempotencyKey:randomUUID()};
+  const modernBody={...body,consultationMode:'in_person',communicationChannel:'',serviceId:'service-c',priceAcknowledgement:servicePriceAcknowledgement(catalog.find((s:any)=>s.id==='service-c')),date:'2099-10-13',idempotencyKey:randomUUID()};
   const modern=await page.evaluate(async({uid,body}:any)=>{
    const draftPath='/Project-PurvaPhalguni/src/services/studio/bookingDrafts.ts';
    const requestPath='/Project-PurvaPhalguni/src/services/studio/bookingRequests.ts';
    const {newBookingReference,saveBookingDraft,loadBookingDraft}=await import(draftPath);
    const {submitConsultationRequest}=await import(requestPath);
    const reference=newBookingReference();
-   const fields={serviceId:body.serviceId,name:body.clientName,phone:'',date:body.date,time:body.time,
+   const fields={consultationMode:'in_person',communicationChannel:'',serviceId:body.serviceId,name:body.clientName,phone:'',date:body.date,time:body.time,
     birthDate:body.birthDetails.date,birthTime:body.birthDetails.time,birthplace:body.birthDetails.city,
     birthLocation:{name:'Delhi',district:'Delhi',state:'Delhi',postalCode:'110001',accuracy:'city',latitude:28,longitude:77},
     intention:body.clientIntention,whatsappConsent:false,consent:true,nonMedical:true,step:4};
