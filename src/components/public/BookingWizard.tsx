@@ -1781,6 +1781,8 @@ export function BookingWizard({
                   <dl className="booking-summary-values">
                     {[
                       ["Service", service?.name],
+                      ["Consultation mode", consultationMode === "in_person" ? "In-person" : consultationMode === "online_text" ? "Online · Text" : ""],
+                      ["Preferred channel", communicationChannel],
                       ["Price", service ? <ServicePrice service={service} /> : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
                       [
