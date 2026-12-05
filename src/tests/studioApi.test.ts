@@ -99,7 +99,7 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
   await db.doc('users/studio-client').set({ id: 'studio-client', role: 'client', consentGiven: true });
   await db.doc('publicCatalog/vision').set({ services: [{ id: 'service-a', code: 'A', name: 'Astrology', currency: 'INR', isActive: true, durationMinutes: 40, price: 499,
     visionPricing: { original: 799, discounted: 499, festive: 9, serviceEnabled: true } }] });
-  const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]), idempotencyKey: 'test-request-000001', serviceId: 'service-a',
+  const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]), idempotencyKey: 'test-request-000001', consultationMode: 'in_person', communicationChannel: '', serviceId: 'service-a',
     clientName: 'Private Client', clientPhone: '+919876543210', whatsappConsent: true,
     date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,
     clientIntention: 'Private intention', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Private City', latitude: 0, longitude: 0 } };
