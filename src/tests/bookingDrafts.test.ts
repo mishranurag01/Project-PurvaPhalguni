@@ -11,7 +11,7 @@ import { EXISTING_UPI_QR, paymentBankToday } from "../shared/bookingPayment";
 import { PUBLISHED_CONSENT_VERSION } from "../shared/consentPolicy";
 const tag=randomUUID().slice(0,8), uid="draft-"+tag, foreign="draft-other-"+tag;
 let server:Server, base:string, token:string, otherToken:string;
-const fields={serviceId:"service-a",name:"Draft Client",phone:"+919876543210",date:"2099-01-01",time:"14:00",birthDate:"2000-01-01",birthTime:"12:00",birthplace:"Delhi, India",birthLocation:{name:"Delhi",district:"Delhi",state:"Delhi",postalCode:"110001",accuracy:"city",latitude:28,longitude:77},intention:"Private intention",whatsappConsent:false,consent:true,nonMedical:true,step:4};
+const fields={consultationMode:"in_person",communicationChannel:"",serviceId:"service-a",name:"Draft Client",phone:"+919876543210",date:"2099-01-01",time:"14:00",birthDate:"2000-01-01",birthTime:"12:00",birthplace:"Delhi, India",birthLocation:{name:"Delhi",district:"Delhi",state:"Delhi",postalCode:"110001",accuracy:"city",latitude:28,longitude:77},intention:"Private intention",whatsappConsent:false,consent:true,nonMedical:true,step:4};
 const reference=()=>"PF26-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[b&31]).join("");
 const db=()=>getFirebaseAdminServices().db;
 before(async()=>{
@@ -41,13 +41,16 @@ async function api(path="/draft",method="GET",body?:unknown,identity=token) {
   return fetch(base+path,{method,headers:{Authorization:"Bearer "+identity,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
 }
 const save=(ref:string,revision=0,changes={})=>api("/draft","PUT",{publicReference:ref,revision,fields:{...fields,...changes}});
-const booking=(ref:string,key=randomUUID())=>({workflow:"unpaid_request",priceAcknowledgement:servicePriceAcknowledgement(DEMO_SERVICES[1]),publicReference:ref,draftRevision:2,idempotencyKey:key,serviceId:"service-a",clientName:fields.name,clientPhone:fields.phone,whatsappConsent:false,date:fields.date,time:fields.time,timezone:"Asia/Kolkata",consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:fields.intention,birthDetails:{date:fields.birthDate,time:fields.birthTime,city:fields.birthplace,latitude:28,longitude:77}});
+const booking=(ref:string,key=randomUUID())=>({workflow:"unpaid_request",priceAcknowledgement:servicePriceAcknowledgement(DEMO_SERVICES[1]),publicReference:ref,draftRevision:2,idempotencyKey:key,consultationMode:"in_person",communicationChannel:"",serviceId:"service-a",clientName:fields.name,clientPhone:fields.phone,whatsappConsent:false,date:fields.date,time:fields.time,timezone:"Asia/Kolkata",consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:fields.intention,birthDetails:{date:fields.birthDate,time:fields.birthTime,city:fields.birthplace,latitude:28,longitude:77}});
 test("draft auth, strict schema, immutable expiry, revision conflict, private restoration and collisions",async()=>{
   assert.equal((await api("/draft","GET",undefined,"")).status,401);
   const ref=reference();
   assert.equal((await save(ref,0,{password:"never"})).status,400);
+  assert.equal((await save(reference(),0,{consultationMode:"online_video"})).status,400);
+  assert.equal((await save(reference(),0,{consultationMode:"online_text"})).status,400);
+  assert.equal((await save(reference(),0,{communicationChannel:"email"})).status,400);
   const first=await save(ref); assert.equal(first.status,200); const a=await first.json();
-  assert.equal(Date.parse(a.expiresAt)-Date.parse(a.createdAt),86400000);
+  assert.equal(Date.parse(a.expiresAt)-Date.parse(a.createdAt),600000);
   assert.equal(a.revision,1);
   const restored=(await (await api()).json()).draft;
   assert.deepEqual(restored.fields,fields);
