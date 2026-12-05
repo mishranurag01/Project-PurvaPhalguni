@@ -9,6 +9,7 @@ import { getFirebaseAdminServices } from "../server/firebaseAdmin";
 import { DEMO_SERVICES } from "../services/demoData";
 import { EXISTING_UPI_QR, paymentBankToday } from "../shared/bookingPayment";
 import { PUBLISHED_CONSENT_VERSION } from "../shared/consentPolicy";
+import { BOOKING_DRAFT_TTL_MS, bookingDraftDeadline, bookingDraftExpired } from "../shared/bookingDraft";
 const tag=randomUUID().slice(0,8), uid="draft-"+tag, foreign="draft-other-"+tag;
 let server:Server, base:string, token:string, otherToken:string;
 const fields={consultationMode:"in_person",communicationChannel:"",serviceId:"service-a",name:"Draft Client",phone:"+919876543210",date:"2099-01-01",time:"14:00",birthDate:"2000-01-01",birthTime:"12:00",birthplace:"Delhi, India",birthLocation:{name:"Delhi",district:"Delhi",state:"Delhi",postalCode:"110001",accuracy:"city",latitude:28,longitude:77},intention:"Private intention",whatsappConsent:false,consent:true,nonMedical:true,step:4};
@@ -41,6 +42,10 @@ async function api(path="/draft",method="GET",body?:unknown,identity=token) {
   return fetch(base+path,{method,headers:{Authorization:"Bearer "+identity,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
 }
 const save=(ref:string,revision=0,changes={})=>api("/draft","PUT",{publicReference:ref,revision,fields:{...fields,...changes}});
+const saveFor=(identity:string,ref:string,revision=0,changes={})=>api("/draft","PUT",{publicReference:ref,revision,fields:{...fields,...changes}},identity);
+// Drafts are one-per-account and tests share the two identities, so start each
+// lifecycle test from an empty draft state.
+const clearDrafts=async()=>{for(const id of [uid,foreign]) await db().doc("bookingDrafts/"+id).delete();};
 const booking=(ref:string,key=randomUUID())=>({workflow:"unpaid_request",priceAcknowledgement:servicePriceAcknowledgement(DEMO_SERVICES[1]),publicReference:ref,draftRevision:2,idempotencyKey:key,consultationMode:"in_person",communicationChannel:"",serviceId:"service-a",clientName:fields.name,clientPhone:fields.phone,whatsappConsent:false,date:fields.date,time:fields.time,timezone:"Asia/Kolkata",consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:fields.intention,birthDetails:{date:fields.birthDate,time:fields.birthTime,city:fields.birthplace,latitude:28,longitude:77}});
 test("draft auth, strict schema, immutable expiry, revision conflict, private restoration and collisions",async()=>{
   assert.equal((await api("/draft","GET",undefined,"")).status,401);
@@ -121,4 +126,92 @@ test("a delayed DELETE cannot erase a new draft and suspended clients cannot sav
   assert.equal((await (await api()).json()).draft.publicReference,ref);
   await db().doc("users/"+uid).update({activeStatus:"suspended"});
   assert.equal((await save(ref,1)).status,403);
+});
+test("the 10-minute TTL is immutable across saves and expires exactly at its deadline",async()=>{
+  await clearDrafts();
+  const ref=reference();
+  const first=await (await saveFor(otherToken,ref)).json();
+  assert.equal(Date.parse(first.expiresAt)-Date.parse(first.createdAt),BOOKING_DRAFT_TTL_MS);
+  const second=await (await saveFor(otherToken,ref,first.revision,{name:"Still editing"})).json();
+  assert.equal(second.expiresAt,first.expiresAt); assert.equal(second.createdAt,first.createdAt);
+  assert.equal(second.revision,first.revision+1);
+  const deadline=Date.parse(first.createdAt)+BOOKING_DRAFT_TTL_MS;
+  assert.equal(bookingDraftExpired({createdAt:first.createdAt,expiresAt:first.expiresAt},deadline-1),false);
+  assert.equal(bookingDraftExpired({createdAt:first.createdAt,expiresAt:first.expiresAt},deadline),true);
+  // A longer legacy deadline is capped by the immutable creation time.
+  assert.equal(bookingDraftDeadline({createdAt:first.createdAt,expiresAt:new Date(deadline+24*3600000).toISOString()}),deadline);
+  // An unreadable creation time cannot prove the draft's age, so it counts as expired.
+  assert.equal(bookingDraftExpired({expiresAt:new Date(Date.now()+24*3600000).toISOString()}),true);
+  // Restoration reports the effective deadline, never a longer legacy one.
+  await db().doc("bookingDrafts/"+foreign).update({expiresAt:new Date(Date.parse(first.createdAt)+24*3600000).toISOString()});
+  const restored=await (await api("/draft","GET",undefined,otherToken)).json();
+  assert.equal(restored.draft.expiresAt,first.expiresAt);
+  const atDeadline=new Date(Date.now()-BOOKING_DRAFT_TTL_MS).toISOString();
+  await db().doc("bookingDrafts/"+foreign).update({createdAt:atDeadline,expiresAt:new Date(Date.parse(atDeadline)+BOOKING_DRAFT_TTL_MS).toISOString()});
+  assert.equal((await (await api("/draft","GET",undefined,otherToken)).json()).draft,null);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
+});
+test("legacy 24-hour drafts are rejected by the draft API and by conversion, then discarded",async()=>{
+  await clearDrafts();
+  const ref=reference();
+  const legacy={ownerUid:foreign,publicReference:ref,revision:1,fields:JSON.parse(JSON.stringify(fields)),createdAt:new Date(Date.now()-11*60000).toISOString(),expiresAt:new Date(Date.now()+24*3600000).toISOString(),expireAt:Timestamp.fromMillis(Date.now()+24*3600000)};
+  await db().doc("bookingDrafts/"+foreign).set(legacy);
+  assert.equal((await saveFor(otherToken,ref,1,{name:"Legacy edit"})).status,410);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
+  assert.equal((await (await api("/draft","GET",undefined,otherToken)).json()).draft,null);
+  await db().doc("bookingDrafts/"+foreign).set(legacy);
+  const converted=await api("","POST",{...booking(ref),draftRevision:1},otherToken);
+  assert.equal(converted.status,410);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
+  assert.equal((await db().collection("bookings").where("clientId","==",foreign).get()).size,0);
+});
+test("conversion refuses another account's draft and a selection that disagrees with it",async()=>{
+  await clearDrafts();
+  await db().doc("users/"+uid).update({activeStatus:"active"});
+  const otherRef=reference();
+  assert.equal((await saveFor(otherToken,otherRef)).status,200);
+  assert.equal((await api("","POST",{...booking(otherRef),draftRevision:1},token)).status,410);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,true);
+  await db().doc("bookingDrafts/"+foreign).delete();
+  const ref=reference();
+  const saved=await (await saveFor(otherToken,ref)).json();
+  const mismatch=await api("","POST",{...booking(ref),draftRevision:saved.revision,consultationMode:"online_text",communicationChannel:"whatsapp",whatsappConsent:true},otherToken);
+  assert.equal(mismatch.status,409);
+  assert.match((await mismatch.json()).error,/Draft details changed/);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,true);
+  const stale={...booking(ref),draftRevision:saved.revision,priceAcknowledgement:JSON.stringify(["service-a","INR","discounted",1,true,true])};
+  const staleResponse=await api("","POST",stale,otherToken);
+  assert.equal(staleResponse.status,409);
+  assert.equal((await staleResponse.json()).code,"catalog_changed");
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,true);
+  const retried=await api("","POST",{...booking(ref),draftRevision:saved.revision},otherToken);
+  assert.equal(retried.status,201);
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
+});
+test("saving a draft creates no booking and reserves no consultation slot",async()=>{
+  await clearDrafts();
+  const bookingsBefore=(await db().collection("bookings").get()).size;
+  const slotsBefore=(await db().collection("bookingSlots").get()).size;
+  const ref=reference();
+  assert.equal((await saveFor(otherToken,ref)).status,200);
+  assert.equal((await saveFor(otherToken,ref,1,{name:"More detail"})).status,200);
+  assert.equal((await db().collection("bookings").get()).size,bookingsBefore);
+  assert.equal((await db().collection("bookingSlots").get()).size,slotsBefore);
+  assert.equal((await db().collection("bookings").where("publicReference","==",ref).get()).size,0);
+});
+test("a valid online text submission preserves its mode and channel",async()=>{
+  await clearDrafts();
+  const ref=reference();
+  const saved=await (await saveFor(otherToken,ref,0,{consultationMode:"online_text",communicationChannel:"whatsapp",whatsappConsent:true})).json();
+  const submitted=await api("","POST",{...booking(ref),date:new Date(Date.now()+21*86400000).toISOString().slice(0,10),time:"15:30",draftRevision:saved.revision,consultationMode:"online_text",communicationChannel:"whatsapp",whatsappConsent:true},otherToken);
+  assert.equal(submitted.status,201);
+  const created=await submitted.json();
+  assert.equal(created.publicReference,ref);
+  assert.match(created.message,/No appointment is confirmed/);
+  const stored=(await db().collection("bookings").where("publicReference","==",ref).get()).docs[0];
+  assert.ok(stored,"the submission must create exactly one booking");
+  assert.equal(stored.get("clientId"),foreign);
+  assert.equal(stored.get("consultationMode"),"online_text");
+  assert.equal(stored.get("communicationChannel"),"whatsapp");
+  assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
 });

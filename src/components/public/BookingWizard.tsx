@@ -451,6 +451,8 @@ export function BookingWizard({
     if (!draftExpiry || paymentBookingId) return;
     const remaining = Date.parse(draftExpiry) - Date.now();
     const expire = () => {
+      // The shown deadline gates the form; the server independently rejects any save
+      // or conversion after it, so this clock only decides when to show the panel.
       draftBlocked.current = true;
       setDraftExpired(true);
       setDraftSaving(false);
@@ -481,19 +483,26 @@ export function BookingWizard({
         setDraftExpiry(saved.expiresAt); setDraftSaveError(""); setDraftSaving(serialized!==latestDraft.current);
       } catch(e) {
         if (generation===draftGeneration.current) {
-          // A revision clash, expired draft or signed-out session needs a reload. A
-          // transient network/5xx failure must not strand the form: retry briefly instead.
-          const terminal=e instanceof DraftSaveError && [400,401,409,410].includes(e.status);
-          if (terminal || (e instanceof Error && e.message.startsWith("Account changed"))) {
+          // An expired draft is final and needs a fresh one; a revision clash or
+          // signed-out session needs a reload. A transient network/5xx failure must not
+          // strand the form: retry briefly instead.
+          const expired=e instanceof DraftSaveError && e.status===410;
+          const terminal=e instanceof DraftSaveError && [400,401,409].includes(e.status);
+          if (expired) {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftExpired(true); setDraftSaveError("");
+          } else if (terminal || (e instanceof Error && e.message.startsWith("Account changed"))) {
             draftBlocked.current=true; setDraftSaving(false);
             setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
-          } else if (draftRetryAttempts.current < 4 && serialized===latestDraft.current) {
+          } else if (!draftBlocked.current && draftRetryAttempts.current < 4 && serialized===latestDraft.current) {
             draftRetryAttempts.current+=1;
             setDraftSaving(true);
             window.setTimeout(()=>{void persistDraft(serialized,reference,uid).catch(()=>{});},2000);
-          } else {
+          } else if (!draftBlocked.current) {
             draftBlocked.current=true; setDraftSaving(false);
             setDraftSaveError("Draft saving is unavailable. Check your connection, then reload to recover the saved draft before continuing.");
+          } else {
+            setDraftSaving(false);
           }
         }
         throw e;
@@ -501,6 +510,48 @@ export function BookingWizard({
     });
     draftQueue.current=save.catch(()=>{});
     return save;
+  };
+  // Expiry is final, but the form must not dead-end: registering a fresh draft opens a
+  // new 10-minute window and keeps what the client has already typed.
+  const restartDraft = async () => {
+    const uid=user?.uid;
+    if (!uid || busy || uncertain) return;
+    const generation=++draftGeneration.current;
+    const fields=JSON.parse(serializedDraft) as BookingDraftFields;
+    const fresh=newBookingReference();
+    draftQueue.current=Promise.resolve();
+    draftBlocked.current=true;
+    draftRevision.current=0; draftSavedFields.current=""; draftRetryAttempts.current=0;
+    setDraftExpired(false); setDraftSaveError(""); setDraftCopyNotice(""); setDraftSaving(true);
+    setDraftReference(fresh); setDraftExpiry("");
+    try {
+      let saved;
+      try {
+        saved=await saveBookingDraft(fresh,fields,0,uid);
+      } catch(e) {
+        // A draft the server still holds as valid (browser clock skew) is resumed.
+        if (!(e instanceof DraftSaveError && e.status===409)) throw e;
+        const current=await loadBookingDraft();
+        if (!current) throw e;
+        setDraftReference(current.publicReference);
+        draftRevision.current=current.revision;
+        draftSavedFields.current=JSON.stringify(current.fields);
+        setDraftExpiry(current.expiresAt);
+        saved=await saveBookingDraft(current.publicReference,fields,current.revision,uid);
+      }
+      if (generation!==draftGeneration.current) return;
+      draftRevision.current=saved.revision;
+      draftSavedFields.current=serializedDraft;
+      draftBlocked.current=false;
+      setDraftExpiry(saved.expiresAt);
+      setDraftCopyNotice("Fresh draft registered. It is valid for 10 minutes.");
+    } catch(e) {
+      if (generation!==draftGeneration.current) return;
+      draftBlocked.current=true;
+      setDraftSaveError((e instanceof Error ? e.message : "Could not register a fresh draft.")+" Reload to recover the saved draft before continuing.");
+    } finally {
+      if (generation===draftGeneration.current) setDraftSaving(false);
+    }
   };
   useEffect(()=>{
     if (!user?.uid || !draftReady || !draftReference || paymentBookingId || busy || uncertain) return;
@@ -631,7 +682,9 @@ export function BookingWizard({
       return;
     }
     if (!uncertain && (!draftReady || !draftReference || draftBlocked.current)) {
-      showError("Your draft is not saved. Reload to recover it before continuing to payment."); return;
+      showError(draftExpired
+        ? "This draft has expired. Start a fresh booking to keep what you have typed, then submit again."
+        : "Your draft is not saved. Reload to recover it before continuing to payment."); return;
     }
     const submittingUid=auth.currentUser.uid;
     submitting.current = true;
@@ -758,6 +811,15 @@ export function BookingWizard({
           localStorage.removeItem(paymentRecoveryKey(submittingUid));
           localStorage.removeItem("purva-booking-key:" + submittingUid);
         } catch {}
+      }
+      if (error instanceof RequestSubmissionError && error.status===410) {
+        // The server refuses expired drafts; switch the form to a restartable state.
+        draftBlocked.current=true;
+        setDraftExpired(true); setDraftSaveError("");
+        submission.current = null;
+        showError("This draft expired before submission. Start a fresh booking to keep what you have typed, then submit again.");
+        setUncertain(false);
+        return;
       }
       setUncertain(!canCorrect);
       showError(
@@ -1757,7 +1819,7 @@ export function BookingWizard({
         {!paymentBookingId && user?.uid && (
           <div className="booking-draft-notice" role="status">
             <strong>10-minute booking draft</strong>
-            <p>Once the server confirms saving, your unfinished booking is kept for 10 minutes from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
+            <p>Once the server confirms saving, your unfinished booking is kept for 10 minutes from registration. Editing does not extend expiry. Return signed in to resume. A draft never reserves a consultation slot or blocks other clients, and expiry is enforced by the server, not your device clock.</p>
             <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
             {draftReference && draftExpiry && <>
               <p>Draft reference: <strong>{draftReference}</strong></p>
@@ -1769,11 +1831,12 @@ export function BookingWizard({
             </>}
             {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
             {!draftExpiry && !draftSaveError && <p>Waiting for server registration. Keep this page open.</p>}
-            {draftExpired && <p role="alert">This draft has expired. Reload to start a new booking; unsaved details will be lost.</p>}
+            {draftExpired && <p role="alert">This draft has expired. Nothing was reserved and no slot is held. Start a fresh booking to keep what you have typed and open a new 10-minute window.</p>}
             {!draftExpired && draftExpiry && !draftSaving && !draftSaveError && <p>All changes saved.</p>}
             {draftSaving && !draftExpired && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
             {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
-            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
+            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={()=>{void restartDraft();}} disabled={draftSaving || uncertain}>{draftExpired ? "Start a fresh booking (keeps your details, 10 minutes)" : "Start a fresh booking with a new draft"}</button>}
+            {draftSaveError && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
           </div>
         )}
         </section>

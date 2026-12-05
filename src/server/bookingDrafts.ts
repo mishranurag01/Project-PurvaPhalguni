@@ -1,23 +1,29 @@
 import { Router } from "express";
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 import { authenticatedApiBudget, apiBudget } from "./apiRateLimit";
 import { RequestError } from "./bookingValidation";
 import { isActiveStatus } from "../shared/accountStatus";
+import { BOOKING_DRAFT_TTL_MS, bookingDraftDeadline, bookingDraftExpired } from "../shared/bookingDraft";
 
 export const bookingDraftRouter = Router();
-const DRAFT_TTL = 10 * 60_000;
 const referencePattern = /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/;
 const strings: Record<string, number> = { consultationMode:20, communicationChannel:20, serviceId:64, name:120, phone:40, date:10, time:5, birthDate:10, birthTime:5, birthplace:300, intention:1000 };
 const flags = ["whatsappConsent", "consent", "nonMedical"];
 const fail = (status: number, message: string): never => { throw new RequestError(status, message); };
-// A draft dies at its stored expiry (the deadline the client was shown and the TTL
-// cleanup uses) and can never outlive the TTL counted from its immutable creation time.
-const draftExpired = (data: any, now = Date.now()): boolean => {
-  const created = Date.parse(data?.createdAt), stored = Date.parse(data?.expiresAt);
-  return Math.min(Number.isFinite(created) ? created + DRAFT_TTL : -Infinity, Number.isFinite(stored) ? stored : -Infinity) <= now;
-};
+// A draft dies at the earlier of its stored expiry and the immutable 10-minute TTL;
+// src/shared/bookingDraft.ts holds the single rule used by drafts and conversion.
+const draftExpired = bookingDraftExpired;
+// Removes a draft that is provably expired, so a returning client starts on a clean
+// slate. The reference tombstone stays behind: references are never reused.
+export async function discardExpiredDraft(db: Firestore, uid: string): Promise<void> {
+  await db.runTransaction(async tx => {
+    const ref = db.doc("bookingDrafts/" + uid);
+    const snap = await tx.get(ref);
+    if (snap.exists && draftExpired(snap.data())) tx.delete(ref);
+  });
+}
 function validate(body: any) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       typeof body.publicReference !== "string" || !referencePattern.test(body.publicReference) ||
@@ -64,12 +70,15 @@ bookingDraftRouter.get("/",handler(async req => {
     const data=snap.data()!;
     const reservation=db.doc("bookingPublicReferences/"+data.publicReference);
     const index=await tx.get(reservation);
-    if (!index.exists) tx.create(reservation,{createdAt:data.createdAt,expiresAt:data.expiresAt});
     if (index.get("bookingId")) {tx.delete(ref); return {draft:null};}
     if (draftExpired(data)) {
       tx.delete(ref); return {draft:null};
     }
-    return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:data.expiresAt,revision:data.revision || 0,fields:data.fields}};
+    // Reservation and display use the effective deadline, so a legacy stored deadline
+    // beyond the TTL is never shown as extra time.
+    const effectiveExpiry=new Date(bookingDraftDeadline(data)).toISOString();
+    if (!index.exists) tx.create(reservation,{createdAt:data.createdAt,expiresAt:effectiveExpiry});
+    return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:effectiveExpiry,revision:data.revision || 0,fields:data.fields}};
   });
 }));
 bookingDraftRouter.put("/",handler(async req => {
@@ -90,10 +99,13 @@ bookingDraftRouter.put("/",handler(async req => {
     if (index.exists && !same) fail(409,"Reference unavailable. Reload to register a new reference.");
     if ((same ? old!.revision || 0 : 0)!==body.revision) fail(409,"Draft changed in another tab. Reload before editing.");
     const createdAt=same ? old!.createdAt : new Date(now).toISOString();
-    const expiresAt=new Date(Date.parse(createdAt)+DRAFT_TTL).toISOString(), revision=body.revision+1;
+    const expiresAt=new Date(Date.parse(createdAt)+BOOKING_DRAFT_TTL_MS).toISOString(), revision=body.revision+1;
     if (!index.exists) tx.create(reservation,{createdAt,expiresAt});
     tx.set(ref,{ownerUid:uid,publicReference:body.publicReference,createdAt,expiresAt,expireAt:Timestamp.fromMillis(Date.parse(expiresAt)),fields:body.fields,revision,updatedAt:new Date(now).toISOString()});
     return {publicReference:body.publicReference,createdAt,expiresAt,revision};
+  }).catch(async error => {
+    if (error instanceof RequestError && error.status === 410) await discardExpiredDraft(db, uid).catch(() => {});
+    throw error;
   });
 }));
 // Payment conversion deletes the matching draft atomically. There is deliberately no

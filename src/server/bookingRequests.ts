@@ -3,7 +3,8 @@ import { ensurePublicReference } from "./payments/manual/customerPayments";
 import { customerPaymentsRouter } from "./payments/manual/routes";
 import { createReceiptOwnerRouter } from "./receiptServices";
 import { createServiceAcceptanceRouter } from "./serviceAcceptance";
-import { bookingDraftRouter } from "./bookingDrafts";
+import { bookingDraftRouter, discardExpiredDraft } from "./bookingDrafts";
+import { bookingDraftExpired } from "../shared/bookingDraft";
 import {
   loadPaymentReceipt,
   paymentReceiptHtml,
@@ -222,11 +223,25 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         tx.create(keyRef, { digest, bookingId: original.id });
         return { booking: { ...original.data(), id: original.id } as BookingSession, replay: true };
       }
-      if (input.publicReference && (!draft.exists || draft.get("publicReference") !== publicReference ||
-          !Number.isFinite(Date.parse(draft.get("expiresAt"))) || Date.parse(draft.get("expiresAt")) <= Date.now()))
-        throw new RequestError(410, "Draft expired or unavailable. Reload and start a fresh booking.");
-      if (input.publicReference && (draft.get("revision") || 0) !== input.draftRevision)
-        throw new RequestError(409,"Draft changed in another tab. Reload before continuing to payment.");
+      if (input.publicReference) {
+        const stored = draft.data() as
+          | { createdAt?: unknown; expiresAt?: unknown; ownerUid?: unknown; fields?: Record<string, unknown> }
+          | undefined;
+        // Conversion applies the same immutable 10-minute TTL as the draft API, so a
+        // legacy draft carrying a longer stored deadline still dies at creation + TTL.
+        if (!draft.exists || draft.get("publicReference") !== publicReference ||
+            (typeof stored?.ownerUid === "string" && stored.ownerUid !== uid) ||
+            bookingDraftExpired(stored))
+          throw new RequestError(410, "Draft expired or unavailable. Start a fresh booking and submit again.");
+        const fields = stored?.fields || {};
+        const channel = input.communicationChannel || "";
+        if ((fields.serviceId && fields.serviceId !== input.serviceId) ||
+            (fields.consultationMode && (fields.consultationMode !== input.consultationMode ||
+              (fields.communicationChannel || "") !== channel)))
+          throw new RequestError(409, "Draft details changed. Save the latest consultation details before continuing to payment.");
+        if ((draft.get("revision") || 0) !== input.draftRevision)
+          throw new RequestError(409,"Draft changed in another tab. Reload before continuing to payment.");
+      }
       const policy = await checkBookingRequestPolicy(
         db,
         tx,
@@ -331,6 +346,12 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         readBy: [],
       });
       return { booking, replay: false };
+    }).catch(async (error: unknown) => {
+      // An expired draft is never converted; drop it right away so the client's next
+      // attempt registers a fresh draft instead of rediscovering stale state.
+      if (error instanceof RequestError && error.status === 410)
+        await discardExpiredDraft(db, uid).catch(() => {});
+      throw error;
     });
     // Never return internal request digest, birth details or consultation intentions.
     const b = result.booking as BookingSession & { publicReference?: string };
