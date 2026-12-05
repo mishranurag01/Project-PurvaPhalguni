@@ -245,6 +245,8 @@ export function BookingWizard({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  const [consultationMode, setConsultationMode] = useState<"in_person" | "online_text" | "">("");
+  const [communicationChannel, setCommunicationChannel] = useState<"whatsapp" | "telegram" | "email" | "">("");
   const [serviceId, setServiceId] = useState(
     preselectedService && requestableService(preselectedService)
       ? preselectedService.id
@@ -426,6 +428,8 @@ export function BookingWizard({
         setDraftReference(saved.publicReference); setDraftExpiry(saved.expiresAt);
         draftRevision.current=saved.revision;
         draftSavedFields.current=JSON.stringify(saved.fields);
+        setConsultationMode(f.consultationMode === "in_person" || f.consultationMode === "online_text" ? f.consultationMode : "");
+        setCommunicationChannel(f.communicationChannel === "whatsapp" || f.communicationChannel === "telegram" || f.communicationChannel === "email" ? f.communicationChannel : "");
         setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
         setDate(f.date || ""); setTime(f.time || "");
         setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
@@ -454,7 +458,7 @@ export function BookingWizard({
     return () => window.clearTimeout(timer);
   }, [draftExpiry, paymentBookingId]);
 
-  const draftFields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
+  const draftFields:BookingDraftFields={consultationMode,communicationChannel,serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
     birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
     intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
   const serializedDraft=JSON.stringify(draftFields);
@@ -540,6 +544,8 @@ export function BookingWizard({
     headingRef.current?.scrollIntoView({block:"start", behavior:"instant"});
   }, [step, paymentBookingId, authMode, !!user?.email]);
   const fields = {
+    consultationMode,
+    communicationChannel,
     service,
     signedIn: !!user?.email,
     name,
@@ -636,6 +642,8 @@ export function BookingWizard({
     const payload = {
       workflow: "unpaid_request",
       priceAcknowledgement: servicePriceAcknowledgement(service!),
+      consultationMode,
+      communicationChannel: consultationMode === "online_text" ? communicationChannel : "",
       serviceId: serviceId,
       clientName: name,
       clientPhone: phone,
@@ -1023,6 +1031,36 @@ export function BookingWizard({
                         </p>
                       </div>
                     </div>
+                    <fieldset className="rounded-xl border border-[#E6E5E1] p-4">
+                      <legend className="px-2 text-sm font-semibold text-[#30302C]">How would you like to consult?</legend>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${consultationMode === "in_person" ? "border-[#C9A47C] bg-[#FFF9F1]" : "border-[#E6E5E1]"}`}>
+                          <input type="radio" name="consultationMode" value="in_person" checked={consultationMode === "in_person"} onChange={() => { setConsultationMode("in_person"); setCommunicationChannel(""); }} className="mt-1 h-4 w-4 accent-[#A77B4B]" />
+                          <span><strong className="block">In-person consultation</strong><span className="mt-1 block text-xs text-[#73736C]">Meet in person at the arranged consultation location</span></span>
+                        </label>
+                        <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${consultationMode === "online_text" ? "border-[#C9A47C] bg-[#FFF9F1]" : "border-[#E6E5E1]"}`}>
+                          <input type="radio" name="consultationMode" value="online_text" checked={consultationMode === "online_text"} onChange={() => setConsultationMode("online_text")} className="mt-1 h-4 w-4 accent-[#A77B4B]" />
+                          <span><strong className="block">Online consultation — Text</strong><span className="mt-1 block text-xs text-[#73736C]">Continue through your preferred messaging channel</span></span>
+                        </label>
+                        <label className="flex min-h-20 cursor-not-allowed items-start gap-3 rounded-lg border border-dashed border-[#D8D5CF] bg-[#F7F6F3] p-3 text-sm opacity-70 sm:col-span-2">
+                          <input type="radio" name="consultationMode" value="online_video" disabled className="mt-1 h-4 w-4" />
+                          <span><strong className="block">Online consultation — Video call</strong><span className="mt-1 block text-xs text-[#73736C]">Currently unavailable · cannot be selected</span></span>
+                        </label>
+                      </div>
+                      {consultationMode === "online_text" && (
+                        <fieldset className="mt-4 border-t border-[#E6E5E1] pt-4">
+                          <legend className="text-sm font-semibold text-[#30302C]">Preferred communication channel</legend>
+                          <div className="mt-2 flex flex-wrap gap-4">
+                            {(["whatsapp", "telegram", "email"] as const).map(channel => (
+                              <label key={channel} className="flex min-h-11 items-center gap-2 text-sm capitalize">
+                                <input type="radio" name="communicationChannel" value={channel} checked={communicationChannel === channel} onChange={() => setCommunicationChannel(channel)} className="h-4 w-4 accent-[#A77B4B]" />
+                                {channel}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )}
+                    </fieldset>
                     {services.length === 0 && (
                       <p role="status">
                         No services available. Please return later.
