@@ -79,6 +79,8 @@ const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
       (f.whatsappConsent && !phone)
     )
       return "Enter a phone number with + and its country code, or turn off optional WhatsApp contact.";
+    if (f.consultationMode === "online_text" && f.communicationChannel === "whatsapp" && !phone)
+      return "Add a phone number with its country code to use WhatsApp for your text consultation.";
     return "";
   },
   "Consultation Details & Consent": (f, now) => {
