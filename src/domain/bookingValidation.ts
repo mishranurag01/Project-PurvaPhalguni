@@ -40,6 +40,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   if (data.consultationMode !== 'in_person' && data.consultationMode !== 'online_text') fail('Choose an available consultation mode. Video consultations are not available yet.');
   const communicationChannel = data.communicationChannel === undefined || data.communicationChannel === '' ? undefined : data.communicationChannel;
   if (data.consultationMode === 'online_text' && !['whatsapp','telegram','email'].includes(String(communicationChannel))) fail('Choose WhatsApp, Telegram or email for a text consultation.');
+  if (data.consultationMode === 'online_text' && communicationChannel === 'whatsapp' && !phone) fail('A phone number with its country code is required for WhatsApp text consultations.');
   if (data.consultationMode === 'in_person' && communicationChannel !== undefined) fail('A communication channel is only valid for text consultations.');
   const b = data.birthDetails as Record<string, unknown> | undefined;
   if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some(k => !['date','time','city','latitude','longitude'].includes(k))) fail('Invalid birth details.');
