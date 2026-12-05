@@ -12,7 +12,7 @@ test('PracticeProvider keeps its auth subscription stable across identity update
   assert.match(source, /const activeUserIdRef = useRef<string \| null>\(null\)/);
   assert.match(source, /const unsubscribeAuth = IdentityAccessService\.subscribeToAuthChanges/);
   assert.match(source, /const refreshState = useCallback\([\s\S]*?\}, \[\]\);/);
-  assert.match(source, /unsubscribeAuth = IdentityAccessService\.subscribeToAuthChanges[\s\S]*?\}, \[refreshState\]\);/);
+  assert.match(source, /unsubscribeAuth = IdentityAccessService\.subscribeToAuthChanges[\s\S]*?\}, \[\]\);/);
 });
 
 test('browser Firebase Auth explicitly uses Firebase-managed local persistence', () => {
