@@ -264,6 +264,8 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         clientName: input.clientName,
         clientEmail: email,
         practitionerPreference: input.practitionerPreference,
+        consultationMode: input.consultationMode,
+        ...(input.communicationChannel ? { communicationChannel: input.communicationChannel } : {}),
         clientPhone: input.clientPhone,
         whatsappConsent: input.whatsappConsent,
         whatsappConsentAt: input.whatsappConsent ? now : null,
