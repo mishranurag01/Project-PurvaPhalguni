@@ -188,6 +188,8 @@ export interface BookingSession {
   appointmentEndAt?: string;
   slotId?: string;
   practitionerPreference?: string;
+  consultationMode?: 'in_person' | 'online_text';
+  communicationChannel?: 'whatsapp' | 'telegram' | 'email';
   clientPhone?: string;
   whatsappConsent?: boolean;
   whatsappConsentAt?: string | null;
