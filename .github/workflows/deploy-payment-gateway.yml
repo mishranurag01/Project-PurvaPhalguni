@@ -2,6 +2,15 @@ name: Deploy Cashfree Sandbox Payment Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix-and-improvements
+    paths:
+      - '.github/workflows/deploy-payment-gateway.yml'
+      - 'deploy/payments/**'
+      - 'scripts/buildPaymentGatewayWorker.ts'
+      - 'package.json'
+      - 'package-lock.json'
 
 permissions:
   contents: read
