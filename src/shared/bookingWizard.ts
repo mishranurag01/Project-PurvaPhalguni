@@ -22,7 +22,11 @@ export function requestableService(service: ServicePlan | undefined): boolean {
     servicePriceDisplay(service.visionPricing).amount === service.price
   );
 }
+export type ConsultationMode = "in_person" | "online_text";
+export type CommunicationChannel = "whatsapp" | "telegram" | "email";
 export interface WizardFields {
+  consultationMode: ConsultationMode | "";
+  communicationChannel: CommunicationChannel | "";
   service?: ServicePlan;
   signedIn: boolean;
   name: string;
@@ -49,10 +53,15 @@ type StepRule = (fields: WizardFields, now: number) => string;
  * validate and are satisfied.
  */
 const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
-  Service: (f) =>
-    requestableService(f.service)
-      ? ""
-      : "Choose an enabled service. Locked services cannot be requested.",
+  Service: (f) => {
+    if (f.consultationMode !== "in_person" && f.consultationMode !== "online_text")
+      return "Choose an available consultation mode. Video consultations are not available yet.";
+    if (f.consultationMode === "online_text" && !["whatsapp", "telegram", "email"].includes(f.communicationChannel))
+      return "Choose your preferred communication channel for a text consultation.";
+    if (f.consultationMode === "in_person" && f.communicationChannel)
+      return "Communication channel is only used for text consultations.";
+    return requestableService(f.service) ? "" : "Choose an enabled service. Locked services cannot be requested.";
+  },
   "Preferred Date & Time": (f, now) =>
     dateValid(f.date) &&
     timeValid(f.time) &&
