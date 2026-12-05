@@ -237,12 +237,21 @@ export function BookingPaymentFlow({
     return (
       <div className="booking-payment-flow" aria-busy={busy}>
         <div className="booking-payment-main">
+          <div className="payment-reference flex flex-wrap items-center gap-y-1">
+            <span>Booking reference</span>
+            <strong>{publicReference || "—"}</strong>
+            {publicReference && (
+              <button type="button" onClick={() => void copyPublicReference()}>
+                {referenceCopied ? "Copied" : "Copy"}
+              </button>
+            )}
+          </div>
           <h3>Payment status</h3>
           {error ? (
             <>
               <p role="alert" className="payment-error">{error}</p>
               <button type="button" disabled={busy} onClick={() => void refresh()}>
-                {busy ? "Checking…" : "Retry payment status check"}
+                {busy ? "Checking…" : "Refresh payment status"}
               </button>
             </>
           ) : (
