@@ -5,7 +5,7 @@ import { loopbackEmulatorHost } from '../shared/emulatorHosts';
  */
 
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { browserLocalPersistence, connectAuthEmulator, getAuth, setPersistence } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -64,8 +64,15 @@ export const db = typeof window !== 'undefined' && firestoreEmulatorHost
   ? initializeFirestore(app, { experimentalForceLongPolling: true })
   : getFirestore(app);
 
-// Initialize Firebase Auth.
+// Initialize Firebase Auth with Firebase-managed browser-local persistence.
+// Firebase owns its token storage; the application never reads or writes auth tokens.
 export const auth = getAuth(app);
+export const authPersistenceReady = typeof window !== 'undefined'
+  ? setPersistence(auth, browserLocalPersistence)
+  : Promise.resolve();
+// Attach a handler immediately to avoid an unhandled rejection before the first
+// auth operation awaits this promise. Callers still receive the original failure.
+void authPersistenceReady.catch(() => undefined);
 
 if (authEmulatorHost) {
   connectAuthEmulator(auth, `http://${authEmulatorHost}`, { disableWarnings: true });
