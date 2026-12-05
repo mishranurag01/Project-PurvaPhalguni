@@ -236,6 +236,7 @@ try {
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
       .click();
+    await page.getByRole("radio", { name: /In-person consultation/ }).check();
     await summary.getByText("Anurag Mishra", { exact: true }).waitFor();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await capture(page, {
@@ -401,6 +402,7 @@ try {
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
       .click();
+    await page.getByRole("radio", { name: /In-person consultation/ }).check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByLabel("Preferred date (IST)").fill("2099-01-01");
     await page.getByRole("button", { name: "14:00", exact: true }).click();
@@ -413,6 +415,7 @@ try {
       .getByRole("button", { name: /^Astrology/ })
       .filter({ hasText: "Available for requests" })
       .click();
+    await page.getByRole("radio", { name: /In-person consultation/ }).check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     const email = `booking-browser-${Date.now()}@example.test`;
@@ -977,6 +980,7 @@ try {
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
       .click();
+    await page.getByRole("radio", { name: /In-person consultation/ }).check();
     await login.getByRole("button", { name: "Continue", exact: true }).click();
     await login.getByLabel("Preferred date (IST)").fill("2099-01-01");
     await login.getByRole("button", { name: "14:00", exact: true }).click();
