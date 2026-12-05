@@ -360,7 +360,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                     </p>
                     <p className="text-xs text-[#526071] mt-2">
                       Consultation: <strong>{bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text' ? 'Online · Text' : bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'in_person' ? 'In person' : 'To be confirmed'}</strong>
-                      {bookings.find((b) => b.status === 'confirmed')?.communicationChannel ? <> · Preferred channel: <strong className="capitalize">{bookings.find((b) => b.status === 'confirmed')?.communicationChannel}</strong></> : null}
+                      {bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text' && bookings.find((b) => b.status === 'confirmed')?.communicationChannel ? <> · Preferred channel: <strong className="capitalize">{bookings.find((b) => b.status === 'confirmed')?.communicationChannel}</strong></> : null}
                     </p>
                     <p className="text-xs text-[#64748B] mt-2 italic">
                       "{bookings.find((b) => b.status === 'confirmed')?.clientIntention}"

@@ -37,11 +37,13 @@ export function normalizeRequest(raw: unknown): RequestInput {
   const phone = text(data.clientPhone ?? '', 40, 'phone', true).replace(/[\s().-]/g, '');
   if (phone && !/^\+[1-9]\d{7,12}$/.test(phone)) fail('Phone must include + and an explicit country code.');
   if (typeof data.whatsappConsent !== 'boolean' || (data.whatsappConsent && !phone)) fail('WhatsApp contact consent requires a valid phone.');
-  if (data.consultationMode !== 'in_person' && data.consultationMode !== 'online_text') fail('Choose an available consultation mode. Video consultations are not available yet.');
+  // Pre-consultation clients never sent this field and only ever booked in person.
+  const consultationMode = data.consultationMode === undefined ? 'in_person' : data.consultationMode;
+  if (consultationMode !== 'in_person' && consultationMode !== 'online_text') fail('Choose an available consultation mode. Video consultations are not available yet.');
   const communicationChannel = data.communicationChannel === undefined || data.communicationChannel === '' ? undefined : data.communicationChannel;
-  if (data.consultationMode === 'online_text' && !['whatsapp','telegram','email'].includes(String(communicationChannel))) fail('Choose WhatsApp, Telegram or email for a text consultation.');
-  if (data.consultationMode === 'online_text' && communicationChannel === 'whatsapp' && !phone) fail('A phone number with its country code is required for WhatsApp text consultations.');
-  if (data.consultationMode === 'in_person' && communicationChannel !== undefined) fail('A communication channel is only valid for text consultations.');
+  if (consultationMode === 'online_text' && !['whatsapp','telegram','email'].includes(String(communicationChannel))) fail('Choose WhatsApp, Telegram or email for a text consultation.');
+  if (consultationMode === 'online_text' && communicationChannel === 'whatsapp' && !phone) fail('A phone number with its country code is required for WhatsApp text consultations.');
+  if (consultationMode === 'in_person' && communicationChannel !== undefined) fail('A communication channel is only valid for text consultations.');
   const b = data.birthDetails as Record<string, unknown> | undefined;
   if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some(k => !['date','time','city','latitude','longitude'].includes(k))) fail('Invalid birth details.');
   const birthDate = typeof b.date === 'string' ? b.date : '';
@@ -50,7 +52,7 @@ export function normalizeRequest(raw: unknown): RequestInput {
   const issue = birthIssue({ date: birthDate, time: birthTime, city: birthCity, latitude:b.latitude as number | undefined, longitude:b.longitude as number | undefined });
   if (issue) fail(issue.message);
   return { workflow: 'unpaid_request', ...(priceAcknowledgement ? {priceAcknowledgement} : {}), idempotencyKey, publicReference, ...(publicReference ? {draftRevision:data.draftRevision as number} : {}), serviceId: text(data.serviceId, 64, 'service'),
-    clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), consultationMode: data.consultationMode as RequestInput['consultationMode'], ...(communicationChannel ? {communicationChannel: communicationChannel as RequestInput['communicationChannel']} : {}), clientPhone: phone, whatsappConsent: data.whatsappConsent,
+    clientName: text(data.clientName, 120, 'name'), practitionerPreference: text(data.practitionerPreference ?? '', 120, 'practitioner preference', true), consultationMode: consultationMode as RequestInput['consultationMode'], ...(communicationChannel ? {communicationChannel: communicationChannel as RequestInput['communicationChannel']} : {}), clientPhone: phone, whatsappConsent: data.whatsappConsent,
     date, time, timezone: data.timezone as 'Etc/UTC' | 'Asia/Kolkata', requestedStartAt, consentVersion: PUBLISHED_CONSENT_VERSION, consentAccepted: true,
     nonMedicalConfirmed: true, clientIntention: text(data.clientIntention ?? '', 1000, 'intention', true),
     birthDetails: { date: birthDate, time: birthTime, city: text(b.city, 120, 'birth city'), ...(b.latitude !== undefined ? { latitude: b.latitude as number } : {}), ...(b.longitude !== undefined ? { longitude: b.longitude as number } : {}) },

@@ -3,7 +3,7 @@ import { servicePriceAcknowledgement } from '../../shared/publicServiceCatalog';
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
-import { loadBookingDraft, saveBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
+import { loadBookingDraft, saveBookingDraft, newBookingReference, DraftSaveError, type BookingDraftFields } from "../../services/studio/bookingDrafts";
 import {
   paymentRecoveryKey,
   paymentRequest,
@@ -351,6 +351,7 @@ export function BookingWizard({
   const draftRevision = useRef(0);
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   const draftBlocked = useRef(false);
+  const draftRetryAttempts = useRef(0);
   const draftSavedFields = useRef("");
   const latestDraft = useRef("");
   const draftGeneration = useRef(0);
@@ -417,6 +418,7 @@ export function BookingWizard({
     setDraftExpired(false); setDraftSaveError(""); setDraftSaving(false);
     draftGeneration.current++;
     draftRevision.current=0; draftBlocked.current=false; draftSavedFields.current="";
+    draftRetryAttempts.current=0;
     draftQueue.current=Promise.resolve();
     if (!user?.uid || paymentBookingId || authBusy) return;
     let active=true;
@@ -475,11 +477,24 @@ export function BookingWizard({
         if (generation!==draftGeneration.current) return;
         draftRevision.current=saved.revision;
         draftSavedFields.current=serialized;
+        draftRetryAttempts.current=0;
         setDraftExpiry(saved.expiresAt); setDraftSaveError(""); setDraftSaving(serialized!==latestDraft.current);
       } catch(e) {
         if (generation===draftGeneration.current) {
-          draftBlocked.current=true; setDraftSaving(false);
-          setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+          // A revision clash, expired draft or signed-out session needs a reload. A
+          // transient network/5xx failure must not strand the form: retry briefly instead.
+          const terminal=e instanceof DraftSaveError && [400,401,409,410].includes(e.status);
+          if (terminal || (e instanceof Error && e.message.startsWith("Account changed"))) {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+          } else if (draftRetryAttempts.current < 4 && serialized===latestDraft.current) {
+            draftRetryAttempts.current+=1;
+            setDraftSaving(true);
+            window.setTimeout(()=>{void persistDraft(serialized,reference,uid).catch(()=>{});},2000);
+          } else {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftSaveError("Draft saving is unavailable. Check your connection, then reload to recover the saved draft before continuing.");
+          }
         }
         throw e;
       }
@@ -631,7 +646,9 @@ export function BookingWizard({
       setBusy(false);
       showError(draftBlocked.current
         ? (failure instanceof Error ? failure.message : "Draft saving failed. Reload to recover before continuing.")
-        : "Could not refresh your account. Try again before submitting.");
+        : failure instanceof DraftSaveError
+          ? failure.message + " Check your connection and try submitting again."
+          : "Could not refresh your account. Try again before submitting.");
       return;
     }
     if (auth.currentUser?.uid!==submittingUid || !auth.currentUser?.emailVerified) {
@@ -1739,8 +1756,8 @@ export function BookingWizard({
           </fieldset>
         {!paymentBookingId && user?.uid && (
           <div className="booking-draft-notice" role="status">
-            <strong>24-hour booking draft</strong>
-            <p>Once the server confirms saving, your unfinished booking is kept for 24 hours from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
+            <strong>10-minute booking draft</strong>
+            <p>Once the server confirms saving, your unfinished booking is kept for 10 minutes from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
             <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
             {draftReference && draftExpiry && <>
               <p>Draft reference: <strong>{draftReference}</strong></p>
@@ -1782,7 +1799,7 @@ export function BookingWizard({
                     {[
                       ["Service", service?.name],
                       ["Consultation mode", consultationMode === "in_person" ? "In-person" : consultationMode === "online_text" ? "Online · Text" : ""],
-                      ["Preferred channel", communicationChannel],
+                      ["Preferred channel", consultationMode === "online_text" ? communicationChannel : ""],
                       ["Price", service ? <ServicePrice service={service} /> : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
                       [

@@ -12,6 +12,12 @@ const referencePattern = /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/;
 const strings: Record<string, number> = { consultationMode:20, communicationChannel:20, serviceId:64, name:120, phone:40, date:10, time:5, birthDate:10, birthTime:5, birthplace:300, intention:1000 };
 const flags = ["whatsappConsent", "consent", "nonMedical"];
 const fail = (status: number, message: string): never => { throw new RequestError(status, message); };
+// A draft dies at its stored expiry (the deadline the client was shown and the TTL
+// cleanup uses) and can never outlive the TTL counted from its immutable creation time.
+const draftExpired = (data: any, now = Date.now()): boolean => {
+  const created = Date.parse(data?.createdAt), stored = Date.parse(data?.expiresAt);
+  return Math.min(Number.isFinite(created) ? created + DRAFT_TTL : -Infinity, Number.isFinite(stored) ? stored : -Infinity) <= now;
+};
 function validate(body: any) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       typeof body.publicReference !== "string" || !referencePattern.test(body.publicReference) ||
@@ -60,7 +66,7 @@ bookingDraftRouter.get("/",handler(async req => {
     const index=await tx.get(reservation);
     if (!index.exists) tx.create(reservation,{createdAt:data.createdAt,expiresAt:data.expiresAt});
     if (index.get("bookingId")) {tx.delete(ref); return {draft:null};}
-    if (!Number.isFinite(Date.parse(data.createdAt)) || Date.parse(data.createdAt) + DRAFT_TTL <= Date.now()) {
+    if (draftExpired(data)) {
       tx.delete(ref); return {draft:null};
     }
     return {draft:{publicReference:data.publicReference,createdAt:data.createdAt,expiresAt:data.expiresAt,revision:data.revision || 0,fields:data.fields}};
@@ -78,8 +84,8 @@ bookingDraftRouter.put("/",handler(async req => {
         !isActiveStatus(profile.get("activeStatus")) || profile.get("consentGiven")!==true || profile.get("consentWithdrawn")===true) fail(403,"An active client account is required.");
     const old=snap.data(), now=Date.now();
     if (index.get("bookingId")) fail(409,"This draft has already continued to payment. Resume the booking.");
-    if (old && old.publicReference===body.publicReference && (!Number.isFinite(Date.parse(old.createdAt)) || Date.parse(old.createdAt)+DRAFT_TTL<=now)) fail(410,"Draft expired. Start a fresh booking with a new reference.");
-    if (old && Number.isFinite(Date.parse(old.createdAt)) && Date.parse(old.createdAt)+DRAFT_TTL>now && old.publicReference!==body.publicReference) fail(409,"An active draft already exists. Reload to resume it.");
+    if (old && old.publicReference===body.publicReference && draftExpired(old, now)) fail(410,"Draft expired. Start a fresh booking with a new reference.");
+    if (old && !draftExpired(old, now) && old.publicReference!==body.publicReference) fail(409,"An active draft already exists. Reload to resume it.");
     const same=old?.publicReference===body.publicReference;
     if (index.exists && !same) fail(409,"Reference unavailable. Reload to register a new reference.");
     if ((same ? old!.revision || 0 : 0)!==body.revision) fail(409,"Draft changed in another tab. Reload before editing.");

@@ -9,6 +9,8 @@ test('request validates dates, UTC preference, phone, consent and forbidden paym
   assert.equal(valid.clientPhone, '+919876543210');
   assert.equal(valid.consultationMode, 'in_person');
   assert.equal(valid.communicationChannel, undefined);
+  const { consultationMode: _mode, communicationChannel: _channel, ...legacy } = input;
+  assert.equal(normalizeRequest(legacy).consultationMode, 'in_person');
   assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'telegram'}).communicationChannel,'telegram');
   assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'email'}).communicationChannel,'email');
   assert.throws(() => normalizeRequest({...input,consultationMode:'online_text'}));
