@@ -43,6 +43,8 @@ test('consultation modes require an available mode and a channel only for text c
   assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'online_text', communicationChannel: '' }), '');
   for (const channel of ['whatsapp', 'telegram', 'email'] as const)
     assert.equal(wizardStepError(1, { ...fields, consultationMode: 'online_text', communicationChannel: channel }), '');
+  assert.notEqual(wizardStepError(3, { ...fields, consultationMode: 'online_text', communicationChannel: 'whatsapp', phone: '' }), '');
+  assert.equal(wizardStepError(3, { ...fields, consultationMode: 'online_text', communicationChannel: 'whatsapp', phone: '+919876543210' }), '');
   assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'online_video' as never }), '');
   assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'in_person', communicationChannel: 'email' }), '');
 });
