@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { verifiedPaymentReceiptAvailable } from "../../../shared/bookingPayment";
 import type { BookingPaymentView } from "../../../shared/bookingPayment";
 import {
   CustomerPaymentError,
   loadCustomerPayment,
 } from "../../../services/studio/customerPayments";
-import { PaymentReceiptActions } from "../PaymentReceiptActions";
+import { BookingDocumentActions } from "../BookingDocumentActions";
 import {
   PaymentGatewayClientError,
   forgetIdempotencyKey,
@@ -398,7 +397,7 @@ export function BookingPaymentFlow({
           </button>
         )}
 
-        {verifiedPaymentReceiptAvailable(view) && <PaymentReceiptActions bookingId={view.bookingId} />}
+        <BookingDocumentActions bookingId={view.bookingId} payment={view} />
         {view.status === "verified" && !view.receiptReady && (
           <p className="payment-receipt-disclaimer">
             A paid receipt is not available yet. Payment is still verified; appointment confirmation is separate.

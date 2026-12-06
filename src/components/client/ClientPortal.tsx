@@ -1,12 +1,11 @@
 import { appHref } from '../../shared/appNavigation';
 import { ServicePrice } from '../public/ServicePrice';
 import { formatServiceINR, servicePriceDisplay } from '../../utils/servicePricing';
-import { PaymentReceiptActions } from '../public/PaymentReceiptActions';
+import { BookingDocumentActions } from '../public/BookingDocumentActions';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { refreshClientBookings, subscribeClientBookings } from '../../services/studio/bookingRepository';
-import { ReceiptAcknowledgementActions } from '../public/ReceiptAcknowledgementActions';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -617,8 +616,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
 
                       <div className="space-y-3">
                         {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
-                        {b.paymentStatus === 'paid' && (b.paymentVerification?.method === 'manual_upi_reconciled' || b.paymentVerification?.method === 'payment_gateway_verified') && <PaymentReceiptActions bookingId={b.id} />}
-                        <ReceiptAcknowledgementActions bookingId={b.id} refreshKey={bookingRefreshKey} />
+                        <BookingDocumentActions bookingId={b.id} payment={{ status: b.paymentStatus === 'paid' ? 'verified' : 'pending', receiptReady: b.paymentStatus === 'paid', amountPaise: Math.round((Number(b.amount) || 0) * 100) }} />
                         <span className="font-serif font-bold text-base text-[#0F172A]">
                           {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                         </span>

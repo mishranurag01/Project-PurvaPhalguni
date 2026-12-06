@@ -3,7 +3,7 @@ import { paymentReceiptHtml } from "../src/server/paymentReceipt";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import { createRequire } from "node:module";
-import { writeFileSync, unlinkSync, mkdirSync, mkdtempSync } from "node:fs";
+import { writeFileSync, unlinkSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { build } from "vite";
 import express from "express";
 import react from "@vitejs/plugin-react";
@@ -748,6 +748,10 @@ try {
     await desktop.getByRole("heading",{name:"Payment pending",exact:true}).waitFor();
     assert.equal(await desktop.getByLabel(/Payment reference|UTR/i).count(),0);
     assert.equal(await desktop.getByRole("link",{name:/UPI/i}).count(),0);
+    const pendingDocuments = desktop.getByRole("group",{name:"Booking document actions",exact:true});
+    assert.equal(await pendingDocuments.getByRole("button",{name:"Download booking acknowledgement",exact:true}).count(),1);
+    assert.equal(await pendingDocuments.getByRole("button",{name:/receipt/i}).count(),0);
+    await desktop.getByText("Payment is not confirmed. This acknowledgement is not a payment receipt.",{exact:true}).waitFor();
     await desktop.route("**/api/bookings/*/payment",async(route:any)=>{
       const response=await route.fetch();
       await route.fulfill({response,json:{...await response.json(),expiresAt:new Date(Date.now()-60000).toISOString()}});
@@ -890,33 +894,33 @@ try {
     const downloadPromise = page.waitForEvent("download");
     await page
       .getByRole("button", {
-        name: "Download verified payment receipt PDF",
+        name: "Download acknowledgement & receipt",
         exact: true,
       })
       .click();
-    await (
-      await downloadPromise
-    ).saveAs("/tmp/booking-wizard-browser/verified-emulator-receipt.pdf");
-    await page.context().addInitScript(() => {
-      window.print = () => {
-        document.documentElement.dataset.printInvoked = "true";
-      };
-    });
-    const printPopup = page.waitForEvent("popup");
-    await page
-      .getByRole("button", { name: "Print verified payment receipt", exact: true })
-      .click();
-    const printWindow = await printPopup;
-    await printWindow.getByText(reference, { exact: true }).waitFor();
-    await printWindow.waitForFunction(
-      () => document.documentElement.dataset.printInvoked === "true",
+    const savedPdf = "/tmp/booking-wizard-browser/verified-emulator-receipt.pdf";
+    await (await downloadPromise).saveAs(savedPdf);
+    const savedBytes = readFileSync(savedPdf);
+    assert.equal(savedBytes.subarray(0, 5).toString("latin1"), "%PDF-");
+    assert.ok(
+      savedBytes.byteLength > 4000,
+      "the downloaded file should be a rendered A4 document",
     );
-    assert.equal(await printWindow.locator("button,nav,input").count(), 0);
+    const printPopup = page.waitForEvent("popup");
+    const printResponse = page.waitForResponse(
+      (response: any) =>
+        response.url().includes("/booking-document") &&
+        response.request().headers().authorization !== undefined,
+      { timeout: 20000 },
+    );
+    await page.getByRole("button", { name: "Print receipt", exact: true }).click();
+    const printWindow = await printPopup;
+    const printed = await printResponse;
+    assert.equal(printed.status(), 200);
     assert.equal(
-      (await printWindow.locator("body").textContent()).includes(
-        "Private browser QA intention",
-      ),
-      false,
+      printed.headers()["x-purva-document"],
+      "paid-v1",
+      "the printed document must be the paid acknowledgement and receipt",
     );
     await printWindow.close();
     assert.equal(
@@ -987,7 +991,9 @@ try {
     await assertStageVisible(login);
     await captureResponsive(login,"free-payment");
     assert.equal(await login.getByRole("link",{name:"Continue with UPI App"}).count(),0);
-    assert.equal(await login.getByRole("button",{name:/Download PDF/}).count(),0);
+    const freeDocuments = login.getByRole("group",{name:"Booking document actions",exact:true});
+    assert.equal(await freeDocuments.getByRole("button",{name:"Download booking acknowledgement",exact:true}).count(),1);
+    assert.equal(await freeDocuments.getByRole("button",{name:/receipt/i}).count(),0);
     await login.getByRole("heading",{name:"Free booking saved",exact:true}).waitFor();
     await captureResponsive(login,"free-confirmation");
     assert.equal(await login.locator("form,input,textarea").count(),0);

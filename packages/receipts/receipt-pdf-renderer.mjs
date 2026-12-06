@@ -16,7 +16,7 @@ const TEMPLATE_CANDIDATES = [
   path.resolve(MODULE_DIRECTORY, '../../', LETTERHEAD_RELATIVE_PATH),
   path.resolve(MODULE_DIRECTORY, LETTERHEAD_RELATIVE_PATH)
 ];
-async function loadLetterheadTemplate() {
+export async function loadLetterheadTemplate() {
   for (const candidate of TEMPLATE_CANDIDATES) {
     try {
       return await fs.readFile(candidate);
@@ -28,7 +28,7 @@ async function loadLetterheadTemplate() {
 }
 // Prefer fonts shipped with Receipt. A fontconfig lookup is only a local-development fallback.
 const BUNDLED_FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'fonts');
-async function loadLiberationSerif(style) {
+export async function loadLiberationSerif(style) {
   const current = process.env['RECEIPT_LIBERATION_SERIF_' + style.toUpperCase()];
   const legacy = process.env[LEGACY_ENVIRONMENT_PREFIX + 'LIBERATION_SERIF_' + style.toUpperCase()];
   if (current !== undefined && legacy !== undefined && current !== legacy)
@@ -75,6 +75,7 @@ function installedLiberationSerif(style) {
 const ink = rgb(0.12, 0.12, 0.12);
 const gold = rgb(0.67, 0.43, 0.27);
 const signedGreen = rgb(0.09, 0.48, 0.25);
+export { ink as receiptInk, gold as receiptGold };
 function fit(text, max = 82) {
   const value = String(text ?? '').replace(/[\r\n\t]+/g,' ').trim();
   const printable = value.normalize('NFKD').replace(/[^\x20-\x7E]/g, '-');
@@ -82,7 +83,7 @@ function fit(text, max = 82) {
 }
 // Use an ASCII currency code in the PDF so a missing currency glyph cannot
 // silently become a misleading minus sign (e.g. the INR rupee symbol).
-function receiptMoney(amountMinor, currency) {
+export function receiptMoney(amountMinor, currency) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency', currency, currencyDisplay: 'code'
   }).format(amountMinor / 100).replace(/\\s+/gu, ' ');

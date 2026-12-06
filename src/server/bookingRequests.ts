@@ -12,6 +12,7 @@ import {
 } from "./paymentReceipt";
 import { authenticatedApiBudget } from "./apiRateLimit";
 import { checkBookingRequestPolicy } from "./bookingRequestPolicy";
+import { bookingDocumentForOwner, bookingDocumentPdf } from "./bookingDocument";
 import { isActiveStatus } from "../shared/accountStatus";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 /** Unpaid request intake only. Never establishes payment or availability. */
@@ -81,6 +82,60 @@ bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
         error instanceof RequestError
           ? error.message
           : "Receipt generation is unavailable.",
+    });
+  }
+});
+
+bookingRequestsRouter.get("/:id/booking-document", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
+    res.status(503).json({ error: "Booking documents are unavailable." });
+    return;
+  }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) {
+    res.status(401).json({ error: "Client sign-in required." });
+    return;
+  }
+  let uid: string;
+  try {
+    uid = (
+      await nodeFirebaseIdentity(
+        getFirebaseAdminServices().auth,
+      ).verifyFreshIdentity(token)
+    ).uid;
+  } catch {
+    res.status(401).json({ error: "Client sign-in could not be verified." });
+    return;
+  }
+  if (!authenticatedApiBudget(req, res, uid)) return;
+  try {
+    const result = await bookingDocumentForOwner(
+      getFirebaseAdminServices().db,
+      uid,
+      req.params.id,
+    );
+    const pdf = await bookingDocumentPdf(result);
+    res.setHeader("X-Purva-Document", result.kind + "-v1");
+    res.setHeader(
+      "X-Purva-Document-Number",
+      String(result.document.documentNumber),
+    );
+    res
+      .type("application/pdf")
+      .setHeader(
+        "Content-Disposition",
+        `attachment; filename="${result.filename}"`,
+      );
+    res.send(pdf);
+  } catch (error) {
+    res.removeHeader("X-Purva-Document");
+    res.removeHeader("X-Purva-Document-Number");
+    res.status(error instanceof RequestError ? error.status : 503).json({
+      error:
+        error instanceof RequestError
+          ? error.message
+          : "Booking document generation is unavailable.",
     });
   }
 });
