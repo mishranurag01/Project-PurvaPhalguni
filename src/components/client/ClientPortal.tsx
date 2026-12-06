@@ -509,7 +509,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   <div className="text-base font-serif font-bold text-[#0F172A] mt-1">
                     {assignedAffiliate?.name || (client.assignedAffiliateId ? 'Assigned practitioner' : 'Not yet assigned')}
                   </div>
-                  <span className="text-[11px] text-[#A87F32]">
+                  <span className="text-[11px] text-[#8A6520]">
                     {assignedAffiliate?.specialty || 'View authorized conversations in Messages'}
                   </span>
                 </div>
@@ -540,8 +540,8 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                       Sanctuary Consultation Schedule &amp; Live Rates
                     </h4>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[10px] font-mono text-emerald-800 border border-emerald-200 self-start sm:self-auto">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[10px] font-mono text-[#065F46] border border-[#A7F3D0] self-start sm:self-auto">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
                     <span>Real-Time Practice Sync</span>
                   </span>
                 </div>

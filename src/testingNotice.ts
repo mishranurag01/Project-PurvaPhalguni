@@ -14,13 +14,20 @@ try {
   const root = document.documentElement;
   const popup = document.getElementById('testing-phase-popup');
   const compact = document.getElementById('testing-phase-compact');
+  const app = document.getElementById('root');
+
+  // The first-visit notice is a modal: the page behind it must not take clicks
+  // or keyboard focus until it is dismissed.
+  const releasePage = () => app?.removeAttribute('inert');
 
   // The compact testing-phase strip can reopen the full notice at any time.
   compact?.addEventListener('click', () => {
     root.classList.add('pf-testing-reopened');
+    app?.setAttribute('inert', '');
   });
 
   const closePopup = () => {
+    releasePage();
     if (root.classList.contains('pf-testing-reopened')) {
       root.classList.remove('pf-testing-reopened');
       return;
@@ -45,6 +52,7 @@ try {
 
       const countdown = document.getElementById('testing-phase-countdown');
       root.classList.add('pf-testing-first');
+      app?.setAttribute('inert', '');
 
       let remaining = 10;
       let dismissed = false;
@@ -66,6 +74,7 @@ try {
         if (dismissed) return;
         dismissed = true;
         window.clearInterval(interval);
+        releasePage();
         root.classList.add('pf-testing-dismissed');
       };
 
