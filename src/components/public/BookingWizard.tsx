@@ -891,7 +891,7 @@ export function BookingWizard({
           <ArrowLeft className="h-4 w-4" /> {cancelLabel}
         </button>
         <h1>Your Consultation</h1>
-        <p>Submitting a request does not confirm an appointment. Payment requires independent bank verification.</p>
+        <p>Submitting a request does not confirm an appointment. Your booking is confirmed only after the payment provider confirms your payment.</p>
         {
           <nav aria-label="Request progress" className="booking-progress">
             <p className="sr-only" role="status">
@@ -1820,7 +1820,7 @@ export function BookingWizard({
           <div className="booking-draft-notice" role="status">
             <strong>10-minute booking draft</strong>
             <p>Once the server confirms saving, your unfinished booking is kept for 10 minutes from registration. Editing does not extend expiry. Return signed in to resume. A draft never reserves a consultation slot or blocks other clients, and expiry is enforced by the server, not your device clock.</p>
-            <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
+            <p>Choosing Save Booking &amp; Continue to Payment converts this draft into a booking with the same reference. Payment is confirmed only when the payment provider confirms it; no transaction reference or screenshot is accepted.</p>
             {draftReference && draftExpiry && <>
               <p>Draft reference: <strong>{draftReference}</strong></p>
               <button type="button" className="underline min-h-11" onClick={async () => {

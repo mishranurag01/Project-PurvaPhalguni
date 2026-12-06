@@ -67,17 +67,31 @@ export function BookingPaymentFlow({
   const paymentVerified = view?.status === "verified";
   const appointmentConfirmed = ["confirmed", "scheduled"].includes(view?.appointmentStatus?.toLowerCase() || "");
   const gatewayLive = paymentGatewayConfigured();
+  // The provider cannot be paid after the deadline, so a response that still
+  // says "pending" past it must not offer checkout. An order already handed to
+  // the provider keeps its own verdict.
+  const paymentWindowClosed = Boolean(
+    view &&
+      view.status === "pending" &&
+      !view.gateway &&
+      Number.isFinite(Date.parse(view.expiresAt)) &&
+      Date.parse(view.expiresAt) <= Date.now(),
+  );
+  const freeOfCharge = view?.status === "not_required" && view.amountPaise === 0;
   const heading = appointmentConfirmed && (paymentVerified || view?.status === "not_required")
     ? "Booking confirmed"
     : paymentVerified
       ? "Payment verified"
-      : view?.status === "not_required"
-        ? "Booking received"
-        : ["failed", "rejected", "review_required", "expired", "refunded"].includes(view?.status || "")
-          ? "Payment requires attention"
-          : view?.status === "cancelled"
-            ? "Booking cancelled"
-            : "Payment pending";
+      : freeOfCharge
+        ? "Free booking saved"
+        : view?.status === "not_required"
+          ? "Booking received"
+          : paymentWindowClosed ||
+              ["failed", "rejected", "review_required", "expired", "refunded"].includes(view?.status || "")
+            ? "Payment requires attention"
+            : view?.status === "cancelled"
+              ? "Booking cancelled"
+              : "Payment pending";
   const running = useRef(false);
   // The Worker owns the gateway verdict, so the online journey never needs the
   // booking service: a remembered order can report its state on its own.
@@ -264,6 +278,7 @@ export function BookingPaymentFlow({
       </div>
     );
   }
+  const status = paymentWindowClosed ? "expired" : view.status;
   const details = [
     ["Service", view.serviceName],
     ["Amount", `${(view.amountPaise / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" })}`],
@@ -283,12 +298,16 @@ export function BookingPaymentFlow({
           )}
         </div>
         <h3>{heading}</h3>
-        <p className="payment-status" role="status">{view.message}</p>
+        <p className="payment-status" role="status">
+          {status === "expired"
+            ? "The payment window for this booking has closed. Contact the administrator to reopen payment."
+            : view.message}
+        </p>
         {gatewayNotice && <p role="status" className="payment-status">{gatewayNotice}</p>}
         {error && <p role="alert" className="payment-error">{error}</p>}
         {notice && <p role="status" className="payment-status">{notice}</p>}
 
-        {view.status === "pending" && view.amountPaise > 0 && (
+        {status === "pending" && view.amountPaise > 0 && (
           gatewayLive ? (
             <div className="payment-claim">
               <button type="button" disabled={gatewayBusy || busy} onClick={() => void startOnlinePayment()}>
@@ -327,7 +346,7 @@ export function BookingPaymentFlow({
             )}
           </>
         )}
-        {["expired", "rejected", "review_required", "cancelled", "refunded"].includes(view.status) && (
+        {["expired", "rejected", "review_required", "cancelled", "refunded"].includes(status) && (
           <p className="payment-status">
             Do not send a payment reference or screenshot. Contact the administrator with your booking reference to
             reopen payment or resolve the status.
@@ -342,7 +361,7 @@ export function BookingPaymentFlow({
             </React.Fragment>
           ))}
           <dt>Payment status</dt>
-          <dd>{view.status.replaceAll("_", " ")}</dd>
+          <dd>{status.replaceAll("_", " ")}</dd>
         </dl>
 
         {view.legacyClaim && (

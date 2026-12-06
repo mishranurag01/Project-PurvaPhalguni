@@ -18,23 +18,25 @@ const hasNodeProcess = typeof process !== 'undefined';
 const inBrowser = typeof window !== 'undefined';
 // Studio builds may opt into loopback-only demo emulators. Public builds leave
 // these defines absent and retain their existing configuration/behavior.
-const studioEmulators = import.meta.env.VITE_STUDIO_LOCAL_EMULATORS === 'true';
+// Node-side imports (tsx, tests, the server) have no `import.meta.env`, so it
+// must stay optional: only Vite replaces it with a defined object.
+const studioEmulators = import.meta.env?.VITE_STUDIO_LOCAL_EMULATORS === 'true';
 if (studioEmulators && inBrowser && !['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)) {
   throw new Error('The local Studio build can run only on a loopback host.');
 }
-const studioConfig = import.meta.env.VITE_STUDIO_FIREBASE_CONFIG;
+const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
 // The web API key is a public client identifier, but it is still kept out of
 // version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
-const configuredApiKey = import.meta.env.VITE_FIREBASE_API_KEY
+const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
   || (!inBrowser && hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
 const selectedConfig = studioConfig
   ? JSON.parse(studioConfig)
   : { ...firebaseConfig, apiKey: configuredApiKey };
 const authEmulatorHost = inBrowser
-  ? (studioEmulators ? (import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined)
+  ? (studioEmulators ? (import.meta.env?.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined)
   : (hasNodeProcess ? process.env.FIREBASE_AUTH_EMULATOR_HOST : undefined);
 const firestoreEmulatorHost = inBrowser
-  ? (studioEmulators ? (import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined)
+  ? (studioEmulators ? (import.meta.env?.VITE_STUDIO_FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080') : undefined)
   : (hasNodeProcess ? process.env.FIRESTORE_EMULATOR_HOST : undefined);
 const emulatorProjectId = authEmulatorHost || firestoreEmulatorHost
   ? (!inBrowser && hasNodeProcess ? process.env.GCLOUD_PROJECT : selectedConfig.projectId)

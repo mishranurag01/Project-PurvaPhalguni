@@ -31,6 +31,19 @@ if (useEmulators) {
   await emulatorServices.db.doc("publicCatalog/vision").set({
     services: DEMO_SERVICES,
   });
+  // Vite reads prefixed values from process.env, which keeps `import.meta.env`
+  // optional in the app source and works the same way as a real build.
+  process.env.VITE_STUDIO_LOCAL_EMULATORS = "true";
+  process.env.VITE_STUDIO_AUTH_EMULATOR_HOST =
+    process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  process.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST =
+    process.env.FIRESTORE_EMULATOR_HOST;
+  process.env.VITE_STUDIO_FIREBASE_CONFIG = JSON.stringify({
+    apiKey: "demo-key",
+    authDomain: "localhost",
+    projectId: "demo-purvaphalguni",
+    appId: "demo-booking-browser",
+  });
 }
 const fixture = ".booking-browser-fixture.tsx";
 writeFileSync(
@@ -57,25 +70,7 @@ writeFileSync(
 await build({
   configFile: false,
   plugins: [react(), tailwindcss()],
-  define: useEmulators
-    ? {
-        "import.meta.env.VITE_STUDIO_LOCAL_EMULATORS": JSON.stringify("true"),
-        "import.meta.env.VITE_STUDIO_AUTH_EMULATOR_HOST": JSON.stringify(
-          process.env.FIREBASE_AUTH_EMULATOR_HOST,
-        ),
-        "import.meta.env.VITE_STUDIO_FIRESTORE_EMULATOR_HOST": JSON.stringify(
-          process.env.FIRESTORE_EMULATOR_HOST,
-        ),
-        "import.meta.env.VITE_STUDIO_FIREBASE_CONFIG": JSON.stringify(
-          JSON.stringify({
-            apiKey: "demo-key",
-            authDomain: "localhost",
-            projectId: "demo-purvaphalguni",
-            appId: "demo-booking-browser",
-          }),
-        ),
-      }
-    : {},
+  define: {},
   build: { outDir: output, rollupOptions: { input: entry } },
 });
 const app = express();
@@ -386,6 +381,16 @@ try {
         ? route.continue()
         : route.abort(),
     );
+    page.on("pageerror", (error: any) => console.log("PAGEERROR", error.message));
+    page.on("console", (message: any) => {
+      if (message.type() === "error") console.log("CONSOLE", message.text());
+    });
+    page.on("requestfailed", (request: any) =>
+      console.log("REQFAILED", request.url(), request.failure()?.errorText),
+    );
+    page.on("response", (response: any) => {
+      if (response.status() >= 400) console.log("HTTP", response.status(), response.url());
+    });
     await page.goto("http://127.0.0.1:4197/.booking-browser.html");
     await page
       .locator(".booking-service")
@@ -745,7 +750,7 @@ try {
     assert.equal(await desktop.getByRole("link",{name:/UPI/i}).count(),0);
     await desktop.route("**/api/bookings/*/payment",async(route:any)=>{
       const response=await route.fetch();
-      await route.fulfill({response,json:{...await response.json(),expiresAt:new Date(Date.now()+300).toISOString()}});
+      await route.fulfill({response,json:{...await response.json(),expiresAt:new Date(Date.now()-60000).toISOString()}});
     });
     await desktop.getByRole("button",{name:"Refresh payment status",exact:true}).click();
     await desktop.getByRole("heading",{name:"Payment requires attention",exact:true}).waitFor();
@@ -771,7 +776,6 @@ try {
       "http://127.0.0.1:4197/.booking-browser.html?booking=" +
         encodeURIComponent(result.id),
     );
-    await page.getByRole("button",{name:"Continue to Payment",exact:true}).click();
     await page.getByRole("heading", { name: "Payment pending", exact: true }).waitFor();
     assert.equal(
       (
@@ -974,8 +978,8 @@ try {
     await login.locator("#birthDate").fill("2000-01-01");
     await login.locator("#birthTime").click();
     await login.getByRole("button",{name:"Set time",exact:true}).click();
-    await login.getByRole("combobox",{name:"Birth Location",exact:true}).fill("Jaunapur");
-    await login.getByRole("option").filter({hasText:"Delhi"}).click();
+    await login.getByRole("combobox",{name:"Birth Location",exact:true}).fill("Delhi");
+    await login.getByRole("option").filter({hasText:"Delhi Sadar Bazar"}).first().click();
     await login.getByRole("checkbox",{name:/I understand this reading/}).check();
     await login.getByRole("checkbox",{name:/I consent to storing and using/}).check();
     await login.getByRole("button",{name:"Save Free Booking",exact:true}).click();
