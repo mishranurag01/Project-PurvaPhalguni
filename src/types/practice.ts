@@ -200,6 +200,9 @@ export interface BookingSession {
   requestedStartAt?: string;
   appointmentTimezone?: string;
   id: string;
+  publicReference?: string;
+  /** Deadline after which the payment provider can no longer be paid for this booking. */
+  paymentExpiresAt?: string;
   clientId: string;
   clientName: string;
   clientEmail: string;

@@ -6,6 +6,19 @@ import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
 import { refreshClientBookings, subscribeClientBookings } from '../../services/studio/bookingRepository';
+import { loadCustomerPayment } from '../../services/studio/customerPayments';
+import type { BookingPaymentView } from '../../shared/bookingPayment';
+import {
+  bookingPaymentView,
+  bookingPhase,
+  bookingPhaseLabel,
+  dashboardToday,
+  filterBookings,
+  paymentStatusPresentation,
+  summarizeBookings,
+  type BookingPhase,
+  type BookingSort,
+} from '../../shared/dashboardPresentation';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, BookingSession, ReadingSummary, DirectMessage, WebsiteSettings, ServicePlan } from '../../types/practice';
 import { PracticeStore } from '../../services/store';
@@ -144,6 +157,40 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     };
   }, [client.id]);
 
+  const [paymentViews, setPaymentViews] = useState<Record<string, BookingPaymentView>>({});
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [bookingQuery, setBookingQuery] = useState('');
+  const [bookingPhaseFilter, setBookingPhaseFilter] = useState<BookingPhase | 'all'>('all');
+  const [bookingSort, setBookingSort] = useState<BookingSort>('recent');
+
+  const bookingKey = bookings.map((booking) => booking.id).join(',');
+
+  useEffect(() => {
+    const targets = bookings.slice(0, 25);
+    if (targets.length === 0) {
+      setPaymentViews({});
+      setPaymentsLoading(false);
+      return;
+    }
+    let active = true;
+    setPaymentsLoading(true);
+    Promise.allSettled(targets.map((booking) => loadCustomerPayment(booking.id)))
+      .then((results) => {
+        if (!active) return;
+        const next: Record<string, BookingPaymentView> = {};
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') next[targets[index].id] = result.value;
+        });
+        setPaymentViews(next);
+      })
+      .finally(() => {
+        if (active) setPaymentsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client.id, bookingKey]);
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (profileBusy || !profileLoaded) return;
@@ -199,6 +246,35 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
     document.body.removeChild(link);
   };
 
+  const today = dashboardToday();
+  const summary = summarizeBookings(bookings, today, paymentViews);
+  const nextBooking =
+    filterBookings(bookings, { phase: 'upcoming', sort: 'date-asc' }, today)[0] ||
+    filterBookings(bookings, { phase: 'active', sort: 'date-asc' }, today)[0];
+  const visibleBookings = filterBookings(
+    bookings,
+    { query: bookingQuery, phase: bookingPhaseFilter, sort: bookingSort },
+    today,
+  );
+  const paymentToneClass = (tone: 'positive' | 'pending' | 'negative' | 'neutral') =>
+    tone === 'positive'
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : tone === 'pending'
+        ? 'bg-amber-50 text-amber-900 border-amber-200'
+        : tone === 'negative'
+          ? 'bg-rose-50 text-rose-800 border-rose-200'
+          : 'bg-[#F4F1EA] text-[#526071] border-[#E8E2D8]';
+  const phaseBadgeClass = (phase: BookingPhase) =>
+    phase === 'active' || phase === 'upcoming'
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : phase === 'completed'
+        ? 'bg-blue-50 text-blue-800 border-blue-200'
+        : phase === 'awaiting_confirmation'
+          ? 'bg-amber-50 text-amber-900 border-amber-200'
+          : phase === 'overdue'
+            ? 'bg-rose-50 text-rose-800 border-rose-200'
+            : 'bg-[#F4F1EA] text-[#526071] border-[#E8E2D8]';
+
   return (
     <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* Top Banner */}
@@ -216,6 +292,11 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           <p className="text-xs text-[#526071] mt-0.5">
             Your private repository for astrological consultation folios, message exchanges, and consent controls.
           </p>
+          {client.email && (
+            <p className="mt-1 text-[11px] text-[#78716C]">
+              Signed in as {client.email}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -335,45 +416,73 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
           {/* TAB 1: DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
+              {/* Client overview band */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Booking overview">
+                {[
+                  { label: 'Upcoming sessions', value: summary.upcoming + summary.active, hint: summary.active > 0 ? 'Includes one today' : 'Confirmed ahead' },
+                  { label: 'Awaiting confirmation', value: summary.awaiting_confirmation, hint: 'Requests under review' },
+                  { label: 'Completed', value: summary.completed, hint: 'Past consultations' },
+                  { label: 'Payments pending', value: summary.pendingPayments, hint: paymentsLoading ? 'Checking with the server…' : 'Not verified as paid' },
+                ].map((tile) => (
+                  <div key={tile.label} className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] shadow-xs">
+                    <span className="text-[11px] uppercase tracking-wider text-[#78716C]">{tile.label}</span>
+                    <div className="text-2xl font-serif font-bold text-[#0F172A] mt-1 tabular-nums">{tile.value}</div>
+                    <span className="text-[11px] text-[#7C5A1A]">{tile.hint}</span>
+                  </div>
+                ))}
+              </div>
+
               {/* Upcoming Session Card */}
-              {bookings.filter((b) => b.status === 'confirmed').length > 0 ? (
+              {nextBooking ? (
                 <div className="bg-white rounded-3xl border border-[#C59B4B] p-6 sm:p-8 shadow-sm relative overflow-hidden">
-                  <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D8]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E8E2D8]">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       <span className="text-xs uppercase tracking-wider text-emerald-800 font-semibold">
-                        Next Upcoming Session
+                        {bookingPhase(nextBooking, today) === 'active' ? 'Today’s Session' : 'Next Upcoming Session'}
                       </span>
                     </div>
-                    <span className="text-xs font-mono text-[#78716C]">
-                      {bookings.find((b) => b.status === 'confirmed')?.date}
-                    </span>
+                    <span className="text-xs font-mono text-[#78716C]">{nextBooking.date}</span>
                   </div>
 
                   <div className="mt-4">
-                    <h3 className="text-2xl font-serif font-bold text-[#0F172A]">
-                      {bookings.find((b) => b.status === 'confirmed')?.serviceName}
-                    </h3>
+                    <h3 className="text-2xl font-serif font-bold text-[#0F172A]">{nextBooking.serviceName}</h3>
                     <p className="text-xs text-[#526071] mt-1">
-                      Practitioner: <strong>{bookings.find((b) => b.status === 'confirmed')?.affiliateName}</strong> · Time: <strong>{bookings.find((b) => b.status === 'confirmed')?.timeSlot}</strong>
+                      Practitioner: <strong>{nextBooking.affiliateName}</strong> · Time: <strong>{nextBooking.timeSlot}</strong>
                     </p>
                     <p className="text-xs text-[#526071] mt-2">
-                      Consultation: <strong>{bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text' ? 'Online · Text' : bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'in_person' ? 'In person' : 'To be confirmed'}</strong>
-                      {bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text' && bookings.find((b) => b.status === 'confirmed')?.communicationChannel ? <> · Preferred channel: <strong className="capitalize">{bookings.find((b) => b.status === 'confirmed')?.communicationChannel}</strong></> : null}
+                      Consultation: <strong>{nextBooking.consultationMode === 'online_text' ? 'Online · Text' : nextBooking.consultationMode === 'in_person' ? 'In person' : 'To be confirmed'}</strong>
+                      {nextBooking.consultationMode === 'online_text' && nextBooking.communicationChannel ? <> · Preferred channel: <strong className="capitalize">{nextBooking.communicationChannel}</strong></> : null}
                     </p>
-                    <p className="text-xs text-[#64748B] mt-2 italic">
-                      "{bookings.find((b) => b.status === 'confirmed')?.clientIntention}"
-                    </p>
+                    {nextBooking.publicReference && (
+                      <p className="text-xs text-[#78716C] mt-2 font-mono">Reference {nextBooking.publicReference}</p>
+                    )}
+                    {(() => {
+                      const payment = paymentStatusPresentation(nextBooking, paymentViews[nextBooking.id]);
+                      return (
+                        <div className={`mt-3 inline-flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-[11px] ${paymentToneClass(payment.tone)}`}>
+                          <span className="font-semibold">{payment.label}</span>
+                          <span className="opacity-80">{payment.detail}</span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
-                  <div className="mt-6 border-t border-[#E8E2D8] pt-4">
-                    <p className="text-[11px] text-[#78716C]">
-                      {bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'online_text'
+                  <div className="mt-6 border-t border-[#E8E2D8] pt-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[11px] text-[#78716C] max-w-md">
+                      {nextBooking.consultationMode === 'online_text'
                         ? 'Your selected text channel is recorded with this booking. No message is sent automatically.'
-                        : bookings.find((b) => b.status === 'confirmed')?.consultationMode === 'in_person'
+                        : nextBooking.consultationMode === 'in_person'
                           ? 'In-person location and arrival arrangements will be shared separately.'
                           : 'Your consultation arrangements will be confirmed by the practitioner.'}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('bookings')}
+                      className="min-h-11 rounded-xl border border-[#E8E2D8] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF8F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                    >
+                      Manage this booking
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -571,60 +680,150 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                   Book a New Session
                 </button>
               </div>
-              <button type="button" onClick={() => void handleRefreshBookings()} disabled={bookingRefreshBusy}
-                className="min-h-11 rounded-lg border border-[#D9A87B] px-4 py-2 text-sm disabled:opacity-50">
-                {bookingRefreshBusy ? 'Refreshing…' : 'Refresh'}
-              </button>
-
-              {bookingFeedState && <p role="status" className="text-sm">{bookingFeedState}</p>}
-              {!bookingFeedState && bookings.length === 0 && <p>No consultation requests recorded.</p>}
-              <p className="text-xs text-[#526071]">Pending requests do not confirm appointments or payment. Contact the administrator for cancellation or schedule changes.</p>
-              <div className="space-y-4">
-                {bookings.map((b) => {
-                  return (
-                    <div
-                      key={b.id}
-                      className="p-5 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-serif font-bold text-base text-[#0F172A]">
-                            {b.serviceName}
-                          </span>
-                          <span className={`text-[10px] uppercase font-semibold px-2 py-0.5 rounded border ${
-                            b.status === 'confirmed'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : b.status === 'completed'
-                              ? 'bg-blue-50 text-blue-800 border-blue-200'
-                              : 'bg-gray-100 text-gray-700 border-gray-200'
-                          }`}>
-                            {b.status}
-                          </span>
-                        </div>
-                        <div className="text-xs text-[#526071] mt-1">
-                          Payment: {b.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled (UPI)' : b.paymentVerification?.method === 'payment_gateway_verified' ? 'Payment gateway verified' : b.paymentStatus === 'not_required' ? 'No payment required (free service)' : b.paymentStatus === 'pending' && b.amount === 0 && b.pricingSnapshot?.amount === 0 ? '₹0 quote — awaiting free-service review' : b.paymentStatus === 'pending' ? 'Pending verification' : 'Legacy payment record'}<br />
-                          Service approval: {b.serviceAcceptance?.status === 'accepted' ? 'Accepted' : b.serviceAcceptance?.status === 'declined' ? 'Declined' : 'Pending review'} · Completion: {b.status === 'completed' ? 'Completed' : 'Not completed'}<br />
-                          Practitioner: {b.affiliateName} · {b.date} at {b.timeSlot} {b.appointmentTimezone || '(timezone not recorded)'}
-                        </div>
-                        <div className="text-[11px] text-[#A87F32] mt-0.5 font-medium">
-                          Current Practice Rate: {(() => { const svc = services.find((s) => s.id === b.serviceId || s.name === b.serviceName); return svc ? <ServicePrice service={svc} /> : "Unavailable"; })()}
-                        </div>
-                        <p className="text-[11px] text-[#78716C] mt-1 italic">
-                          "{b.clientIntention}"
-                        </p>
-                      </div>
-
-                      <div className="space-y-3">
-                        {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && <a className="inline-flex min-h-11 items-center rounded-lg border border-[#D9A87B] px-4 py-2 text-sm" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>Resume booking / payment status</a>}
-                        <BookingDocumentActions bookingId={b.id} payment={{ status: b.paymentStatus === 'paid' ? 'verified' : 'pending', receiptReady: b.paymentStatus === 'paid', amountPaise: Math.round((Number(b.amount) || 0) * 100) }} />
-                        <span className="font-serif font-bold text-base text-[#0F172A]">
-                          {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => void handleRefreshBookings()} disabled={bookingRefreshBusy}
+                  className="min-h-11 rounded-lg border border-[#D9A87B] px-4 py-2 text-sm disabled:opacity-50">
+                  {bookingRefreshBusy ? 'Refreshing…' : 'Refresh'}
+                </button>
+                <span className="text-[11px] text-[#78716C]" role="status" aria-live="polite">
+                  {paymentsLoading ? 'Checking payment status with the server…' : `Showing ${visibleBookings.length} of ${bookings.length} bookings`}
+                </span>
               </div>
+
+              {bookingFeedState && <p role="status" aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{bookingFeedState}</p>}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_minmax(0,11rem)]">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  Search bookings
+                  <input
+                    type="search"
+                    value={bookingQuery}
+                    onChange={(event) => setBookingQuery(event.target.value)}
+                    placeholder="Reference, service, date or practitioner"
+                    className="mt-1 min-h-11 w-full rounded-xl border border-[#E8E2D8] bg-white px-3 text-sm font-normal normal-case tracking-normal text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                  />
+                </label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  Status
+                  <select
+                    value={bookingPhaseFilter}
+                    onChange={(event) => setBookingPhaseFilter(event.target.value as BookingPhase | 'all')}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-[#E8E2D8] bg-white px-3 text-sm font-normal normal-case tracking-normal text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                  >
+                    <option value="all">All bookings</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="active">Today</option>
+                    <option value="awaiting_confirmation">Awaiting confirmation</option>
+                    <option value="overdue">Past — completion not recorded</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  Sort by
+                  <select
+                    value={bookingSort}
+                    onChange={(event) => setBookingSort(event.target.value as BookingSort)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-[#E8E2D8] bg-white px-3 text-sm font-normal normal-case tracking-normal text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                  >
+                    <option value="recent">Most recently requested</option>
+                    <option value="date-asc">Session date — soonest first</option>
+                    <option value="date-desc">Session date — latest first</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter bookings by status">
+                {(['all', 'upcoming', 'active', 'awaiting_confirmation', 'overdue', 'completed', 'cancelled'] as const).map((phase) => (
+                  <button
+                    key={phase}
+                    type="button"
+                    aria-pressed={bookingPhaseFilter === phase}
+                    onClick={() => setBookingPhaseFilter(phase)}
+                    className={`min-h-11 rounded-xl border px-3 py-2 text-[11px] font-semibold ${
+                      bookingPhaseFilter === phase
+                        ? 'border-[#C59B4B] bg-[#FAF3E3] text-[#0F172A]'
+                        : 'border-[#E8E2D8] bg-white text-[#526071] hover:bg-[#FAF8F5]'
+                    } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]`}
+                  >
+                    {phase === 'all' ? 'All' : bookingPhaseLabel[phase]}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-xs text-[#526071]">Pending requests do not confirm appointments or payment. Contact the administrator for cancellation or schedule changes.</p>
+
+              {bookings.length === 0 ? (
+                <div className="rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-8 text-center">
+                  <FileText className="mx-auto mb-2 h-8 w-8 text-[#C59B4B] opacity-60" />
+                  <h4 className="font-serif text-base font-bold text-[#0F172A]">No consultation requests yet</h4>
+                  <p className="mt-1 text-xs text-[#526071]">When you book a session it appears here with its reference, schedule and payment status.</p>
+                </div>
+              ) : visibleBookings.length === 0 ? (
+                <div className="rounded-2xl border border-[#E8E2D8] bg-[#FAF8F5] p-8 text-center">
+                  <h4 className="font-serif text-base font-bold text-[#0F172A]">No bookings match these filters</h4>
+                  <button
+                    type="button"
+                    onClick={() => { setBookingQuery(''); setBookingPhaseFilter('all'); }}
+                    className="mt-3 min-h-11 rounded-xl border border-[#E8E2D8] bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF3E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F172A]"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {visibleBookings.map((b) => {
+                    const phase = bookingPhase(b, today);
+                    const view = paymentViews[b.id];
+                    const payment = paymentStatusPresentation(b, view);
+                    return (
+                      <div
+                        key={b.id}
+                        className="p-5 rounded-2xl bg-[#FCFBF9] border border-[#E8E2D8] grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-serif font-bold text-base text-[#0F172A]">{b.serviceName}</span>
+                            <span className={`text-[10px] uppercase font-semibold px-2 py-0.5 rounded border ${phaseBadgeClass(phase)}`}>
+                              {bookingPhaseLabel[phase]}
+                            </span>
+                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${paymentToneClass(payment.tone)}`}>
+                              {payment.label}
+                            </span>
+                          </div>
+                          {b.publicReference && (
+                            <p className="mt-1 font-mono text-[11px] text-[#78716C]">Reference {b.publicReference}</p>
+                          )}
+                          <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-[#526071] sm:grid-cols-2">
+                            <div><dt className="inline font-semibold text-[#0F172A]">When: </dt><dd className="inline">{b.date} · {b.timeSlot} {b.appointmentTimezone ? `(${b.appointmentTimezone})` : ''}</dd></div>
+                            <div><dt className="inline font-semibold text-[#0F172A]">Practitioner: </dt><dd className="inline">{b.affiliateName}</dd></div>
+                            <div><dt className="inline font-semibold text-[#0F172A]">Consultation: </dt><dd className="inline">{b.consultationMode === 'online_text' ? 'Online · Text' : b.consultationMode === 'in_person' ? 'In person' : 'To be confirmed'}</dd></div>
+                            <div><dt className="inline font-semibold text-[#0F172A]">Channel: </dt><dd className="inline capitalize">{b.communicationChannel || 'Not recorded'}</dd></div>
+                            <div><dt className="inline font-semibold text-[#0F172A]">Service approval: </dt><dd className="inline">{b.serviceAcceptance?.status === 'accepted' ? 'Accepted' : b.serviceAcceptance?.status === 'declined' ? 'Declined' : 'Pending review'}</dd></div>
+                            <div><dt className="inline font-semibold text-[#0F172A]">Amount: </dt><dd className="inline tabular-nums">{b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}</dd></div>
+                          </dl>
+                          <p className="mt-2 text-[11px] text-[#526071]">{payment.detail}</p>
+                          <p className="text-[11px] text-[#7C5A1A] mt-1 font-medium">
+                            Catalog rate today: {(() => { const svc = services.find((s) => s.id === b.serviceId || s.name === b.serviceName); return svc ? <ServicePrice service={svc} /> : 'Unavailable'; })()}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col gap-2 lg:items-end lg:min-w-56">
+                          {b.pricingSnapshot?.source === 'publicCatalog/vision' && b.currency === 'INR' && (
+                            <a className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#D9A87B] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF3E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]" href={`${import.meta.env.BASE_URL}?booking=${encodeURIComponent(b.id)}`}>
+                              Resume booking / payment status
+                            </a>
+                          )}
+                          <BookingDocumentActions bookingId={b.id} payment={bookingPaymentView(b, view)} />
+                          <span className="font-serif font-bold text-base text-[#0F172A] tabular-nums lg:text-right">
+                            {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Consultation Rate Schedule Reference */}
               <div className="pt-6 border-t border-[#E8E2D8] space-y-3">
