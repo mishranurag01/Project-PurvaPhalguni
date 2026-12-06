@@ -55,13 +55,23 @@ function bookingCeiling(booking: DocumentSnapshot): {
   };
 }
 
-/** Milliseconds between now and the booked start, or null when none is scheduled. */
+const instant = (value: unknown): number | null => {
+  if (typeof value !== "string") return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/**
+ * Milliseconds between now and the booked start. A confirmed booking carries
+ * `appointmentStartAt`; until an administrator confirms the slot, intake's
+ * `requestedStartAt` is the appointment the client booked, so the published
+ * bands apply to it rather than to a booking with no time at all.
+ */
 function msBeforeStart(booking: DocumentSnapshot, now: number): number | null {
-  const raw = booking.get("appointmentStartAt");
-  if (typeof raw !== "string") return null;
-  const start = Date.parse(raw);
-  if (!Number.isFinite(start)) return null;
-  return start - now;
+  const start =
+    instant(booking.get("appointmentStartAt")) ??
+    instant(booking.get("requestedStartAt"));
+  return start === null ? null : start - now;
 }
 
 /** The most a client may ask for: the policy band inside the remaining balance. */
@@ -75,8 +85,9 @@ export function clientRefundCeiling(
     { amountPaise: reserved, status: "requested" },
     { amountPaise: refunded, status: "completed" },
   ]);
-  if (ms === null)
-    return { remaining, policyMaximum: remaining, band: null };
+  // With no readable appointment there is no published band to apply, so the
+  // self-service ceiling stays at zero and the case goes to the administrator.
+  if (ms === null) return { remaining, policyMaximum: 0, band: null };
   const { band } = cancellationBand(ms);
   const policyMaximum = Math.min(remaining, policyRefundPaise(captured, ms));
   return { remaining, policyMaximum, band };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { after, before, test } from "node:test";
 import { FieldValue } from "firebase-admin/firestore";
@@ -29,6 +30,8 @@ const ids = {
   withdraw: "refund-withdraw-" + tag,
   flow: "refund-flow-" + tag,
   full: "refund-full-" + tag,
+  intake: "refund-intake-" + tag,
+  undated: "refund-undated-" + tag,
 };
 const operation = (suffix: string) => ("op-" + tag + "-" + suffix).padEnd(20, "0").slice(0, 40);
 
@@ -97,6 +100,8 @@ before(async () => {
   await write(ids.full, { appointmentStartAt: hoursFromNow(72) });
   await write(ids.unpaid, { paymentStatus: "pending" });
   await db.doc("bookings/" + ids.unpaid).update({ paymentVerification: FieldValue.delete() });
+  await write(ids.intake, { requestedStartAt: hoursFromNow(72) });
+  await write(ids.undated, {});
 
 
   await new Promise<void>((resolve) => {
@@ -178,6 +183,65 @@ test("a later appointment inside 24 hours only allows the 70% band", async () =>
   const { body } = await json(await call(`/bookings/${ids.late}/refund`, clientToken));
   assert.equal(body.eligibility.policyRefundPaise, 630);
   assert.equal(body.eligibility.policyBand, "under_24_hours");
+});
+
+test("a paid booking still awaiting confirmation uses its intake time for the band", async () => {
+  const { status, body } = await json(await call(`/bookings/${ids.intake}/refund`, clientToken));
+  assert.equal(status, 200);
+  assert.equal(body.eligibility.policyBand, "more_than_48_hours");
+  assert.equal(body.eligibility.policyRefundPaise, 810);
+  assert.equal(body.eligibility.canRequest, true);
+});
+
+test("a booking with no readable appointment exposes no self-service refund", async () => {
+  const { body } = await json(await call(`/bookings/${ids.undated}/refund`, clientToken));
+  assert.equal(body.eligibility.policyBand, null);
+  assert.equal(body.eligibility.policyRefundPaise, 0);
+  assert.equal(body.eligibility.canRequest, false);
+  const request = await call(`/bookings/${ids.undated}/refunds`, clientToken, "POST", {
+    amountPaise: 100,
+    reason: "No appointment is recorded for this booking",
+    operationId: operation("undated"),
+  });
+  assert.equal(request.status, 409);
+});
+
+test("the published refund policy percentages match the implemented bands", () => {
+  const policy = readFileSync("src/content/legal/refund-policy.md", "utf8");
+  const stated = (label: RegExp) => {
+    const match = policy.match(label);
+    assert.ok(match, "policy must state: " + label.source);
+    return Number(match[1]);
+  };
+  const documented: Record<string, number> = {
+    more_than_48_hours: stated(
+      /More than 48 hours remaining: \d+% cancellation charge; (\d+)% refund/,
+    ),
+    "24_to_48_hours": stated(
+      /Between 24 and 48 hours remaining, inclusive: \d+% cancellation charge; (\d+)% refund/,
+    ),
+    under_24_hours: stated(
+      /Less than 24 hours remaining: \d+% cancellation charge; (\d+)% refund/,
+    ),
+  };
+  const hour = 3600_000;
+  const boundaries: [string, number][] = [
+    ["more_than_48_hours", 49 * hour],
+    ["more_than_48_hours", 72 * hour],
+    ["24_to_48_hours", 48 * hour],
+    ["24_to_48_hours", 24 * hour],
+    ["under_24_hours", 23 * hour],
+    ["under_24_hours", hour],
+  ];
+  for (const [band, ms] of boundaries) {
+    const applied = cancellationBand(ms);
+    assert.equal(applied.band, band, `${ms / hour}h must fall in ${band}`);
+    assert.equal(applied.refundBps, documented[band] * 100, `policy and code agree at ${ms / hour}h`);
+    assert.equal(policyRefundPaise(900, ms), (900 * documented[band]) / 100);
+  }
+  assert.equal(cancellationBand(0).band, "missed");
+  assert.equal(cancellationBand(-hour).band, "missed");
+  assert.equal(policyRefundPaise(900, 0), 0);
 });
 
 test("another client cannot read or write someone else's refunds", async () => {

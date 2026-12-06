@@ -39,7 +39,12 @@ export function RefundRequestPanel({ bookingId }: { bookingId: string }) {
   const operationId = useRef(refundOperationId());
   const alive = useRef(true);
 
-  useEffect(() => () => { alive.current = false; }, []);
+  // React re-runs this effect on mount in development, so re-arm the flag: a
+  // one-way cleanup would drop every response after the simulated remount.
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
