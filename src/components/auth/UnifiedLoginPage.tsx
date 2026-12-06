@@ -269,7 +269,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSubmitting || !email.trim() || !password.trim()}
+                  disabled={isSubmitting}
                   className="w-full py-3 px-4 rounded-xl bg-[#D9A87B] hover:bg-[#E7BA90] hover:-translate-y-0.5 active:translate-y-0 text-[#15110E] text-xs font-semibold tracking-wider uppercase flex items-center justify-center gap-2 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C59B4B] focus:ring-offset-2"
                 >
                   {isSubmitting ? (
