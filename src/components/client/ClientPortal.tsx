@@ -258,21 +258,21 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
   );
   const paymentToneClass = (tone: 'positive' | 'pending' | 'negative' | 'neutral') =>
     tone === 'positive'
-      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
       : tone === 'pending'
-        ? 'bg-amber-50 text-amber-900 border-amber-200'
+        ? 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]'
         : tone === 'negative'
-          ? 'bg-rose-50 text-rose-800 border-rose-200'
+          ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
           : 'bg-[#F4F1EA] text-[#526071] border-[#E8E2D8]';
   const phaseBadgeClass = (phase: BookingPhase) =>
     phase === 'active' || phase === 'upcoming'
-      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
       : phase === 'completed'
-        ? 'bg-blue-50 text-blue-800 border-blue-200'
+        ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
         : phase === 'awaiting_confirmation'
-          ? 'bg-amber-50 text-amber-900 border-amber-200'
+          ? 'bg-[#FFFBEB] text-[#78350F] border-[#FDE68A]'
           : phase === 'overdue'
-            ? 'bg-rose-50 text-rose-800 border-rose-200'
+            ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]'
             : 'bg-[#F4F1EA] text-[#526071] border-[#E8E2D8]';
 
   return (
