@@ -284,6 +284,35 @@ test('An admin client SDK cannot mark a booking as paid', async () => {
   );
 });
 
+test('Refund records are server-only for every client SDK role', async () => {
+  const refund = {
+    id: 'refund1',
+    bookingId: 'booking1',
+    clientId: 'client1',
+    amountPaise: 500,
+    currency: 'INR',
+    status: 'requested',
+    reason: 'Client wrote this directly',
+    policyBand: 'more_than_48_hours',
+    requestedAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-01T00:00:00Z',
+    version: 1,
+  };
+  for (const role of ['client1', 'admin1', 'affiliate1']) {
+    await assertFails(setDoc(doc(dbFor(role), 'refundRequests/refund1'), refund));
+    await assertFails(getDoc(doc(dbFor(role), 'refundRequests/refund1')));
+    await assertFails(
+      setDoc(doc(dbFor(role), 'refundEvents/event1'), {
+        refundId: 'refund1',
+        bookingId: 'booking1',
+        toStatus: 'completed',
+        amountPaise: 500,
+      }),
+    );
+    await assertFails(getDoc(doc(dbFor(role), 'refundEvents/event1')));
+  }
+});
+
 test('An affiliate cannot change a booking status directly', async () => {
   await assertFails(
     updateDoc(doc(dbFor('affiliate1'), 'bookings/booking1'), { status: 'completed' }),

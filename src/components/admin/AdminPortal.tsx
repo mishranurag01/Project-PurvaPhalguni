@@ -3,6 +3,7 @@ import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { validAdminResource } from '../../shared/adminResources';
 import { AdminOverview } from './AdminOverview';
 import { MonitoringDashboard } from './MonitoringDashboard';
+import { RefundQueuePanel } from './RefundQueuePanel';
 import { ADMIN_FEATURES, type AdminFeature } from '../../shared/adminFeatures';
 import { subscribeAdminBookings } from '../../services/studio/bookingRepository';
 import React, { useState, useEffect, useRef } from 'react';
@@ -556,6 +557,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 error={/unavailable/i.test(bookingFeedState) ? bookingFeedState : ''}
                 onOpenBooking={setSelectedBookingId}
               />
+              <div className="mt-4">
+                <RefundQueuePanel />
+              </div>
             </div>
           </>)}
 

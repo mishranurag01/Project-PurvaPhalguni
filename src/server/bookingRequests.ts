@@ -1,6 +1,7 @@
 import { validateBookingQuote, CatalogChangedError } from './bookingQuote';
 import { ensurePublicReference } from "./payments/customerPayments";
 import { customerPaymentsRouter } from "./payments/routes";
+import { customerRefundsRouter } from "./payments/refunds/routes";
 import { createReceiptOwnerRouter } from "./receiptServices";
 import { createServiceAcceptanceRouter } from "./serviceAcceptance";
 import { bookingDraftRouter, discardExpiredDraft } from "./bookingDrafts";
@@ -29,6 +30,7 @@ import {
 export const bookingRequestsRouter = Router();
 bookingRequestsRouter.use("/draft", bookingDraftRouter);
 bookingRequestsRouter.use(customerPaymentsRouter);
+bookingRequestsRouter.use(customerRefundsRouter);
 bookingRequestsRouter.use(createReceiptOwnerRouter());
 bookingRequestsRouter.use(createServiceAcceptanceRouter());
 bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {

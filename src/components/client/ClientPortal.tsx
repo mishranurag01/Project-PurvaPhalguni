@@ -2,6 +2,7 @@ import { appHref } from '../../shared/appNavigation';
 import { ServicePrice } from '../public/ServicePrice';
 import { formatServiceINR, servicePriceDisplay } from '../../utils/servicePricing';
 import { BookingDocumentActions } from '../public/BookingDocumentActions';
+import { RefundRequestPanel } from './RefundRequestPanel';
 import { PersistentMessages } from '../common/PersistentMessages';
 import { loadClientProfile, saveClientProfile } from '../../services/studio/clientProfile';
 import { saveClientConsent, subscribeClientConsent } from '../../services/studio/clientConsent';
@@ -815,6 +816,9 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
                             </a>
                           )}
                           <BookingDocumentActions bookingId={b.id} payment={bookingPaymentView(b, view)} />
+                          {(b.paymentStatus === 'paid' || b.paymentStatus === 'refunded') && (
+                            <RefundRequestPanel bookingId={b.id} />
+                          )}
                           <span className="font-serif font-bold text-base text-[#0F172A] tabular-nums lg:text-right">
                             {b.currency === 'INR' ? `₹${b.amount}` : 'Currency not recorded'}
                           </span>
