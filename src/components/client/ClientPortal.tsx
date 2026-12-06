@@ -282,7 +282,7 @@ export const ClientPortal: React.FC<ClientPortalProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" />
-            <span className="text-xs uppercase tracking-widest text-[#A87F32] font-semibold">
+            <span className="text-xs uppercase tracking-widest text-[#8A6520] font-semibold">
               Client Confidential Haven
             </span>
           </div>
