@@ -911,6 +911,10 @@ export function BookingWizard({
         <button
           type="button"
           onClick={() => {
+            if (!user && !paymentBookingId && (consultationMode || serviceId || date || time)) {
+              if (window.confirm("Your selections have not been saved. Leave this booking page anyway?")) onCancel();
+              return;
+            }
             if (user && draftReady && draftReference && !paymentBookingId && draftSavedFields.current !== serializedDraft) {
               setBusy(true);
               void persistDraft(serializedDraft,draftReference,user.uid)
