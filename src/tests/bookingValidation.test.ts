@@ -37,6 +37,18 @@ test('pricing and availability follow the administrator-published catalog for al
   assert.throws(() => requestPrice('service-a',undefined));
   assert.throws(() => requestPrice('constructor',[{...service,id:'constructor'}]));
 });
+test('legacy public catalog rows with null or absent service codes retain canonical identity', async () => {
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  for (const source of DEMO_SERVICES) {
+    const legacy = { ...source, code: null, isActive: true, visionPricing: { ...source.visionPricing!, serviceEnabled: true } };
+    assert.equal(requestPrice(source.id, [legacy]).code, source.code);
+    const withoutCode = { ...legacy } as Record<string, unknown>;
+    delete withoutCode.code;
+    assert.equal(requestPrice(source.id, [withoutCode]).code, source.code);
+    assert.throws(() => requestPrice(source.id, [{ ...legacy, code: 'WRONG' }]));
+  }
+});
+
 test('explicit action matrix never enables confirmation, payment, or scheduling bypass', () => {
   const statuses: BookingSession['status'][] = ['pending_verification','confirmed','rescheduled','completed','cancelled'];
   for (const status of statuses) for (const action of ['review','cancel','confirm','reschedule','complete','paid']) assert.equal(permittedBookingAction(status, action),status === 'pending_verification' && ['review','cancel'].includes(action));
