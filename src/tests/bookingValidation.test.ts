@@ -42,6 +42,7 @@ test('legacy public catalog rows with null or absent service codes retain canoni
   for (const source of DEMO_SERVICES) {
     const legacy = { ...source, code: null, isActive: true, visionPricing: { ...source.visionPricing!, serviceEnabled: true } };
     assert.equal(requestPrice(source.id, [legacy]).code, source.code);
+    assert.equal(requestPrice(source.id, [legacy]).name, source.name);
     const withoutCode = { ...legacy } as Record<string, unknown>;
     delete withoutCode.code;
     assert.equal(requestPrice(source.id, [withoutCode]).code, source.code);
