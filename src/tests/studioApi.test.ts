@@ -390,6 +390,7 @@ test('availability publication follows administrator service switches and config
   const catalogServices = structuredClone(DEMO_SERVICES);
   const service = catalogServices.find((entry:any) => entry.id === 'service-a')!;
   service.durationMinutes = 20; service.duration = '20 min';
+  await db.doc('administration/services').set({ value: catalogServices });
   await db.doc('publicCatalog/vision').set({ services: catalogServices });
   await db.doc('users/slot-publication-practitioner').set({
     id: 'slot-publication-practitioner', role: 'affiliate', activeStatus: 'active',
