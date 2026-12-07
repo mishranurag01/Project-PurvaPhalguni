@@ -47,6 +47,7 @@ export function IndiaBirthLocation({ value, onChange, error, initialQuery = "" }
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [open, setOpen] = useState(false);
   const term = normalize(query);
   const letter = term.replace(/[^a-z]/g, "")[0] ?? "";
@@ -60,7 +61,7 @@ export function IndiaBirthLocation({ value, onChange, error, initialQuery = "" }
       .catch(() => { if (active) { setFailed(true); setRows([]); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [letter, open, term.length]);
+  }, [letter, open, term.length, retryCount]);
   const matches = useMemo(() => {
     if (term.length < 2) return [];
     return rows.filter(row => {
@@ -104,7 +105,10 @@ export function IndiaBirthLocation({ value, onChange, error, initialQuery = "" }
         <div id="india-birth-suggestions" role="listbox" aria-label="Birth location suggestions"
           className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[#D9A87B] bg-white shadow-lg">
           {loading && <p className="p-3 text-sm text-[#73736C]">Searching Indian locations…</p>}
-          {failed && <p className="p-3 text-sm text-[#9A493D]">Location data unavailable. Please try again later.</p>}
+          {failed && <div className="p-3 text-sm text-[#9A493D]">
+            <p>Location data could not be loaded. Check your connection and retry.</p>
+            <button type="button" className="mt-2 min-h-11 underline" onClick={() => setRetryCount(value => value + 1)}>Retry location search</button>
+          </div>}
           {!loading && !failed && matches.map((row, i) => (
             <button key={`${row[3]}-${row[0]}-${i}`} type="button" role="option" aria-selected={false}
               onMouseDown={event => event.preventDefault()}
