@@ -43,7 +43,8 @@ function adapter(options: {
     checkoutOrigin: "https://payments.test",
     clientId: "cf_test_client",
     clientSecret: SECRET,
-    webhookSecret: SECRET,
+    webhookSecret: "endpoint_specific_test_secret",
+    webhookSecrets: [SECRET],
     fetch: fetchImpl,
     now: () => options.now ?? NOW,
   });
@@ -360,6 +361,26 @@ test("valid webhooks are accepted and mapped to gateway events", async () => {
   assert.equal(event.occurredAt, "2026-01-01T00:05:00.000Z");
   assert.equal(event.eventDigest.length, 64);
   assert.match(event.eventId, /^cf_[0-9a-f]{60}$/);
+});
+
+test("Cashfree App Secret remains accepted when an endpoint-specific secret is configured", async () => {
+  const { instance } = adapter({ responses: [] });
+  const raw = webhook();
+  const event = await instance.readWebhook(raw, headers(raw, Math.floor(NOW / 1000), SECRET));
+  assert.equal(event.kind, "paid");
+});
+
+test("signed non-payment events without order/payment data are safely acknowledged", async () => {
+  const { instance } = adapter({ responses: [] });
+  const raw = JSON.stringify({
+    type: "CHECKOUT_ABANDONED",
+    event_time: "2026-01-01T00:05:00.000Z",
+    data: { checkout: { checkout_id: "checkout_1" } },
+  });
+  const event = await instance.readWebhook(raw, headers(raw));
+  assert.equal(event.kind, "other");
+  assert.equal(event.providerReference, null);
+  assert.equal(event.paymentReference, null);
 });
 
 test("failed payment webhooks never report success", async () => {
