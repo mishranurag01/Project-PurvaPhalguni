@@ -52,6 +52,10 @@ test("draft auth, strict schema, immutable expiry, revision conflict, private re
   assert.equal((await save(reference(),0,{consultationMode:"online_video"})).status,400);
   assert.equal((await save(reference(),0,{consultationMode:"online_text"})).status,400);
   assert.equal((await save(reference(),0,{communicationChannel:"email"})).status,400);
+  assert.equal((await save(reference(),0,{consent:false})).status,400);
+  assert.equal((await save(reference(),0,{consent:false,birthDate:"2000-01-01",birthTime:"12:00",birthplace:"Delhi, India",birthLocation:fields.birthLocation})).status,400);
+  assert.equal((await save(reference(),0,{consent:false,birthDate:"",birthTime:"",birthplace:"",birthLocation:null,intention:""})).status,200);
+  await clearDrafts();
   const first=await save(ref); assert.equal(first.status,200); const a=await first.json();
   assert.equal(Date.parse(a.expiresAt)-Date.parse(a.createdAt),24*60*60_000);
   assert.equal(a.revision,1);
