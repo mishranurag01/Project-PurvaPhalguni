@@ -525,14 +525,15 @@ export function BookingWizard({
     draftQueue.current=save.catch(()=>{});
     return save;
   };
-  // Expiry is final, but the form must not dead-end: registering a fresh draft opens a
-  // new 10-minute window and keeps what the client has already typed.
-  const restartDraft = async () => {
+  // Expiry is final, but the form must not dead-end: register a fresh 24-hour
+  // draft while preserving the answers already entered.
+  const restartDraft = async (): Promise<string | null> => {
     const uid=user?.uid;
-    if (!uid || busy || uncertain) return;
+    if (!uid || busy || uncertain) return null;
     const generation=++draftGeneration.current;
     const fields=JSON.parse(serializedDraft) as BookingDraftFields;
     const fresh=newBookingReference();
+    let activeReference=fresh;
     draftQueue.current=Promise.resolve();
     draftBlocked.current=true;
     draftRevision.current=0; draftSavedFields.current=""; draftRetryAttempts.current=0;
@@ -547,22 +548,25 @@ export function BookingWizard({
         if (!(e instanceof DraftSaveError && e.status===409)) throw e;
         const current=await loadBookingDraft();
         if (!current) throw e;
-        setDraftReference(current.publicReference);
+        activeReference=current.publicReference;
+        setDraftReference(activeReference);
         draftRevision.current=current.revision;
         draftSavedFields.current=JSON.stringify(current.fields);
         setDraftExpiry(current.expiresAt);
-        saved=await saveBookingDraft(current.publicReference,fields,current.revision,uid);
+        saved=await saveBookingDraft(activeReference,fields,current.revision,uid);
       }
-      if (generation!==draftGeneration.current) return;
+      if (generation!==draftGeneration.current) return null;
       draftRevision.current=saved.revision;
       draftSavedFields.current=serializedDraft;
       draftBlocked.current=false;
       setDraftExpiry(saved.expiresAt);
-      setDraftCopyNotice("Fresh draft registered. It is valid for 10 minutes.");
+      setDraftCopyNotice("Fresh draft registered. It is valid for 24 hours.");
+      return activeReference;
     } catch(e) {
-      if (generation!==draftGeneration.current) return;
+      if (generation!==draftGeneration.current) return null;
       draftBlocked.current=true;
-      setDraftSaveError((e instanceof Error ? e.message : "Could not register a fresh draft.")+" Reload to recover the saved draft before continuing.");
+      setDraftSaveError((e instanceof Error ? e.message : "Could not register a fresh draft.")+" Try again when your connection is stable.");
+      return null;
     } finally {
       if (generation===draftGeneration.current) setDraftSaving(false);
     }
@@ -677,6 +681,7 @@ export function BookingWizard({
   };
   const submit = async () => {
     if (submitting.current || paymentBookingId) return;
+    let activeDraftReference=draftReference;
     if (!uncertain) {
       const invalid = firstWizardError(fields);
       if (invalid) {
@@ -701,8 +706,8 @@ export function BookingWizard({
     if (!uncertain && (draftBlocked.current || draftExpired)) {
       // Register a fresh server draft while preserving the current answers.
       // Submission remains blocked unless the server confirms that registration.
-      await restartDraft();
-      if (draftBlocked.current || draftExpired) {
+      activeDraftReference=await restartDraft() || "";
+      if (!activeDraftReference || draftBlocked.current || draftExpired) {
         showError(draftSaveError || "We couldn't save your draft yet. Check your connection and retry.");
         return;
       }
@@ -711,7 +716,7 @@ export function BookingWizard({
     submitting.current = true;
     setBusy(true);
     try {
-      if (!uncertain) await persistDraft(serializedDraft,draftReference,submittingUid);
+      if (!uncertain) await persistDraft(serializedDraft,activeDraftReference,submittingUid);
       if (auth.currentUser?.uid!==submittingUid) throw new Error("Account changed.");
       await auth.currentUser.reload();
       await auth.currentUser.getIdToken(true);
@@ -761,7 +766,7 @@ export function BookingWizard({
       },
     };
     if (!submission.current) {
-      const publicReference = draftReference;
+      const publicReference = activeDraftReference;
       submission.current = {
         payload: JSON.stringify({ ...payload, publicReference, draftRevision:draftRevision.current }),
         key: (() => {
