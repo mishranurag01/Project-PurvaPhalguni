@@ -434,9 +434,12 @@ export function BookingWizard({
         setCommunicationChannel(f.communicationChannel === "whatsapp" || f.communicationChannel === "telegram" || f.communicationChannel === "email" ? f.communicationChannel : "");
         setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
         setDate(f.date || ""); setTime(f.time || "");
-        setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
-        setBirthLocation(f.birthLocation as IndiaBirthPlace | null);
-        setIntention(f.intention || ""); setWhatsappConsent(!!f.whatsappConsent);
+        // Birth details and personal intention are persisted only after the
+        // visitor explicitly accepts the consultation-specific data consent.
+        setBirthDate(f.consent ? (f.birthDate || "") : "");
+        setBirthTime(f.consent ? (f.birthTime || "") : "");
+        setBirthLocation(f.consent ? (f.birthLocation as IndiaBirthPlace | null) : null);
+        setIntention(f.consent ? (f.intention || "") : ""); setWhatsappConsent(!!f.whatsappConsent);
         setConsent(!!f.consent); setNonMedical(!!f.nonMedical);
         setStep(Math.max(1,Math.min(4,Number(f.step)||1)));
       } else {
@@ -470,9 +473,12 @@ export function BookingWizard({
     return () => window.clearTimeout(timer);
   }, [draftExpiry, paymentBookingId]);
 
-  const draftFields:BookingDraftFields={consultationMode,communicationChannel,serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
-    birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
-    intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
+  const draftFields:BookingDraftFields={consultationMode,communicationChannel,serviceId,name,phone,date,time,
+    // Do not write birth data or free-text intention to the server before the
+    // visitor has explicitly consented to storing consultation details.
+    birthDate:consent ? birthDate : "", birthTime:consent ? birthTime : "", birthplace:consent ? birthplace : "",
+    birthLocation:consent && birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+    intention:consent ? intention : "",whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
   const serializedDraft=JSON.stringify(draftFields);
   latestDraft.current=serializedDraft;
   const persistDraft = (serialized:string, reference:string, uid:string) => {
@@ -1853,11 +1859,11 @@ export function BookingWizard({
             </>}
             {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
             {!draftExpiry && !draftSaveError && <p>Waiting for secure server registration. You can continue editing while we retry.</p>}
-            {draftExpired && <p role="alert">This draft has expired. Nothing was reserved and no slot is held. Start a fresh booking to keep what you have typed and open a new 10-minute window.</p>}
+            {draftExpired && <p role="alert">This draft has expired. Nothing was reserved and no slot is held. Start a fresh booking to keep what you have typed and open a new 24-hour window.</p>}
             {!draftExpired && draftExpiry && !draftSaving && !draftSaveError && <p>All changes saved.</p>}
             {draftSaving && !draftExpired && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
             {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
-            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={()=>{void restartDraft();}} disabled={draftSaving || uncertain}>{draftExpired ? "Start a fresh booking (keeps your details, 10 minutes)" : "Start a fresh booking with a new draft"}</button>}
+            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={()=>{void restartDraft();}} disabled={draftSaving || uncertain}>{draftExpired ? "Start a fresh booking (keeps your details, 24 hours)" : "Start a fresh booking with a new draft"}</button>}
             {draftSaveError && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
           </div>
         )}
