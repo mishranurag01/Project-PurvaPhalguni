@@ -38,6 +38,10 @@ function validate(body: any) {
       !["", "whatsapp", "telegram", "email"].includes(f.communicationChannel) ||
       (f.consultationMode === "online_text" && !["whatsapp", "telegram", "email"].includes(f.communicationChannel)) ||
       (f.consultationMode !== "online_text" && f.communicationChannel !== "")) fail(400,"Invalid consultation mode or communication channel.");
+  // Consultation-specific birth details and free text must not be persisted
+  // until the client explicitly accepts the data-use consent.
+  if (f.consent !== true && (f.birthDate !== "" || f.birthTime !== "" || f.birthplace !== "" || f.intention !== "" || f.birthLocation !== null))
+    fail(400,"Accept consultation data consent before saving birth details.");
   const b = f.birthLocation;
   if (b !== null && (!b || typeof b !== "object" || Array.isArray(b) ||
       Object.keys(b).some(k=>!["name","district","state","postalCode","accuracy","latitude","longitude"].includes(k)) ||
