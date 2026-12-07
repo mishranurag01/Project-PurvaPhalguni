@@ -75,6 +75,10 @@ export function createPaymentWorker(
       clientId: config.keyId,
       clientSecret: config.keySecret,
       webhookSecret: config.webhookSecret,
+      // Cashfree's classic Payments webhook signature uses the App Secret.
+      // Keep the endpoint-specific secret as the primary key and accept the
+      // App Secret as a compatibility key for dashboard/API delivery modes.
+      webhookSecrets: [config.keySecret],
       apiVersion: config.apiVersion,
       fetch: fetchImpl,
       now: options.clock ? () => options.clock!().getTime() : undefined,
@@ -123,6 +127,21 @@ export function createPaymentWorker(
       }
 
       if (path === "/v1/payment-webhooks") {
+        // Cashfree's dashboard endpoint test may probe reachability before
+        // sending a signed event. GET/HEAD only prove the route is reachable;
+        // they never process or mutate payment state.
+        if (request.method === "GET" || request.method === "HEAD") {
+          const body = request.method === "HEAD"
+            ? null
+            : JSON.stringify({ ok: true, endpoint: "payment-webhooks" });
+          return new Response(body, {
+            status: 200,
+            headers: requestHeaders({
+              ...cors,
+              "content-type": "application/json; charset=utf-8",
+            }),
+          });
+        }
         if (request.method !== "POST")
           return jsonResponse(405, { error: { code: "method_not_allowed" } }, headers);
         if (request.headers.get("origin"))
