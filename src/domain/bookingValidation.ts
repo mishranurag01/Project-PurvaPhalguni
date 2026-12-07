@@ -3,6 +3,7 @@ import { PUBLISHED_CONSENT_VERSION } from '../shared/consentPolicy';
 import type { BookingSession } from '../types/practice';
 import { servicePriceDisplay, type ServicePriceConfig } from '../utils/servicePricing';
 import { SERVICE_IDENTITIES } from '../shared/publicServiceCatalog';
+import { SERVICE_PRESENTATION } from '../services/serviceCatalog';
 export class RequestError extends Error { constructor(public status: number, message: string) { super(message); } }
 export interface RequestInput {
   workflow: 'unpaid_request'; priceAcknowledgement?: string; idempotencyKey: string; publicReference?: string; draftRevision?: number; serviceId: string; clientName: string;
@@ -67,10 +68,12 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   // expose it as null. The stable ID has one repository-defined canonical code;
   // infer only that non-financial identity field. Never repair an explicit,
   // conflicting code, and never infer price, currency or availability.
+  const presentation = SERVICE_PRESENTATION.find(entry => entry.id === id);
   const canonicalCode = codes?.[0];
   const code = service?.code == null ? canonicalCode : String(service.code);
-  if (!codes || !service || !code || !(codes as readonly string[]).includes(code) || typeof service.name !== 'string' || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
-  const definition = { code: code as BookingSession['serviceCode'], name: service.name };
+  const name = service?.name == null ? presentation?.name : service.name;
+  if (!codes || !service || !code || !(codes as readonly string[]).includes(code) || typeof name !== 'string' || !name.trim() || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
+  const definition = { code: code as BookingSession['serviceCode'], name };
   const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';
   if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
