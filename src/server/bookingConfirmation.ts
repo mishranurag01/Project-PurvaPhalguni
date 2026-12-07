@@ -4,6 +4,8 @@ import { assertTransactionAdmin } from './adminAuthorization';
 import type { Firestore } from 'firebase-admin/firestore';
 import { consentEvidenceCurrent } from './consentEligibility';
 import { requestPrice, RequestError } from './bookingValidation';
+import { parsePublicServiceCatalog } from '../shared/publicServiceCatalog';
+import { SERVICE_PRESENTATION } from '../services/serviceCatalog';
 import { assertBankEvidence, evidenceId } from './manualReconciliation';
 
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -84,8 +86,14 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!free && booking.get('paymentStatus') !== 'paid') throw new RequestError(409, 'Independently reconciled payment is required.');
     if (!free && !gateway && (verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
-    const catalogServices = catalog.get('services');
-    const service = Array.isArray(catalogServices) ? catalogServices.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
+    let catalogServices: ReturnType<typeof parsePublicServiceCatalog>["services"];
+    try {
+      if (!catalog.exists) throw new Error("Missing public catalog.");
+      catalogServices = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
+    } catch {
+      throw new RequestError(503, 'Published service catalog is unavailable. Ask the administrator to review it.');
+    }
+    const service = catalogServices.find((entry: any) => entry.id === booking.get('serviceId'));
     const requiredMinutes = service?.durationMinutes;
     if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
         !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
@@ -99,7 +107,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
     ]);
     if (free) {
-      if (requestPrice(booking.get('serviceId'), catalog.get('services')).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
+      if (requestPrice(booking.get('serviceId'), catalogServices).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
     } else if (gateway) {
       const order = bank?.data();
       if (!order || order.status !== 'paid' || order.id !== verification.gatewayOrderId || order.bookingId !== id ||
