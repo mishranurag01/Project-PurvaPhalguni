@@ -37,8 +37,14 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
       return { id };
     }
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
-    const services = catalog.get('services');
-    const service = Array.isArray(services) ? services.find((item: any) => item.id === b.serviceId) : undefined;
+    let services: ReturnType<typeof parsePublicServiceCatalog>["services"];
+    try {
+      if (!catalog.exists) throw new Error("Missing public catalog.");
+      services = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
+    } catch {
+      throw new RequestError(503, 'Published service catalog is unavailable. Ask the administrator to review it.');
+    }
+    const service = services.find((item: any) => item.id === b.serviceId);
     const requiredMinutes = service?.durationMinutes;
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
