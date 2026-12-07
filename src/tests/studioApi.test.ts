@@ -239,6 +239,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  const { DEMO_SERVICES } = await import('../services/demoData');
  const catalog={services:structuredClone(DEMO_SERVICES)};
  const freeService=catalog.services.find((service:any)=>service.id==='service-c')!;
+ await db.doc('publicCatalog/vision').set(catalog);
  const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(freeService as any),idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
  const intake=async(payload:unknown)=>fetch(base.replace('/studio','')+'/bookings',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify(payload)});
  const created=await intake(body);assert.equal(created.status,201);
