@@ -1,5 +1,5 @@
 import { servicePriceDisplay } from "../utils/servicePricing";
-import { birthIssue, calendarDateValid } from "./birthValidation";
+import { birthIssue, calendarDateValid, calendarToday } from "./birthValidation";
 import type { ServicePlan } from "../types/practice";
 import { SERVICE_IDENTITIES } from "./publicServiceCatalog";
 export const BOOKING_STEPS = [
@@ -46,6 +46,14 @@ export interface WizardFields {
 }
 const dateValid = calendarDateValid;
 const timeValid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+/** A same-day time must still be in the future in the booking's IST timezone. */
+export function preferredTimeIsPast(date: string, time: string, now = Date.now()): boolean {
+  if (!date || !time || date !== calendarToday(now) || !timeValid(time)) return false;
+  const currentTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(now));
+  return time <= currentTime;
+}
 type StepRule = (fields: WizardFields, now: number) => string;
 /**
  * Every stage that blocks progression owns one rule here, keyed by its name in
