@@ -42,6 +42,7 @@ import {
   firstWizardError,
   requestableService,
   wizardStepError,
+  preferredTimeIsPast,
 } from "../../shared/bookingWizard";
 import { ServicePrice } from "./ServicePrice";
 import { MagneticButton } from "../MagneticButton";
@@ -61,9 +62,6 @@ interface BookingWizardProps {
 const inputClass =
   "booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]";
 const times = ["09:30", "11:00", "14:00", "16:30", "19:00"];
-const indiaClockNow = () => new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-}).format(new Date());
 const formatBirthTime = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return "Select birth time";
@@ -892,10 +890,9 @@ export function BookingWizard({
     }
   };
   const todayInIndia = calendarToday();
-  const currentTimeInIndia = indiaClockNow();
   useEffect(() => {
-    if (date === todayInIndia && time && time <= currentTimeInIndia) setTime("");
-  }, [date, time, todayInIndia, currentTimeInIndia]);
+    if (preferredTimeIsPast(date, time)) setTime("");
+  }, [date, time]);
   const title = [
     "Choose Your Consultation",
     "Choose Your Preferred Appointment",
@@ -1242,7 +1239,7 @@ export function BookingWizard({
                         onChange={(event) => {
                           const nextDate = event.target.value;
                           setDate(nextDate);
-                          if (nextDate === todayInIndia && time && time <= currentTimeInIndia) setTime("");
+                          if (preferredTimeIsPast(nextDate, time)) setTime("");
                         }}
                         className={inputClass}
                       />
@@ -1258,7 +1255,7 @@ export function BookingWizard({
                             type="button"
                             key={value}
                             aria-pressed={time === value}
-                            disabled={date === todayInIndia && value <= currentTimeInIndia}
+                            disabled={preferredTimeIsPast(date, value)}
                             onClick={() => setTime(value)}
                             className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? "border-[#C9A47C] bg-[#FAF3E3]" : "border-[#E8E2D8]"} disabled:cursor-not-allowed disabled:opacity-40`}
                           >
@@ -1267,7 +1264,7 @@ export function BookingWizard({
                           </button>
                         ))}
                       </div>
-                      {date === todayInIndia && times.every(value => value <= currentTimeInIndia) && (
+                      {date === todayInIndia && times.every(value => preferredTimeIsPast(date, value)) && (
                         <p role="status" className="mt-2 text-xs text-[#73736C]">All listed times have passed for today. Choose another date to continue.</p>
                       )}
                     </fieldset>
