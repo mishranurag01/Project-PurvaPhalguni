@@ -443,12 +443,10 @@ test("webhook signatures, timestamps and payloads are strictly validated", async
       error.code === "invalid_request" &&
       error.status === 400,
   );
-  const bodyless = JSON.stringify({ type: "PAYMENT_SUCCESS_WEBHOOK" });
-  await assert.rejects(
-    () => instance.readWebhook(bodyless, headers(bodyless)),
-    (error: unknown) =>
-      error instanceof PaymentGatewayError && error.code === "invalid_request",
-  );
+  const bodyless = JSON.stringify({ type: "CHECKOUT_ABANDONED" });
+  const nonPayment = await instance.readWebhook(bodyless, headers(bodyless));
+  assert.equal(nonPayment.kind, "other");
+  assert.equal(nonPayment.providerReference, null);
   const partialBody = JSON.stringify({
     data: {
       order: { order_id: input.orderId },
