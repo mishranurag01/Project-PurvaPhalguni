@@ -25,6 +25,10 @@ test('legacy persisted pricing supplies all money; bundled data fills metadata o
  const c=rows.find(s=>s.id==='service-c')!;c.price=299;c.visionPricing={...c.visionPricing!,original:399,discounted:299,festive:0,showOriginal:true};delete c.visionPricing.activeTier;
  const parsed=parsePublicServiceCatalog({services:rows},DEMO_SERVICES);
  assert.equal(parsed.revision,0);assert.equal(parsed.services[0].price,299);assert.equal(parsed.services[0].visionPricing!.activeTier,'discounted');assert.equal(parsed.services[0].name,'Cartomancy');
+ const legacyNulls=rows.map(row=>({...row,code:null,name:null}));
+ const repaired=parsePublicServiceCatalog({services:legacyNulls},DEMO_SERVICES);
+ assert.equal(repaired.services[0].code,'C');assert.equal(repaired.services[0].name,'Cartomancy');
+ assert.equal(repaired.services[0].price,299);assert.equal(repaired.services[0].isActive,true);
 });
 test('missing, inconsistent, duplicate, oversized or invalid-tier catalog data fails closed',()=>{
  const rows=services();
