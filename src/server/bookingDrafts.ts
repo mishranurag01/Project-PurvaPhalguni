@@ -12,7 +12,7 @@ const referencePattern = /^PF\d{2}-[23456789A-HJ-NP-Z]{8}$/;
 const strings: Record<string, number> = { consultationMode:20, communicationChannel:20, serviceId:64, name:120, phone:40, date:10, time:5, birthDate:10, birthTime:5, birthplace:300, intention:1000 };
 const flags = ["whatsappConsent", "consent", "nonMedical"];
 const fail = (status: number, message: string): never => { throw new RequestError(status, message); };
-// A draft dies at the earlier of its stored expiry and the immutable 10-minute TTL;
+// A draft dies at the earlier of its stored expiry and the immutable 24-hour TTL;
 // src/shared/bookingDraft.ts holds the single rule used by drafts and conversion.
 const draftExpired = bookingDraftExpired;
 // Removes a draft that is provably expired, so a returning client starts on a clean
