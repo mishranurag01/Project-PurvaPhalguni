@@ -25,7 +25,6 @@ import { parsePublicServiceCatalog } from "../shared/publicServiceCatalog";
 import { SERVICE_PRESENTATION } from "../services/serviceCatalog";
 import {
   normalizeRequest,
-  requestPrice,
   RequestError,
 } from "./bookingValidation";
 
