@@ -73,6 +73,6 @@ test('public pricing uses only the shared document; Studio save panel and privat
  const subscription=readFileSync('src/services/adminPublic.ts','utf8');assert.match(subscription,/\['settings','reviews'\]/);
  assert.match(readFileSync('src/context/PracticeContext.tsx','utf8'),/subscribePublicServiceCatalog/);
  const save=readFileSync('src/components/admin/AdminPortal.tsx','utf8');assert.match(save,/PracticeStore\.saveServices/);assert.match(save,/await PracticeStore\.waitForAdministration/);
- assert.match(readFileSync('src/server/bookingRequests.ts','utf8'),/parsePublicServiceCatalog\(catalog\.data\(\), SERVICE_PRESENTATION\)/);
- assert.match(readFileSync('src/server/bookingConfirmation.ts','utf8'),/parsePublicServiceCatalog\(catalog\.data\(\), SERVICE_PRESENTATION\)/);
+ assert.match(readFileSync('src/server/bookingRequests.ts','utf8'),/readAdminResource\(db, [\"']services[\"'], tx\)/);
+ assert.match(readFileSync('src/server/bookingConfirmation.ts','utf8'),/readAdminResource\(db, [\"']services[\"'], tx\)/);
 });
