@@ -688,6 +688,12 @@ test("routes, methods, headers and origin policies are hardened", async () => {
   assert.equal(health.headers.get("cache-control"), "no-store");
   assert.equal(health.headers.get("x-frame-options"), "DENY");
 
+  const webhookProbe = await h.request("GET", "/v1/payment-webhooks", { token: null });
+  assert.equal(webhookProbe.status, 200);
+  assert.deepEqual(await webhookProbe.json(), { ok: true, endpoint: "payment-webhooks" });
+  const webhookHead = await h.request("HEAD", "/v1/payment-webhooks", { token: null });
+  assert.equal(webhookHead.status, 200);
+
   const unknown = await h.request("GET", "/v1/unknown");
   assert.equal(unknown.status, 404);
 
