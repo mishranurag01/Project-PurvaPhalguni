@@ -38,7 +38,7 @@ export async function onRequest({ request, env }: Context): Promise<Response> {
   let upstream: URL;
   try {
     upstream = new URL(api);
-    const origins = stagingOrigins(env.STAGING_FRONTEND_ORIGINS);
+    const origins = stagingOrigins(env.STAGING_FRONTEND_ORIGINS, true);
     if (
       upstream.protocol !== "https:" ||
       upstream.origin !== api ||
