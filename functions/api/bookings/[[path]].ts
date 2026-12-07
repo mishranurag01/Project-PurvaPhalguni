@@ -70,7 +70,7 @@ export async function onRequest({ request, env }: Context): Promise<Response> {
 
   let body: ArrayBuffer | undefined;
   if (!["GET", "HEAD"].includes(request.method)) {
-    if (!/^application\\/json(?:\\s*;|$)/i.test(request.headers.get("Content-Type") || ""))
+    if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json"))
       return jsonError(415, "JSON required.");
     body = await request.arrayBuffer();
     if (body.byteLength > 1024 * 1024)
