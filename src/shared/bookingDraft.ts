@@ -1,7 +1,7 @@
 /**
  * One lifetime rule for booking drafts, shared by the draft API, booking conversion
  * and the client. A draft expires at the earlier of the deadline the client was shown
- * and the immutable TTL counted from creation, so repeated saves, a legacy 24-hour
+ * and the immutable TTL counted from creation, so repeated saves, a legacy longer
  * deadline or a client clock can never extend it.
  */
 export const BOOKING_DRAFT_TTL_MS = 24 * 60 * 60_000;
