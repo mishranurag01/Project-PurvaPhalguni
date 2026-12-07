@@ -10,6 +10,7 @@ import {
   firstWizardError,
   requestableService,
   wizardStepError,
+  preferredTimeIsPast,
   type WizardFields,
 } from '../shared/bookingWizard';
 import { DEMO_SERVICES } from '../services/demoData';
@@ -37,6 +38,14 @@ test('six stages end in payment and read-only receipt', () => {
   assert.equal(BOOKING_STEPS.length, 6);
   assert.equal(BOOKING_STEPS.at(-1), 'Receipt / Confirmation');
   assert.equal(firstWizardError(fields), null);
+});
+test('same-day appointment times are disabled using India Standard Time', () => {
+  const now = Date.parse('2026-12-07T10:00:00+05:30');
+  assert.equal(preferredTimeIsPast('2026-12-07','09:30',now),true);
+  assert.equal(preferredTimeIsPast('2026-12-07','10:00',now),true);
+  assert.equal(preferredTimeIsPast('2026-12-07','11:00',now),false);
+  assert.equal(preferredTimeIsPast('2026-12-08','09:30',now),false);
+  assert.equal(preferredTimeIsPast('2026-12-07','invalid',now),false);
 });
 test('consultation modes require an available mode and a channel only for text consultations', () => {
   assert.notEqual(wizardStepError(1, { ...fields, consultationMode: '' }), '');
