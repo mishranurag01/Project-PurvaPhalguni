@@ -53,7 +53,7 @@ test("draft auth, strict schema, immutable expiry, revision conflict, private re
   assert.equal((await save(reference(),0,{consultationMode:"online_text"})).status,400);
   assert.equal((await save(reference(),0,{communicationChannel:"email"})).status,400);
   const first=await save(ref); assert.equal(first.status,200); const a=await first.json();
-  assert.equal(Date.parse(a.expiresAt)-Date.parse(a.createdAt),600000);
+  assert.equal(Date.parse(a.expiresAt)-Date.parse(a.createdAt),24*60*60_000);
   assert.equal(a.revision,1);
   const restored=(await (await api()).json()).draft;
   assert.deepEqual(restored.fields,fields);
@@ -116,7 +116,7 @@ test("a delayed DELETE cannot erase a new draft and suspended clients cannot sav
   await db().doc("users/"+uid).update({activeStatus:"suspended"});
   assert.equal((await save(ref,1)).status,403);
 });
-test("the 10-minute TTL is immutable across saves and expires exactly at its deadline",async()=>{
+test("the 24-hour TTL is immutable across saves and expires exactly at its deadline",async()=>{
   await clearDrafts();
   const ref=reference();
   const first=await (await saveFor(otherToken,ref)).json();
@@ -132,7 +132,7 @@ test("the 10-minute TTL is immutable across saves and expires exactly at its dea
   // An unreadable creation time cannot prove the draft's age, so it counts as expired.
   assert.equal(bookingDraftExpired({expiresAt:new Date(Date.now()+24*3600000).toISOString()}),true);
   // Restoration reports the effective deadline, never a longer legacy one.
-  await db().doc("bookingDrafts/"+foreign).update({expiresAt:new Date(Date.parse(first.createdAt)+24*3600000).toISOString()});
+  await db().doc("bookingDrafts/"+foreign).update({expiresAt:new Date(Date.parse(first.createdAt)+24*60*60_000).toISOString()});
   const restored=await (await api("/draft","GET",undefined,otherToken)).json();
   assert.equal(restored.draft.expiresAt,first.expiresAt);
   const atDeadline=new Date(Date.now()-BOOKING_DRAFT_TTL_MS).toISOString();
@@ -140,10 +140,10 @@ test("the 10-minute TTL is immutable across saves and expires exactly at its dea
   assert.equal((await (await api("/draft","GET",undefined,otherToken)).json()).draft,null);
   assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
 });
-test("legacy 24-hour drafts are rejected by the draft API and by conversion, then discarded",async()=>{
+test("legacy drafts beyond 24 hours are rejected by the draft API and by conversion, then discarded",async()=>{
   await clearDrafts();
   const ref=reference();
-  const legacy={ownerUid:foreign,publicReference:ref,revision:1,fields:JSON.parse(JSON.stringify(fields)),createdAt:new Date(Date.now()-11*60000).toISOString(),expiresAt:new Date(Date.now()+24*3600000).toISOString(),expireAt:Timestamp.fromMillis(Date.now()+24*3600000)};
+  const legacy={ownerUid:foreign,publicReference:ref,revision:1,fields:JSON.parse(JSON.stringify(fields)),createdAt:new Date(Date.now()-25*60*60_000).toISOString(),expiresAt:new Date(Date.now()+24*3600000).toISOString(),expireAt:Timestamp.fromMillis(Date.now()+24*3600000)};
   await db().doc("bookingDrafts/"+foreign).set(legacy);
   assert.equal((await saveFor(otherToken,ref,1,{name:"Legacy edit"})).status,410);
   assert.equal((await db().doc("bookingDrafts/"+foreign).get()).exists,false);
