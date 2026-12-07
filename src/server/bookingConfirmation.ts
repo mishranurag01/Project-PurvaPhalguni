@@ -40,6 +40,7 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
     const requiredMinutes = service?.durationMinutes;
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
+    requestPrice(b.serviceId, services);
     if (typeof requiredMinutes !== 'number' || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
         Date.parse(b.endAt) - Date.parse(b.startAt) !== requiredMinutes * 60000)
       throw new RequestError(400, 'Availability must exactly match the administrator-configured duration for this service.');
