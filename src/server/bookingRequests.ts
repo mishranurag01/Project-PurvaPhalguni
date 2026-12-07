@@ -21,6 +21,8 @@ import { Router } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import type { BookingSession } from "../types/practice";
+import { parsePublicServiceCatalog } from "../shared/publicServiceCatalog";
+import { SERVICE_PRESENTATION } from "../services/serviceCatalog";
 import {
   normalizeRequest,
   requestPrice,
@@ -314,7 +316,17 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       }
       if (Date.parse(input.requestedStartAt) <= Date.now())
         throw new RequestError(400, "Choose a future date/time preference.");
-      const service = validateBookingQuote(input, catalog.data()?.services);
+      let catalogServices: ReturnType<typeof parsePublicServiceCatalog>["services"];
+      try {
+        if (!catalog.exists) throw new Error("Missing public catalog.");
+        // Normalize legacy publications before validation. Older rows can omit
+        // non-financial fields such as code/name/duration; only fixed presentation
+        // metadata is restored. Persisted price and availability remain mandatory.
+        catalogServices = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
+      } catch {
+        throw new RequestError(503, "Published service catalog is unavailable. Ask the administrator to review it.");
+      }
+      const service = validateBookingQuote(input, catalogServices);
       if (
         solePractitionerId &&
         (!solePractitioner?.exists ||
@@ -348,7 +360,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         serviceId: input.serviceId,
         serviceCode: service.code,
         serviceName: service.name,
-        serviceDescription: String(catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.fullDesc || catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.shortDesc || "").slice(0, 1000),
+        serviceDescription: String(catalogServices.find((s: any) => s.id === input.serviceId)?.fullDesc || catalogServices.find((s: any) => s.id === input.serviceId)?.shortDesc || "").slice(0, 1000),
         date: input.date,
         timeSlot: input.time,
         requestedStartAt: input.requestedStartAt,
