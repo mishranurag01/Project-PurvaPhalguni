@@ -21,8 +21,7 @@ import { Router } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import type { BookingSession } from "../types/practice";
-import { parsePublicServiceCatalog } from "../shared/publicServiceCatalog";
-import { SERVICE_PRESENTATION } from "../services/serviceCatalog";
+import { readAdminResource } from "./adminResources";
 import {
   normalizeRequest,
   RequestError,
@@ -220,11 +219,10 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
     const bookingRef = db.collection("bookings").doc(id);
     const keyRef = db.doc("bookingRequestKeys/" + id);
     const result = await db.runTransaction(async (tx) => {
-      const [profile, previous, catalog, key, solePractitioner, reservedReference, draft] =
+      const [profile, previous, key, solePractitioner, reservedReference, draft] =
         await Promise.all([
           tx.get(db.collection("users").doc(uid)),
           tx.get(bookingRef),
-          tx.get(db.doc("publicCatalog/vision")),
           tx.get(keyRef),
           solePractitionerId
             ? tx.get(db.doc("users/" + solePractitionerId))
@@ -315,16 +313,10 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       }
       if (Date.parse(input.requestedStartAt) <= Date.now())
         throw new RequestError(400, "Choose a future date/time preference.");
-      let catalogServices: ReturnType<typeof parsePublicServiceCatalog>["services"];
-      try {
-        if (!catalog.exists) throw new Error("Missing public catalog.");
-        // Normalize legacy publications before validation. Older rows can omit
-        // non-financial fields such as code/name/duration; only fixed presentation
-        // metadata is restored. Persisted price and availability remain mandatory.
-        catalogServices = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
-      } catch {
-        throw new RequestError(503, "Published service catalog is unavailable. Ask the administrator to review it.");
-      }
+      // Shared administration read preserves administrator-owned durations and
+      // overlays only the persisted legacy public price/availability fields.
+      // The reader restores fixed identity metadata for older catalog rows.
+      const catalogServices = (await readAdminResource(db, "services", tx)).value;
       const service = validateBookingQuote(input, catalogServices);
       if (
         solePractitionerId &&
