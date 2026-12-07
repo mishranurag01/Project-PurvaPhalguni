@@ -97,9 +97,10 @@ test('read receipts are idempotent and preserve other admin receipts', async () 
 test('unpaid request intake is authenticated, atomic and idempotent; management cannot verify payments', async () => {
   const { db } = getFirebaseAdminServices();
   await db.doc('users/studio-client').set({ id: 'studio-client', role: 'client', consentGiven: true });
-  await db.doc('publicCatalog/vision').set({ services: [{ id: 'service-a', code: 'A', name: 'Astrology', currency: 'INR', isActive: true, durationMinutes: 40, price: 499,
-    visionPricing: { original: 799, discounted: 499, festive: 9, serviceEnabled: true } }] });
-  const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]), idempotencyKey: 'test-request-000001', consultationMode: 'in_person', communicationChannel: '', serviceId: 'service-a',
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const catalogServices = structuredClone(DEMO_SERVICES);
+  await db.doc('publicCatalog/vision').set({ services: catalogServices });
+  const input = { workflow: 'unpaid_request', priceAcknowledgement: servicePriceAcknowledgement(catalogServices.find(service => service.id === 'service-a')!), idempotencyKey: 'test-request-000001', consultationMode: 'in_person', communicationChannel: '', serviceId: 'service-a',
     clientName: 'Private Client', clientPhone: '+919876543210', whatsappConsent: true,
     date: '2099-01-01', time: '14:00', timezone: 'Etc/UTC', consentVersion: 'v2.4', consentAccepted: true, nonMedicalConfirmed: true,
     clientIntention: 'Private intention', birthDetails: { date: '2000-01-01', time: '12:00', city: 'Private City', latitude: 0, longitude: 0 } };
@@ -142,7 +143,8 @@ test('unpaid request intake is authenticated, atomic and idempotent; management 
   // A changed catalog cannot silently increase a new quote, or reprice a valid replay.
   const originalCatalog=(await db.doc('publicCatalog/vision').get()).data()!;
   const increased=structuredClone(originalCatalog);
-  increased.services[0].price=699;increased.services[0].visionPricing.discounted=699;
+  const increasedService=increased.services.find((service:any)=>service.id==='service-a');
+  increasedService.price=699;increasedService.visionPricing.discounted=699;
   await db.doc('publicCatalog/vision').set(increased);
   try {
     const changed=await intake(clientToken,{...input,idempotencyKey:'stale-price-quote-0001',date:'2099-01-18'});
@@ -234,9 +236,10 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  const {db}=getFirebaseAdminServices();
  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
  await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test practitioner'});
- const catalog={services:[{id:'service-c',code:'C',name:'Cartomancy',currency:'INR',isActive:true,durationMinutes:30,price:0,visionPricing:{original:499,discounted:399,festive:0,activeTier:'festive',serviceEnabled:true}}]};
- await db.doc('publicCatalog/vision').set(catalog);
- const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(catalog.services[0] as any),idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
+ const { DEMO_SERVICES } = await import('../services/demoData');
+ const catalog={services:structuredClone(DEMO_SERVICES)};
+ const freeService=catalog.services.find((service:any)=>service.id==='service-c')!;
+ const body={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(freeService as any),idempotencyKey:'free-request-key-0001',serviceId:'service-c',clientName:'Free client',clientPhone:'',whatsappConsent:false,date:'2099-08-01',time:'14:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}};
  const intake=async(payload:unknown)=>fetch(base.replace('/studio','')+'/bookings',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify(payload)});
  const created=await intake(body);assert.equal(created.status,201);
  const receipt=await created.json() as any;const id=receipt.id;
@@ -248,9 +251,15 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  const confirm={version:1,slotId,operationId:'free-confirm-operation-01',notes:'Free catalog eligibility and agreed availability reviewed'};
  const confirmation=(bookingId=id,payload=confirm)=>request(`/bookings/${bookingId}/confirm`,adminToken,'POST',payload);
  assert.equal((await request(`/bookings/${id}/confirm`,clientToken,'POST',confirm)).status,403);
- await db.doc('publicCatalog/vision').set({services:[{...catalog.services[0],price:399,visionPricing:{...catalog.services[0].visionPricing,activeTier:'discounted'}}]});
+ const increasedFreeCatalog=structuredClone(catalog);
+ const increasedFreeService=increasedFreeCatalog.services.find((service:any)=>service.id==='service-c')!;
+ increasedFreeService.price=399;increasedFreeService.visionPricing={...increasedFreeService.visionPricing,activeTier:'discounted'};
+ await db.doc('publicCatalog/vision').set(increasedFreeCatalog);
  assert.equal((await confirmation()).status,409);
- await db.doc('publicCatalog/vision').set({services:[{...catalog.services[0],isActive:false}]});assert.equal((await confirmation()).status,409);
+ const disabledFreeCatalog=structuredClone(catalog);
+ const disabledFreeService=disabledFreeCatalog.services.find((service:any)=>service.id==='service-c')!;
+ disabledFreeService.isActive=false;disabledFreeService.visionPricing={...disabledFreeService.visionPricing,serviceEnabled:false};
+ await db.doc('publicCatalog/vision').set(disabledFreeCatalog);assert.equal((await confirmation()).status,409);
  await db.doc('publicCatalog/vision').set(catalog);
  await db.doc('users/studio-client').update({consentWithdrawn:true});assert.equal((await confirmation()).status,409);
  const booked=(await db.doc('bookings/'+id).get()).data()!;
@@ -376,8 +385,11 @@ test('shared service configuration persists price tiers, strike-through, locks a
 
 test('availability publication follows administrator service switches and configured duration', async () => {
   const { db } = getFirebaseAdminServices();
-  const service = { id: 'service-a', isActive: true, durationMinutes: 20, visionPricing: { serviceEnabled: true } };
-  await db.doc('publicCatalog/vision').set({ services: [service] });
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const catalogServices = structuredClone(DEMO_SERVICES);
+  const service = catalogServices.find((entry:any) => entry.id === 'service-a')!;
+  service.durationMinutes = 20; service.duration = '20 min';
+  await db.doc('publicCatalog/vision').set({ services: catalogServices });
   await db.doc('users/slot-publication-practitioner').set({
     id: 'slot-publication-practitioner', role: 'affiliate', activeStatus: 'active',
   });
@@ -389,7 +401,10 @@ test('availability publication follows administrator service switches and config
   assert.equal((await publish('slot-publish-overlong-0001', '2099-01-01T10:45:00.000Z')).status, 400, '45-minute availability must be rejected when the administrator configured 20 minutes');
   const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:20:00.000Z');
   assert.equal(saved.status, 200, await saved.text());
-  await db.doc('publicCatalog/vision').set({ services: [{ ...service, isActive: false, visionPricing: { serviceEnabled: false } }] });
+  const disabledCatalog = structuredClone(catalogServices);
+  const disabledService = disabledCatalog.find((entry:any) => entry.id === 'service-a')!;
+  disabledService.isActive = false; disabledService.visionPricing = { ...disabledService.visionPricing, serviceEnabled: false };
+  await db.doc('publicCatalog/vision').set({ services: disabledCatalog });
   assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:20:00.000Z')).status, 409);
 });
 
