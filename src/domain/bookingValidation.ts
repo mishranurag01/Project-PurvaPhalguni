@@ -63,8 +63,14 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   // Identity remains constrained to the six supported service records; no prototype fallback.
   const service = Array.isArray(records) ? records.find(s => s?.id === id) : null;
   const codes = Object.hasOwn(SERVICE_IDENTITIES, id) ? SERVICE_IDENTITIES[id as keyof typeof SERVICE_IDENTITIES] : undefined;
-  if (!codes || !service || !(codes as readonly string[]).includes(String(service.code)) || typeof service.name !== 'string' || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
-  const definition = { code: service.code as BookingSession['serviceCode'], name: service.name };
+  // Older publicCatalog/vision rows predate the persisted service code and may
+  // expose it as null. The stable ID has one repository-defined canonical code;
+  // infer only that non-financial identity field. Never repair an explicit,
+  // conflicting code, and never infer price, currency or availability.
+  const canonicalCode = codes?.[0];
+  const code = service?.code == null ? canonicalCode : String(service.code);
+  if (!codes || !service || !code || !(codes as readonly string[]).includes(code) || typeof service.name !== 'string' || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
+  const definition = { code: code as BookingSession['serviceCode'], name: service.name };
   const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';
   if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
