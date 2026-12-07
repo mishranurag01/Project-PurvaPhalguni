@@ -254,12 +254,12 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  assert.equal((await request(`/bookings/${id}/confirm`,clientToken,'POST',confirm)).status,403);
  const increasedFreeCatalog=structuredClone(catalog);
  const increasedFreeService=increasedFreeCatalog.services.find((service:any)=>service.id==='service-c')!;
- increasedFreeService.price=399;increasedFreeService.visionPricing={...increasedFreeService.visionPricing,activeTier:'discounted'};
+ increasedFreeService.price=399;increasedFreeService.visionPricing={...increasedFreeService.visionPricing!,activeTier:'discounted'};
  await db.doc('publicCatalog/vision').set(increasedFreeCatalog);
  assert.equal((await confirmation()).status,409);
  const disabledFreeCatalog=structuredClone(catalog);
  const disabledFreeService=disabledFreeCatalog.services.find((service:any)=>service.id==='service-c')!;
- disabledFreeService.isActive=false;disabledFreeService.visionPricing={...disabledFreeService.visionPricing,serviceEnabled:false};
+ disabledFreeService.isActive=false;disabledFreeService.visionPricing={...disabledFreeService.visionPricing!,serviceEnabled:false};
  await db.doc('publicCatalog/vision').set(disabledFreeCatalog);assert.equal((await confirmation()).status,409);
  await db.doc('publicCatalog/vision').set(catalog);
  await db.doc('users/studio-client').update({consentWithdrawn:true});assert.equal((await confirmation()).status,409);
@@ -404,7 +404,7 @@ test('availability publication follows administrator service switches and config
   assert.equal(saved.status, 200, await saved.text());
   const disabledCatalog = structuredClone(catalogServices);
   const disabledService = disabledCatalog.find((entry:any) => entry.id === 'service-a')!;
-  disabledService.isActive = false; disabledService.visionPricing = { ...disabledService.visionPricing, serviceEnabled: false };
+  disabledService.isActive = false; disabledService.visionPricing = { ...disabledService.visionPricing!, serviceEnabled: false };
   await db.doc('publicCatalog/vision').set({ services: disabledCatalog });
   assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:20:00.000Z')).status, 409);
 });
