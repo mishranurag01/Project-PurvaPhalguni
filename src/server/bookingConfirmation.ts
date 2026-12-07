@@ -4,8 +4,7 @@ import { assertTransactionAdmin } from './adminAuthorization';
 import type { Firestore } from 'firebase-admin/firestore';
 import { consentEvidenceCurrent } from './consentEligibility';
 import { requestPrice, RequestError } from './bookingValidation';
-import { parsePublicServiceCatalog } from '../shared/publicServiceCatalog';
-import { SERVICE_PRESENTATION } from '../services/serviceCatalog';
+import { readAdminResource } from './adminResources';
 import { assertBankEvidence, evidenceId } from './manualReconciliation';
 
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -28,22 +27,15 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   return db.runTransaction(async tx => {
     await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookingSlots/' + id);
-    const [existing, practitioner, catalog] = await Promise.all([
+    const [existing, practitioner] = await Promise.all([
       tx.get(ref), tx.get(db.doc('users/' + b.practitionerId)),
-      tx.get(db.doc('publicCatalog/vision')),
     ]);
     if (existing.exists) {
       if (existing.get('digest') !== digest) throw new RequestError(409, 'Availability operation ID already used.');
       return { id };
     }
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
-    let services: ReturnType<typeof parsePublicServiceCatalog>["services"];
-    try {
-      if (!catalog.exists) throw new Error("Missing public catalog.");
-      services = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
-    } catch {
-      throw new RequestError(503, 'Published service catalog is unavailable. Ask the administrator to review it.');
-    }
+    const services = (await readAdminResource(db, 'services', tx)).value;
     const service = services.find((item: any) => item.id === b.serviceId);
     const requiredMinutes = service?.durationMinutes;
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
@@ -72,9 +64,8 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const ref = db.doc('bookings/' + id);
     const slotRef = db.doc('bookingSlots/' + b.slotId);
     const eventRef = db.doc('bookingEvents/' + eventId);
-    const [booking, slot, event, claim, catalog] = await Promise.all([
+    const [booking, slot, event, claim] = await Promise.all([
       tx.get(ref), tx.get(slotRef), tx.get(eventRef), tx.get(db.doc('manualPaymentClaims/' + id)),
-      tx.get(db.doc('publicCatalog/vision')),
     ]);
     if (event.exists) {
       if (event.get('digest') !== digest) throw new RequestError(409, 'Operation ID already used.');
@@ -92,13 +83,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!free && booking.get('paymentStatus') !== 'paid') throw new RequestError(409, 'Independently reconciled payment is required.');
     if (!free && !gateway && (verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
-    let catalogServices: ReturnType<typeof parsePublicServiceCatalog>["services"];
-    try {
-      if (!catalog.exists) throw new Error("Missing public catalog.");
-      catalogServices = parsePublicServiceCatalog(catalog.data(), SERVICE_PRESENTATION).services;
-    } catch {
-      throw new RequestError(503, 'Published service catalog is unavailable. Ask the administrator to review it.');
-    }
+    const catalogServices = (await readAdminResource(db, 'services', tx)).value;
     const service = catalogServices.find((entry: any) => entry.id === booking.get('serviceId'));
     const requiredMinutes = service?.durationMinutes;
     if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
