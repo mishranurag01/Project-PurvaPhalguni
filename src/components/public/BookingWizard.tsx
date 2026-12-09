@@ -25,6 +25,7 @@ import {
   Check,
   ChevronDown,
   FileText,
+  Info,
 } from "lucide-react";
 import type {
   ServicePlan,
@@ -61,7 +62,6 @@ interface BookingWizardProps {
 }
 const inputClass =
   "booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]";
-const times = ["09:30", "11:00", "14:00", "16:30", "19:00"];
 const formatBirthTime = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return "Select birth time";
@@ -239,6 +239,7 @@ export function BookingWizard({
       : 1,
   );
   const [summaryExpanded, setSummaryExpanded] = useState(false);
+  const [preferenceInfoOpen, setPreferenceInfoOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
     const update = () => setSummaryExpanded(media.matches);
@@ -895,7 +896,7 @@ export function BookingWizard({
   }, [date, time]);
   const title = [
     "Choose Your Consultation",
-    "Choose Your Preferred Appointment",
+    "Choose Your Date & Time Preference",
     user?.email
       ? "Your Contact Details"
       : authMode === "register"
@@ -1222,56 +1223,29 @@ export function BookingWizard({
                 )}
                 {step === 2 && (
                   <>
+                    <div className="mb-5 flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-medium">Date &amp; Time Preference</h3>
+                      <button type="button" aria-label="About appointment preferences" aria-expanded={preferenceInfoOpen} aria-controls="booking-preference-info" onClick={() => setPreferenceInfoOpen((open) => !open)} className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#D8D5CF] text-[#8A765D] hover:bg-[#FAF3E3]">
+                        <Info className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    {preferenceInfoOpen && (
+                      <div id="booking-preference-info" role="note" className="mb-5 max-w-xl rounded-lg border border-[#E6E5E1] bg-white p-4 text-sm leading-relaxed text-[#55534E] shadow-sm">
+                        <strong className="mb-1 block text-[#30302C]">Your preferred appointment time</strong>
+                        The date and time you select are preferences, not a confirmed appointment. Your practitioner will review your request and allocate the final appointment time based on availability. You will be notified once your appointment is confirmed.
+                      </div>
+                    )}
                     <label className="block text-sm">
                       Preferred date (IST)
-                      <input
-                        type="date"
-                        id="booking-date"
-                        aria-invalid={validationField === "date" && !!error}
-                        aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined}
-                        min={new Intl.DateTimeFormat("en-CA", {
-                          timeZone: "Asia/Kolkata",
-                        }).format(new Date())}
-                        onClick={(event) => {
-                          try {
-                            event.currentTarget.showPicker?.();
-                          } catch {
-                            /* Native keyboard entry remains available. */
-                          }
-                        }}
-                        value={date}
-                        onChange={(event) => {
-                          const nextDate = event.target.value;
-                          setDate(nextDate);
-                          if (preferredTimeIsPast(nextDate, time)) setTime("");
-                        }}
-                        className={inputClass}
-                      />
+                      <input type="date" id="booking-date" aria-invalid={validationField === "date" && !!error} aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined} min={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())} onClick={(event) => { try { event.currentTarget.showPicker?.(); } catch { /* Native keyboard entry remains available. */ } }} value={date} onChange={(event) => { const nextDate = event.target.value; setDate(nextDate); if (preferredTimeIsPast(nextDate, time)) setTime(""); }} className={inputClass} />
                     </label>
                     {validationField === "date" && error && <p id="booking-date-error" className="booking-field-error">{error}</p>}
-                    <fieldset>
-                      <legend className="mb-2 text-sm">
-                        Preferred time (IST · UTC +05:30)
-                      </legend>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {times.map((value) => (
-                          <button
-                            type="button"
-                            key={value}
-                            aria-pressed={time === value}
-                            disabled={preferredTimeIsPast(date, value)}
-                            onClick={() => setTime(value)}
-                            className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? "border-[#C9A47C] bg-[#FAF3E3]" : "border-[#E8E2D8]"} disabled:cursor-not-allowed disabled:opacity-40`}
-                          >
-                            <Clock className="h-4 w-4" />
-                            {value}
-                          </button>
-                        ))}
-                      </div>
-                      {date === todayInIndia && times.every(value => preferredTimeIsPast(date, value)) && (
-                        <p role="status" className="mt-2 text-xs text-[#73736C]">All listed times have passed for today. Choose another date to continue.</p>
-                      )}
-                    </fieldset>
+                    <label className="mt-5 block text-sm">
+                      Preferred time (IST · UTC +05:30)
+                      <input type="time" id="booking-time" value={time} aria-invalid={validationField === "time" && !!error} aria-describedby={validationField === "time" && error ? "booking-time-error" : undefined} onChange={(event) => setTime(event.target.value)} className={inputClass} />
+                    </label>
+                    {validationField === "time" && error && <p id="booking-time-error" className="booking-field-error">{error}</p>}
+                    <p className="mt-3 text-xs text-[#73736C]">Choose the date and time that work best for you. These are preferences only; your practitioner will allocate and confirm the final appointment time.</p>
                   </>
                 )}
                 {step === 3 && (
@@ -1964,9 +1938,10 @@ export function BookingWizard({
                   </dl>
 
                   <p className="mt-3 text-xs text-[#687078]">
-                    Your preferred time is subject to availability and your
-                    acceptance of any alternative. No payment is collected and
-                    no appointment is confirmed here.
+                    Your selected date and time are preferences only. Your
+                    practitioner will allocate the final appointment time
+                    based on availability and notify you once it is confirmed.
+                    No appointment is confirmed at this stage.
                   </p>
                 </div>
               )}
