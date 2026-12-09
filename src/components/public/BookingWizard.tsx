@@ -1242,9 +1242,8 @@ export function BookingWizard({
                     {validationField === "date" && error && <p id="booking-date-error" className="booking-field-error">{error}</p>}
                     <label className="mt-5 block text-sm">
                       Preferred time (IST · UTC +05:30)
-                      <input type="time" id="booking-time" value={time} aria-invalid={validationField === "time" && !!error} aria-describedby={validationField === "time" && error ? "booking-time-error" : undefined} onChange={(event) => setTime(event.target.value)} className={inputClass} />
+                      <input type="time" id="booking-time" value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} />
                     </label>
-                    {validationField === "time" && error && <p id="booking-time-error" className="booking-field-error">{error}</p>}
                     <p className="mt-3 text-xs text-[#73736C]">Choose the date and time that work best for you. These are preferences only; your practitioner will allocate and confirm the final appointment time.</p>
                   </>
                 )}
