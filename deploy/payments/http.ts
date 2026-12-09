@@ -96,7 +96,13 @@ export function errorResponse(
           : name === "DataError"
             ? "web_crypto_data_error"
             : `unexpected_${name.slice(0, 40)}`;
-  console.error("payment_gateway_internal_failure", { name, category });
+  const safeDetail = message
+    .replace(/Bearer\\s+\\S+/gi, "Bearer [REDACTED]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+    .replace(/-----BEGIN[\\s\\S]*?-----END[^-]+-----/g, "[private key]")
+    .replace(/\\b[A-Za-z0-9_-]{80,}\\b/g, "[redacted]")
+    .slice(0, 180);
+  console.error("payment_gateway_internal_failure", { name, category, detail: safeDetail });
 
   const fallback = unavailable();
   return jsonResponse(
