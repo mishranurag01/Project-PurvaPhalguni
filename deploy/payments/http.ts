@@ -79,6 +79,25 @@ export function errorResponse(
       { ...headers, ...extra },
     );
   }
+  // Keep the public error deliberately generic, but retain a safe diagnostic
+  // category in Worker logs so backend failures can be fixed without exposing
+  // credentials, customer data, tokens, request bodies, or provider responses.
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const message = error instanceof Error ? error.message : "";
+  const firestoreFailure = /^(Firestore (?:service-account token|read|transaction start|commit) failed) \((\d{3})\)/.exec(message);
+  const category = firestoreFailure
+    ? `${firestoreFailure[1]}:${firestoreFailure[2]}`
+    : message === "Firestore service-account token missing."
+      ? "firestore_token_missing"
+      : message === "Firestore transaction id missing."
+        ? "firestore_transaction_id_missing"
+        : name === "OperationError"
+          ? "web_crypto_operation_error"
+          : name === "DataError"
+            ? "web_crypto_data_error"
+            : `unexpected_${name.slice(0, 40)}`;
+  console.error("payment_gateway_internal_failure", { name, category });
+
   const fallback = unavailable();
   return jsonResponse(
     fallback.status,
