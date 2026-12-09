@@ -39,6 +39,8 @@ jobs:
 
       - name: Build production website
         env:
+          CF_PAGES: '1'
+          CF_PAGES_BRANCH: production
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
         run: npm run build
 
