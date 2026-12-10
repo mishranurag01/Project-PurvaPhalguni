@@ -17,11 +17,11 @@ Use a paid always-on instance for production API availability. A sleeping free s
 
 ## Render environment
 
-Set these in the Render dashboard only; never commit service-account JSON or private keys.
+Set these in the Render dashboard only; never commit service-account JSON or private keys. The build command runs the Vite production build, so also configure the public Firebase Web API key as the Render build environment variable VITE_FIREBASE_API_KEY. It is a browser-visible project identifier, not a server credential.
 
 Required:
 - NODE_ENV=production
-- FIREBASE_PROJECT_ID=purvaphalguni092
+- FIREBASE_PROJECT_ID — set this explicitly only after confirming the intended production Firebase project and its data classification. Do not assume a staging/development project is production-approved.
 - FIREBASE_SERVICE_ACCOUNT_JSON — store service-account JSON as a secret and use a dedicated least-privilege service identity.
 - ALLOWED_ORIGINS=https://purvaphalguni-production.pages.dev plus any additional production origins only after approval.
 
