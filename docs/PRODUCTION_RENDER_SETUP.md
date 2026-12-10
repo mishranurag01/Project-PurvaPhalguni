@@ -22,7 +22,7 @@ Set these in the Render dashboard only; never commit service-account JSON or pri
 Required:
 - NODE_ENV=production
 - FIREBASE_PROJECT_ID — set this explicitly only after confirming the intended production Firebase project and its data classification. Do not assume a staging/development project is production-approved.
-- FIREBASE_SERVICE_ACCOUNT_JSON — store service-account JSON as a secret and use a dedicated least-privilege service identity.
+- FIREBASE_SERVICE_ACCOUNT_JSON — store service-account JSON as a secret and use a dedicated least-privilege service identity. Alternatively, configure GOOGLE_APPLICATION_CREDENTIALS to a protected credential file path supported by the host.
 - ALLOWED_ORIGINS=https://purvaphalguni-production.pages.dev plus any additional production origins only after approval.
 
 Keep these feature gates disabled until separately tested and approved:

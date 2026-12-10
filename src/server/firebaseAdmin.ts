@@ -21,16 +21,27 @@ export interface FirebaseAdminServices {
 
 let cachedServices: FirebaseAdminServices | undefined;
 
+export function resolveFirebaseAdminProjectId(env: NodeJS.ProcessEnv = process.env): string {
+  const configured = env.FIREBASE_PROJECT_ID?.trim();
+  if (env.NODE_ENV === 'production' && !configured) {
+    throw new Error('FIREBASE_PROJECT_ID must be explicitly configured in production.');
+  }
+  return configured || 'purvaphalguni092';
+}
+
 export function getFirebaseAdminServices(): FirebaseAdminServices {
   if (cachedServices) return cachedServices;
 
-  const projectId = process.env.FIREBASE_PROJECT_ID || 'purvaphalguni092';
+  const projectId = resolveFirebaseAdminProjectId();
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (process.env.NODE_ENV === 'production' && !serviceAccountJson && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    throw new Error('Production Firebase Admin credentials are not configured.');
+  }
   const appName = 'purvaphalguni-server';
   const existingApp = getApps().find((candidate) => candidate.name === appName);
   let app = existingApp;
 
   if (!app) {
-    const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     const credential = serviceAccountJson
       ? cert(JSON.parse(serviceAccountJson))
       : applicationDefault();
