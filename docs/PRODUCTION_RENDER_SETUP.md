@@ -35,7 +35,7 @@ Do not configure production Cashfree credentials here. The payment gateway remai
 
 ## Business Cloudflare Pages
 
-The Pages Function at functions/api/[[path]].ts forwards same-origin /api/* requests to the fixed Render service. Set this Pages Production environment variable after the Render service exists:
+The Pages Functions for /api/*, including the more-specific Studio and wake routes, all forward same-origin requests to the same fixed Render service. The former staging-only proxy is not used by the production branch. Set this Pages Production environment variable after the Render service exists:
 - PRODUCTION_API_ORIGIN=https://<actual-production-service>.onrender.com
 
 Use the exact Render hostname without a path or trailing slash. The function rejects non-HTTPS, non-Render, credential-bearing, path-bearing and query-bearing upstream values. Leave this variable unset in Preview so previews cannot call the production backend.
