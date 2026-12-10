@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { proxyProductionApi, productionApiOrigin } from "../../deploy/production/apiProxy";
+const env = { PRODUCTION_API_ORIGIN: "https://purvaphalguni-api-production.onrender.com" };
+const request = (path = "/api/bookings", init: RequestInit = {}) => new Request("https://purvaphalguni-production.pages.dev" + path, init);
+
+test("accepts only a bare HTTPS Render service origin", () => {
+  assert.equal(productionApiOrigin(env.PRODUCTION_API_ORIGIN)?.origin, env.PRODUCTION_API_ORIGIN);
+  for (const value of [undefined, "http://api.onrender.com", "https://api.onrender.com/path",
+    "https://user:pass@api.onrender.com", "https://api.onrender.com.evil.test",
+    "https://api.example.com", "https://api.onrender.com?x=1"]) assert.equal(productionApiOrigin(value), null);
+});
+test("fails closed when upstream configuration is absent or invalid", async () => {
+  assert.equal((await proxyProductionApi(request(), {})).status, 503);
+  assert.equal((await proxyProductionApi(request(), { PRODUCTION_API_ORIGIN: "http://localhost:3000" })).status, 503);
+});
+test("only API paths and supported methods are proxied", async () => {
+  assert.equal((await proxyProductionApi(request("/private"), env)).status, 404);
+  assert.equal((await proxyProductionApi(request("/api/bookings", { method: "TRACE" }), env)).status, 405);
+});
+test("forwards auth and origin while stripping cookies and spoofed forwarding headers", async () => {
+  let capturedUrl = ""; let capturedInit: RequestInit | undefined;
+  const fetcher: typeof fetch = async (input, init) => {
+    capturedUrl = String(input); capturedInit = init;
+    return new Response(JSON.stringify({ ok: true }), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+  const response = await proxyProductionApi(request("/api/bookings?source=client", {
+    method: "POST", headers: { Authorization: "Bearer firebase-id-token", "Content-Type": "application/json",
+      Cookie: "session_token=must-not-cross", "X-Forwarded-For": "127.0.0.1", Origin: "https://purvaphalguni-production.pages.dev" },
+    body: JSON.stringify({ serviceCode: "A" }),
+  }), env, fetcher);
+  assert.equal(response.status, 201);
+  assert.equal(capturedUrl, env.PRODUCTION_API_ORIGIN + "/api/bookings?source=client");
+  const forwarded = new Headers(capturedInit?.headers);
+  assert.equal(forwarded.get("authorization"), "Bearer firebase-id-token");
+  assert.equal(forwarded.get("origin"), "https://purvaphalguni-production.pages.dev");
+  assert.equal(forwarded.get("cookie"), null); assert.equal(forwarded.get("x-forwarded-for"), null);
+  assert.equal(capturedInit?.redirect, "manual");
+});
+test("rejects redirects and non-JSON upstream responses", async () => {
+  const redirect = await proxyProductionApi(request(), env, async () => new Response(null, { status: 302, headers: { Location: "https://attacker.example" } }));
+  assert.equal(redirect.status, 502);
+  const html = await proxyProductionApi(request(), env, async () => new Response("<html>login</html>", { status: 200, headers: { "Content-Type": "text/html" } }));
+  assert.equal(html.status, 502);
+});
+test("bounds request and response sizes", async () => {
+  const tooLargeRequest = await proxyProductionApi(request("/api/bookings", { method: "POST", body: "x".repeat(1024 * 1024 + 1) }), env);
+  assert.equal(tooLargeRequest.status, 413);
+  const tooLargeResponse = await proxyProductionApi(request(), env, async () => new Response("x".repeat(2 * 1024 * 1024 + 1), { headers: { "Content-Type": "application/json" } }));
+  assert.equal(tooLargeResponse.status, 502);
+});
+test("HEAD responses do not expose upstream headers", async () => {
+  const response = await proxyProductionApi(request("/api/health", { method: "HEAD" }), env, async () => new Response(null, { status: 200, headers: { "Set-Cookie": "secret=1" } }));
+  assert.equal(response.status, 200); assert.equal(response.headers.get("set-cookie"), null); assert.equal(await response.text(), "");
+});

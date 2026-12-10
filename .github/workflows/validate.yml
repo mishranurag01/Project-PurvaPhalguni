@@ -50,6 +50,8 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npm run lint
+      - name: Verify production API proxy and Node runtime
+        run: npm run test:production-runtime
       - name: Run automated tests with Firebase emulators
         run: npm run test:all
       - name: Test encrypted Firestore backup format and restore guards

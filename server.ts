@@ -15,6 +15,12 @@ async function startServer() {
   const access = process.env.NODE_ENV === 'production' ? undefined : developmentAccess();
   const app = express();
   if (access) app.use(access.guard);
+  // Liveness only: no Firebase/provider calls and no deployment metadata.
+  app.get('/healthz', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).json({ status: 'process-ready' });
+  });
   app.use(createApp());
   const PORT = Number(process.env.PORT) || 3000;
   const HOST = access?.host || '0.0.0.0';
