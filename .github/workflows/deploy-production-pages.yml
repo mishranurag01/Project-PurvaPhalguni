@@ -37,6 +37,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify production Pages Functions are present
+        run: |
+          test -s functions/api/[[path]].ts
+          test -s functions/api/studio/[[path]].ts
+          test -s functions/api/wake.ts
+          test -s deploy/production/apiProxy.ts
+
       - name: Build production website
         env:
           CF_PAGES: '1'
