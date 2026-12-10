@@ -28,6 +28,9 @@ try {
   }
   assert.ok(healthy, "production Node server did not expose /healthz");
   assert.ok(output.includes("0.0.0.0:" + port), "server must bind Render's public interface");
+  const wake = await fetch("http://127.0.0.1:" + port + "/api/wake");
+  assert.equal(wake.status, 200);
+  assert.equal((await wake.json() as any).status, "process-ready");
   const missing = await fetch("http://127.0.0.1:" + port + "/api/definitely-not-a-route");
   assert.equal(missing.status, 404);
   assert.equal((await missing.json() as any).error.code, "ENDPOINT_NOT_FOUND");
