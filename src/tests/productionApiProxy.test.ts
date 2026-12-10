@@ -16,7 +16,7 @@ test("fails closed when upstream configuration is absent or invalid", async () =
 });
 test("only API paths and supported methods are proxied", async () => {
   assert.equal((await proxyProductionApi(request("/private"), env)).status, 404);
-  assert.equal((await proxyProductionApi(request("/api/bookings", { method: "TRACE" }), env)).status, 405);
+  assert.equal((await proxyProductionApi(request("/api/bookings", { method: "CUSTOM" }), env)).status, 405);
 });
 test("forwards auth and origin while stripping cookies and spoofed forwarding headers", async () => {
   let capturedUrl = ""; let capturedInit: RequestInit | undefined;
