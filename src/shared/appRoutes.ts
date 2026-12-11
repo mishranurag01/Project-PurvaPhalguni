@@ -8,10 +8,11 @@ export function resolveAppRoute(pathname: string, basePath = "/"): string {
   if (/^\/ayurveda\/(kapha|pitta|vata)$/.test(path) || path === "/ram-shalaka")
     return path;
   if (path === "/") return "/";
+  if (path === "/auth/action") return "/auth/action";
   if (path === "/policy") return "/policy";
   if (path === "/policy/privacy") return "/privacy-policy";
   if (path === "/policy/terms") return "/terms-and-conditions";
-  if (["/about", "/feedback", "/login", "/client", "/admin", "/affiliate", "/privacy-policy", "/refund-policy", "/terms-and-conditions", "/medical-disclaimer", "/audio-library", "/gallery", "/wishlist"].includes(path)) return path;
+  if (["/auth/action", "/about", "/feedback", "/login", "/client", "/admin", "/affiliate", "/privacy-policy", "/refund-policy", "/terms-and-conditions", "/medical-disclaimer", "/audio-library", "/gallery", "/wishlist"].includes(path)) return path;
   if (path === "/affiliated") return "/affiliate";
   return "/404";
 }
