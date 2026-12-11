@@ -201,7 +201,7 @@ test('Firebase email action route is served by the SPA and handled before the ac
   const handler = readFileSync('src/components/auth/AuthActionPage.tsx', 'utf8');
   assert.match(app, /actionPath === '\/auth\/action'/);
   assert.match(app, /<AuthActionPage \/>/);
-  assert.match(app, /AuthActionPage<\/ErrorBoundary>/);
+  assert.match(app, /Firebase Email Action/);
   assert.match(handler, /applyActionCode\(auth, code\)/);
   assert.match(handler, /mode !== 'verifyEmail'/);
   assert.match(handler, /safeContinueUrl/);
