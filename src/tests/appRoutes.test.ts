@@ -121,7 +121,7 @@ test('refund policy sources, route and generated PDF wiring remain connected', (
   assert.doesNotMatch(reader, /window\.print\(\)/);
   assert.doesNotMatch(reader, /legal\/refund-policy\.pdf/);
   assert.doesNotMatch(reader, /dangerouslySetInnerHTML/);
-  for (const route of ['/auth/action', '/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
+  for (const route of ['/privacy-policy', '/refund-policy', '/terms-and-conditions']) {
     assert.ok(footer.includes("'" + route + "'"), 'Footer retains ' + route);
     assert.match(footer, /target\.startsWith\('\/'\)\s*\?\s*\(/);
     assert.match(footer, /href=\{appHref\(target\)\}/);
@@ -197,6 +197,8 @@ test('published disclaimer policies are reachable from footer and legacy cookie/
 });
 
 test('Firebase email action route is served by the SPA and handled before the account application shell', () => {
+  assert.equal(resolveAppRoute('/auth/action'), '/auth/action');
+  assert.ok(PUBLIC_APP_PATHS.includes('/auth/action'));
   const app = readFileSync('src/App.tsx', 'utf8');
   const handler = readFileSync('src/components/auth/AuthActionPage.tsx', 'utf8');
   assert.match(app, /actionPath === '\/auth\/action'/);
