@@ -5,6 +5,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, lazy,
 import { PracticeProvider, usePractice } from './context/PracticeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { appHref } from './shared/appNavigation';
+import AuthActionPage from './components/auth/AuthActionPage';
 const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
@@ -596,6 +597,12 @@ function MainSanctuaryLayout() {
 }
 
 export default function App() {
+  const actionPath = typeof window !== 'undefined'
+    ? stripAppBase(window.location.pathname, import.meta.env.BASE_URL).replace(/\/+$/, '')
+    : '';
+  if (actionPath === '/auth/action') {
+    return <ErrorBoundary context="Firebase Email Action"><AuthActionPage /></ErrorBoundary>;
+  }
   return (
     <ErrorBoundary context="Purva Phalguni Application Root">
       <PracticeProvider>
