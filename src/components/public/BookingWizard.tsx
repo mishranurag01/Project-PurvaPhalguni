@@ -1666,7 +1666,7 @@ export function BookingWizard({
                           onClick={async () => {
                             try {
                               setCooldown(60);
-                              await sendEmailVerification(user);
+                              await sendEmailVerification(user, { url: 'https://purvaphalguni.com/', handleCodeInApp: false });
                               setVerificationSent(true);
                               setError("");
                             } catch (e) {
