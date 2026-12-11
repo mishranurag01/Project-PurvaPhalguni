@@ -195,3 +195,20 @@ test('published disclaimer policies are reachable from footer and legacy cookie/
   assert.match(settings, /appHref\('\/privacy-policy'\)/);
   assert.doesNotMatch(app, /Policy placeholder|Our privacy policy and terms are being prepared/);
 });
+
+test('Firebase email action route is served by the SPA and handled before the account application shell', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const handler = readFileSync('src/components/auth/AuthActionPage.tsx', 'utf8');
+  assert.match(app, /actionPath === '\/auth\/action'/);
+  assert.match(app, /<AuthActionPage \/>/);
+  assert.match(app, /AuthActionPage<\/ErrorBoundary>/);
+  assert.match(handler, /applyActionCode\(auth, code\)/);
+  assert.match(handler, /mode !== 'verifyEmail'/);
+  assert.match(handler, /safeContinueUrl/);
+  assert.match(handler, /target\.protocol !== 'https:'/);
+  assert.match(handler, /target\.hostname/);
+  assert.match(handler, /onClick=\{\(\) => void verify\(\)\}/);
+  assert.doesNotMatch(handler, /applyActionCode\(auth, code\)\s*;/);
+  assert.match(handler, /expired-action-code/);
+  assert.match(handler, /invalid-action-code/);
+});
