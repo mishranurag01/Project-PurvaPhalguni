@@ -127,32 +127,41 @@ try {
       }
       // Consent is mounted after the first render. Wait for a decision or the
       // dialog before deciding whether an interaction needs to be audited.
-      await page.waitForFunction(() => !!localStorage.getItem('purva_cookie_consent') || !!document.querySelector('[aria-labelledby="cookie-banner-title"]'));
-      const consent = page.getByRole("button", {
-        name: "No ×",
-        exact: true,
-      });
-      if (await consent.count()) {
-        const dialog = page.getByRole("dialog", { name: "Can we use cookies?", exact: true });
+      await page.waitForFunction(() => !!localStorage.getItem('purva_cookie_consent') || !!document.querySelector('[data-cookie-consent-banner]'));
+      const consentBanner = page.getByRole("region", { name: "Cookie preferences", exact: true });
+      if (await consentBanner.count()) {
+        const reject = page.getByRole("button", { name: "Reject all", exact: true });
+        const accept = page.getByRole("button", { name: "Accept all", exact: true });
+        const customize = page.getByRole("button", { name: "Customise cookies", exact: true });
 
-        assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
-        await page.getByRole("button", { name: "Yes ✓", exact: true }).focus();
+        const placement = await consentBanner.evaluate((node: Element) => {
+          const rect = node.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom, height: rect.height, viewportHeight: innerHeight };
+        });
+        assert.ok(placement.height > 0 && placement.bottom >= placement.viewportHeight - 2,
+          `Cookie consent strip is not anchored to the viewport bottom: ${JSON.stringify(placement)}`);
+        assert.ok(placement.top > placement.viewportHeight / 2,
+          `Cookie consent strip is not a compact bottom sheet: ${JSON.stringify(placement)}`);
+
+        await accept.focus();
         await page.keyboard.press("Tab");
-        assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
+        assert.equal(await reject.evaluate((node: Element) => document.activeElement === node), true);
         await page.keyboard.press("Shift+Tab");
-        assert.equal(await page.getByRole("button", { name: "Yes ✓", exact: true }).evaluate((node: Element) => document.activeElement === node), true);
-        await auditPublic(page, route + '#cookie-banner', width, '[aria-labelledby="cookie-banner-title"]');
-        await page.getByRole("button", { name: "Customise preferences →", exact: true }).click();
+        assert.equal(await accept.evaluate((node: Element) => document.activeElement === node), true);
+        await auditPublic(page, route + '#cookie-consent', width, '[data-cookie-consent-banner]');
+
+        await customize.click();
         const settingsDialog = page.getByRole("dialog", { name: "Customise your preferences", exact: true });
         await settingsDialog.waitFor({ state: "visible" });
         await auditPublic(page, route + '#cookie-settings', width, '[aria-labelledby="cookie-settings-title"]');
         await page.keyboard.press("Escape");
-        await dialog.waitFor({ state: "visible" });
-        await page.waitForFunction(() => document.querySelector('[aria-labelledby="cookie-banner-title"]')?.contains(document.activeElement));
-        checks.push("cookie settings supports Escape and returns to the unanswered consent choice");
-        await consent.click();
-        assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
-        checks.push("consent modal contains keyboard focus and restores focus after dismissal");
+        await settingsDialog.waitFor({ state: "hidden" });
+        await page.waitForFunction(() => document.querySelector('[data-cookie-consent-banner]')?.contains(document.activeElement));
+        checks.push("cookie preferences sheet supports Escape and restores focus to customisation");
+
+        await reject.click();
+        assert.ok(await page.evaluate(() => document.activeElement !== document.body));
+        checks.push("non-blocking bottom cookie strip offers clear accept/reject choices and optional customisation");
       }
       if (route === "/ram-shalaka") {
         const cells = page.locator('button[aria-label^="Select cell "]');
