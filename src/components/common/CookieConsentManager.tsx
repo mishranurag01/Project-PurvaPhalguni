@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CookieConsentBanner } from './CookieConsentBanner';
 import { CookieSettingsPanel } from './CookieSettingsPanel';
 import { hasConsent, onConsentUpdate } from '../../services/consentManagerService';
@@ -12,7 +12,7 @@ export const CookieConsentManager: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const settingsWereOpen = useRef(false);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     setShowBanner(!hasConsent());
   }, []);
 
