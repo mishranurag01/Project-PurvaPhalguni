@@ -107,7 +107,7 @@
       "indexes": []
     },
     {
-      "collectionGroup": "pepperpottsRateLimits",
+      "collectionGroup": "rateLimits",
       "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []

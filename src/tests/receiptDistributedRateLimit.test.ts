@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFirestoreReceiptLimitStore, enforceReceiptLimit, type SharedLimitStore } from "../server/receiptRateLimit";
-import { LEGACY_RATE_LIMIT_COLLECTION } from "../../packages/receipts/receipt-legacy-compatibility.mjs";
+import { RATE_LIMIT_COLLECTION } from "../../packages/receipts/receipt-legacy-compatibility.mjs";
 
 test("Firestore shared store enforces rolling limits, expiry, and identity isolation under concurrency", async () => {
   let now = 1000; const docs = new Map<string, any>(); const locks = new Map<string, Promise<void>>();
@@ -14,7 +14,7 @@ test("Firestore shared store enforces rolling limits, expiry, and identity isola
   assert.equal(results.filter(x => x === 0).length, 15); assert.ok(results.some(x => x > 0));
   assert.equal(await store.consume("verification:ip-b", 15, now, 60_000), 0);
   now += 60_001; assert.equal(await store.consume("verification:ip-a", 15, now, 60_000), 0);
-  assert.match([...docs.keys()][0], /^pepperpottsRateLimits\/[a-f0-9]{64}$/);
+  assert.match([...docs.keys()][0], /^rateLimits\/[a-f0-9]{64}$/);
 });
 
 test("route limiter returns private 429 with Retry-After and fails closed on shared-store error", async () => {

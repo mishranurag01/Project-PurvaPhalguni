@@ -1,5 +1,5 @@
 import { receiptEnvironmentValue } from './receiptEnvironment';
-import { LEGACY_RATE_LIMIT_COLLECTION } from '../../packages/receipts/receipt-legacy-compatibility.mjs';
+import { RATE_LIMIT_COLLECTION } from '../../packages/receipts/receipt-legacy-compatibility.mjs';
 import { createHmac } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import type { Request, Response } from "express";
@@ -17,7 +17,7 @@ export function createFirestoreReceiptLimitStore(db: Firestore, keySecret: strin
   return {
     consume: async (key, limit, _requestedNow, windowMs) => {
       const id = createHmac("sha256", keySecret).update(key).digest("hex");
-      const ref = db.doc(`${LEGACY_RATE_LIMIT_COLLECTION}/${id}`);
+      const ref = db.doc(`${RATE_LIMIT_COLLECTION}/${id}`);
       return db.runTransaction(async tx => {
         const snap = await tx.get(ref);
         const current = now();

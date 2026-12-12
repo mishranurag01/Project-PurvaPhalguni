@@ -33,5 +33,5 @@ export const LEGACY_RECEIPT_ENVIRONMENT = Object.freeze({
 
 export const LEGACY_ISSUANCE_COLLECTION = 'pepperpottsIssuances';
 export const LEGACY_TOKEN_HASH_COLLECTION = 'pepperpottsTokenHashes';
-export const LEGACY_RATE_LIMIT_COLLECTION = 'pepperpottsRateLimits';
+export const RATE_LIMIT_COLLECTION = 'rateLimits';
 export const LEGACY_TOKEN_AAD_PREFIX = 'pepperpotts-token:v1:';

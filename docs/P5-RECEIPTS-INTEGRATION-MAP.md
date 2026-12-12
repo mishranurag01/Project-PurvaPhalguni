@@ -4,7 +4,7 @@
 
 The inventory below records the original pre-integration findings; its unmapped entries are historical, not the current runtime state. The Node API now mounts `/api/bookings/:id/receipt/status`, `/api/bookings/:id/receipt/issuance` and `/api/receipt/verify` through `src/server/receiptServices.ts`. Shared limiting and protected signing are implemented in `receiptRateLimit.ts` and `receiptSigningService.ts`. See [the current integration guide](receipts/README.md) and [configuration migration](RECEIPT_SIGNING_MIGRATION.md).
 
-Internal code uses receipt naming. Persisted identifiers — the `pepperpottsTokenHashes` and `pepperpottsRateLimits` collections, the token envelope's AAD prefix and the `PEPPERPOTTS_*` variable aliases — retain their historical spelling because stored data and deployed configuration depend on them; `packages/receipts/receipt-legacy-compatibility.mjs` is the one place that names them. Production configuration, ingress routing, key migration and historical QR compatibility still require authorized environment checks.
+Internal code uses receipt naming. Historical persisted identifiers — the `pepperpottsTokenHashes` collection, the token envelope's AAD prefix and the `PEPPERPOTTS_*` variable aliases — retain their historical spelling because stored data and deployed configuration depend on them; `packages/receipts/receipt-legacy-compatibility.mjs` is the one place that names them. The current distributed rate-limit counter collection is `rateLimits`; the former `pepperpottsRateLimits` name is no longer used, and old counter documents are not migrated. Production configuration, ingress routing, key migration and historical QR compatibility still require authorized environment checks.
 
 ## Historical integration inventory
 

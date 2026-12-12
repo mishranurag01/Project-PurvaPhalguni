@@ -22,7 +22,7 @@ Required settings are `RECEIPT_SIGNING_ENABLED`, `RECEIPT_VERIFICATION_ORIGIN`, 
 
 Configure `RECEIPT_TRUSTED_PROXY_PEERS` as exact direct peer IPs and `RECEIPT_TRUSTED_PROXY_HOPS` from the verified ingress chain. Without trusted peers, only the socket IP is used. Untrusted peers and incomplete forwarded chains are rejected. `TRUSTED_PROXY_CIDRS` is not a supported setting. Confirm ingress replacement of `X-Forwarded-For` before configuring trust.
 
-The limiter keeps writing the existing `pepperpottsRateLimits` documents and their `expiresAt` field; the collection id is a persisted compatibility identifier, not a product name. Validate deployed expiry policy separately; local tests do not establish that Firestore TTL is active.
+The limiter writes `rateLimits` documents with an `expiresAt` field. The previous `pepperpottsRateLimits` collection held short-lived counters and is no longer used by the limiter. Validate deployed expiry policy separately; local tests do not establish that Firestore TTL is active.
 
 ## Signing and historical verification
 
