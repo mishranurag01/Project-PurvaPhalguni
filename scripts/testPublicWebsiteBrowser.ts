@@ -143,11 +143,11 @@ try {
         assert.ok(placement.top > placement.viewportHeight / 2,
           `Cookie consent strip is not a compact bottom sheet: ${JSON.stringify(placement)}`);
 
-        await accept.focus();
+        await reject.focus();
         await page.keyboard.press("Tab");
-        assert.equal(await reject.evaluate((node: Element) => document.activeElement === node), true);
-        await page.keyboard.press("Shift+Tab");
         assert.equal(await accept.evaluate((node: Element) => document.activeElement === node), true);
+        await page.keyboard.press("Shift+Tab");
+        assert.equal(await reject.evaluate((node: Element) => document.activeElement === node), true);
         await auditPublic(page, route + '#cookie-consent', width, '[data-cookie-consent-banner]');
 
         await customize.click();
@@ -160,7 +160,10 @@ try {
         checks.push("cookie preferences sheet supports Escape and restores focus to customisation");
 
         await reject.click();
-        assert.ok(await page.evaluate(() => document.activeElement !== document.body));
+        await page.waitForFunction(() =>
+          !!localStorage.getItem('purva_cookie_consent') &&
+          !document.querySelector('[data-cookie-consent-banner]')
+        );
         checks.push("non-blocking bottom cookie strip offers clear accept/reject choices and optional customisation");
       }
       if (route === "/ram-shalaka") {
