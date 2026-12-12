@@ -245,7 +245,7 @@ try {
     return classes.contains("pf-testing-first") ||
       classes.contains("pf-testing-dismissed") ||
       classes.contains("pf-testing-seen");
-  }, { timeout: 60000 });
+  }, undefined, { timeout: 60000 });
   const testingNoticeDismiss = publicPage.locator("#testing-phase-dismiss");
   if (await testingNoticeDismiss.isVisible()) {
     await testingNoticeDismiss.click();
