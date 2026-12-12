@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   backup:
+    # Production backups remain disabled until the dedicated production
+    # Firebase project and encrypted B2 destination are configured.
+    if: ${{ vars.PRODUCTION_FIREBASE_BACKUPS_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -29,9 +32,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Create and verify encrypted Firestore backup
-        run: npm run backup:firestore
+        run: |
+          test -n "$FIREBASE_PROJECT_ID"
+          test "$FIREBASE_PROJECT_ID" != "purvaphalguni092"
+          npm run backup:firestore
         env:
-          FIREBASE_PROJECT_ID: purvaphalguni092
+          FIREBASE_PROJECT_ID: ${{ vars.PRODUCTION_FIREBASE_PROJECT_ID }}
           FIREBASE_BACKUP_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_BACKUP_SERVICE_ACCOUNT_JSON }}
           FIRESTORE_BACKUP_ENCRYPTION_KEY: ${{ secrets.FIRESTORE_BACKUP_ENCRYPTION_KEY }}
           BACKBLAZE_KEY_ID: ${{ secrets.BACKBLAZE_KEY_ID }}
