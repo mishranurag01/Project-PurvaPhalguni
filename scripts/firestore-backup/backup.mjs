@@ -24,7 +24,6 @@ import { createGzip } from "node:zlib";
 import { exportFirestore } from "./export.mjs";
 import { encryptArchive } from "./archive.mjs";
 
-const PROJECT_ID = "purvaphalguni092";
 const APP_NAME = "purvaphalguni-firestore-backup";
 const FORMAT_VERSION = 1;
 
@@ -36,7 +35,7 @@ function required(name) {
   return value.trim();
 }
 
-function validateCredential(raw) {
+function validateCredential(raw, projectId) {
   let credential;
 
   try {
@@ -46,12 +45,12 @@ function validateCredential(raw) {
   }
 
   if (
-    credential.project_id !== PROJECT_ID ||
+    credential.project_id !== projectId ||
     typeof credential.client_email !== "string" ||
     typeof credential.private_key !== "string" ||
     !credential.private_key.includes("PRIVATE KEY")
   ) {
-    throw new Error("Firebase backup credential failed project or structure validation.");
+    throw new Error("Firebase backup credential failed configured project or structure validation.");
   }
 
   return cert(credential);
@@ -68,9 +67,7 @@ async function sha256File(file) {
 }
 
 async function main() {
-  if (process.env.FIREBASE_PROJECT_ID !== PROJECT_ID) {
-    throw new Error(`FIREBASE_PROJECT_ID must equal ${PROJECT_ID}.`);
-  }
+  const projectId = required("FIREBASE_PROJECT_ID");
 
   const encryptionKey = required("FIRESTORE_BACKUP_ENCRYPTION_KEY");
 
@@ -89,10 +86,10 @@ async function main() {
     throw new Error("Backblaze endpoint must use HTTPS.");
   }
 
-  const credential = validateCredential(rawCredential);
+  const credential = validateCredential(rawCredential, projectId);
   const app = initializeApp({
     credential,
-    projectId: PROJECT_ID,
+    projectId,
   }, APP_NAME);
 
   const db = getFirestore(app);
@@ -109,7 +106,7 @@ async function main() {
 
   const startedAt = new Date().toISOString();
   const runId = startedAt.replace(/[:.]/g, "-");
-  const prefix = `firestore/${PROJECT_ID}`;
+  const prefix = `firestore/${projectId}`;
   const archiveKey = `${prefix}/backup-${runId}.ppfbk`;
   const manifestKey = `${prefix}/backup-${runId}.manifest.json`;
 
@@ -163,7 +160,7 @@ async function main() {
         ContentType: "application/octet-stream",
         Metadata: {
           sha256: archiveSha256,
-          project: PROJECT_ID,
+          project: projectId,
           format: "ppfbk001",
         },
       },
