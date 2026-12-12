@@ -188,7 +188,7 @@ async function main() {
     const manifest = {
       format: "purvaphalguni-firestore-backup",
       formatVersion: FORMAT_VERSION,
-      projectId: PROJECT_ID,
+      projectId,
       startedAt,
       completedAt,
       consistency: "recursive-client-export; not an atomic Firestore snapshot",
@@ -213,7 +213,7 @@ async function main() {
 
     console.log(JSON.stringify({
       status: "success",
-      projectId: PROJECT_ID,
+      projectId,
       archiveKey,
       manifestKey,
       counts: stats,
