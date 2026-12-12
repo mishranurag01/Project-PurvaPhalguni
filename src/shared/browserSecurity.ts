@@ -1,4 +1,6 @@
 export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni092.firebaseapp.com';
+// Exact sandbox payment Worker origin; browser CSP must permit the frontend's authenticated API calls.
+export const PAYMENT_GATEWAY_ORIGIN = 'https://purvaphalguni-payment-gateway.mishranurag01.workers.dev';
 export const API_SECURITY_HEADERS: Record<string,string> = {
   'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
@@ -14,7 +16,7 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
     if(api.username||api.password||api.search||api.hash||(api.protocol!=='https:'&&!(options.localEmulators&&api.protocol==='http:'&&['localhost','127.0.0.1'].includes(api.hostname))))throw new Error('CSP requires an approved HTTPS API origin.');
     connect.push(api.origin);
   }
-  if(!options.studio)connect.push('https://ipinfo.io','https://api.bigdatacloud.net','https://freehoroscopeapi.com','https://jagannatha-hora-359167915530.europe-west1.run.app');
+  if(!options.studio)connect.push(PAYMENT_GATEWAY_ORIGIN,'https://ipinfo.io','https://api.bigdatacloud.net','https://freehoroscopeapi.com','https://jagannatha-hora-359167915530.europe-west1.run.app');
   if(options.localEmulators)connect.push('http://127.0.0.1:8080','http://127.0.0.1:9099','http://localhost:8080','http://localhost:9099');
   const csp=["default-src 'none'","base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'",
     "script-src 'self' https://apis.google.com https://www.gstatic.com",

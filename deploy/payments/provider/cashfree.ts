@@ -56,8 +56,13 @@ export interface CashfreeAdapterOptions {
   checkoutOrigin: string;
   clientId: string;
   clientSecret: string;
-  /** Cashfree signs webhooks with the merchant secret key. */
+  /**
+   * Cashfree webhook signing keys. The Payments API signs with the App Secret;
+   * newer dashboard endpoint configurations may also use an endpoint secret.
+   * Accept either configured key, but never accept an unsigned delivery.
+   */
   webhookSecret: string;
+  webhookSecrets?: string[];
   apiVersion?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -353,11 +358,20 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
         "Webhook signature is invalid.",
       );
 
-    const expected = await hmacSha256Base64(
+    const signingKeys = [
       this.options.webhookSecret,
-      `${timestamp}${rawBody}`,
-    );
-    if (!timingSafeEqualBase64(expected, signature))
+      ...(this.options.webhookSecrets ?? []),
+    ].map((key) => key.trim()).filter(Boolean);
+    const uniqueSigningKeys = [...new Set(signingKeys)];
+    let signatureValid = false;
+    for (const key of uniqueSigningKeys) {
+      const expected = await hmacSha256Base64(key, `${timestamp}${rawBody}`);
+      if (timingSafeEqualBase64(expected, signature)) {
+        signatureValid = true;
+        break;
+      }
+    }
+    if (!signatureValid)
       throw new PaymentGatewayError(
         401,
         "invalid_signature",
@@ -392,12 +406,31 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
       data?.payment && typeof data.payment === "object"
         ? (data.payment as Record<string, unknown>)
         : null;
-    if (!type || !order || !payment)
+    if (!type)
       throw new PaymentGatewayError(
         400,
         "invalid_request",
         "Malformed webhook body.",
       );
+
+    // Some configured Cashfree events (for example abandoned checkout) are
+    // valid, signed notifications but do not carry the Payments order/payment
+    // pair. Acknowledge them without attempting settlement.
+    if (!order || !payment) {
+      return {
+        eventId: `cf_${eventDigest.slice(0, 60)}`,
+        eventDigest,
+        kind: "other",
+        providerReference: null,
+        paymentReference: null,
+        amountPaise: null,
+        currency: null,
+        occurredAt:
+          typeof body.event_time === "string" && Number.isFinite(Date.parse(body.event_time))
+            ? new Date(body.event_time).toISOString()
+            : new Date(this.now()).toISOString(),
+      };
+    }
 
     const providerReference =
       typeof order.order_id === "string" && order.order_id.length <= 100

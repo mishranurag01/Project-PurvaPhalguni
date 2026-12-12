@@ -4,6 +4,7 @@ import { assertTransactionAdmin } from './adminAuthorization';
 import type { Firestore } from 'firebase-admin/firestore';
 import { consentEvidenceCurrent } from './consentEligibility';
 import { requestPrice, RequestError } from './bookingValidation';
+import { readAdminResource } from './adminResources';
 import { assertBankEvidence, evidenceId } from './manualReconciliation';
 
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -26,21 +27,21 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
   return db.runTransaction(async tx => {
     await assertTransactionAdmin(db, tx, uid);
     const ref = db.doc('bookingSlots/' + id);
-    const [existing, practitioner, catalog] = await Promise.all([
+    const [existing, practitioner] = await Promise.all([
       tx.get(ref), tx.get(db.doc('users/' + b.practitionerId)),
-      tx.get(db.doc('publicCatalog/vision')),
     ]);
     if (existing.exists) {
       if (existing.get('digest') !== digest) throw new RequestError(409, 'Availability operation ID already used.');
       return { id };
     }
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
-    const services = catalog.get('services');
-    const service = Array.isArray(services) ? services.find((item: any) => item.id === b.serviceId) : undefined;
+    const services = (await readAdminResource(db, 'services', tx)).value;
+    const service = services.find((item: any) => item.id === b.serviceId);
     const requiredMinutes = service?.durationMinutes;
     if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
-    if (!Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
+    requestPrice(b.serviceId, services);
+    if (typeof requiredMinutes !== 'number' || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
         Date.parse(b.endAt) - Date.parse(b.startAt) !== requiredMinutes * 60000)
       throw new RequestError(400, 'Availability must exactly match the administrator-configured duration for this service.');
     tx.create(ref, { practitionerId: b.practitionerId, serviceId: b.serviceId, startAt: b.startAt, endAt: b.endAt,
@@ -64,9 +65,8 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const ref = db.doc('bookings/' + id);
     const slotRef = db.doc('bookingSlots/' + b.slotId);
     const eventRef = db.doc('bookingEvents/' + eventId);
-    const [booking, slot, event, claim, catalog] = await Promise.all([
+    const [booking, slot, event, claim] = await Promise.all([
       tx.get(ref), tx.get(slotRef), tx.get(eventRef), tx.get(db.doc('manualPaymentClaims/' + id)),
-      tx.get(db.doc('publicCatalog/vision')),
     ]);
     if (event.exists) {
       if (event.get('digest') !== digest) throw new RequestError(409, 'Operation ID already used.');
@@ -84,11 +84,11 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     if (!free && booking.get('paymentStatus') !== 'paid') throw new RequestError(409, 'Independently reconciled payment is required.');
     if (!free && !gateway && (verification?.method !== 'manual_upi_reconciled' || !claim.exists || claim.get('status') !== 'reconciled' || claim.get('bankTransactionId') !== verification.bankTransactionId)) throw new RequestError(409, 'Independently reconciled payment is required.');
     const s = slot.data();
-    const catalogServices = catalog.get('services');
-    const service = Array.isArray(catalogServices) ? catalogServices.find((entry: any) => entry.id === booking.get('serviceId')) : undefined;
+    const catalogServices = (await readAdminResource(db, 'services', tx)).value;
+    const service = catalogServices.find((entry: any) => entry.id === booking.get('serviceId'));
     const requiredMinutes = service?.durationMinutes;
     if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
-        !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
+        typeof requiredMinutes !== 'number' || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
         Date.parse(s.endAt) - Date.parse(s.startAt) !== requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or does not match the administrator-configured duration.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
@@ -99,7 +99,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
       tx.get(db.collection('bookings').where('affiliateId', '==', s.practitionerId).where('status', 'in', ['confirmed', 'rescheduled']).limit(501)),
     ]);
     if (free) {
-      if (requestPrice(booking.get('serviceId'), catalog.get('services')).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
+      if (requestPrice(booking.get('serviceId'), catalogServices).amount !== 0) throw new RequestError(409, 'The enabled service is no longer free. No paid booking can use this path.');
     } else if (gateway) {
       const order = bank?.data();
       if (!order || order.status !== 'paid' || order.id !== verification.gatewayOrderId || order.bookingId !== id ||

@@ -10,12 +10,12 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/browserSecurity.test.ts src/tests/productionHeaders.test.ts src/tests/epsilonSecurity.test.ts src/tests/legacyRouteSecurity.test.ts src/tests/feedbackBudget.test.ts src/tests/feedbackQueue.test.ts src/tests/feedbackDelivery.test.ts src/tests/developmentAccess.test.ts src/tests/apiResilience.test.ts src/tests/practitionerPermissions.test.ts src/tests/summaryAuthorization.test.ts src/tests/messageIngestion.test.ts src/tests/appRoutes.test.ts src/tests/clientProfile.test.ts src/tests/appNavigation.test.ts src/tests/publicAuthNavigation.test.ts src/tests/messagesApi.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/serverAuth.test.ts src/tests/affiliatePortal.test.ts src/tests/receiptVerification.test.ts src/tests/unifiedLogin.test.ts src/tests/servicePricing.test.ts src/tests/servicePrice.test.tsx src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingDrafts.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/bookingPayment.test.ts src/tests/customerPayments.test.ts src/tests/paymentReceipt.test.ts src/tests/studioPwa.test.ts src/tests/staging.test.ts src/tests/renderStaging.test.ts src/tests/stagingIngress.test.ts src/tests/migrationReadiness.test.ts src/tests/trafficOptimization.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/paymentGatewayFirestore.test.ts src/tests/paymentGatewayWorker.test.ts src/tests/renderWake.test.tsx src/tests/studioNavigation.test.tsx src/tests/studioEditorial.test.tsx src/tests/studioPhase3.test.ts src/tests/studioPhase4.test.tsx && npm run test:security",
+    "test": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/tarotDeck.test.ts src/tests/browserSecurity.test.ts src/tests/productionHeaders.test.ts src/tests/epsilonSecurity.test.ts src/tests/legacyRouteSecurity.test.ts src/tests/feedbackBudget.test.ts src/tests/feedbackQueue.test.ts src/tests/feedbackDelivery.test.ts src/tests/developmentAccess.test.ts src/tests/apiResilience.test.ts src/tests/practitionerPermissions.test.ts src/tests/summaryAuthorization.test.ts src/tests/messageIngestion.test.ts src/tests/appRoutes.test.ts src/tests/clientProfile.test.ts src/tests/appNavigation.test.ts src/tests/publicAuthNavigation.test.ts src/tests/messagesApi.test.ts src/tests/notificationActivation.test.ts src/tests/notificationDelivery.test.ts src/tests/auth.test.ts src/tests/firebaseStartup.test.ts src/tests/serverAuth.test.ts src/tests/affiliatePortal.test.ts src/tests/receiptVerification.test.ts src/tests/unifiedLogin.test.ts src/tests/servicePricing.test.ts src/tests/servicePrice.test.tsx src/tests/studioMessageTemplates.test.ts src/tests/studioApi.test.ts src/tests/bookingDrafts.test.ts src/tests/bookingValidation.test.ts src/tests/bookingWizard.test.ts src/tests/bookingPayment.test.ts src/tests/customerPayments.test.ts src/tests/refunds.test.ts src/tests/paymentReceipt.test.ts src/tests/bookingDocument.test.ts src/tests/studioPwa.test.ts src/tests/staging.test.ts src/tests/renderStaging.test.ts src/tests/stagingIngress.test.ts src/tests/migrationReadiness.test.ts src/tests/trafficOptimization.test.ts src/tests/unifiedAdmin.test.ts src/tests/studioPhase5.test.tsx src/tests/currentSkyChartTime.test.ts src/tests/jhoraNormalizer.test.ts src/tests/paymentGatewayFirestore.test.ts src/tests/paymentGatewayWorker.test.ts src/tests/renderWake.test.tsx src/tests/studioNavigation.test.tsx src/tests/studioEditorial.test.tsx src/tests/studioPhase3.test.ts src/tests/studioPhase4.test.tsx src/tests/dashboardPresentation.test.ts src/tests/monitoringDashboard.test.tsx && npm run test:security",
     "test:rules": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/firestoreRules.test.ts",
     "test:payment-gateway": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/paymentGatewayWorker.test.ts src/tests/paymentGatewayFirestore.test.ts src/tests/cashfreeProvider.test.ts src/tests/paymentGatewayCache.test.ts",
-    "test:payment-gateway:emulator": "npx --yes firebase-tools@15.34.1 emulators:exec --only firestore --project demo-purvaphalguni \"tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/paymentGatewayFirestoreEmulator.test.ts\"",
+    "test:payment-gateway:emulator": "XDG_CONFIG_HOME=\"${XDG_CONFIG_HOME:-${TMPDIR:-/tmp}/firebase-tools-config}\" npx --yes firebase-tools@15.34.1 emulators:exec --only firestore --project demo-purvaphalguni \"tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/paymentGatewayFirestoreEmulator.test.ts\"",
     "build:payment-gateway": "tsx scripts/buildPaymentGatewayWorker.ts",
-    "test:all": "npx --yes firebase-tools@15.34.1 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
+    "test:all": "XDG_CONFIG_HOME=\"${XDG_CONFIG_HOME:-${TMPDIR:-/tmp}/firebase-tools-config}\" npx --yes firebase-tools@15.34.1 emulators:exec --only auth,firestore --project demo-purvaphalguni \"npm test && npm run test:rules\"",
     "dev:studio": "npm run studio:local",
     "build:studio": "vite build --config studio/vite.config.ts",
     "preview:studio": "vite preview --config studio/vite.config.ts",
@@ -40,6 +40,7 @@
     "test:audit:phase2:browser": "tsx scripts/testAuditPhase2Browser.ts",
     "test:consent:browser": "tsx scripts/testConsentBrowser.ts",
     "test:public:browser": "tsx scripts/testPublicWebsiteBrowser.ts",
+    "test:routes:browser": "tsx scripts/testPublicRoutesBrowser.ts",
     "studio:local:android": "npx --yes firebase-tools@14.23.0 emulators:exec --only auth,firestore --project demo-purvaphalguni \"tsx scripts/studioLocalStack.ts --android\"",
     "studio:android:connect": "tsx scripts/studioAndroidConnect.ts",
     "test:studio:android:browser": "tsx scripts/testStudioAndroidBrowser.ts",
@@ -72,7 +73,7 @@
     "backup:firestore": "node scripts/firestore-backup/backup.mjs",
     "restore:firestore:emulator": "node scripts/firestore-backup/restore.mjs",
     "test:firestore-backup": "node --test scripts/firestore-backup/*.test.mjs",
-    "test:firestore-backup:emulator": "FIREBASE_PROJECT_ID=demo-purvaphalguni npx --yes firebase-tools@15.34.1 emulators:exec --only firestore --project demo-purvaphalguni \"node scripts/firestore-backup/emulator.integration.mjs\"",
+    "test:firestore-backup:emulator": "XDG_CONFIG_HOME=\"${XDG_CONFIG_HOME:-${TMPDIR:-/tmp}/firebase-tools-config}\" FIREBASE_PROJECT_ID=demo-purvaphalguni npx --yes firebase-tools@15.34.1 emulators:exec --only firestore --project demo-purvaphalguni \"node scripts/firestore-backup/emulator.integration.mjs\"",
     "test:production-runtime": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/productionApiProxy.test.ts src/tests/firebaseAdminConfig.test.ts && tsx scripts/testProductionStartup.ts"
   },
   "dependencies": {
@@ -84,6 +85,8 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "pdfkit": "^0.20.2",
+    "pdf-lib": "^1.17.1",
+    "@pdf-lib/fontkit": "^1.1.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
@@ -110,7 +113,8 @@
   "overrides": {
     "@grpc/grpc-js": "^1.14.6",
     "uuid": "^11.1.1",
-    "body-parser": "^1.20.9"
+    "body-parser": "^1.20.9",
+    "websocket-driver": "^0.8.3"
   },
   "workspaces": [
     "packages/receipts"

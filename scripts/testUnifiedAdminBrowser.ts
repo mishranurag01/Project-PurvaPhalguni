@@ -238,7 +238,22 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
-  await publicPage.getByRole('button', { name: 'No ×', exact: true }).click();
+  // The first-visit notice starts only after the intro completes. Wait for
+  // its visible, dismissed, or already-seen state before touching app controls.
+  await publicPage.waitForFunction(() => {
+    const classes = document.documentElement.classList;
+    return classes.contains("pf-testing-first") ||
+      classes.contains("pf-testing-dismissed") ||
+      classes.contains("pf-testing-seen");
+  }, undefined, { timeout: 60000 });
+  const testingNoticeDismiss = publicPage.locator("#testing-phase-dismiss");
+  if (await testingNoticeDismiss.isVisible()) {
+    await testingNoticeDismiss.click();
+    await publicPage.waitForFunction(() =>
+      !document.querySelector("#root")?.hasAttribute("inert")
+    );
+  }
+  await publicPage.getByRole('button', { name: 'Reject all', exact: true }).click();
   await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
   const startupRequests = publicTraffic.apiRequests;
   assert.ok(startupRequests <= 1, 'cold SDK startup may use only the single bounded fallback');

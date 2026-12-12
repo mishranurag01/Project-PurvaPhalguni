@@ -4,15 +4,19 @@ import type { BookingSession } from '../../types/practice';
 import { StudioApiError, studioRequest } from '../../services/studio/studioApi';
 
 type Claim = { reference:string; amountPaise:number; paymentDate:string; notes:string; status:string; recordedBy:string; recordedAt:string; verificationNotes?:string; reconciledBy?:string; reconciledAt?:string };
+type Gateway = { orderId:string; status:string; amountPaise:number|null; currency:string|null; providerReference:string|null; failureReason:string|null; createdAt:string|null; updatedAt:string|null };
 type Audit = { id:string; action?:string; actorUid:string; createdAt:string; notes?:string; reason?:string; candidate?:{ reference?:string; amountPaise?:number; paymentDate?:string } };
 type Slot = { id:string; practitionerId:string; serviceId:string; startAt:string; endAt:string; timezone:string };
 
-export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {booking:BookingSession; offline:boolean; onChanged:() => Promise<void>}) {
-  const [reference,setReference] = useState('');
-  const [amount,setAmount] = useState(String(booking.amount));
-  const [paymentDate,setPaymentDate] = useState('');
+/**
+ * Administrator payment monitoring. Payment state is read-only here: it is set
+ * by the payment Worker's verified provider records, so no administrator action
+ * can approve a payment from a reference supplied by a customer.
+ */
+export function PaymentMonitoringPanel({booking, offline, onChanged}: {booking:BookingSession; offline:boolean; onChanged:() => Promise<void>}) {
   const [notes,setNotes] = useState('');
   const [claim,setClaim] = useState<Claim|null>(null);
+  const [gateway,setGateway] = useState<Gateway|null>(null);
   const [events,setEvents] = useState<Audit[]>([]);
   const [slots,setSlots] = useState<Slot[]>([]);
   const [slotId,setSlotId] = useState('');
@@ -26,10 +30,10 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
   const [pending,setPending] = useState<{path:string;body:Record<string,unknown>}|null>(null);
   const refresh = async () => {
     const [review,availability] = await Promise.all([
-      studioRequest<{claim:Claim|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
+      studioRequest<{claim:Claim|null;gateway:Gateway|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
       studioRequest<Slot[]>('slots'),
     ]);
-    setClaim(review.claim); setEvents(review.events); setSlots(availability);
+    setClaim(review.claim); setGateway(review.gateway || null); setEvents(review.events); setSlots(availability);
   };
   useEffect(() => {
     let active = true;
@@ -40,10 +44,10 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
       loadingRequest = true;
       try {
         const [review, availability] = await Promise.all([
-          studioRequest<{claim:Claim|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
+          studioRequest<{claim:Claim|null;gateway:Gateway|null;events:Audit[]}>(`bookings/${booking.id}/payment-review`),
           studioRequest<Slot[]>('slots'),
         ]);
-        if (active) { setClaim(review.claim); setEvents(review.events); setSlots(availability); }
+        if (active) { setClaim(review.claim); setGateway(review.gateway || null); setEvents(review.events); setSlots(availability); }
       } catch (error) { if (active) setError(error instanceof Error ? error.message : 'Payment review unavailable.'); throw error; }
       finally { loadingRequest = false; if (active) setLoading(false); }
     };
@@ -59,7 +63,7 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
       setPending(null); setNotice('Saved. Review the payment and booking status below.');
       await onChanged(); await refresh();
     } catch (error) {
-      if (error instanceof StudioApiError && [400,401,403,404,409].includes(error.status)) setPending(null);
+      if (error instanceof StudioApiError && [400,401,403,404,409,410].includes(error.status)) setPending(null);
       setError(error instanceof Error ? error.message : 'Operation uncertain. Retry the saved operation before entering another.');
     } finally { setBusy(false); }
   };
@@ -67,30 +71,34 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
   const freeRequest = booking.amount === 0 && booking.pricingSnapshot?.amount === 0 && booking.pricingSnapshot.source === 'publicCatalog/vision';
   const pendingBooking = booking.status === 'pending_verification';
   const confirmed = booking.status === 'confirmed' && !!booking.slotId;
-  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : booking.paymentVerification?.method === 'manual_upi_reconciled' ? 'Manually reconciled against bank statement' : booking.paymentVerification?.method === 'payment_gateway_verified' ? 'Payment gateway verified' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : 'Payment pending — not reconciled';
-  return <section aria-label="Manual UPI reconciliation and appointment confirmation" className="border-t pt-4 space-y-3 text-sm">
-    <h3 className="font-bold">Manual UPI reconciliation</h3>
+  const method = booking.paymentVerification?.method;
+  const paymentLabel = booking.paymentStatus === 'not_required' ? 'No payment required — free service' : freeRequest ? '₹0 request — free eligibility checked at confirmation' : method === 'payment_gateway_verified' ? 'Verified by the payment provider on the server' : method === 'manual_upi_reconciled' ? 'Reconciled against bank statement under the retired UPI workflow' : booking.paymentStatus === 'paid' ? 'Legacy paid record — authoritative evidence not established' : booking.paymentStatus === 'refunded' ? 'Refunded' : 'Payment pending — awaiting provider verification';
+  return <section aria-label="Payment monitoring and appointment confirmation" className="border-t pt-4 space-y-3 text-sm">
+    <h3 className="font-bold">Payment status</h3>
     <p>{paymentLabel}</p>
-    <p className="text-xs text-[#607982]">Entered references and client screenshots are claims. Amount mismatches may be recorded for review, but cannot be reconciled as full payment. Payment stays pending until an exact settled credit is matched to the independently imported bank ledger. Online gateway payment is not enabled for manual reconciliation.</p>
+    <p className="text-xs text-[#607982]">Payment status is set only by trusted server-side verification. A reference, screenshot or message from a customer is never sufficient and there is no manual approval here. If a payment is pending, ask the client to finish checkout with the payment provider, then reload.</p>
     {loading && <p role="status">Loading payment review and availability…</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    <dl className="rounded border p-3 text-xs space-y-1">
+      <dt>Booking payment status</dt><dd>{booking.paymentStatus}</dd>
+      <dt>Appointment status</dt><dd>{booking.status}</dd>
+      <dt>Amount</dt><dd>₹{booking.amount.toFixed(2)}</dd>
+      <dt>Latest gateway order</dt>
+      <dd>{gateway ? `${gateway.orderId} — ${gateway.status}${gateway.providerReference ? ` (provider ${gateway.providerReference})` : ''}${gateway.failureReason ? ` — ${gateway.failureReason}` : ''}` : 'No gateway order recorded for this booking'}</dd>
+      {gateway?.updatedAt && <><dt>Gateway order updated</dt><dd>{gateway.updatedAt}</dd></>}
+      {booking.paymentVerification?.verifiedAt && <><dt>Verified at</dt><dd>{booking.paymentVerification.verifiedAt}</dd></>}
+    </dl>
     {claim && <dl className="rounded border p-3 text-xs space-y-1">
+      <dt className="font-semibold">Historical UPI record (read-only)</dt>
       <dt>Recorded reference</dt><dd>{claim.reference}</dd><dt>Amount / payment date</dt><dd>₹{(claim.amountPaise/100).toFixed(2)} / {claim.paymentDate}</dd>
       <dt>Claim status</dt><dd>{claim.status}</dd><dt>Recorded by / at</dt><dd>{claim.recordedBy} / {claim.recordedAt}</dd>
       <dt>Notes</dt><dd className="whitespace-pre-wrap">{claim.notes}</dd>
-      {claim.reconciledAt && <><dt>Independently reconciled by / at</dt><dd>{claim.reconciledBy} / {claim.reconciledAt}</dd><dt>Verification notes</dt><dd>{claim.verificationNotes}</dd></>}
+      {claim.reconciledAt && <><dt>Reconciled by / at</dt><dd>{claim.reconciledBy} / {claim.reconciledAt}</dd><dt>Verification notes</dt><dd>{claim.verificationNotes}</dd></>}
     </dl>}
-    {pendingBooking && booking.paymentStatus === 'pending' && booking.amount > 0 && <fieldset disabled={disabled} className="space-y-2">
-      <legend className="font-semibold">Record or correct payment details</legend>
-      <label className="block">Bank / UPI reference<input maxLength={64} value={reference} onChange={e=>setReference(e.target.value)} className="block w-full border rounded p-2" /></label>
-      <label className="block">Amount (INR)<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} className="block w-full border rounded p-2" /></label>
-      <label className="block">Payment date (as shown on bank record)<input type="date" max={new Date().toISOString().slice(0,10)} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)} className="block border rounded p-2" /></label>
-      <label className="block">Recording / verification notes<textarea maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className="block w-full border rounded p-2" /></label>
-      <button type="button" disabled={!reference || !paymentDate || !notes.trim()} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'record',version:booking.version,reference,amount,paymentDate,notes})}>Save details — keep payment pending</button>
-      <button type="button" disabled={!claim || claim.status !== 'pending' || !notes.trim()} className="border rounded px-3 py-2 ml-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'reconcile',version:booking.version,notes})}>Reconcile saved details against bank ledger</button>
-      <button type="button" disabled={!claim || claim.status !== 'pending' || !notes.trim()} className="border rounded px-3 py-2" onClick={()=>void run(`bookings/${booking.id}/manual-upi`,{action:'reject',version:booking.version,notes})}>Reject reference — keep payment unverified</button>
-    </fieldset>}
+    {pendingBooking && booking.paymentStatus === 'pending' && booking.amount > 0 && <p className="text-xs">
+      Nothing to approve manually. The booking becomes payable only through the payment provider; confirmation below unlocks on its own once the provider's verified payment is recorded.
+    </p>}
     <details className="border rounded p-3">
       <summary className="font-semibold cursor-pointer">Publish practitioner availability (UTC)</summary>
       <p className="text-xs my-2">Publish an agreed availability window. Publishing does not reserve or confirm an appointment; conflicts are checked again during confirmation.</p>
@@ -105,7 +113,7 @@ export function ManualUpiReconciliationPanel({booking, offline, onChanged}: {boo
       <legend className="font-semibold">Confirm after eligibility and scheduling checks</legend>
       <label className="block">Published availability<select value={slotId} onChange={e=>setSlotId(e.target.value)} className="block w-full border rounded p-2"><option value="">Select an available window</option>{slots.filter(s=>s.serviceId===booking.serviceId).map(s=><option key={s.id} value={s.id}>{s.startAt} to {s.endAt} — {s.practitionerId} (UTC)</option>)}</select></label>
       <label className="block">Confirmation notes<textarea maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className="block w-full border rounded p-2" /></label>
-      <button type="button" disabled={!slotId || !notes.trim() || (!freeRequest && !(booking.paymentStatus === 'paid' && (booking.paymentVerification?.method === 'manual_upi_reconciled' || booking.paymentVerification?.method === 'payment_gateway_verified')))} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/confirm`,{version:booking.version,slotId,notes})}>{freeRequest ? 'Validate free eligibility and reserve slot' : 'Validate payment and reserve slot to confirm'}</button>
+      <button type="button" disabled={!slotId || !notes.trim() || (!freeRequest && !(booking.paymentStatus === 'paid' && (method === 'manual_upi_reconciled' || method === 'payment_gateway_verified')))} className="border rounded px-3 py-2 disabled:opacity-50" onClick={()=>void run(`bookings/${booking.id}/confirm`,{version:booking.version,slotId,notes})}>{freeRequest ? 'Validate free eligibility and reserve slot' : 'Validate verified payment and reserve slot to confirm'}</button>
     </fieldset>}
     {confirmed && <p>Confirmed: {booking.appointmentStartAt} to {booking.appointmentEndAt} ({booking.appointmentTimezone})</p>}
     {pending && <button type="button" disabled={busy || offline} onClick={()=>void run(pending.path,pending.body)} className="underline">Retry saved operation</button>}

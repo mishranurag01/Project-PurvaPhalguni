@@ -4,9 +4,10 @@ import { nodeFirebaseIdentity } from './firebaseIdentity';
 import { ADMIN_CONTRACT } from '../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../shared/accountStatus';
 import { assertTransactionAdmin } from './adminAuthorization';
+import { decideRefund, listRefundRequests, validRefundDecision } from './payments/refunds/service';
 import { apiBudget } from './apiRateLimit';
 import { adminResourcesRouter } from './adminResources';
-import { manualPaymentAction } from './manualReconciliation';
+import { gatewayOrderSummary } from './payments/customerPayments';
 import { publishSlot, confirmBooking } from './bookingConfirmation';
 /** Trusted Studio API. Deliberately independent of prototype sessions. */
 import { manageBooking } from './bookingManagement';
@@ -117,13 +118,41 @@ studioRouter.post('/bookings/:id/actions', async (req, res) => {
   catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Booking action could not be saved.' }); }
 });
 
+studioRouter.get('/refunds', async (req, res) => {
+  try {
+    res.json({ refunds: await listRefundRequests(getFirebaseAdminServices().db, typeof req.query.status === 'string' ? req.query.status : null) });
+  } catch { res.status(503).json({ error: 'Refund queue unavailable.' }); }
+});
+
+studioRouter.post('/refunds/:id/decision', async (req, res) => {
+  try {
+    if (!validRefundDecision(req.body)) { res.status(400).json({ error: 'Provide a permitted action, version, reason and operation ID.' }); return; }
+    res.json(await decideRefund(getFirebaseAdminServices().db, res.locals.studioUid, req.params.id, req.body));
+  } catch (error) { res.status(error instanceof RequestError ? error.status : 503).json({ error: error instanceof RequestError ? error.message : 'Refund decision could not be saved.' }); }
+});
+
+studioRouter.get('/bookings/:id/refunds', async (req, res) => {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(req.params.id)) { res.status(400).json({ error: 'Invalid booking ID.' }); return; }
+  try {
+    const db = getFirebaseAdminServices().db;
+    const [refunds, events] = await Promise.all([
+      db.collection('refundRequests').where('bookingId', '==', req.params.id).orderBy('requestedAt', 'desc').get(),
+      db.collection('refundEvents').where('bookingId', '==', req.params.id).get(),
+    ]);
+    res.json({
+      refunds: refunds.docs.map(doc => ({ id: doc.id, ...doc.data() })),
+      events: events.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))),
+    });
+  } catch { res.status(503).json({ error: 'Refund history unavailable.' }); }
+});
+
 // Private evidence and audit details are returned only through this admin gate.
 studioRouter.get('/bookings/:id/payment-review', async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(req.params.id)) { res.status(400).json({error:'Invalid booking ID.'}); return; }
   try {
     const db = getFirebaseAdminServices().db;
-    const [claim, events] = await Promise.all([db.doc('manualPaymentClaims/' + req.params.id).get(), db.collection('bookingEvents').where('bookingId','==',req.params.id).get()]);
-    res.json({claim:claim.data() || null, events:events.docs.map(doc => ({id:doc.id,...doc.data()})).sort((a:any,b:any) => String(b.createdAt).localeCompare(String(a.createdAt)))});
+    const [claim, gateway, events] = await Promise.all([db.doc('manualPaymentClaims/' + req.params.id).get(), gatewayOrderSummary(db, req.params.id), db.collection('bookingEvents').where('bookingId','==',req.params.id).get()]);
+    res.json({claim:claim.data() || null, gateway, events:events.docs.map(doc => ({id:doc.id,...doc.data()})).sort((a:any,b:any) => String(b.createdAt).localeCompare(String(a.createdAt)))});
   } catch { res.status(503).json({error:'Payment review unavailable.'}); }
 });
 studioRouter.get('/slots', async (_req, res) => {
@@ -133,7 +162,6 @@ studioRouter.get('/slots', async (_req, res) => {
   } catch { res.status(503).json({error:'Availability unavailable.'}); }
 });
 for (const [path, handler] of [
-  ['/bookings/:id/manual-upi', manualPaymentAction],
   ['/bookings/:id/confirm', confirmBooking],
 ] as const) studioRouter.post(path, async (req, res) => {
   try { res.json(await handler(getFirebaseAdminServices().db, res.locals.studioUid, req.params.id, req.body)); }

@@ -3,10 +3,20 @@ import assert from 'node:assert/strict';
 import { normalizeRequest, requestPrice } from '../server/bookingValidation';
 import { permittedBookingAction } from '../server/bookingManagement';
 import type { BookingSession } from '../types/practice';
-const input = { workflow:'unpaid_request', idempotencyKey:'unit-request-key-001', serviceId:'service-a', clientName:'Client', clientPhone:'+91 98765 43210', whatsappConsent:true, date:'2099-01-01', time:'14:00', timezone:'Etc/UTC', consentVersion:'v2.4', consentAccepted:true, nonMedicalConfirmed:true, clientIntention:'', birthDetails: {date:'2000-01-01',time:'12:00',city:'City',latitude:12,longitude:77} };
+const input = { workflow:'unpaid_request', idempotencyKey:'unit-request-key-001', consultationMode:'in_person', communicationChannel:'', serviceId:'service-a', clientName:'Client', clientPhone:'+91 98765 43210', whatsappConsent:true, date:'2099-01-01', time:'14:00', timezone:'Etc/UTC', consentVersion:'v2.4', consentAccepted:true, nonMedicalConfirmed:true, clientIntention:'', birthDetails: {date:'2000-01-01',time:'12:00',city:'City',latitude:12,longitude:77} };
 test('request validates dates, UTC preference, phone, consent and forbidden payment fields', () => {
   const valid = normalizeRequest(input);
   assert.equal(valid.clientPhone, '+919876543210');
+  assert.equal(valid.consultationMode, 'in_person');
+  assert.equal(valid.communicationChannel, undefined);
+  const { consultationMode: _mode, communicationChannel: _channel, ...legacy } = input;
+  assert.equal(normalizeRequest(legacy).consultationMode, 'in_person');
+  assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'telegram'}).communicationChannel,'telegram');
+  assert.equal(normalizeRequest({...input,consultationMode:'online_text',communicationChannel:'email'}).communicationChannel,'email');
+  assert.throws(() => normalizeRequest({...input,consultationMode:'online_text'}));
+  assert.throws(() => normalizeRequest({...input,clientPhone:'',whatsappConsent:false,consultationMode:'online_text',communicationChannel:'whatsapp'}));
+  assert.throws(() => normalizeRequest({...input,consultationMode:'online_video'}));
+  assert.throws(() => normalizeRequest({...input,consultationMode:'in_person',communicationChannel:'whatsapp'}));
   assert.equal(valid.requestedStartAt,'2099-01-01T14:00:00.000Z');
   for (const change of [{date:'2099-02-30'},{time:'25:00'},{timezone:'America/Invalid'},{clientPhone:'9876543210'},{consentVersion:'old'},{consentAccepted:false},{amount:1},{paymentStatus:'paid'},{birthDetails:{...input.birthDetails,latitude:91}}]) assert.throws(() => normalizeRequest({...input,...change}));
 });
@@ -27,6 +37,19 @@ test('pricing and availability follow the administrator-published catalog for al
   assert.throws(() => requestPrice('service-a',undefined));
   assert.throws(() => requestPrice('constructor',[{...service,id:'constructor'}]));
 });
+test('legacy public catalog rows with null or absent service codes retain canonical identity', async () => {
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  for (const source of DEMO_SERVICES) {
+    const legacy = { ...source, code: null, isActive: true, visionPricing: { ...source.visionPricing!, serviceEnabled: true } };
+    assert.equal(requestPrice(source.id, [legacy]).code, source.code);
+    assert.equal(requestPrice(source.id, [legacy]).name, source.name);
+    const withoutCode: Record<string, unknown> = { ...legacy };
+    delete withoutCode.code;
+    assert.equal(requestPrice(source.id, [withoutCode]).code, source.code);
+    assert.throws(() => requestPrice(source.id, [{ ...legacy, code: 'WRONG' }]));
+  }
+});
+
 test('explicit action matrix never enables confirmation, payment, or scheduling bypass', () => {
   const statuses: BookingSession['status'][] = ['pending_verification','confirmed','rescheduled','completed','cancelled'];
   for (const status of statuses) for (const action of ['review','cancel','confirm','reschedule','complete','paid']) assert.equal(permittedBookingAction(status, action),status === 'pending_verification' && ['review','cancel'].includes(action));

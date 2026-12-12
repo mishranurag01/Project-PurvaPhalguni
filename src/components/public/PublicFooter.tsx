@@ -34,8 +34,6 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
     window.requestAnimationFrame(scrollWhenReady);
   };
 
-  const openPolicy = (type: string) => { window.history.pushState({}, '', appHref(`/policy?document=${encodeURIComponent(type)}`)); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
-
   return (
     <footer className="bg-[#090909] text-[#FAF8F5] pt-14 pb-9 border-t border-[#D9A87B]/30">
       <div className="w-full mx-auto px-5 sm:px-8 lg:px-12 2xl:px-20">
@@ -83,17 +81,21 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
               { title:'Services & Resources', items:[
                 ['Book a Consultation','booking'],['Audio Library','/audio-library'],['Gallery','/gallery'],["Founder's Wishlist",'/wishlist'],['Cookie Settings','cookies']] },
               { title:'Legal & Policies', items:[
-                ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent Policy','/policy?document=consent'],['Legal Disclaimer','/policy?document=disclaimer']] }
+                ['Terms and Conditions','/terms-and-conditions'],['Refund Policy','/refund-policy'],['Privacy Policy','/privacy-policy'],['Consent Information','/policy?document=consent'],['General Content Disclaimer','/policy?document=disclaimer'],['Medical Disclaimer','/medical-disclaimer']] }
             ].map(group=><div key={group.title} className="min-w-0 self-start">
               <h5 className="mb-4 font-serif text-base text-[#D9A87B]">{group.title}</h5>
               <ul className="space-y-3">{group.items.map(([label,target])=><li key={label}>
-                <button type="button" className="text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
-                  onClick={()=>{
-                    if(target==='cookies'){window.dispatchEvent(new Event('open-cookie-settings'));return;}
-                    if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
-                    if(target.startsWith('/#')){window.location.assign(appHref(target));return;}
-                    window.location.assign(appHref(target));
-                  }}>{label}</button>
+                {target.startsWith('/') ? (
+                  <a href={appHref(target)} className="inline-flex text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]">
+                    {label}
+                  </a>
+                ) : (
+                  <button type="button" className="text-left text-sm leading-6 text-[#C9C0B6] transition-colors hover:text-[#F5D9B0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D9A87B]"
+                    onClick={()=>{
+                      if(target==='cookies'){window.dispatchEvent(new Event('open-cookie-settings'));return;}
+                      if(target==='home'||target==='services'||target==='about'||target==='booking'){onNavigate(target);return;}
+                    }}>{label}</button>
+                )}
               </li>)}</ul>
             </div>)}
           </nav>

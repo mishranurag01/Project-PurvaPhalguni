@@ -1,5 +1,6 @@
 import React from 'react';
 import termsMarkdown from '../../content/legal/PurvaPhalguni_Terms_and_Conditions_Letterhead.md?raw';
+import { openPolicyPdf } from '../../shared/legalPolicyPdf';
 
 type Block = { kind: 'heading' | 'paragraph' | 'list' | 'table'; text?: string; level?: number; items?: string[]; rows?: string[][] };
 const safeLink = (url: string) => /^(https:\/\/|mailto:)/i.test(url) ? url : '#';
@@ -53,7 +54,7 @@ export default function TermsAndConditionsPage() {
     <article className="mx-auto w-full">
       <div className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#d6d0c7] pb-6 dark:border-[#555]">
         <span className="text-xs uppercase tracking-[0.2em]">PurvaPhalguni · Legal</span>
-        <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#aa9274] px-4 py-2 text-sm text-[#624523] hover:bg-[#D9A87B]/10 dark:border-[#a58a69] dark:text-[#dfbd91]">Print / Save as PDF</button>
+        <button type="button" onClick={() => void openPolicyPdf(termsMarkdown, 'Terms and Conditions')} className="min-h-11 rounded-lg border border-[#aa9274] px-4 py-2 text-sm text-[#624523] transition-colors hover:bg-[#D9A87B]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#aa9274] dark:border-[#a58a69] dark:text-[#dfbd91]">Open / Print PDF</button>
       </div>
       {blocks.map((block, index) => {
         if (block.kind === 'heading') return <h2 key={index} className="mb-4 mt-9 font-serif text-xl leading-snug sm:text-2xl">{inline(block.text || '')}</h2>;

@@ -28,6 +28,7 @@ import { ChartStatusDisplay } from './ChartStatusDisplay';
 import { generateCurrentSkyChart, type ChartResult, type ChartError } from '../../services/currentSkyChartService';
 import { getBrowserLocation, type LocationResult } from '../../services/locationService';
 import { tarotReflection } from '../../utils/tarotReflection';
+import { getTarotCard } from '../../utils/tarotDeck';
 import { scheduleBackgroundTask } from '../../utils/backgroundTaskScheduler';
 import { useOffscreenAnimationPause } from '../../hooks/useOffscreenAnimationPause';
 import {
@@ -221,9 +222,6 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); };
   }, []);
-  const suits = ['Wands', 'Cups', 'Swords', 'Pentacles'];
-  const ranks = ['Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Page', 'Knight', 'Queen', 'King'];
-  const majors = ['The Fool', 'The Magician', 'The High Priestess', 'The Empress', 'The Emperor', 'The Hierophant', 'The Lovers', 'The Chariot', 'Strength', 'The Hermit', 'Wheel of Fortune', 'Justice', 'The Hanged Man', 'Death', 'Temperance', 'The Devil', 'The Tower', 'The Star', 'The Moon', 'The Sun', 'Judgement', 'The World'];
   const suitThemes = [
     { theme: 'Creativity · courage · initiative', meaning: 'Reflect on what inspires action and where your energy deserves attention.' },
     { theme: 'Emotion · connection · intuition', meaning: 'Notice your feelings, relationships, and need for emotional space.' },
@@ -241,12 +239,9 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
   const isMajor = cardIndex < 22;
   const suitIndex = isMajor ? 0 : Math.floor((cardIndex - 22) / 14);
   const rankIndex = isMajor ? 0 : (cardIndex - 22) % 14;
-  const cardName = isMajor ? majors[cardIndex] : `${ranks[rankIndex]} of ${suits[suitIndex]}`;
-  // Wikimedia Commons 1909 Roses & Lilies deck; one thumbnail requested per day.
-  const tarotFile = isMajor
-    ? `RWS1909 - ${String(cardIndex).padStart(2, '0')} ${majors[cardIndex].replace(/^The /, '')}.jpeg`
-    : `RWS1909 - ${suits[suitIndex]} ${String(rankIndex + 1).padStart(2, '0')}.jpeg`;
-  const tarotImage = `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encodeURIComponent(tarotFile)}?width=420`;
+  const dailyCard = getTarotCard(cardIndex);
+  const cardName = dailyCard.name;
+  const tarotImage = dailyCard.imagePath;
   const cardThemes = isMajor ? majorThemes[cardIndex] : suitThemes[suitIndex].theme;
   const cardMeaning = tarotReflection(cardIndex, reversed);
 
@@ -780,10 +775,10 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-[minmax(0,220px)_1fr] items-start gap-7">
             <figure className="mx-auto w-full max-w-[220px]">
               <div className="aspect-[5/8] overflow-hidden rounded-xl border border-[#EBDAB5] bg-[#FAF3E3] shadow-sm">
-                <img key={tarotFile} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className={`h-full w-full object-contain ${reversed ? "rotate-180" : ""}`} />
+                <img key={dailyCard.index} src={tarotImage} alt={`Rider–Waite–Smith tarot illustration: ${cardName}`} loading="lazy" decoding="async" width="220" height="352" className={`h-full w-full object-contain ${reversed ? "rotate-180" : ""}`} />
               </div>
               <figcaption className="mt-2 text-center text-[11px] leading-relaxed text-[#64748B]">
-                1909 Rider–Waite–Smith · <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(tarotFile)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-[#7A5B20]">Wikimedia Commons</a>
+                Rider–Waite–Smith · Local card collection
               </figcaption>
             </figure>
             <div className="space-y-5">

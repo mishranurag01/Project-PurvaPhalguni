@@ -22,7 +22,7 @@ export function requestReceiptText(receipt: RequestReceipt) {
     payment: pending ? (receipt.amount === 0 ? '₹0 quote — free eligibility awaiting review' : 'Pending — no payment collected') : receipt.paymentStatus.replaceAll('_',' '),
   };
 }
-export class RequestSubmissionError extends Error { constructor(message: string, public canCorrect: boolean, public catalogChanged = false) { super(message); } }
+export class RequestSubmissionError extends Error { constructor(message: string, public canCorrect: boolean, public catalogChanged = false, public status?: number) { super(message); } }
 export async function submitConsultationRequest(body: unknown): Promise<RequestReceipt> {
   if (!auth.currentUser) throw new RequestSubmissionError('Sign in to your client account before submitting a request.', true);
   const user=auth.currentUser;
@@ -33,7 +33,7 @@ export async function submitConsultationRequest(body: unknown): Promise<RequestR
     Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
   }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new RequestSubmissionError(data?.error || 'Request submission is unavailable. Retry without changing the details.', [400,401,403,410].includes(response.status) || data?.code === "catalog_changed", data?.code === "catalog_changed");
+  if (!response.ok) throw new RequestSubmissionError(data?.error || 'Request submission is unavailable. Retry without changing the details.', [400,401,403,410].includes(response.status) || data?.code === "catalog_changed", data?.code === "catalog_changed", response.status);
   if(auth.currentUser?.uid!==user.uid) throw new RequestSubmissionError('Account changed. Return to the original account to recover the booking.',false);
   return parseRequestReceipt(data);
 }

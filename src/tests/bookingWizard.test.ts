@@ -10,11 +10,14 @@ import {
   firstWizardError,
   requestableService,
   wizardStepError,
+  preferredTimeIsPast,
   type WizardFields,
 } from '../shared/bookingWizard';
 import { DEMO_SERVICES } from '../services/demoData';
 import { consentEvidenceCurrent } from '../server/consentEligibility';
 const fields: WizardFields = {
+  consultationMode: 'in_person',
+  communicationChannel: '',
   service: { ...DEMO_SERVICES[1], price: 499 },
   signedIn: true,
   name: 'Client',
@@ -36,6 +39,25 @@ test('six stages end in payment and read-only receipt', () => {
   assert.equal(BOOKING_STEPS.at(-1), 'Receipt / Confirmation');
   assert.equal(firstWizardError(fields), null);
 });
+test('same-day appointment times are disabled using India Standard Time', () => {
+  const now = Date.parse('2026-12-07T10:00:00+05:30');
+  assert.equal(preferredTimeIsPast('2026-12-07','09:30',now),true);
+  assert.equal(preferredTimeIsPast('2026-12-07','10:00',now),true);
+  assert.equal(preferredTimeIsPast('2026-12-07','11:00',now),false);
+  assert.equal(preferredTimeIsPast('2026-12-08','09:30',now),false);
+  assert.equal(preferredTimeIsPast('2026-12-07','invalid',now),false);
+});
+test('consultation modes require an available mode and a channel only for text consultations', () => {
+  assert.notEqual(wizardStepError(1, { ...fields, consultationMode: '' }), '');
+  assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'online_text', communicationChannel: '' }), '');
+  for (const channel of ['whatsapp', 'telegram', 'email'] as const)
+    assert.equal(wizardStepError(1, { ...fields, consultationMode: 'online_text', communicationChannel: channel }), '');
+  assert.notEqual(wizardStepError(3, { ...fields, consultationMode: 'online_text', communicationChannel: 'whatsapp', phone: '' }), '');
+  assert.equal(wizardStepError(3, { ...fields, consultationMode: 'online_text', communicationChannel: 'whatsapp', phone: '+919876543210' }), '');
+  assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'online_video' as never }), '');
+  assert.notEqual(wizardStepError(1, { ...fields, consultationMode: 'in_person', communicationChannel: 'email' }), '');
+});
+
 test('all six supported services become requestable only when the published admin catalog enables them', () => {
   assert.equal(requestableService(fields.service), true);
   for (const service of DEMO_SERVICES) {
@@ -70,6 +92,7 @@ test('contact, schedule, birth, consent and optional fields validate before prog
     wizardStepError(3, { ...fields, phone: '+91 98765 43210', whatsappConsent: true }),
     ''
   );
+  assert.equal(wizardStepError(1, fields), '');
   assert.equal(wizardStepError(2, fields), '');
   assert.equal(wizardStepError(4, fields), '');
   assert.equal(firstWizardError({ ...fields, name: '', consent: false })?.step, 3);
@@ -127,6 +150,10 @@ test('wizard renders six service choices with locks and a consistent six-stage p
     })
   );
   assert.match(html, /Step 1 of 6/);
+  assert.match(html, /In-person consultation/);
+  assert.match(html, /Online consultation — Text/);
+  assert.match(html, /Online consultation — Video call/);
+  assert.match(html, /Currently unavailable/);
   assert.match(html, /Request progress/);
   assert.equal((html.match(/Coming soon · unavailable/g) || []).length, 4);
   assert.match(html, /Submitting a request does not confirm an appointment/);

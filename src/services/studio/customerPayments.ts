@@ -38,17 +38,13 @@ export async function paymentRequest<T>(
         "Payment request could not be checked. Keep your booking reference and retry.",
       result.status,
     );
-  if (/^[a-zA-Z0-9_-]{1,128}\/payment(?:\/(?:initiate|claim))?$/.test(path) && !isPublicBookingReference(data?.publicReference))
+  if (/^[a-zA-Z0-9_-]{1,128}\/payment$/.test(path) && !isPublicBookingReference(data?.publicReference))
     throw new CustomerPaymentError('Your public booking reference could not be recovered. Refresh payment status or contact support. Do not pay again while status is unavailable.',503);
   return data;
 }
+/** Payment state is read-only from the browser; only verification services can change it. */
 export const loadCustomerPayment = (id: string) =>
   paymentRequest<BookingPaymentView>(encodeURIComponent(id) + "/payment");
-export const initiateCustomerPayment = (id: string) =>
-  paymentRequest<BookingPaymentView>(
-    encodeURIComponent(id) + "/payment/initiate",
-    {},
-  );
 export interface ResumableBooking {
   id: string;
   publicReference?: string;

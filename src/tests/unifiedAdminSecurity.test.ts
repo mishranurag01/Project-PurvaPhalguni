@@ -404,9 +404,6 @@ test("revocation between HTTP verification and a template transaction prevents c
 });
 test("all payment, booking, availability and transfer transactions enforce current actor membership", async () => {
   const { db } = getFirebaseAdminServices();
-  const { manualPaymentAction } = await import(
-    "../server/manualReconciliation"
-  );
   const { confirmBooking, publishSlot } = await import(
     "../server/bookingConfirmation"
   );
@@ -415,16 +412,6 @@ test("all payment, booking, availability and transfer transactions enforce curre
   const operationId = "security-revocation-operation";
   try {
     for (const execute of [
-      () =>
-        manualPaymentAction(db, uid, "absent", {
-          action: "record",
-          version: 1,
-          operationId,
-          reference: "SECURITY123456",
-          amount: "499.00",
-          paymentDate: "2026-01-01",
-          notes: "Synthetic record",
-        }),
       () =>
         confirmBooking(db, uid, "absent", {
           version: 1,

@@ -1,9 +1,8 @@
 name: Deploy PurvaPhalguni Pages PRODUCTION
 
+# Production deployment is manual-only. Merging source into production
+# must never deploy without a separate, deliberate workflow dispatch.
 on:
-  push:
-    branches:
-      - production
   workflow_dispatch:
 
 permissions:

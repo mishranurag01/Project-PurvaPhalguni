@@ -1,6 +1,8 @@
 import { auth } from "../firebase";
 
 export interface BookingDraftFields {
+  consultationMode: "in_person" | "online_text" | "";
+  communicationChannel: "whatsapp" | "telegram" | "email" | "";
   serviceId: string; name: string; phone: string; date: string; time: string;
   birthDate: string; birthTime: string; birthplace: string;
   birthLocation: {name:string;district:string;state:string;postalCode:string;accuracy:string;latitude?:number;longitude?:number}|null;

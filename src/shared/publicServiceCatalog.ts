@@ -51,8 +51,15 @@ export function parsePublicServiceCatalog(raw: unknown, metadata: readonly Servi
     if (!row || !Object.hasOwn(SERVICE_IDENTITIES,row.id) || !row.visionPricing || typeof row.price!=='number' ||
         typeof row.isActive!=='boolean' || row.currency!=='INR') throw new Error('Incomplete legacy pricing.');
     const details=metadata.find(s=>s.id===row.id);
-    // No price or availability fallback from bundled data.
-    return {...details,...row,visionPricing:row.visionPricing};
+    if (!details) throw new Error('Unknown legacy service identity.');
+    // Legacy Firestore rows may contain explicit nulls for fields added after
+    // the original publication (notably code). Restore only stable, price-free
+    // presentation metadata; persisted price, currency, availability and tier
+    // configuration remain mandatory and are never supplied by bundled data.
+    const merged: Record<string, unknown> = { ...details };
+    for (const [key, field] of Object.entries(row))
+      if (field !== null && field !== undefined) merged[key] = field;
+    return {...merged,visionPricing:row.visionPricing} as ServicePlan;
   }) : data.services;
   return {schemaVersion:1,revision:legacy?0:data.revision,publishedAt:legacy?null:data.publishedAt,
     services:normalizeCatalogServices(records)};

@@ -122,7 +122,7 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
     if (server) server.close();
   });
 
-  describe('Temporary manual UPI review authorization', () => {
+  describe('Retired manual UPI approval route', () => {
     it('rejects unauthenticated approval requests', async () => {
       const res = await apiRequest('/api/admin/bookings/nonexistent/manual-payment', { method: 'POST', body: { decision: 'approve', reference: '123456789012', slotConfirmed: true } });
       assert.strictEqual(res.status, 401);
@@ -135,13 +135,13 @@ describe('TASK 4: Server-Side Authentication & Authorization Suite', () => {
       const res = await apiRequest('/api/admin/bookings/nonexistent/manual-payment', { method: 'POST', token: affiliateToken, body: { decision: 'approve', reference: '123456789012', slotConfirmed: true } });
       assert.strictEqual(res.status, 403);
     });
-    it('requires a valid administrator decision', async () => {
+    it('retires the route for every administrator request', async () => {
       const res = await apiRequest('/api/admin/bookings/nonexistent/manual-payment', { method: 'POST', token: adminToken, body: { decision: 'paid' } });
-      assert.strictEqual(res.status, 400);
+      assert.strictEqual(res.status, 410);
     });
-    it('does not approve a nonexistent booking', async () => {
+    it('never approves a payment, even for an existing booking', async () => {
       const res = await apiRequest('/api/admin/bookings/nonexistent/manual-payment', { method: 'POST', token: adminToken, body: { decision: 'approve', reference: '123456789012', slotConfirmed: true } });
-      assert.strictEqual(res.status, 404);
+      assert.strictEqual(res.status, 410);
     });
   });
 
