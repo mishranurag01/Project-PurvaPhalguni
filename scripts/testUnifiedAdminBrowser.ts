@@ -238,10 +238,16 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
-  // The first-visit testing notice makes #root inert. Dismiss that notice
-  // before interacting with cookie-consent controls inside the app.
+  // The first-visit notice starts only after the intro completes. Wait for
+  // its visible, dismissed, or already-seen state before touching app controls.
+  await publicPage.waitForFunction(() => {
+    const classes = document.documentElement.classList;
+    return classes.contains("pf-testing-first") ||
+      classes.contains("pf-testing-dismissed") ||
+      classes.contains("pf-testing-seen");
+  }, { timeout: 60000 });
   const testingNoticeDismiss = publicPage.locator("#testing-phase-dismiss");
-  if (await testingNoticeDismiss.isVisible({ timeout: 15000 }).catch(() => false)) {
+  if (await testingNoticeDismiss.isVisible()) {
     await testingNoticeDismiss.click();
     await publicPage.waitForFunction(() =>
       !document.querySelector("#root")?.hasAttribute("inert")
