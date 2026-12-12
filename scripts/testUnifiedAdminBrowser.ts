@@ -238,6 +238,15 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
+  // The first-visit testing notice makes #root inert. Dismiss that notice
+  // before interacting with cookie-consent controls inside the app.
+  const testingNoticeDismiss = publicPage.locator("#testing-phase-dismiss");
+  if (await testingNoticeDismiss.isVisible({ timeout: 15000 }).catch(() => false)) {
+    await testingNoticeDismiss.click();
+    await publicPage.waitForFunction(() =>
+      !document.querySelector("#root")?.hasAttribute("inert")
+    );
+  }
   await publicPage.getByRole('button', { name: 'Reject all', exact: true }).click();
   await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
   const startupRequests = publicTraffic.apiRequests;
