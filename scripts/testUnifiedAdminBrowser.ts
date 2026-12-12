@@ -238,7 +238,7 @@ try {
   const publicPage = await publicContext.newPage();
   publicPage.on('pageerror', (error: Error) => errors.push(error.message));
   await publicPage.goto(webOrigin + '/');
-  await publicPage.getByRole('button', { name: 'No ×', exact: true }).click();
+  await publicPage.getByRole('button', { name: 'Reject all', exact: true }).click();
   await publicPage.getByText('audit@example.test', { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 });
   const startupRequests = publicTraffic.apiRequests;
   assert.ok(startupRequests <= 1, 'cold SDK startup may use only the single bounded fallback');
