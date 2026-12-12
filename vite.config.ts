@@ -19,7 +19,7 @@ export default defineConfig(({ command, mode }) => {
     throw new Error('VITE_FIREBASE_API_KEY is required for production builds (see .env.example).');
   }
   const access = developmentAccess();
-  const releaseEnvironment = process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : (process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true') ? (process.env.CF_PAGES_BRANCH === 'main' ? 'production' : 'preview') : 'local';
+  const releaseEnvironment = process.env.ADMIN_RELEASE_ENV === 'production' ? 'production' : process.env.ADMIN_RELEASE_ENV === 'preview' ? 'preview' : (process.env.CF_PAGES === '1' || process.env.CF_PAGES === 'true') ? (process.env.CF_PAGES_BRANCH === 'production' ? 'production' : 'preview') : 'local';
   const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
   return {
     define: previewConfig ? { "import.meta.env.VITE_STUDIO_FIREBASE_CONFIG": JSON.stringify(JSON.stringify(previewConfig)) } : {},
