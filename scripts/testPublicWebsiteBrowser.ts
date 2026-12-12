@@ -116,6 +116,15 @@ try {
         // The product intentionally defers this chunk; audit its rendered state.
         await page.getByRole("region", { name: "Explore six PurvaPhalguni services" }).waitFor({ state: "visible" });
       }
+      // Dismiss the first-visit testing notice before auditing the app's
+      // cookie-consent dialog. The notice intentionally makes #root inert.
+      const testingNoticeDismiss = page.locator("#testing-phase-dismiss");
+      if (await testingNoticeDismiss.isVisible()) {
+        await testingNoticeDismiss.click();
+        await page.waitForFunction(() =>
+          !document.querySelector("#root")?.hasAttribute("inert")
+        );
+      }
       // Consent is mounted after the first render. Wait for a decision or the
       // dialog before deciding whether an interaction needs to be audited.
       await page.waitForFunction(() => !!localStorage.getItem('purva_cookie_consent') || !!document.querySelector('[aria-labelledby="cookie-banner-title"]'));
@@ -125,6 +134,7 @@ try {
       });
       if (await consent.count()) {
         const dialog = page.getByRole("dialog", { name: "Can we use cookies?", exact: true });
+
         assert.equal(await dialog.evaluate((node: Element) => node.contains(document.activeElement)), true);
         await page.getByRole("button", { name: "Yes ✓", exact: true }).focus();
         await page.keyboard.press("Tab");

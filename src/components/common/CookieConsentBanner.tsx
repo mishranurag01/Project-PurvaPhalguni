@@ -1,14 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { appHref } from '../../shared/appNavigation';
 import { useDialogFocus } from './useDialogFocus';
-import { loadConsentRecord, acceptAll, rejectOptional } from '../../services/consentManagerService';
+import { acceptAll, rejectOptional } from '../../services/consentManagerService';
 
 export const CookieConsentBanner: React.FC<{ onOpenSettings?: () => void }> = ({ onOpenSettings }) => {
-  const [visible, setVisible] = useState(false);
-  const dialogRef = useDialogFocus(visible);
-  useEffect(() => { setVisible(!loadConsentRecord()); }, []);
-  if (!visible) return null;
-  const finish = (accept: boolean) => { if (accept) acceptAll(); else rejectOptional(); setVisible(false); };
+  const dialogRef = useDialogFocus(true);
+  const finish = (accept: boolean) => { if (accept) acceptAll(); else rejectOptional(); };
   return <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="cookie-banner-title"
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
     <div className="w-full max-w-sm rounded-2xl bg-white px-6 py-8 text-center shadow-2xl sm:px-9">
@@ -30,7 +27,7 @@ export const CookieConsentBanner: React.FC<{ onOpenSettings?: () => void }> = ({
         <button onClick={() => finish(true)} className="min-h-11 flex-1 rounded-full bg-[#7A5B20] px-4 py-2 text-white hover:bg-[#634919]">Yes ✓</button>
         <button onClick={() => finish(false)} className="min-h-11 flex-1 rounded-full border border-[#C59B4B] px-4 py-2 text-[#7A5B20] hover:bg-[#FAF8F5]">No ×</button>
       </div>
-      <button onClick={() => { setVisible(false); onOpenSettings?.(); }} className="mt-5 min-h-11 text-sm font-semibold text-[#7A5B20] underline-offset-4 hover:underline">Customise preferences →</button>
+      <button onClick={() => onOpenSettings?.()} className="mt-5 min-h-11 text-sm font-semibold text-[#7A5B20] underline-offset-4 hover:underline">Customise preferences →</button>
       <p className="mt-5 text-xs leading-5 text-[#526071]">Read our <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy &amp; Cookie Information</a>.</p>
     </div>
   </div>;
