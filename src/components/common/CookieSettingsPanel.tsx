@@ -86,14 +86,14 @@ export const CookieSettingsPanel: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 overflow-y-auto p-4"
+      className="fixed inset-x-0 bottom-0 z-[61] flex max-h-[94dvh] items-end justify-center overflow-y-auto bg-black/45 px-0 pt-8 pb-0 sm:px-4 sm:pb-4"
       ref={dialogRef}
       tabIndex={-1}
       role="dialog"
       aria-labelledby="cookie-settings-title"
       aria-modal="true"
     >
-      <div className="bg-white rounded-2xl shadow-xl max-w-md my-auto w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <div className="my-auto max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-[#C59B4B]/35 bg-[#FDFBF7] shadow-[0_-18px_60px_rgba(7,12,28,0.28)] sm:rounded-2xl">
         <div className="p-6 sm:p-8">
           {/* Header */}
           <div className="flex justify-between items-start mb-6">
