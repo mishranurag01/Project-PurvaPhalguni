@@ -1,62 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CookieConsentBanner } from './CookieConsentBanner';
 import { CookieSettingsPanel } from './CookieSettingsPanel';
 import { hasConsent, onConsentUpdate } from '../../services/consentManagerService';
 
 /**
- * Cookie Consent Manager
- *
- * Orchestrates the cookie consent banner and settings panel.
- * Automatically shows banner on first visit.
- * Listens for consent updates and manages panel visibility.
+ * Coordinates the non-blocking cookie notice and the detailed preferences sheet.
+ * The consent notice intentionally does not steal or trap page focus.
  */
 export const CookieConsentManager: React.FC = () => {
   const [showBanner, setShowBanner] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const settingsWereOpen = useRef(false);
 
-  // Check consent status on mount
-  useEffect(() => {
-    const hasExistingConsent = hasConsent();
-    setShowBanner(!hasExistingConsent);
+  useLayoutEffect(() => {
+    setShowBanner(!hasConsent());
   }, []);
 
-  // Listen for consent updates
-  useEffect(() => {
+  React.useEffect(() => {
     const cleanup = onConsentUpdate((record) => {
       setShowBanner(!record);
     });
-
     return cleanup;
   }, []);
 
-  // Listen for custom event to open settings (from footer link, etc.)
-  useEffect(() => {
-    const handleOpenSettings = () => {
-      setShowSettings(true);
-    };
-
+  React.useEffect(() => {
+    const handleOpenSettings = () => setShowSettings(true);
     window.addEventListener('open-cookie-settings', handleOpenSettings);
-
-    return () => {
-      window.removeEventListener('open-cookie-settings', handleOpenSettings);
-    };
+    return () => window.removeEventListener('open-cookie-settings', handleOpenSettings);
   }, []);
+
+  // Restore focus to the visible customisation control after the preferences
+  // sheet closes. Do not move focus when the initial consent strip appears.
+  useLayoutEffect(() => {
+    if (settingsWereOpen.current && !showSettings && showBanner) {
+      document.querySelector<HTMLElement>('[data-cookie-consent-customize]')?.focus();
+    }
+    settingsWereOpen.current = showSettings;
+  }, [showSettings, showBanner]);
 
   return (
     <>
-      {showBanner && !showSettings && <CookieConsentBanner onOpenSettings={() => setShowSettings(true)} />}
-      <CookieSettingsPanel
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
-      />
+      {showBanner && !showSettings && (
+        <CookieConsentBanner onOpenSettings={() => setShowSettings(true)} />
+      )}
+      <CookieSettingsPanel isOpen={showSettings} onClose={() => setShowSettings(false)} />
     </>
   );
 };
 
-/**
- * Helper function to open cookie settings from anywhere in the app
- * Usage: openCookieSettings()
- */
 export function openCookieSettings(): void {
   window.dispatchEvent(new CustomEvent('open-cookie-settings'));
 }
