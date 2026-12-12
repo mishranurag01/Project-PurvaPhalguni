@@ -42,7 +42,7 @@ export const CookieConsentBanner: React.FC<{ onOpenSettings?: () => void }> = ({
           </span>
         </div>
 
-        <div className="flex shrink-0 flex-row gap-2 pr-12 sm:pr-0">
+        <div className="flex shrink-0 flex-row gap-2 pr-12">
           <button
             type="button"
             onClick={() => finish(false)}
