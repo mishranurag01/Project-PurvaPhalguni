@@ -13,6 +13,8 @@ test('browser CSP is explicit and preserves known auth/media/font/API requiremen
  assert.doesNotMatch(csp,/fonts\.(googleapis|gstatic)\.com/);
  assert.ok(csp.includes("font-src 'self'"));
  for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni092.firebaseapp.com'])assert.ok(csp.includes(host));
+ assert.ok(csp.includes('https://purvaphalguni-payment-gateway.mishranurag01.workers.dev'));
+ assert.ok(!browserSecurityHeaders({studio:true})['Content-Security-Policy'].includes('purvaphalguni-payment-gateway'));
  assert.ok(csp.includes("media-src 'self'"));assert.ok(csp.includes("worker-src 'self'"));
  assert.ok(!csp.includes('127.0.0.1'));assert.ok(browserSecurityHeaders({studio:true,localEmulators:true})['Content-Security-Policy'].includes('http://127.0.0.1:9099'));
  assert.ok(browserSecurityHeaders({authDomain:'demo-preview.firebaseapp.com',apiBaseUrl:'https://api-stage.example.test'})['Content-Security-Policy'].includes('https://api-stage.example.test'));

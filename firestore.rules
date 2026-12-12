@@ -464,5 +464,16 @@ service cloud.firestore {
     match /paymentQuota/{key} {
       allow read, write: if false;
     }
+
+    // 7b. Refund requests and their audit trail: server-only. Clients read their
+    // own refunds and administrators act on them through the API, which checks
+    // ownership, the captured-amount ceiling and the state machine in a
+    // transaction. A browser can never write a refund status.
+    match /refundRequests/{refundId} {
+      allow read, write: if false;
+    }
+    match /refundEvents/{eventId} {
+      allow read, write: if false;
+    }
   }
 }

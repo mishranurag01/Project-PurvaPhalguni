@@ -70,13 +70,19 @@ A duplicate successful payment for a single booking will be refunded after verif
 Some failed transactions are reversed directly by a bank or payment provider. We will help identify the status and avoid issuing a duplicate refund for an amount already reversed. Never send us your UPI PIN, password, OTP, or card security code.
 
 # 10. How to request a refund or report a problem
-Email support@purvaphalguni.com with the subject Refund request and your booking reference. Include the service date, amount paid, transaction reference, and a short explanation. Attach relevant payment or delivery of evidence where needed, with unrelated account details concealed. 
+Where a booking has a verified payment, you can raise a refund request from the Purva Phalguni client portal: open the booking under your sessions and choose Request a refund. The portal shows the amount the published policy allows for that booking, the reason you give, and the status of every request you have raised. You can withdraw a request yourself until an administrator has reviewed it. The portal records your request and its history; it never moves money by itself.
+
+If the portal does not offer a request for your booking, email support@purvaphalguni.com with the subject Refund request and your booking reference. Include the service date, amount paid, transaction reference, and a short explanation. Attach relevant payment or delivery of evidence where needed, with unrelated account details concealed.
 
 Raise concerns promptly so we can investigate. A delay does not remove a non-excludable legal right. We may request proportionate information to verify the payment and assess the issue; unnecessary health records are not required for a routine payment complaint.
 
 We will acknowledge your complaint within 48 hours and aim to resolve it within one month, subject to any shorter legal deadline. We will explain our decision and how an approved refund was calculated. You may ask for a review if relevant information is missed.
 
+Every request is recorded with the amount, the reason, the cancellation band applied, the decision and the decision note, so the history of a refund is available to you and to us.
+
 # 11. Refund method and processing
+An approved refund is sent to the payment provider with the amount approved and is recorded as completed only once the provider confirms its own refund reference. Until then it remains visible to you as approved or processing, and the amount stays reserved against the booking, so a later request cannot refund the same money twice. If the provider does not complete the refund, the request is recorded as failed with a reason and an administrator follows up.
+
 Approved refunds will ordinarily be initiated within 7 business days after approval. Bank or payment-provider posting time is additional; we will provide an estimated timeframe and a refund reference where available. Business days exclude Saturdays, Sundays, and applicable bank holidays.
 
 Refunds are normally returned in Indian Rupees to the original payment method. If this is technically unavailable, we will agree with a verified alternative with the payer. We will not require acceptance of a voucher or wallet credit instead of an otherwise payable monetary refund. 

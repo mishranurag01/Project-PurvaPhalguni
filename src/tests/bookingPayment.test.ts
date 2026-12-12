@@ -2,19 +2,7 @@ import { assertBankEvidence } from "../server/manualReconciliation";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import jsQR from "jsqr";
-import { PNG } from "pngjs";
-import {
-  bookingReferenceQuery,
-  EXISTING_UPI_QR,
-  qrMatches,
-  upiPaymentUri,
-} from "../shared/bookingPayment";
-import {
-  existingQrFor,
-  merchantConfiguration,
-} from "../server/payments/manual/merchant";
+import { bookingReferenceQuery } from "../shared/bookingPayment";
 import {
   disabledGateway,
   configuredGateway,
@@ -23,75 +11,32 @@ import {
   processGatewayWebhook,
   assertPaymentBinding,
 } from "../server/payments/gateway/webhooks";
-const merchant = { upiId: EXISTING_UPI_QR.upiId, name: EXISTING_UPI_QR.name };
-test("existing Google Pay asset actually decodes to the audited fixed nine-rupee merchant URI", () => {
-  const svg = readFileSync(
-    new URL("../../public/" + EXISTING_UPI_QR.asset, import.meta.url),
+
+test("customer payment screen offers provider checkout only and no UTR entry", () => {
+  const component = readFileSync(
+    new URL("../components/public/payments/BookingPaymentFlow.tsx", import.meta.url),
     "utf8",
   );
-  assert.equal(
-    createHash("sha256").update(svg).digest("hex"),
-    EXISTING_UPI_QR.sha256,
-  );
-  const bytes = Buffer.from(svg.match(/base64,([^" ]+)/)![1], "base64");
-  const image = PNG.sync.read(bytes);
-  const decoded = jsQR(
-    new Uint8ClampedArray(image.data),
-    image.width,
-    image.height,
-  )!;
-  const uri = new URL(decoded.data);
-  assert.equal(uri.protocol, "upi:");
-  assert.equal(uri.hostname, "pay");
-  assert.equal(uri.searchParams.get("pa"), merchant.upiId);
-  assert.equal(uri.searchParams.get("pn"), merchant.name);
-  assert.equal(uri.searchParams.get("am"), "9.00");
-  assert.equal(uri.searchParams.get("cu"), "INR");
-  assert.equal(existingQrFor(900, merchant), EXISTING_UPI_QR.asset);
+  assert.doesNotMatch(component, /initiateCustomerPayment|submitCustomerPaymentClaim/);
+  assert.doesNotMatch(component, /placeholder=.*(?:UTR|reference)/i);
+  assert.match(component, /paymentGatewayConfigured\(\)/);
+  assert.match(component, /Pay securely online/);
+  assert.match(component, /Online checkout is not switched on in this environment yet/);
+  // Returning from checkout is never treated as proof of payment.
+  assert.match(component, /verifyGatewaySession\(orderId\)/);
 });
-test("QR is never offered for zero, 499, other prices, names or destinations", () => {
-  for (const amount of [0, 49900, 79900, 9000, 99900])
-    assert.equal(qrMatches(amount, merchant), false);
-  assert.equal(qrMatches(900, { ...merchant, upiId: "other@example" }), false);
-  assert.equal(qrMatches(900, { ...merchant, name: "Other merchant" }), false);
-  assert.equal(existingQrFor(49900, merchant), null);
-});
-test("UPI links encode merchant, INR amount and booking reference without query injection", () => {
-  const uri = new URL(
-    upiPaymentUri(
-      { upiId: "merchant@example", name: "Name & Co + 1" },
-      49900,
-      "PPABC123",
-    ),
+
+test("no active route accepts a customer-supplied payment reference", () => {
+  const routes = readFileSync(
+    new URL("../server/payments/routes.ts", import.meta.url),
+    "utf8",
   );
-  assert.equal(uri.searchParams.get("pn"), "Name & Co + 1");
-  assert.equal(uri.searchParams.get("am"), "499.00");
-  assert.equal(uri.searchParams.get("tr"), "PPABC123");
-  assert.equal(uri.searchParams.get("cu"), "INR");
-  assert.equal(uri.searchParams.size, 6);
-  for (const amount of [-1, 0, NaN, 1.5, Number.MAX_SAFE_INTEGER])
-    assert.throws(() => upiPaymentUri(merchant, amount, "PPABC123"));
-  assert.throws(() =>
-    upiPaymentUri({ upiId: "x@y&pa=evil", name: "Name" }, 900, "request"),
-  );
-  assert.throws(() => upiPaymentUri(merchant, 900, "request&x"));
+  assert.match(routes, /status\(410\)/);
+  assert.doesNotMatch(routes, /submitCustomerClaim|claimBookingPayment/);
+  assert.match(routes, /customerPayment/);
 });
-test("merchant configuration fails closed; gateway cannot be enabled by configuration alone", async () => {
-  const oldId = process.env.BOOKING_UPI_ID,
-    oldName = process.env.BOOKING_UPI_MERCHANT_NAME;
-  try {
-    delete process.env.BOOKING_UPI_ID;
-    delete process.env.BOOKING_UPI_MERCHANT_NAME;
-    assert.equal(merchantConfiguration(), null);
-    process.env.BOOKING_UPI_ID = "bad";
-    process.env.BOOKING_UPI_MERCHANT_NAME = "Name";
-    assert.equal(merchantConfiguration(), null);
-  } finally {
-    if (oldId === undefined) delete process.env.BOOKING_UPI_ID;
-    else process.env.BOOKING_UPI_ID = oldId;
-    if (oldName === undefined) delete process.env.BOOKING_UPI_MERCHANT_NAME;
-    else process.env.BOOKING_UPI_MERCHANT_NAME = oldName;
-  }
+
+test("gateway cannot be enabled by configuration alone", async () => {
   assert.equal(configuredGateway().configured, false);
   assert.equal(
     await disabledGateway.lookupStatus({ provider: "none", sessionId: "none" }),

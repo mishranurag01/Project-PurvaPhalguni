@@ -1,8 +1,9 @@
+import { appHref } from '../../shared/appNavigation';
 import { servicePriceAcknowledgement } from '../../shared/publicServiceCatalog';
 import { birthIssue, birthTime24, calendarToday, type BirthField } from "../../shared/birthValidation";
 import { bookingReferenceQuery } from "../../shared/bookingPayment";
 import { BookingPaymentFlow } from "./payments/BookingPaymentFlow";
-import { loadBookingDraft, saveBookingDraft, newBookingReference, type BookingDraftFields } from "../../services/studio/bookingDrafts";
+import { loadBookingDraft, saveBookingDraft, newBookingReference, DraftSaveError, type BookingDraftFields } from "../../services/studio/bookingDrafts";
 import {
   paymentRecoveryKey,
   paymentRequest,
@@ -24,6 +25,7 @@ import {
   Check,
   ChevronDown,
   FileText,
+  Info,
 } from "lucide-react";
 import type {
   ServicePlan,
@@ -41,6 +43,7 @@ import {
   firstWizardError,
   requestableService,
   wizardStepError,
+  preferredTimeIsPast,
 } from "../../shared/bookingWizard";
 import { ServicePrice } from "./ServicePrice";
 import { MagneticButton } from "../MagneticButton";
@@ -50,6 +53,8 @@ interface BookingWizardProps {
   practitioners: UserProfile[];
   settings: WebsiteSettings;
   preselectedService?: ServicePlan | null;
+  initialClientProfile?: UserProfile | null;
+  cancelLabel?: string;
   onBookingCompleted: (booking: RequestReceipt) => void;
   onCancel: () => void;
   onSignIn?: () => void;
@@ -57,7 +62,6 @@ interface BookingWizardProps {
 }
 const inputClass =
   "booking-input block mt-2 min-h-12 w-full min-w-0 rounded-lg border border-[#E6E5E1] bg-white p-3 text-sm text-[#30302C] focus:outline-2 focus:outline-[#C9A47C]";
-const times = ["09:30", "11:00", "14:00", "16:30", "19:00"];
 const formatBirthTime = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return "Select birth time";
@@ -223,6 +227,8 @@ export function BookingWizard({
   services,
   settings,
   preselectedService = null,
+  initialClientProfile = null,
+  cancelLabel = "Back to home",
   onBookingCompleted,
   onCancel,
 }: BookingWizardProps) {
@@ -233,6 +239,7 @@ export function BookingWizard({
       : 1,
   );
   const [summaryExpanded, setSummaryExpanded] = useState(false);
+  const [preferenceInfoOpen, setPreferenceInfoOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
     const update = () => setSummaryExpanded(media.matches);
@@ -240,6 +247,8 @@ export function BookingWizard({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  const [consultationMode, setConsultationMode] = useState<"in_person" | "online_text" | "">("");
+  const [communicationChannel, setCommunicationChannel] = useState<"whatsapp" | "telegram" | "email" | "">("");
   const [serviceId, setServiceId] = useState(
     preselectedService && requestableService(preselectedService)
       ? preselectedService.id
@@ -247,8 +256,8 @@ export function BookingWizard({
   );
   const service = services.find((s) => s.id === serviceId);
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
-  const [name, setName] = useState(auth.currentUser?.displayName || "");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(initialClientProfile?.name || auth.currentUser?.displayName || "");
+  const [phone, setPhone] = useState(initialClientProfile?.phone || "");
   const [authMode, setAuthMode] = useState<"register" | "signin">(() =>
     typeof window !== "undefined" &&
     bookingReferenceQuery(window.location.search)
@@ -269,8 +278,8 @@ export function BookingWizard({
   }, [cooldown]);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [birthDate, setBirthDate] = useState("");
-  const [birthTime, setBirthTime] = useState("");
+  const [birthDate, setBirthDate] = useState(initialClientProfile?.birthDate || "");
+  const [birthTime, setBirthTime] = useState(initialClientProfile?.birthTime || "");
   const [birthClockOpen, setBirthClockOpen] = useState(false);
   const [birthClockHour, setBirthClockHour] = useState(12);
   const [birthClockMinute, setBirthClockMinute] = useState(0);
@@ -324,7 +333,7 @@ export function BookingWizard({
         .filter(Boolean)
         .join(", ")
     : "";
-  const [intention, setIntention] = useState("");
+  const [intention, setIntention] = useState(initialClientProfile?.primaryIntention || "");
   const [consent, setConsent] = useState(false);
   const [nonMedical, setNonMedical] = useState(false);
   const [whatsappConsent, setWhatsappConsent] = useState(false);
@@ -344,6 +353,7 @@ export function BookingWizard({
   const draftRevision = useRef(0);
   const draftQueue = useRef<Promise<void>>(Promise.resolve());
   const draftBlocked = useRef(false);
+  const draftRetryAttempts = useRef(0);
   const draftSavedFields = useRef("");
   const latestDraft = useRef("");
   const draftGeneration = useRef(0);
@@ -410,6 +420,7 @@ export function BookingWizard({
     setDraftExpired(false); setDraftSaveError(""); setDraftSaving(false);
     draftGeneration.current++;
     draftRevision.current=0; draftBlocked.current=false; draftSavedFields.current="";
+    draftRetryAttempts.current=0;
     draftQueue.current=Promise.resolve();
     if (!user?.uid || paymentBookingId || authBusy) return;
     let active=true;
@@ -421,18 +432,31 @@ export function BookingWizard({
         setDraftReference(saved.publicReference); setDraftExpiry(saved.expiresAt);
         draftRevision.current=saved.revision;
         draftSavedFields.current=JSON.stringify(saved.fields);
+        setConsultationMode(f.consultationMode === "in_person" || f.consultationMode === "online_text" ? f.consultationMode : "");
+        setCommunicationChannel(f.communicationChannel === "whatsapp" || f.communicationChannel === "telegram" || f.communicationChannel === "email" ? f.communicationChannel : "");
         setServiceId(f.serviceId || ""); setName(f.name || ""); setPhone(f.phone || "");
         setDate(f.date || ""); setTime(f.time || "");
-        setBirthDate(f.birthDate || ""); setBirthTime(f.birthTime || "");
-        setBirthLocation(f.birthLocation as IndiaBirthPlace | null);
-        setIntention(f.intention || ""); setWhatsappConsent(!!f.whatsappConsent);
+        // Birth details and personal intention are persisted only after the
+        // visitor explicitly accepts the consultation-specific data consent.
+        setBirthDate(f.consent ? (f.birthDate || "") : "");
+        setBirthTime(f.consent ? (f.birthTime || "") : "");
+        setBirthLocation(f.consent ? (f.birthLocation as IndiaBirthPlace | null) : null);
+        setIntention(f.consent ? (f.intention || "") : ""); setWhatsappConsent(!!f.whatsappConsent);
         setConsent(!!f.consent); setNonMedical(!!f.nonMedical);
         setStep(Math.max(1,Math.min(4,Number(f.step)||1)));
       } else {
         setDraftReference(newBookingReference()); setDraftExpiry("");
       }
       setDraftReady(true);
-    }).catch(()=>{if(active){setDraftSaveError("Draft recovery is unavailable. Progress is not saved on the server.");setDraftReady(false);}});
+    }).catch(()=>{if(active){
+      // Draft recovery is best-effort. A failed GET must never disable the booking
+      // form: start with a fresh reference and let the normal autosave attempt a
+      // server registration. Submission remains server-gated until that succeeds.
+      setDraftReference(newBookingReference());
+      setDraftExpiry("");
+      setDraftSaveError("We couldn't restore your previous draft. You can continue; we'll try to save a fresh draft automatically.");
+      setDraftReady(true);
+    }});
     return ()=>{active=false;};
   },[user?.uid,paymentBookingId,authBusy]);
 
@@ -440,6 +464,8 @@ export function BookingWizard({
     if (!draftExpiry || paymentBookingId) return;
     const remaining = Date.parse(draftExpiry) - Date.now();
     const expire = () => {
+      // The shown deadline gates the form; the server independently rejects any save
+      // or conversion after it, so this clock only decides when to show the panel.
       draftBlocked.current = true;
       setDraftExpired(true);
       setDraftSaving(false);
@@ -449,9 +475,12 @@ export function BookingWizard({
     return () => window.clearTimeout(timer);
   }, [draftExpiry, paymentBookingId]);
 
-  const draftFields:BookingDraftFields={serviceId,name,phone,date,time,birthDate,birthTime,birthplace,
-    birthLocation:birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
-    intention,whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
+  const draftFields:BookingDraftFields={consultationMode,communicationChannel,serviceId,name,phone,date,time,
+    // Do not write birth data or free-text intention to the server before the
+    // visitor has explicitly consented to storing consultation details.
+    birthDate:consent ? birthDate : "", birthTime:consent ? birthTime : "", birthplace:consent ? birthplace : "",
+    birthLocation:consent && birthLocation ? {name:birthLocation.name,district:birthLocation.district,state:birthLocation.state,postalCode:birthLocation.postalCode,accuracy:birthLocation.accuracy,latitude:birthLocation.latitude,longitude:birthLocation.longitude} : null,
+    intention:consent ? intention : "",whatsappConsent,consent,nonMedical,step:Math.min(step,4)};
   const serializedDraft=JSON.stringify(draftFields);
   latestDraft.current=serializedDraft;
   const persistDraft = (serialized:string, reference:string, uid:string) => {
@@ -466,17 +495,83 @@ export function BookingWizard({
         if (generation!==draftGeneration.current) return;
         draftRevision.current=saved.revision;
         draftSavedFields.current=serialized;
+        draftRetryAttempts.current=0;
         setDraftExpiry(saved.expiresAt); setDraftSaveError(""); setDraftSaving(serialized!==latestDraft.current);
       } catch(e) {
         if (generation===draftGeneration.current) {
-          draftBlocked.current=true; setDraftSaving(false);
-          setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+          // An expired draft is final and needs a fresh one; a revision clash or
+          // signed-out session needs a reload. A transient network/5xx failure must not
+          // strand the form: retry briefly instead.
+          const expired=e instanceof DraftSaveError && e.status===410;
+          const terminal=e instanceof DraftSaveError && [400,401,409].includes(e.status);
+          if (expired) {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftExpired(true); setDraftSaveError("");
+          } else if (terminal || (e instanceof Error && e.message.startsWith("Account changed"))) {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftSaveError((e instanceof Error ? e.message : "Save failed.") + " Reload to recover the saved draft before continuing.");
+          } else if (!draftBlocked.current && draftRetryAttempts.current < 4 && serialized===latestDraft.current) {
+            draftRetryAttempts.current+=1;
+            setDraftSaving(true);
+            window.setTimeout(()=>{void persistDraft(serialized,reference,uid).catch(()=>{});},2000);
+          } else if (!draftBlocked.current) {
+            draftBlocked.current=true; setDraftSaving(false);
+            setDraftSaveError("Draft saving is unavailable. Check your connection, then reload to recover the saved draft before continuing.");
+          } else {
+            setDraftSaving(false);
+          }
         }
         throw e;
       }
     });
     draftQueue.current=save.catch(()=>{});
     return save;
+  };
+  // Expiry is final, but the form must not dead-end: register a fresh 24-hour
+  // draft while preserving the answers already entered.
+  const restartDraft = async (): Promise<string | null> => {
+    const uid=user?.uid;
+    if (!uid || busy || uncertain) return null;
+    const generation=++draftGeneration.current;
+    const fields=JSON.parse(serializedDraft) as BookingDraftFields;
+    const fresh=newBookingReference();
+    let activeReference=fresh;
+    draftQueue.current=Promise.resolve();
+    draftBlocked.current=true;
+    draftRevision.current=0; draftSavedFields.current=""; draftRetryAttempts.current=0;
+    setDraftExpired(false); setDraftSaveError(""); setDraftCopyNotice(""); setDraftSaving(true);
+    setDraftReference(fresh); setDraftExpiry("");
+    try {
+      let saved;
+      try {
+        saved=await saveBookingDraft(fresh,fields,0,uid);
+      } catch(e) {
+        // A draft the server still holds as valid (browser clock skew) is resumed.
+        if (!(e instanceof DraftSaveError && e.status===409)) throw e;
+        const current=await loadBookingDraft();
+        if (!current) throw e;
+        activeReference=current.publicReference;
+        setDraftReference(activeReference);
+        draftRevision.current=current.revision;
+        draftSavedFields.current=JSON.stringify(current.fields);
+        setDraftExpiry(current.expiresAt);
+        saved=await saveBookingDraft(activeReference,fields,current.revision,uid);
+      }
+      if (generation!==draftGeneration.current) return null;
+      draftRevision.current=saved.revision;
+      draftSavedFields.current=serializedDraft;
+      draftBlocked.current=false;
+      setDraftExpiry(saved.expiresAt);
+      setDraftCopyNotice("Fresh draft registered. It is valid for 24 hours.");
+      return activeReference;
+    } catch(e) {
+      if (generation!==draftGeneration.current) return null;
+      draftBlocked.current=true;
+      setDraftSaveError((e instanceof Error ? e.message : "Could not register a fresh draft.")+" Try again when your connection is stable.");
+      return null;
+    } finally {
+      if (generation===draftGeneration.current) setDraftSaving(false);
+    }
   };
   useEffect(()=>{
     if (!user?.uid || !draftReady || !draftReference || paymentBookingId || busy || uncertain) return;
@@ -515,6 +610,7 @@ export function BookingWizard({
           if (paymentOwnerUid.current) {
             setName(""); setPhone(""); setDate(""); setTime(""); setAccountEmail("");
             setBirthDate(""); setBirthTime(""); setBirthLocation(null); setIntention("");
+            setConsultationMode(""); setCommunicationChannel("");
             setConsent(false); setNonMedical(false); setWhatsappConsent(false); setStep(1);
           }
         }
@@ -535,6 +631,8 @@ export function BookingWizard({
     headingRef.current?.scrollIntoView({block:"start", behavior:"instant"});
   }, [step, paymentBookingId, authMode, !!user?.email]);
   const fields = {
+    consultationMode,
+    communicationChannel,
     service,
     signedIn: !!user?.email,
     name,
@@ -585,6 +683,7 @@ export function BookingWizard({
   };
   const submit = async () => {
     if (submitting.current || paymentBookingId) return;
+    let activeDraftReference=draftReference;
     if (!uncertain) {
       const invalid = firstWizardError(fields);
       if (invalid) {
@@ -603,14 +702,23 @@ export function BookingWizard({
       );
       return;
     }
-    if (!uncertain && (!draftReady || !draftReference || draftBlocked.current)) {
-      showError("Your draft is not saved. Reload to recover it before continuing to payment."); return;
+    if (!uncertain && (!draftReady || !draftReference)) {
+      showError("Your booking is still preparing. Please wait a moment and try again."); return;
+    }
+    if (!uncertain && (draftBlocked.current || draftExpired)) {
+      // Register a fresh server draft while preserving the current answers.
+      // Submission remains blocked unless the server confirms that registration.
+      activeDraftReference=await restartDraft() || "";
+      if (!activeDraftReference || draftBlocked.current || draftExpired) {
+        showError(draftSaveError || "We couldn't save your draft yet. Check your connection and retry.");
+        return;
+      }
     }
     const submittingUid=auth.currentUser.uid;
     submitting.current = true;
     setBusy(true);
     try {
-      if (!uncertain) await persistDraft(serializedDraft,draftReference,submittingUid);
+      if (!uncertain) await persistDraft(serializedDraft,activeDraftReference,submittingUid);
       if (auth.currentUser?.uid!==submittingUid) throw new Error("Account changed.");
       await auth.currentUser.reload();
       await auth.currentUser.getIdToken(true);
@@ -619,7 +727,9 @@ export function BookingWizard({
       setBusy(false);
       showError(draftBlocked.current
         ? (failure instanceof Error ? failure.message : "Draft saving failed. Reload to recover before continuing.")
-        : "Could not refresh your account. Try again before submitting.");
+        : failure instanceof DraftSaveError
+          ? failure.message + " Check your connection and try submitting again."
+          : "Could not refresh your account. Try again before submitting.");
       return;
     }
     if (auth.currentUser?.uid!==submittingUid || !auth.currentUser?.emailVerified) {
@@ -631,6 +741,8 @@ export function BookingWizard({
     const payload = {
       workflow: "unpaid_request",
       priceAcknowledgement: servicePriceAcknowledgement(service!),
+      consultationMode,
+      communicationChannel: consultationMode === "online_text" ? communicationChannel : "",
       serviceId: serviceId,
       clientName: name,
       clientPhone: phone,
@@ -656,7 +768,7 @@ export function BookingWizard({
       },
     };
     if (!submission.current) {
-      const publicReference = draftReference;
+      const publicReference = activeDraftReference;
       submission.current = {
         payload: JSON.stringify({ ...payload, publicReference, draftRevision:draftRevision.current }),
         key: (() => {
@@ -728,6 +840,15 @@ export function BookingWizard({
           localStorage.removeItem("purva-booking-key:" + submittingUid);
         } catch {}
       }
+      if (error instanceof RequestSubmissionError && error.status===410) {
+        // The server refuses expired drafts; switch the form to a restartable state.
+        draftBlocked.current=true;
+        setDraftExpired(true); setDraftSaveError("");
+        submission.current = null;
+        showError("This draft expired before submission. Start a fresh booking to keep what you have typed, then submit again.");
+        setUncertain(false);
+        return;
+      }
       setUncertain(!canCorrect);
       showError(
         error instanceof Error
@@ -769,9 +890,13 @@ export function BookingWizard({
       setAuthBusy(false);
     }
   };
+  const todayInIndia = calendarToday();
+  useEffect(() => {
+    if (preferredTimeIsPast(date, time)) setTime("");
+  }, [date, time]);
   const title = [
     "Choose Your Consultation",
-    "Choose Your Preferred Appointment",
+    "Choose Your Date & Time Preference",
     user?.email
       ? "Your Contact Details"
       : authMode === "register"
@@ -787,18 +912,29 @@ export function BookingWizard({
         <button
           type="button"
           onClick={() => {
-            if (user && draftReady && draftReference && !paymentBookingId) {
+            if (!user && !paymentBookingId && (consultationMode || serviceId || date || time)) {
+              if (window.confirm("Your selections have not been saved. Leave this booking page anyway?")) onCancel();
+              return;
+            }
+            if (user && draftReady && draftReference && !paymentBookingId && draftSavedFields.current !== serializedDraft) {
               setBusy(true);
-              void persistDraft(serializedDraft,draftReference,user.uid).then(onCancel).catch(()=>showError("Could not save the latest changes. Reload to recover the saved draft before leaving.")).finally(()=>setBusy(false));
+              void persistDraft(serializedDraft,draftReference,user.uid)
+                .then(onCancel)
+                .catch(() => {
+                  const leave = window.confirm("Your latest booking changes could not be saved. Leave this page anyway? Unsaved changes will be lost.");
+                  if (leave) onCancel();
+                  else showError("Your changes are still here. Check your connection and try saving again.");
+                })
+                .finally(() => setBusy(false));
             } else onCancel();
           }}
           disabled={busy}
           className="booking-home"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to home
+          <ArrowLeft className="h-4 w-4" /> {cancelLabel}
         </button>
         <h1>Your Consultation</h1>
-        <p>Submitting a request does not confirm an appointment. Payment requires independent bank verification.</p>
+        <p>Submitting a request does not confirm an appointment. Your booking is confirmed only after the payment provider confirms your payment.</p>
         {
           <nav aria-label="Request progress" className="booking-progress">
             <p className="sr-only" role="status">
@@ -1018,6 +1154,36 @@ export function BookingWizard({
                         </p>
                       </div>
                     </div>
+                    <fieldset className="rounded-xl border border-[#E6E5E1] p-4">
+                      <legend className="px-2 text-sm font-semibold text-[#30302C]">How would you like to consult?</legend>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${consultationMode === "in_person" ? "border-[#C9A47C] bg-[#FFF9F1]" : "border-[#E6E5E1]"}`}>
+                          <input type="radio" name="consultationMode" value="in_person" checked={consultationMode === "in_person"} onChange={() => { setConsultationMode("in_person"); setCommunicationChannel(""); }} className="mt-1 h-4 w-4 accent-[#A77B4B]" />
+                          <span><strong className="block">In-person consultation</strong><span className="mt-1 block text-xs text-[#73736C]">Meet in person at the arranged consultation location</span></span>
+                        </label>
+                        <label className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${consultationMode === "online_text" ? "border-[#C9A47C] bg-[#FFF9F1]" : "border-[#E6E5E1]"}`}>
+                          <input type="radio" name="consultationMode" value="online_text" checked={consultationMode === "online_text"} onChange={() => setConsultationMode("online_text")} className="mt-1 h-4 w-4 accent-[#A77B4B]" />
+                          <span><strong className="block">Online consultation — Text</strong><span className="mt-1 block text-xs text-[#73736C]">Continue through your preferred messaging channel</span></span>
+                        </label>
+                        <label className="flex min-h-20 cursor-not-allowed items-start gap-3 rounded-lg border border-dashed border-[#D8D5CF] bg-[#F7F6F3] p-3 text-sm opacity-70 sm:col-span-2">
+                          <input type="radio" name="consultationMode" value="online_video" disabled className="mt-1 h-4 w-4" />
+                          <span><strong className="block">Online consultation — Video call</strong><span className="mt-1 block text-xs text-[#73736C]">Currently unavailable · cannot be selected</span></span>
+                        </label>
+                      </div>
+                      {consultationMode === "online_text" && (
+                        <fieldset className="mt-4 border-t border-[#E6E5E1] pt-4">
+                          <legend className="text-sm font-semibold text-[#30302C]">Preferred communication channel</legend>
+                          <div className="mt-2 flex flex-wrap gap-4">
+                            {(["whatsapp", "telegram", "email"] as const).map(channel => (
+                              <label key={channel} className="flex min-h-11 items-center gap-2 text-sm capitalize">
+                                <input type="radio" name="communicationChannel" value={channel} checked={communicationChannel === channel} onChange={() => setCommunicationChannel(channel)} className="h-4 w-4 accent-[#A77B4B]" />
+                                {channel}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )}
+                    </fieldset>
                     {services.length === 0 && (
                       <p role="status">
                         No services available. Please return later.
@@ -1057,48 +1223,28 @@ export function BookingWizard({
                 )}
                 {step === 2 && (
                   <>
+                    <div className="mb-5 flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-medium">Date &amp; Time Preference</h3>
+                      <button type="button" aria-label="About appointment preferences" aria-expanded={preferenceInfoOpen} aria-controls="booking-preference-info" onClick={() => setPreferenceInfoOpen((open) => !open)} className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#D8D5CF] text-[#8A765D] hover:bg-[#FAF3E3]">
+                        <Info className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    {preferenceInfoOpen && (
+                      <div id="booking-preference-info" role="note" className="mb-5 max-w-xl rounded-lg border border-[#E6E5E1] bg-white p-4 text-sm leading-relaxed text-[#55534E] shadow-sm">
+                        <strong className="mb-1 block text-[#30302C]">Your preferred appointment time</strong>
+                        The date and time you select are preferences, not a confirmed appointment. Your practitioner will review your request and allocate the final appointment time based on availability. You will be notified once your appointment is confirmed.
+                      </div>
+                    )}
                     <label className="block text-sm">
                       Preferred date (IST)
-                      <input
-                        type="date"
-                        id="booking-date"
-                        aria-invalid={validationField === "date" && !!error}
-                        aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined}
-                        min={new Intl.DateTimeFormat("en-CA", {
-                          timeZone: "Asia/Kolkata",
-                        }).format(new Date())}
-                        onClick={(event) => {
-                          try {
-                            event.currentTarget.showPicker?.();
-                          } catch {
-                            /* Native keyboard entry remains available. */
-                          }
-                        }}
-                        value={date}
-                        onChange={(event) => setDate(event.target.value)}
-                        className={inputClass}
-                      />
+                      <input type="date" id="booking-date" aria-invalid={validationField === "date" && !!error} aria-describedby={validationField === "date" && error ? "booking-date-error" : undefined} min={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())} onClick={(event) => { try { event.currentTarget.showPicker?.(); } catch { /* Native keyboard entry remains available. */ } }} value={date} onChange={(event) => { const nextDate = event.target.value; setDate(nextDate); if (preferredTimeIsPast(nextDate, time)) setTime(""); }} className={inputClass} />
                     </label>
                     {validationField === "date" && error && <p id="booking-date-error" className="booking-field-error">{error}</p>}
-                    <fieldset>
-                      <legend className="mb-2 text-sm">
-                        Preferred time (IST · UTC +05:30)
-                      </legend>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {times.map((value) => (
-                          <button
-                            type="button"
-                            key={value}
-                            aria-pressed={time === value}
-                            onClick={() => setTime(value)}
-                            className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm ${time === value ? "border-[#C9A47C] bg-[#FAF3E3]" : "border-[#E8E2D8]"}`}
-                          >
-                            <Clock className="h-4 w-4" />
-                            {value}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
+                    <label className="mt-5 block text-sm">
+                      Preferred time (IST · UTC +05:30)
+                      <input type="time" id="booking-time" value={time} onChange={(event) => setTime(event.target.value)} className={inputClass} />
+                    </label>
+                    <p className="mt-3 text-xs text-[#73736C]">Choose the date and time that work best for you. These are preferences only; your practitioner will allocate and confirm the final appointment time.</p>
                   </>
                 )}
                 {step === 3 && (
@@ -1196,9 +1342,12 @@ export function BookingWizard({
                               setAccountConsent(e.target.checked)
                             }
                           />
-                          I accept the required privacy and account consent for
-                          account creation or Google sign-in.
+                          <span>I accept the required privacy and account consent for account creation or Google sign-in.</span>
                         </label>
+                        <p className="ml-8 -mt-1 text-xs text-[#64748B]">
+                          Read the <a href={appHref('/privacy-policy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>{' '}and{' '}
+                          <a href={appHref('/terms-and-conditions')} target="_blank" rel="noopener noreferrer" className="underline">Terms and Conditions</a>.
+                        </p>
                         <button
                           type="button"
                           disabled={authBusy}
@@ -1384,6 +1533,7 @@ export function BookingWizard({
                     {birthError?.field === "birthTime" && <p id="birthTime-error" className="booking-field-error">{birthError.message}</p>}
                     <IndiaBirthLocation
                       value={birthLocation}
+                      initialQuery={initialClientProfile?.birthCity || ""}
                       error={birthError?.field === "birthCity" ? birthError.message : undefined}
                       onChange={(place) => {setBirthLocation(place); setBirthError(null); setError("");}}
                     />
@@ -1408,7 +1558,8 @@ export function BookingWizard({
                 {step === 4 && (
                   <>
                     <p className="rounded-lg border border-[#E6E5E1] bg-[#FAF9F6] p-4 text-sm text-[#514B40]">
-                      {settings.requiredDisclaimer}
+                      {settings.requiredDisclaimer}{' '}
+                      <a href={appHref('/medical-disclaimer')} target="_blank" rel="noopener noreferrer" className="font-semibold underline">Read the full Medical Disclaimer</a>.
                     </p>
                     <label className="flex min-h-11 items-start gap-3 text-sm">
                       <input
@@ -1623,7 +1774,7 @@ export function BookingWizard({
                         uncertain ||
                         authBusy ||
                         (step === 4 &&
-                          (!user?.emailVerified || !consent || !nonMedical || !!draftSaveError || draftExpired))
+                          (!user?.emailVerified || !consent || !nonMedical || !draftReady || !draftReference))
                       }
                     >
                       {step === 4 ? (
@@ -1690,9 +1841,9 @@ export function BookingWizard({
           </fieldset>
         {!paymentBookingId && user?.uid && (
           <div className="booking-draft-notice" role="status">
-            <strong>24-hour booking draft</strong>
-            <p>Once the server confirms saving, your unfinished booking is kept for 24 hours from registration. Editing does not extend expiry. Return signed in to resume. After expiry, start a new booking.</p>
-            <p>Choosing Save Booking &amp; Continue to Payment keeps the same reference and preserves the booking for up to 30 days. Submitting a UTR does not verify payment.</p>
+            <strong>Private booking draft · 24 hours</strong>
+            <p>Once the server confirms saving, your unfinished booking is kept for up to 24 hours from registration. Editing does not extend expiry. Return signed in to resume. A draft never reserves a consultation slot or blocks other clients, and expiry is enforced by the server, not your device clock.</p>
+            <p>Choosing Save Booking &amp; Continue to Payment converts this draft into a booking with the same reference. Payment is confirmed only when the payment provider confirms it; no transaction reference or screenshot is accepted.</p>
             {draftReference && draftExpiry && <>
               <p>Draft reference: <strong>{draftReference}</strong></p>
               <button type="button" className="underline min-h-11" onClick={async () => {
@@ -1702,12 +1853,13 @@ export function BookingWizard({
               {draftCopyNotice && <p>{draftCopyNotice}</p>}
             </>}
             {draftExpiry && <p>Expires: {new Date(draftExpiry).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
-            {!draftExpiry && !draftSaveError && <p>Waiting for server registration. Keep this page open.</p>}
-            {draftExpired && <p role="alert">This draft has expired. Reload to start a new booking; unsaved details will be lost.</p>}
+            {!draftExpiry && !draftSaveError && <p>Waiting for secure server registration. You can continue editing while we retry.</p>}
+            {draftExpired && <p role="alert">This draft has expired. Nothing was reserved and no slot is held. Start a fresh booking to keep what you have typed and open a new 24-hour window.</p>}
             {!draftExpired && draftExpiry && !draftSaving && !draftSaveError && <p>All changes saved.</p>}
             {draftSaving && !draftExpired && <p>Saving latest changes… Keep this page open until saving finishes.</p>}
             {draftSaveError && <p role="alert">Save warning: {draftSaveError}</p>}
-            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
+            {(draftSaveError || draftExpired) && <button type="button" className="underline min-h-11" onClick={()=>{void restartDraft();}} disabled={draftSaving || uncertain}>{draftExpired ? "Start a fresh booking (keeps your details, 24 hours)" : "Start a fresh booking with a new draft"}</button>}
+            {draftSaveError && <button type="button" className="underline min-h-11" onClick={() => window.location.reload()}>Reload saved progress (unsaved changes will be lost)</button>}
           </div>
         )}
         </section>
@@ -1732,6 +1884,8 @@ export function BookingWizard({
                   <dl className="booking-summary-values">
                     {[
                       ["Service", service?.name],
+                      ["Consultation mode", consultationMode === "in_person" ? "In-person" : consultationMode === "online_text" ? "Online · Text" : ""],
+                      ["Preferred channel", consultationMode === "online_text" ? communicationChannel : ""],
                       ["Price", service ? <ServicePrice service={service} /> : ""],
                       ["Practitioner", service ? "Anurag Mishra" : ""],
                       [
@@ -1783,9 +1937,10 @@ export function BookingWizard({
                   </dl>
 
                   <p className="mt-3 text-xs text-[#687078]">
-                    Your preferred time is subject to availability and your
-                    acceptance of any alternative. No payment is collected and
-                    no appointment is confirmed here.
+                    Your selected date and time are preferences only. Your
+                    practitioner will allocate the final appointment time
+                    based on availability and notify you once it is confirmed.
+                    No appointment is confirmed at this stage.
                   </p>
                 </div>
               )}

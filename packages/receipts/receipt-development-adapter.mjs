@@ -20,16 +20,20 @@ export function createReceiptDevelopmentAdapter({ bookings = [RECEIPT_DEVELOPMEN
   const withFileLock = async task => {
     if (!indexFile) return task();
     const lockFile = indexFile + '.lock';
-    let lock;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      try { lock = await fs.open(lockFile, 'wx', 0o600); break; }
+    const maxAttempts = 100;
+    let lock = null;
+    let lastError = null;
+    for (let attempt = 0; attempt < maxAttempts && !lock; attempt++) {
+      try { lock = await fs.open(lockFile, 'wx', 0o600); }
       catch (error) {
-        if (error.code !== 'EEXIST' || attempt === 99) throw error;
-        await new Promise(resolve => setTimeout(resolve, 10));
+        if (error.code !== 'EEXIST') throw error;
+        lastError = error;
+        if (attempt < maxAttempts - 1) await new Promise(resolve => setTimeout(resolve, 10));
       }
     }
+    if (!lock) throw lastError ?? new Error(`Unable to acquire receipt index lock: ${lockFile}`);
     try { return await task(); }
-    finally { await lock?.close(); await fs.unlink(lockFile).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
+    finally { await lock.close(); await fs.unlink(lockFile).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
   };
   const readIndex = async () => {
     if (!indexFile) return memoryIndex;

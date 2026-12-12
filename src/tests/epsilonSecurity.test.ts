@@ -25,13 +25,15 @@ test('Epsilon: atomic intake protection and authoritative legacy contracts',{tim
     assert.equal(response.status,200);tokens[uid]=(await response.json()).idToken;
   }
   await db.doc('admins/epsilon-admin').set({enabled:true});
-  await db.doc('publicCatalog/vision').set({services:['service-a','service-c'].map((id,i)=>({id,code:id==='service-a'?'A':'C',name:id==='service-a'?'Astrology':'Cartomancy',isActive:true,durationMinutes:id==='service-a'?40:30,currency:'INR',price:i?0:499,visionPricing:{original:i?0:799,discounted:i?0:499,festive:0,serviceEnabled:true}}))});
+  const { DEMO_SERVICES } = await import('../services/demoData');
+  const catalogServices = structuredClone(DEMO_SERVICES);
+  await db.doc('publicCatalog/vision').set({services:catalogServices});
   const server=createApp().listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${(server.address() as any).port}/api`;
   const request=async(path:string,uid:string,method='GET',body?:unknown)=>{
     const response=await fetch(base+path,{method,headers:{Authorization:`Bearer ${tokens[uid]}`,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,data:await response.json()};
   };
-  const freeAcknowledgement=servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[1]);
-  const input={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement((await db.doc('publicCatalog/vision').get()).get('services')[0]),idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
+  const freeAcknowledgement=servicePriceAcknowledgement(catalogServices.find(service=>service.id==='service-c')!);
+  const input={workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(catalogServices.find(service=>service.id==='service-a')!),idempotencyKey:'epsilon-request-000001',serviceId:'service-a',clientName:'Synthetic Client',clientPhone:'+919876543210',whatsappConsent:true,date:'2099-01-01',time:'14:00',timezone:'Etc/UTC',consentVersion:PUBLISHED_CONSENT_VERSION,consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'Synthetic',birthDetails:{date:'2000-01-01',time:'12:00',city:'Synthetic',latitude:0,longitude:0}};
   let firstId='';
   try{
     await t.test('different-key concurrent equivalents reuse one pending receipt and notification',async()=>{

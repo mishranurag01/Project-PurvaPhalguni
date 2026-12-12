@@ -7,6 +7,7 @@ import { clientProfileRouter } from "./clientProfile";
 import { studioRouter } from "./studio";
 import { adminPublicRouter } from "./adminPublic";
 import { bookingRequestsRouter } from "./bookingRequests";
+import { bookingDraftRouter } from "./bookingDrafts";
 import { publicAdminProjection } from "./adminPublicProjection";
 import { readAdminResource } from "./adminResources";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
@@ -86,6 +87,10 @@ export function createStagingApp(token: string, origins: string[]) {
         res.status(503).json({ error: "Public projection unavailable." });
       }
     });
+  // Draft routes must be mounted before the broader booking router. The edge
+  // staging policy already permits GET/PUT /api/bookings/draft; without this
+  // mount, every draft autosave receives a 404 and the client becomes blocked.
+  app.use("/api/bookings/draft", bookingDraftRouter);
   app.use("/api/bookings", bookingRequestsRouter);
   app.use((_req, res) => {
     res.status(404).json({ error: "Endpoint unavailable." });

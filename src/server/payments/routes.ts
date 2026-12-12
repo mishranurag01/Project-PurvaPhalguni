@@ -1,14 +1,18 @@
 import { Router } from "express";
-import { getFirebaseAdminServices } from "../../firebaseAdmin";
-import { nodeFirebaseIdentity } from "../../firebaseIdentity";
-import { authenticatedApiBudget, apiBudget } from "../../apiRateLimit";
-import { RequestError } from "../../bookingValidation";
+import { getFirebaseAdminServices } from "../firebaseAdmin";
+import { nodeFirebaseIdentity } from "../firebaseIdentity";
+import { authenticatedApiBudget, apiBudget } from "../apiRateLimit";
+import { RequestError } from "../bookingValidation";
 import {
   canonicalPaymentBooking,
   customerPayment,
   listCustomerPaymentBookings,
-  submitCustomerClaim,
 } from "./customerPayments";
+/**
+ * Client payment endpoints are read-only: payment state is written only by
+ * trusted server-side verification, so no request can record a payment
+ * reference, mark a booking paid, or start a manual UPI attempt.
+ */
 export const customerPaymentsRouter = Router();
 customerPaymentsRouter.use(
   ["/payment-requests", "/:id/payment"],
@@ -73,35 +77,10 @@ customerPaymentsRouter.get(
     ),
   ),
 );
-customerPaymentsRouter.post(
-  "/:id/payment/initiate",
-  handle(async (req, uid) => {
-    if (
-      !req.body ||
-      typeof req.body !== "object" ||
-      Array.isArray(req.body) ||
-      Object.keys(req.body).length
-    )
-      throw new RequestError(400, "No client payment parameters are accepted.");
-    return customerPayment(
-      getFirebaseAdminServices().db,
-      uid,
-      await canonicalPaymentBooking(
-        getFirebaseAdminServices().db,
-        req.params.id,
-      ),
-      true,
-    );
-  }),
-);
-customerPaymentsRouter.post(
-  "/:id/payment/claim",
-  handle(async (req, uid) => {
-    const id = await canonicalPaymentBooking(
-      getFirebaseAdminServices().db,
-      req.params.id,
-    );
-    await submitCustomerClaim(getFirebaseAdminServices().db, uid, id, req.body);
-    return customerPayment(getFirebaseAdminServices().db, uid, id);
-  }),
-);
+/** Retired submission routes answer honestly instead of silently accepting a reference. */
+customerPaymentsRouter.post(["/:id/payment/initiate", "/:id/payment/claim"], (_req, res) => {
+  res.status(410).json({
+    error:
+      "Submitting a UPI or transaction reference is no longer supported. Payment is confirmed only by the payment provider's server-side verification.",
+  });
+});

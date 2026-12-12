@@ -86,6 +86,14 @@ function quotaDateFor(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
+/** Preserve the booking recovery reference when Cashfree redirects back. */
+function paymentReturnUrl(baseUrl: string, bookingId: string, orderId: string): string {
+  const url = new URL(baseUrl);
+  url.searchParams.set("booking", bookingId);
+  url.searchParams.set("paymentOrder", orderId);
+  return url.toString();
+}
+
 export class PaymentGatewayService {
   private readonly now: () => Date;
 
@@ -175,7 +183,11 @@ export class PaymentGatewayService {
         amountPaise: reserved.order.amountPaise,
         currency: "INR",
         expiresAt: reserved.order.expiresAt,
-        returnUrl: `${config.checkoutReturnUrl}?paymentOrder=${reserved.order.id}`,
+        returnUrl: paymentReturnUrl(
+          config.checkoutReturnUrl,
+          reserved.order.bookingId,
+          reserved.order.id,
+        ),
         customer: booking.customer,
       });
     } catch (error) {

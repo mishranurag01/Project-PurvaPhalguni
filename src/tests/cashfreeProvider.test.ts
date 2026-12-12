@@ -43,7 +43,8 @@ function adapter(options: {
     checkoutOrigin: "https://payments.test",
     clientId: "cf_test_client",
     clientSecret: SECRET,
-    webhookSecret: SECRET,
+    webhookSecret: "endpoint_specific_test_secret",
+    webhookSecrets: [SECRET],
     fetch: fetchImpl,
     now: () => options.now ?? NOW,
   });
@@ -362,6 +363,26 @@ test("valid webhooks are accepted and mapped to gateway events", async () => {
   assert.match(event.eventId, /^cf_[0-9a-f]{60}$/);
 });
 
+test("Cashfree App Secret remains accepted when an endpoint-specific secret is configured", async () => {
+  const { instance } = adapter({ responses: [] });
+  const raw = webhook();
+  const event = await instance.readWebhook(raw, headers(raw, Math.floor(NOW / 1000), SECRET));
+  assert.equal(event.kind, "paid");
+});
+
+test("signed non-payment events without order/payment data are safely acknowledged", async () => {
+  const { instance } = adapter({ responses: [] });
+  const raw = JSON.stringify({
+    type: "CHECKOUT_ABANDONED",
+    event_time: "2026-01-01T00:05:00.000Z",
+    data: { checkout: { checkout_id: "checkout_1" } },
+  });
+  const event = await instance.readWebhook(raw, headers(raw));
+  assert.equal(event.kind, "other");
+  assert.equal(event.providerReference, null);
+  assert.equal(event.paymentReference, null);
+});
+
 test("failed payment webhooks never report success", async () => {
   const { instance } = adapter({ responses: [] });
   const raw = webhook({
@@ -422,12 +443,10 @@ test("webhook signatures, timestamps and payloads are strictly validated", async
       error.code === "invalid_request" &&
       error.status === 400,
   );
-  const bodyless = JSON.stringify({ type: "PAYMENT_SUCCESS_WEBHOOK" });
-  await assert.rejects(
-    () => instance.readWebhook(bodyless, headers(bodyless)),
-    (error: unknown) =>
-      error instanceof PaymentGatewayError && error.code === "invalid_request",
-  );
+  const bodyless = JSON.stringify({ type: "CHECKOUT_ABANDONED" });
+  const nonPayment = await instance.readWebhook(bodyless, headers(bodyless));
+  assert.equal(nonPayment.kind, "other");
+  assert.equal(nonPayment.providerReference, null);
   const partialBody = JSON.stringify({
     data: {
       order: { order_id: input.orderId },

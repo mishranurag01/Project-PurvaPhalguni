@@ -171,6 +171,8 @@ export interface BookingSession {
   confirmationBasis?: { kind: 'free_enabled_service' | 'manual_upi_reconciled' | 'payment_gateway_verified'; checkedAt: string };
   serviceAcceptance?: { status: 'accepted' | 'declined'; actorUid: string; decidedAt: string; eventId: string };
   paymentMethod?: 'manual_upi' | 'payment_gateway';
+  /** gateway = trusted provider verification; absent/manual_upi = retired UPI workflow (historical). */
+  paymentChannel?: 'gateway' | 'manual_upi';
   paymentReconciliationStatus?: 'pending' | 'reconciled';
   paymentVerification?: {
     method: 'manual_upi_reconciled' | 'payment_gateway_verified';
@@ -188,6 +190,8 @@ export interface BookingSession {
   appointmentEndAt?: string;
   slotId?: string;
   practitionerPreference?: string;
+  consultationMode?: 'in_person' | 'online_text';
+  communicationChannel?: 'whatsapp' | 'telegram' | 'email';
   clientPhone?: string;
   whatsappConsent?: boolean;
   whatsappConsentAt?: string | null;
@@ -196,6 +200,9 @@ export interface BookingSession {
   requestedStartAt?: string;
   appointmentTimezone?: string;
   id: string;
+  publicReference?: string;
+  /** Deadline after which the payment provider can no longer be paid for this booking. */
+  paymentExpiresAt?: string;
   clientId: string;
   clientName: string;
   clientEmail: string;

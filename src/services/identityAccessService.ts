@@ -25,7 +25,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '../types/practice';
-import { auth, db } from './firebase';
+import { auth, authPersistenceReady, db } from './firebase';
 
 export interface AuthSession {
   user: UserProfile | null;
@@ -47,6 +47,14 @@ const publicSession = (): AuthSession => ({
 /** Stable restriction code: message wording never controls sign-in error mapping. */
 function restrictedProfileError(message: string) {
   return Object.assign(new Error(message), { code: 'profile/restricted' as const });
+}
+
+/** Only verified authorization failures invalidate the Firebase identity. */
+function isAuthorizationResolutionError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === 'profile/restricted'
+    || code === 'profile/unauthorized'
+    || code === 'permission-denied';
 }
 
 function profileFromData(uid: string, data: Record<string, unknown>, fallbackEmail: string): UserProfile {
@@ -160,6 +168,7 @@ export const IdentityAccessService = {
   status: 'Firebase Authentication connected; role provisioning and backend verification must also be configured.',
 
   async signInWithGoogle(consentAccepted: boolean): Promise<AuthSession> {
+    await authPersistenceReady;
     if (consentAccepted !== true) throw new Error('Please accept the required privacy and consultation consent before continuing with Google.');
     let releaseProvisioning!: () => void;
     googleProvisioningPromise = new Promise<void>((resolve) => { releaseProvisioning = resolve; });
@@ -201,6 +210,7 @@ export const IdentityAccessService = {
   },
 
   async getCurrentSession(): Promise<AuthSession> {
+    await authPersistenceReady;
     const firebaseUser = auth.currentUser;
     if (!firebaseUser) return publicSession();
 
@@ -212,31 +222,47 @@ export const IdentityAccessService = {
     callback: (session: AuthSession) => void,
     onError?: (error: unknown) => void
   ): Unsubscribe {
-    // Ignore stale profile lookups if the user signs out or switches accounts
-    // before Firestore finishes resolving the previous identity.
+    // Wait until Firebase has restored its browser-local session before observing it.
+    // The wrapper also makes unsubscription safe if the persistence setup is still pending.
+    let active = true;
     let authChangeVersion = 0;
-    return onAuthStateChanged(auth, async (firebaseUser) => {
-      const version = ++authChangeVersion;
-      if (!firebaseUser) {
-        callback(publicSession());
-        return;
-      }
-      try {
-        const user = await resolveProfile(firebaseUser);
-        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
-        callback({ user, isAuthenticated: true, role: user.role, isPrototypeSession: false });
-      } catch (error) {
-        if (version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
-        onError?.(error);
-        // Do not leave an authenticated Firebase identity with an unverified app role.
-        try { await (await import('./studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
-        await firebaseSignOut(auth);
-        if (version === authChangeVersion) callback(publicSession());
-      }
+    let unsubscribe: Unsubscribe | undefined;
+    void authPersistenceReady.then(() => {
+      if (!active) return;
+      unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+        const version = ++authChangeVersion;
+        if (!firebaseUser) {
+          callback(publicSession());
+          return;
+        }
+        try {
+          const user = await resolveProfile(firebaseUser);
+          if (!active || version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
+          callback({ user, isAuthenticated: true, role: user.role, isPrototypeSession: false });
+        } catch (error) {
+          if (!active || version !== authChangeVersion || auth.currentUser?.uid !== firebaseUser.uid) return;
+          onError?.(error);
+          // A temporary Firestore/network failure is not a logout signal. Keep the
+          // Firebase identity and deny protected UI until its trusted profile resolves.
+          if (!isAuthorizationResolutionError(error)) return;
+          // Restricted or unauthorized profiles must not retain an app session.
+          try { await (await import('./studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
+          await firebaseSignOut(auth);
+          if (active && version === authChangeVersion) callback(publicSession());
+        }
+      });
+    }).catch(error => {
+      if (active) onError?.(error);
     });
+    return () => {
+      active = false;
+      authChangeVersion += 1;
+      unsubscribe?.();
+    };
   },
 
   async signInWithCredentials(email: string, passwordCandidate: string, expectedRole?: UserRole): Promise<AuthSession> {
+    await authPersistenceReady;
     const cleanEmail = (email || '').trim().toLowerCase();
     if (!cleanEmail || typeof passwordCandidate !== 'string' || !passwordCandidate) {
       throw new Error('Email and password are required.');
@@ -255,9 +281,9 @@ export const IdentityAccessService = {
       }
       return { user, isAuthenticated: true, role: user.role, isPrototypeSession: false };
     } catch (error) {
-      // If Firebase credentials succeeded but the app profile/role was invalid,
-      // do not leave that Firebase identity signed in.
-      if (signedInUid && auth.currentUser?.uid === signedInUid) {
+      // Sign out only when the resolved profile proves this identity is restricted
+      // or unauthorized. Transient Firestore/network errors must not destroy login.
+      if (signedInUid && auth.currentUser?.uid === signedInUid && isAuthorizationResolutionError(error)) {
         try { await firebaseSignOut(auth); } catch { /* preserve the original error */ }
       }
       const code = (error as { code?: string })?.code;
@@ -286,6 +312,7 @@ export const IdentityAccessService = {
     primaryIntention?: string;
     consentAccepted: boolean;
   }): Promise<AuthSession> {
+    await authPersistenceReady;
     const name = data.name.trim();
     const email = data.email.trim().toLowerCase();
     if (!name) throw new Error('Please enter your full name.');
@@ -331,6 +358,7 @@ export const IdentityAccessService = {
   },
 
   async signOut(): Promise<void> {
+    await authPersistenceReady;
     try { await (await import('./studio/pushNotifications')).disableStudioPush(); } catch { /* local FCM deletion is attempted even if backend is unavailable */ }
     await firebaseSignOut(auth);
   },

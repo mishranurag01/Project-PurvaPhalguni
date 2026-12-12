@@ -1,9 +1,11 @@
 import { validateBookingQuote, CatalogChangedError } from './bookingQuote';
-import { ensurePublicReference } from "./payments/manual/customerPayments";
-import { customerPaymentsRouter } from "./payments/manual/routes";
+import { ensurePublicReference } from "./payments/customerPayments";
+import { customerPaymentsRouter } from "./payments/routes";
+import { customerRefundsRouter } from "./payments/refunds/routes";
 import { createReceiptOwnerRouter } from "./receiptServices";
 import { createServiceAcceptanceRouter } from "./serviceAcceptance";
-import { bookingDraftRouter } from "./bookingDrafts";
+import { bookingDraftRouter, discardExpiredDraft } from "./bookingDrafts";
+import { bookingDraftExpired } from "../shared/bookingDraft";
 import {
   loadPaymentReceipt,
   paymentReceiptHtml,
@@ -11,6 +13,7 @@ import {
 } from "./paymentReceipt";
 import { authenticatedApiBudget } from "./apiRateLimit";
 import { checkBookingRequestPolicy } from "./bookingRequestPolicy";
+import { bookingDocumentForOwner, bookingDocumentPdf } from "./bookingDocument";
 import { isActiveStatus } from "../shared/accountStatus";
 import { nodeFirebaseIdentity } from "./firebaseIdentity";
 /** Unpaid request intake only. Never establishes payment or availability. */
@@ -18,15 +21,16 @@ import { Router } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { getFirebaseAdminServices } from "./firebaseAdmin";
 import type { BookingSession } from "../types/practice";
+import { readAdminResource } from "./adminResources";
 import {
   normalizeRequest,
-  requestPrice,
   RequestError,
 } from "./bookingValidation";
 
 export const bookingRequestsRouter = Router();
 bookingRequestsRouter.use("/draft", bookingDraftRouter);
 bookingRequestsRouter.use(customerPaymentsRouter);
+bookingRequestsRouter.use(customerRefundsRouter);
 bookingRequestsRouter.use(createReceiptOwnerRouter());
 bookingRequestsRouter.use(createServiceAcceptanceRouter());
 bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
@@ -80,6 +84,60 @@ bookingRequestsRouter.get("/:id/payment-receipt", async (req, res) => {
         error instanceof RequestError
           ? error.message
           : "Receipt generation is unavailable.",
+    });
+  }
+});
+
+bookingRequestsRouter.get("/:id/booking-document", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  if (process.env.STUDIO_BACKEND_ENABLED !== "true") {
+    res.status(503).json({ error: "Booking documents are unavailable." });
+    return;
+  }
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) {
+    res.status(401).json({ error: "Client sign-in required." });
+    return;
+  }
+  let uid: string;
+  try {
+    uid = (
+      await nodeFirebaseIdentity(
+        getFirebaseAdminServices().auth,
+      ).verifyFreshIdentity(token)
+    ).uid;
+  } catch {
+    res.status(401).json({ error: "Client sign-in could not be verified." });
+    return;
+  }
+  if (!authenticatedApiBudget(req, res, uid)) return;
+  try {
+    const result = await bookingDocumentForOwner(
+      getFirebaseAdminServices().db,
+      uid,
+      req.params.id,
+    );
+    const pdf = await bookingDocumentPdf(result);
+    res.setHeader("X-Purva-Document", result.kind + "-v1");
+    res.setHeader(
+      "X-Purva-Document-Number",
+      String(result.document.documentNumber),
+    );
+    res
+      .type("application/pdf")
+      .setHeader(
+        "Content-Disposition",
+        `attachment; filename="${result.filename}"`,
+      );
+    res.send(pdf);
+  } catch (error) {
+    res.removeHeader("X-Purva-Document");
+    res.removeHeader("X-Purva-Document-Number");
+    res.status(error instanceof RequestError ? error.status : 503).json({
+      error:
+        error instanceof RequestError
+          ? error.message
+          : "Booking document generation is unavailable.",
     });
   }
 });
@@ -161,11 +219,10 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
     const bookingRef = db.collection("bookings").doc(id);
     const keyRef = db.doc("bookingRequestKeys/" + id);
     const result = await db.runTransaction(async (tx) => {
-      const [profile, previous, catalog, key, solePractitioner, reservedReference, draft] =
+      const [profile, previous, key, solePractitioner, reservedReference, draft] =
         await Promise.all([
           tx.get(db.collection("users").doc(uid)),
           tx.get(bookingRef),
-          tx.get(db.doc("publicCatalog/vision")),
           tx.get(keyRef),
           solePractitionerId
             ? tx.get(db.doc("users/" + solePractitionerId))
@@ -222,11 +279,25 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         tx.create(keyRef, { digest, bookingId: original.id });
         return { booking: { ...original.data(), id: original.id } as BookingSession, replay: true };
       }
-      if (input.publicReference && (!draft.exists || draft.get("publicReference") !== publicReference ||
-          !Number.isFinite(Date.parse(draft.get("expiresAt"))) || Date.parse(draft.get("expiresAt")) <= Date.now()))
-        throw new RequestError(410, "Draft expired or unavailable. Reload and start a fresh booking.");
-      if (input.publicReference && (draft.get("revision") || 0) !== input.draftRevision)
-        throw new RequestError(409,"Draft changed in another tab. Reload before continuing to payment.");
+      if (input.publicReference) {
+        const stored = draft.data() as
+          | { createdAt?: unknown; expiresAt?: unknown; ownerUid?: unknown; fields?: Record<string, unknown> }
+          | undefined;
+        // Conversion applies the same immutable 10-minute TTL as the draft API, so a
+        // legacy draft carrying a longer stored deadline still dies at creation + TTL.
+        if (!draft.exists || draft.get("publicReference") !== publicReference ||
+            (typeof stored?.ownerUid === "string" && stored.ownerUid !== uid) ||
+            bookingDraftExpired(stored))
+          throw new RequestError(410, "Draft expired or unavailable. Start a fresh booking and submit again.");
+        const fields = stored?.fields || {};
+        const channel = input.communicationChannel || "";
+        if ((fields.serviceId && fields.serviceId !== input.serviceId) ||
+            (fields.consultationMode && (fields.consultationMode !== input.consultationMode ||
+              (fields.communicationChannel || "") !== channel)))
+          throw new RequestError(409, "Draft details changed. Save the latest consultation details before continuing to payment.");
+        if ((draft.get("revision") || 0) !== input.draftRevision)
+          throw new RequestError(409,"Draft changed in another tab. Reload before continuing to payment.");
+      }
       const policy = await checkBookingRequestPolicy(
         db,
         tx,
@@ -242,7 +313,11 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       }
       if (Date.parse(input.requestedStartAt) <= Date.now())
         throw new RequestError(400, "Choose a future date/time preference.");
-      const service = validateBookingQuote(input, catalog.data()?.services);
+      // Shared administration read preserves administrator-owned durations and
+      // overlays only the persisted legacy public price/availability fields.
+      // The reader restores fixed identity metadata for older catalog rows.
+      const catalogServices = (await readAdminResource(db, "services", tx)).value;
+      const service = validateBookingQuote(input, catalogServices);
       if (
         solePractitionerId &&
         (!solePractitioner?.exists ||
@@ -264,6 +339,8 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         clientName: input.clientName,
         clientEmail: email,
         practitionerPreference: input.practitionerPreference,
+        consultationMode: input.consultationMode,
+        ...(input.communicationChannel ? { communicationChannel: input.communicationChannel } : {}),
         clientPhone: input.clientPhone,
         whatsappConsent: input.whatsappConsent,
         whatsappConsentAt: input.whatsappConsent ? now : null,
@@ -274,13 +351,15 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         serviceId: input.serviceId,
         serviceCode: service.code,
         serviceName: service.name,
-        serviceDescription: String(catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.fullDesc || catalog.data()?.services?.find((s: any) => s.id === input.serviceId)?.shortDesc || "").slice(0, 1000),
+        serviceDescription: String(catalogServices.find((s: any) => s.id === input.serviceId)?.fullDesc || catalogServices.find((s: any) => s.id === input.serviceId)?.shortDesc || "").slice(0, 1000),
         date: input.date,
         timeSlot: input.time,
         requestedStartAt: input.requestedStartAt,
         appointmentTimezone: input.timezone,
         status: "pending_verification",
         paymentStatus: "pending",
+        // Marks the trusted payment path; legacy bookings without it were paid via UPI reconciliation.
+        paymentChannel: "gateway",
         amount: service.amount,
         currency: "INR",
         version: 1,
@@ -329,6 +408,12 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
         readBy: [],
       });
       return { booking, replay: false };
+    }).catch(async (error: unknown) => {
+      // An expired draft is never converted; drop it right away so the client's next
+      // attempt registers a fresh draft instead of rediscovering stale state.
+      if (error instanceof RequestError && error.status === 410)
+        await discardExpiredDraft(db, uid).catch(() => {});
+      throw error;
     });
     // Never return internal request digest, birth details or consultation intentions.
     const b = result.booking as BookingSession & { publicReference?: string };

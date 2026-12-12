@@ -106,7 +106,7 @@ origins are not exact https origins, a sandbox points at the live provider host,
 fingerprint of the whole config including `FIREBASE_PRIVATE_KEY`, so rotating
 any secret builds a fresh client instead of reusing a stale one.
 
-## Deploy (owner approval required)
+## Deploy sandbox Worker (after secrets are configured)
 
 ```bash
 npm run build:payment-gateway      # writes build/payment-gateway, no routes
@@ -114,9 +114,37 @@ cd build/payment-gateway
 npx wrangler deploy                 # only after owner approval and secrets set
 ```
 
-The generated `wrangler.json` has `routes: []`, `workers_dev: false` and
-`preview_urls: false`. Attaching a hostname and enabling production is an owner
-decision.
+The test build exposes the Worker on the account's `workers.dev` hostname and
+keeps `preview_urls: false`. For the connected account, the test endpoint is
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`. The
+`purvaphalguni.com` zone is not attached to the currently connected Cloudflare
+account, so a branded `payments-test.purvaphalguni.com` custom domain cannot be
+created from that account yet. The generated config remains sandbox-only.
+Do not set `VITE_PAYMENT_GATEWAY_URL` until the Worker is deployed and its
+`/healthz` endpoint reports a configured sandbox environment.
+
+The generated config supplies the safe, non-secret sandbox endpoint, return
+origin, exact CORS allowlist, API version and Firebase project ID. Before
+deployment, add these values in Wrangler/Cloudflare as appropriate:
+
+- Variable `PAYMENT_GATEWAY_KEY_ID`: Cashfree sandbox App ID.
+- Variable `FIREBASE_CLIENT_EMAIL`: service-account client email for the same
+  Firebase project used by the test website.
+- Encrypted secret `PAYMENT_GATEWAY_KEY_SECRET`: Cashfree sandbox Secret Key.
+- Encrypted secret `FIREBASE_PRIVATE_KEY`: matching Firebase service-account
+  private key. Store it as a Worker secret, not a Pages variable.
+- Optional encrypted secret `PAYMENT_GATEWAY_WEBHOOK_SECRET`: only if Cashfree
+  provides a separate webhook signing secret; otherwise it falls back to the
+  Cashfree Secret Key.
+
+After setting those values, deploy the generated artifact and confirm
+`/healthz` reports a configured sandbox environment. Register three Cashfree
+Payment Gateway webhook entries at
+`https://purvaphalguni-payment-gateway.mishranurag01.workers.dev/v1/payment-webhooks`:
+`SUCCESS_PAYMENT`, `FAILED_PAYMENT` and `USER_DROPPED_PAYMENT`, each using
+API version `2025-01-01` and the default retry policy. Then set the website build variable
+`VITE_PAYMENT_GATEWAY_URL=https://purvaphalguni-payment-gateway.mishranurag01.workers.dev`.
+The browser URL is public and contains no credential material.
 
 ## Worker runtime limits
 
@@ -135,6 +163,28 @@ Service-account JWT sign (token cached after first): cpu 0.8 µs/op, wall 0.4 µ
 
 Node CPU time is only a proxy: real Workerd CPU and subrequest counts require a
 deploy in the owner's account, and are not yet measured.
+
+## Build prerequisites
+
+Use Node.js 24.12.0 or newer for repository builds. Both Cloudflare Pages
+deployment environments for this test project are pinned to Node.js 24.22.3.
+The Pages primary deployment serves `test.purvaphalguni.com` from
+`fix-and-improvements`; `main`, `VISION` and `J.A.R.V.I.S` remain preview
+branches. The apex `purvaphalguni.com` domain is not attached to this project.
+This avoids engine mismatches in the current Firebase SDK packages.
+
+The test Pages environment is pinned to Node.js 24.22.3. Before promoting a
+payment change, verify the dependency audit, run the payment acceptance suite,
+and build the Worker bundle.
+
+The payment-specific CI gate runs `npm run test:payment-gateway` followed by
+`npm run build:payment-gateway`. The bundle build is local-only: it does not
+deploy a Worker, create routes, or embed credentials.
+
+Keep the root lockfile integrity-pinned. Apply dependency security updates with
+`npm audit fix --package-lock-only`, review the resulting lockfile diff, and
+commit the generated registry SHA-512 integrity metadata. Do not silence audit
+findings or hand-edit package integrity values.
 
 ## Tests
 

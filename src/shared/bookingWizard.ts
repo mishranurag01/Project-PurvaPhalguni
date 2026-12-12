@@ -1,5 +1,5 @@
 import { servicePriceDisplay } from "../utils/servicePricing";
-import { birthIssue, calendarDateValid } from "./birthValidation";
+import { birthIssue, calendarDateValid, calendarToday } from "./birthValidation";
 import type { ServicePlan } from "../types/practice";
 import { SERVICE_IDENTITIES } from "./publicServiceCatalog";
 export const BOOKING_STEPS = [
@@ -22,7 +22,11 @@ export function requestableService(service: ServicePlan | undefined): boolean {
     servicePriceDisplay(service.visionPricing).amount === service.price
   );
 }
+export type ConsultationMode = "in_person" | "online_text";
+export type CommunicationChannel = "whatsapp" | "telegram" | "email";
 export interface WizardFields {
+  consultationMode: ConsultationMode | "";
+  communicationChannel: CommunicationChannel | "";
   service?: ServicePlan;
   signedIn: boolean;
   name: string;
@@ -42,6 +46,14 @@ export interface WizardFields {
 }
 const dateValid = calendarDateValid;
 const timeValid = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+/** A same-day time must still be in the future in the booking's IST timezone. */
+export function preferredTimeIsPast(date: string, time: string, now = Date.now()): boolean {
+  if (!date || !time || date !== calendarToday(now) || !timeValid(time)) return false;
+  const currentTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(now));
+  return time <= currentTime;
+}
 type StepRule = (fields: WizardFields, now: number) => string;
 /**
  * Every stage that blocks progression owns one rule here, keyed by its name in
@@ -49,10 +61,15 @@ type StepRule = (fields: WizardFields, now: number) => string;
  * validate and are satisfied.
  */
 const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
-  Service: (f) =>
-    requestableService(f.service)
-      ? ""
-      : "Choose an enabled service. Locked services cannot be requested.",
+  Service: (f) => {
+    if (f.consultationMode !== "in_person" && f.consultationMode !== "online_text")
+      return "Choose an available consultation mode. Video consultations are not available yet.";
+    if (f.consultationMode === "online_text" && !["whatsapp", "telegram", "email"].includes(f.communicationChannel))
+      return "Choose your preferred communication channel for a text consultation.";
+    if (f.consultationMode === "in_person" && f.communicationChannel)
+      return "Communication channel is only used for text consultations.";
+    return requestableService(f.service) ? "" : "Choose an enabled service. Locked services cannot be requested.";
+  },
   "Preferred Date & Time": (f, now) =>
     dateValid(f.date) &&
     timeValid(f.time) &&
@@ -70,6 +87,8 @@ const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
       (f.whatsappConsent && !phone)
     )
       return "Enter a phone number with + and its country code, or turn off optional WhatsApp contact.";
+    if (f.consultationMode === "online_text" && f.communicationChannel === "whatsapp" && !phone)
+      return "Add a phone number with its country code to use WhatsApp for your text consultation.";
     return "";
   },
   "Consultation Details & Consent": (f, now) => {
