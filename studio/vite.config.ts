@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
   if (previewConfig && !release) throw new Error("Preview Studio requires release mode; local emulator output cannot be a preview.");
   const config = publicFirebaseConfig(
     release
-      ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON || "null")
+      ? (process.env.STUDIO_FIREBASE_CONFIG_JSON ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON) : { ...websiteFirebaseConfig, apiKey: process.env.VITE_FIREBASE_API_KEY })
       : localConfig,
   );
   if (release && (!config?.projectId || !config?.apiKey || !config?.appId))
