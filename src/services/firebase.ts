@@ -1,7 +1,8 @@
 import { loopbackEmulatorHost } from '../shared/emulatorHosts';
 /**
  * Firebase Client SDK Initialization & Error Handling
- * Uses the Firebase project configured in firebase-applet-config.json.
+ * Prefers the build-time public Firebase config when Vite supplies one (release
+ * builds), then the Studio config, then the tracked development project.
  */
 
 import { initializeApp } from 'firebase/app';
@@ -25,13 +26,18 @@ if (studioEmulators && inBrowser && !['localhost','127.0.0.1','[::1]'].includes(
   throw new Error('The local Studio build can run only on a loopback host.');
 }
 const studioConfig = import.meta.env?.VITE_STUDIO_FIREBASE_CONFIG;
+// Vite resolves the release public config at build time. It carries the public
+// Web API key and, for a production build, the production project ID.
+const buildConfig = import.meta.env?.VITE_FIREBASE_PUBLIC_CONFIG_JSON;
 // The web API key is a public client identifier, but it is still kept out of
 // version control: builds receive it as VITE_FIREBASE_API_KEY (see .env.example).
 const configuredApiKey = import.meta.env?.VITE_FIREBASE_API_KEY
   || (!inBrowser && hasNodeProcess ? process.env.VITE_FIREBASE_API_KEY : undefined);
 const selectedConfig = studioConfig
   ? JSON.parse(studioConfig)
-  : { ...firebaseConfig, apiKey: configuredApiKey };
+  : buildConfig
+    ? JSON.parse(buildConfig)
+    : { ...firebaseConfig, apiKey: configuredApiKey };
 const authEmulatorHost = inBrowser
   ? (studioEmulators ? (import.meta.env?.VITE_STUDIO_AUTH_EMULATOR_HOST || '127.0.0.1:9099') : undefined)
   : (hasNodeProcess ? process.env.FIREBASE_AUTH_EMULATOR_HOST : undefined);

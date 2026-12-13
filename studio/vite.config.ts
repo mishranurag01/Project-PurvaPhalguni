@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
 import websiteFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 import { previewFirebaseConfig, publicFirebaseConfig, requireSharedProject } from "./config.ts";
+import { resolvePublicFirebaseConfig } from "../src/shared/firebasePublicConfig.ts";
 import { defineConfig, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -67,7 +68,17 @@ export default defineConfig(({ mode }) => {
     throw new Error(
       "Release requires explicit public STUDIO_FIREBASE_CONFIG_JSON. No implicit production target.",
     );
-  if (release) requireSharedProject(config, previewConfig?.projectId || websiteFirebaseConfig.projectId);
+  // The Studio release must share the website's public project. The website
+  // project now comes from the same build-time variables the site build uses.
+  const websiteProject = release
+    ? resolvePublicFirebaseConfig(websiteFirebaseConfig, process.env, {
+        releaseEnvironment:
+          process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production",
+        allowDevelopmentProject:
+          process.env.VITE_ALLOW_DEVELOPMENT_FIREBASE_PROJECT === "true",
+      }).projectId
+    : websiteFirebaseConfig.projectId;
+  if (release) requireSharedProject(config, previewConfig?.projectId || websiteProject);
   let revision = "unversioned";
   try {
     revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
