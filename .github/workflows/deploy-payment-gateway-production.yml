@@ -43,14 +43,14 @@ jobs:
 
       - name: Build production Worker bundle
         env:
-          FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL_PRODUCTION }}
+          FIREBASE_CLIENT_EMAIL: ${{ (vars.FIREBASE_CLIENT_EMAIL_PRODUCTION || vars.FIREBASE_CLIENT_EMAIL) }}
         run: |
           test -n "$FIREBASE_CLIENT_EMAIL"
           npm run build:payment-gateway
 
       - name: Verify production-only artifact
         env:
-          FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL_PRODUCTION }}
+          FIREBASE_CLIENT_EMAIL: ${{ (vars.FIREBASE_CLIENT_EMAIL_PRODUCTION || vars.FIREBASE_CLIENT_EMAIL) }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
