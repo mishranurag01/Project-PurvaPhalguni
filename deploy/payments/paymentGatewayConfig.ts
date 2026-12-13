@@ -11,7 +11,22 @@ export function paymentGatewayWorkerConfig() {
     workers_dev: true,
     preview_urls: false,
     routes: [],
-    observability: { enabled: true },
+    observability: {
+      enabled: true,
+      head_sampling_rate: 1,
+      redact_query_string: false,
+      logs: {
+        enabled: true,
+        head_sampling_rate: 1,
+        persist: true,
+        invocation_logs: true,
+      },
+      traces: {
+        enabled: true,
+        head_sampling_rate: 1,
+        persist: true,
+      },
+    },
     vars: {
       PAYMENT_GATEWAY_MODE: "production",
       PAYMENT_GATEWAY_API_ORIGIN: "https://api.cashfree.com",
