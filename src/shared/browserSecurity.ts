@@ -1,6 +1,6 @@
-export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni092.firebaseapp.com';
-// Exact sandbox payment Worker origin; browser CSP must permit the frontend's authenticated API calls.
-export const PAYMENT_GATEWAY_ORIGIN = 'https://purvaphalguni-payment-gateway.mishranurag01.workers.dev';
+export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni-production.firebaseapp.com';
+// Exact production payment Worker origin; browser CSP must permit authenticated checkout requests.
+export const PAYMENT_GATEWAY_ORIGIN = 'https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev';
 export const API_SECURITY_HEADERS: Record<string,string> = {
   'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
@@ -20,7 +20,6 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   if(options.localEmulators)connect.push('http://127.0.0.1:8080','http://127.0.0.1:9099','http://localhost:8080','http://localhost:9099');
   const csp=["default-src 'none'","base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'",
     "script-src 'self' https://apis.google.com https://www.gstatic.com",
-    // React/Framer Motion style attributes and Tailwind/custom inline style blocks.
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob: https://www.google.com/images/cleardot.gif https://commons.wikimedia.org https://upload.wikimedia.org",
@@ -30,20 +29,18 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   return {...API_SECURITY_HEADERS,'Content-Security-Policy':csp,'Referrer-Policy':'strict-origin-when-cross-origin',
     'Cross-Origin-Opener-Policy':'same-origin-allow-popups',
     'Permissions-Policy':`camera=(), microphone=(), geolocation=${options.studio?'()':'(self)'}`,
-    // Initial host-only policy: no preload or unverified subdomain commitment.
     'Strict-Transport-Security':'max-age=86400',
   };
 }
 export function renderBrowserHeaders(options: Parameters<typeof browserSecurityHeaders>[0] = {}) {
-  const base=Object.entries(browserSecurityHeaders(options)).map(([key,value])=>`  ${key}: ${value}`).join('\n');
-  return `/*\n${base}\n/\n  Cache-Control: no-store\n/index.html\n  Cache-Control: no-store\n/404.html\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/offline.html\n  Cache-Control: no-cache\n/api/*\n  Cache-Control: no-store\n/release.json\n  Cache-Control: no-store\n/RELEASE_COMMIT\n  Cache-Control: no-store\n/sw.js\n  Cache-Control: no-cache\n/asset-manifest.js\n  Cache-Control: no-cache\n`;
+  const base=Object.entries(browserSecurityHeaders(options)).map(([key,value])=>`  ${key}: ${value}`).join('\\n');
+  return `/*\\n${base}\\n/\\n  Cache-Control: no-store\\n/index.html\\n  Cache-Control: no-store\\n/404.html\\n  Cache-Control: no-store\\n  X-Robots-Tag: noindex\\n/offline.html\\n  Cache-Control: no-cache\\n/api/*\\n  Cache-Control: no-store\\n/release.json\\n  Cache-Control: no-store\\n/RELEASE_COMMIT\\n  Cache-Control: no-store\\n/sw.js\\n  Cache-Control: no-cache\\n/asset-manifest.js\\n  Cache-Control: no-cache\\n`;
 }
-
 /** Reuse the built static policy for the optional Express HTML host. */
 export function globalBrowserHeaders(text: string): Record<string,string> {
   const headers:Record<string,string>={};let active=false;
-  for(const line of text.split('\n')){
-    if(line.trim()&&!/^\s/.test(line)){active=line.trim()==='/*';continue;}
+  for(const line of text.split('\\n')){
+    if(line.trim()&&!/^\\s/.test(line)){active=line.trim()==='/*';continue;}
     if(!active)continue;
     const index=line.indexOf(':');if(index<0)continue;
     const name=line.slice(0,index).trim(),value=line.slice(index+1).trim();
