@@ -33,11 +33,11 @@ export function paymentGatewayWorkerConfig() {
       PAYMENT_GATEWAY_API_VERSION: "2025-01-01",
       PAYMENT_GATEWAY_PUBLIC_ORIGIN: "https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev",
       PAYMENT_GATEWAY_RETURN_URL: "https://purvaphalguni.com/",
-      PAYMENT_GATEWAY_ALLOWED_ORIGINS: "https://purvaphalguni.com,https://studio.purvaphalguni.com",
+      PAYMENT_GATEWAY_ALLOWED_ORIGINS: "https://purvaphalguni-production.pages.dev,https://purvaphalguni-studio-production-live.pages.dev,https://purvaphalguni.com,https://studio.purvaphalguni.com",
       FIREBASE_PROJECT_ID: "purvaphalguni-production",
       // Set the dedicated production service-account email as a Worker variable.
       // An empty value keeps the gateway fail-closed until credentials are installed.
-      FIREBASE_CLIENT_EMAIL: "",
+      FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL?.trim() || "",
       PAYMENT_GATEWAY_USER_DAILY_LIMIT: "5",
       PAYMENT_GATEWAY_IP_DAILY_LIMIT: "20",
       PAYMENT_GATEWAY_COOLDOWN_SECONDS: "15",
