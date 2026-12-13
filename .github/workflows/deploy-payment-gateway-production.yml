@@ -1,0 +1,65 @@
+name: Deploy Payment Gateway Worker PRODUCTION
+
+# Deliberate manual deployment only. This deploys the production Worker code;
+# it does not enable customer payments without the encrypted live credentials
+# and PAYMENT_GATEWAY_LIVE_ACK binding.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-payment-worker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: production
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test payment gateway
+        run: npm run test:payment-gateway
+
+      - name: Build production Worker bundle
+        run: npm run build:payment-gateway
+
+      - name: Verify production-only artifact
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(fs.readFileSync('build/payment-gateway/wrangler.json', 'utf8'));
+          const source = fs.readFileSync('build/payment-gateway/worker.mjs', 'utf8');
+          if (config.name !== 'purvaphalguni-payment-gateway') throw new Error('Unexpected Worker name');
+          if (config.vars.PAYMENT_GATEWAY_MODE !== 'production') throw new Error('Worker is not production mode');
+          if (config.vars.PAYMENT_GATEWAY_API_ORIGIN !== 'https://api.cashfree.com') throw new Error('Cashfree live API origin missing');
+          if (config.vars.FIREBASE_PROJECT_ID !== 'purvaphalguni-production') throw new Error('Production Firebase project missing');
+          if (/sandbox\\.cashfree\\.com|purvaphalguni092|TEST[0-9A-F]{8}/i.test(JSON.stringify(config))) throw new Error('Sandbox configuration found');
+          if (/PAYMENT_GATEWAY_KEY_SECRET|FIREBASE_PRIVATE_KEY/.test(JSON.stringify(config))) throw new Error('Secret material must not be in deployment config');
+          if (!source.includes('payment_gateway_unconfigured')) throw new Error('Expected fail-closed configuration guard missing');
+          console.log('PASS: production-only Worker bundle; no secrets in artifact');
+          NODE
+
+      - name: Deploy production Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_PRODUCTION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_PRODUCTION }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@4 deploy --config build/payment-gateway/wrangler.json
