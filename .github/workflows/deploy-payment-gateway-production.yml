@@ -42,15 +42,24 @@ jobs:
         run: npm run test:payment-gateway
 
       - name: Build production Worker bundle
+        id: build
         env:
-          FIREBASE_CLIENT_EMAIL: ${{ (vars.FIREBASE_CLIENT_EMAIL_PRODUCTION || vars.FIREBASE_CLIENT_EMAIL) }}
+          FIREBASE_CLIENT_EMAIL_OVERRIDE: ${{ (vars.FIREBASE_CLIENT_EMAIL_PRODUCTION || vars.FIREBASE_CLIENT_EMAIL) }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
-          test -n "$FIREBASE_CLIENT_EMAIL"
+          EMAIL="$FIREBASE_CLIENT_EMAIL_OVERRIDE"
+          if [ -z "$EMAIL" ] && [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            EMAIL="$(node -e 'const x=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON); process.stdout.write(typeof x.client_email === "string" ? x.client_email : "")')"
+          fi
+          test -n "$EMAIL"
+          echo "firebase_client_email=$EMAIL" >> "$GITHUB_OUTPUT"
+          export FIREBASE_CLIENT_EMAIL="$EMAIL"
+          unset FIREBASE_SERVICE_ACCOUNT_JSON
           npm run build:payment-gateway
 
       - name: Verify production-only artifact
         env:
-          FIREBASE_CLIENT_EMAIL: ${{ (vars.FIREBASE_CLIENT_EMAIL_PRODUCTION || vars.FIREBASE_CLIENT_EMAIL) }}
+          FIREBASE_CLIENT_EMAIL: ${{ steps.build.outputs.firebase_client_email }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
