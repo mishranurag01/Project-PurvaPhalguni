@@ -69,7 +69,7 @@
   <div class="meta">
     <span><b>Date</b> 2026-12-13</span>
     <span><b>Branch</b> pre-production</span>
-    <span><b>Code under verification</b> 5605917</span>
+    <span><b>Code under verification</b> db522a0</span>
     <span><b>Runtime</b> Node v24.23.0 · npm 11.21.3</span>
   </div>
 </header>
@@ -145,13 +145,13 @@ omitted from the print output.</p>
     <tr>
       <td>CI</td>
       <td>GitHub Actions, Validate PurvaPhalguni</td>
-      <td><b>Pass</b> on 5605917</td>
+      <td><b>Pass</b> on db522a0</td>
     </tr>
     <tr>
       <td>Performance budget</td>
       <td><code>npm run bench</code></td>
       <td><b>Pass</b> — builds into a throwaway directory and reports gzipped JS + CSS transfer size:
-      1,115,797 B total (61 JS files, 6 CSS files); 1,115,714 B before the overlap fixes, so the change adds 83 B</td>
+      1,115,690 B total (61 JS files, 6 CSS files); 1,115,714 B before the overlap fixes, so the change is 24 B smaller</td>
     </tr>
   </tbody>
 </table>
@@ -188,13 +188,13 @@ emulator-gated suites by design — <code>npm run test:all</code> is the release
     </tr>
   </tbody>
 </table>
-<p>On <code>/policy/privacy</code> at 390 px the layout checker reports overlaps that come from fixed
-overlays, not from reflow. Two of them were defects and are fixed: the “connect” widget’s call-out is now a
-hover/focus reveal instead of a permanently visible sticker over the text, and the first-visit notice’s
-backdrop is now actually hidden once the notice is dismissed instead of staying as a transparent full-screen
-layer at <code>z-index: 49</code>. What remains is the notice itself while it is open (a modal that covers the
-page until dismissed or until it closes by itself) and the widget’s 52 px circular button, which is a fixed
-floating control. The page has no clipped text, no contrast failure and no horizontal overflow.</p>
+<p>On <code>/policy/privacy</code> the layout checker reports overlaps that come from fixed overlays, not from
+reflow. Two of them were defects and are fixed: the “connect” widget’s call-out no longer renders below 640 px,
+where it sat across phone prose, and the first-visit notice’s backdrop is now actually hidden once the notice
+is dismissed instead of staying as a transparent full-screen layer at <code>z-index: 49</code>. What remains is
+the call-out and the widget’s 52 px circular button, which are fixed floating controls over scrolling text, and
+the notice itself while it is open (a modal that covers the page until dismissed or until it closes by
+itself). The page has no clipped text, no contrast failure and no horizontal overflow at either width.</p>
 <p>Two earlier “red” browser runs were diagnosed rather than patched: both were harness artifacts, not app
 defects. One had no server listening on port 3000. The other clicked the header while the first-visit notice
 was open — that notice is modal and deliberately makes the page inert until dismissed, which is the intended
@@ -261,7 +261,7 @@ scanner wrapper reports <code>ERROR</code>, not “clean” — CI is the right 
 <section>
 <h2><span class="num">7.</span> Reproduce these results</h2>
 <pre>git checkout pre-production
-git rev-parse --short HEAD          # 5605917
+git rev-parse --short HEAD          # db522a0
 
 # tests (loopback out of the proxy so the Host-header suite is not rewritten)
 NO_PROXY="localhost,127.0.0.1,127.0.0.2,::1" \
@@ -286,7 +286,7 @@ npx serve dist -l 3000</pre>
 
 <section>
 <h2><span class="num">8.</span> Statement of evidence</h2>
-<p>The checks in §2 and §3 were run in this task on the code at <code>5605917</code>; this report and the
+<p>The checks in §2 and §3 were run in this task on the code at <code>db522a0</code>; this report and the
 documentation updates that accompany it are the only files added after those runs. Figures attributed to an
 earlier pass are labelled in place. Nothing here represents a live production deployment, a payment success
 or an acceptance test against real client data.</p>
