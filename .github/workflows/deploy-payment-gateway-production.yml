@@ -1,9 +1,11 @@
 name: Deploy Payment Gateway Worker PRODUCTION
 
-# Deliberate manual deployment only. This deploys the production Worker code;
-# it does not enable customer payments without the encrypted live credentials
-# and PAYMENT_GATEWAY_LIVE_ACK binding.
+# Deploy the production Worker whenever the production branch changes.
+# The Worker remains fail-closed until all encrypted credentials and the
+# explicit PAYMENT_GATEWAY_LIVE_ACK binding are installed.
 on:
+  push:
+    branches: [production]
   workflow_dispatch:
 
 permissions:
