@@ -174,12 +174,24 @@ emulator-gated suites by design — <code>npm run test:all</code> is the release
       “About — PurvaPhalguni”), no horizontal overflow, no layout finding</td>
     </tr>
     <tr>
+      <td>390 × 844</td>
+      <td>First-visit notice → dismiss → brand heading → menu toggle → <i>Read About</i> → About section;
+      then <code>/policy/privacy</code> directly</td>
+      <td><b>Pass</b> — every assertion matched, route settled on <code>/about</code> (title
+      “About — PurvaPhalguni”); no horizontal overflow, 0 clipped text, 0 low-contrast text on both pages</td>
+    </tr>
+    <tr>
       <td>Phone, tablet, desktop</td>
       <td>Landing → About navigation, accessibility and overflow pass (earlier pass of this remediation)</td>
       <td><b>Pass</b> — three advisory axe notes on <code>/policy/privacy</code> only (see R5)</td>
     </tr>
   </tbody>
 </table>
+<p>On <code>/policy/privacy</code> at 390 px the layout checker reported four overlaps. All four are fixed
+overlays over scrolling text, not reflow defects: the first-visit notice (until it is dismissed) and the
+draggable “connect” widget anchored in a corner. They are listed here rather than “fixed”, because moving a
+deliberate floating control and a modal notice is a design decision, not a layout bug — the page itself has
+no clipped text, no contrast failure and no horizontal overflow.</p>
 <p>Two earlier “red” browser runs were diagnosed rather than patched: both were harness artifacts, not app
 defects. One had no server listening on port 3000. The other clicked the header while the first-visit notice
 was open — that notice is modal and deliberately makes the page inert until dismissed, which is the intended
@@ -257,6 +269,8 @@ npm run lint
 ADMIN_RELEASE_ENV=production \
 VITE_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"&lt;project&gt;.firebaseapp.com","projectId":"&lt;project&gt;","storageBucket":"&lt;project&gt;.firebasestorage.app","messagingSenderId":"...","appId":"..."}' \
 npm run build
+# add CF_PAGES=1 to build for serving from the site root; without it
+# asset URLs are prefixed /Project-PurvaPhalguni/ for GitHub Pages
 
 # the guard: must exit non-zero
 npm run build

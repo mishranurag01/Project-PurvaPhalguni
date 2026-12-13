@@ -207,6 +207,17 @@ Run on the branch head after the last code change:
   no layout, tap-target or serious accessibility findings; three advisory axe
   notes on `/login` and `/policy/privacy` are listed in the remediation record.
 
+### Verification addendum — 390 px phone pass (2026-12-13)
+
+- Browser check of the production bundle at 390×844: pass. Notice → dismiss →
+  `PURVAPHALGUNI` → menu toggle → *Read About* → `/about` (“About — PurvaPhalguni”);
+  no horizontal overflow, 0 clipped text, 0 low-contrast text.
+- `/policy/privacy` at 390×844: no overflow, no clipped text, no contrast failure.
+  The layout checker's four overlaps are fixed overlays (the first-visit notice
+  and the draggable connect widget) over scrolling text, left as designed.
+- Serving the bundle locally needs `CF_PAGES=1` at build time; otherwise asset
+  URLs carry the `/Project-PurvaPhalguni/` Pages prefix and 404 from the site root.
+
 ### Verification addendum — 1440 px rerun (2026-12-13)
 
 - Browser check of the production bundle at 1440×900: pass. The run asserts the
