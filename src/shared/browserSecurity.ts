@@ -33,13 +33,13 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   };
 }
 export function renderBrowserHeaders(options: Parameters<typeof browserSecurityHeaders>[0] = {}) {
-  const base=Object.entries(browserSecurityHeaders(options)).map(([key,value])=>`  ${key}: ${value}`).join('\\n');
-  return `/*\\n${base}\\n/\\n  Cache-Control: no-store\\n/index.html\\n  Cache-Control: no-store\\n/404.html\\n  Cache-Control: no-store\\n  X-Robots-Tag: noindex\\n/offline.html\\n  Cache-Control: no-cache\\n/api/*\\n  Cache-Control: no-store\\n/release.json\\n  Cache-Control: no-store\\n/RELEASE_COMMIT\\n  Cache-Control: no-store\\n/sw.js\\n  Cache-Control: no-cache\\n/asset-manifest.js\\n  Cache-Control: no-cache\\n`;
+  const base=Object.entries(browserSecurityHeaders(options)).map(([key,value])=>`  ${key}: ${value}`).join('\n');
+  return `/*\n${base}\n/\n  Cache-Control: no-store\n/index.html\n  Cache-Control: no-store\n/404.html\n  Cache-Control: no-store\n  X-Robots-Tag: noindex\n/offline.html\n  Cache-Control: no-cache\n/api/*\n  Cache-Control: no-store\n/release.json\n  Cache-Control: no-store\n/RELEASE_COMMIT\n  Cache-Control: no-store\n/sw.js\n  Cache-Control: no-cache\n/asset-manifest.js\n  Cache-Control: no-cache\n`;
 }
 /** Reuse the built static policy for the optional Express HTML host. */
 export function globalBrowserHeaders(text: string): Record<string,string> {
   const headers:Record<string,string>={};let active=false;
-  for(const line of text.split('\\n')){
+  for(const line of text.split('\n')){
     if(line.trim()&&!/^\\s/.test(line)){active=line.trim()==='/*';continue;}
     if(!active)continue;
     const index=line.indexOf(':');if(index<0)continue;
