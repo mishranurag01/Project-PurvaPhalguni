@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project PurvaPhalguni — Production Readiness Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#111111; --muted:#5c5c5c; --paper:#ffffff; --wash:#f6f5f1;
+    --accent:#bb1f1a; --ok:#1a7f37; --line:#d9d6cf; --code:#f2f0ea;
+  }
+  *{box-sizing:border-box}
+  html{font-size:15px}
+  body{
+    margin:0 auto; padding:0 6mm; max-width:186mm; color:var(--ink);
+    font-family:Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.55; background:var(--paper);
+  }
+  @page{size:A4; margin:16mm 15mm}
+  @media print{
+    body{max-width:none; padding:0}
+    section{page-break-before:always}
+    .no-break{page-break-inside:avoid}
+    a{color:inherit; text-decoration:none}
+    pre{white-space:pre-wrap; word-break:break-word}
+    .screen-note{display:none}
+  }
+  header.masthead{border-bottom:3px solid var(--ink); padding:10mm 0 6mm; margin-bottom:8mm}
+  .kicker{font-family:Archivo,Inter,sans-serif; font-weight:700; letter-spacing:.14em; text-transform:uppercase; font-size:.72rem; color:var(--accent)}
+  h1{font-family:Archivo,Inter,sans-serif; font-weight:700; font-size:1.9rem; line-height:1.15; margin:.2rem 0 .4rem}
+  .subtitle{color:var(--muted); font-size:.95rem; margin:0 0 6mm}
+  .meta{display:flex; flex-wrap:wrap; gap:4mm 10mm; font-size:.8rem; color:var(--muted); border-top:1px solid var(--line); padding-top:4mm}
+  .meta b{color:var(--ink); font-weight:600}
+  h2{font-family:Archivo,Inter,sans-serif; font-weight:700; font-size:1.25rem; margin:0 0 4mm; padding-bottom:2mm; border-bottom:2px solid var(--ink)}
+  h2 .num{color:var(--accent)}
+  h3{font-family:Archivo,Inter,sans-serif; font-size:1rem; margin:6mm 0 2mm}
+  p{margin:.4rem 0 .8rem}
+  section{margin:0 0 10mm}
+  table{width:100%; border-collapse:collapse; font-size:.82rem; margin:3mm 0}
+  th{text-align:left; font-family:Archivo,Inter,sans-serif; font-weight:700; font-size:.74rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:2px solid var(--ink); padding:2mm 3mm; vertical-align:top}
+  td{border-bottom:1px solid var(--line); padding:2mm 3mm; vertical-align:top}
+  tr{page-break-inside:avoid}
+  code,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.78em; background:var(--code); padding:.5px 3px; border-radius:2px; word-break:break-all}
+  pre{background:var(--code); border:1px solid var(--line); border-radius:3px; padding:3mm; overflow-x:auto; font-family:"JetBrains Mono",ui-monospace,monospace; font-size:.74rem; line-height:1.45}
+  .badge{display:inline-block; font-family:Archivo,Inter,sans-serif; font-weight:700; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; padding:1mm 3mm; border-radius:2px; color:#fff}
+  .badge.ok{background:var(--ok)} .badge.warn{background:var(--accent)}
+  .badge.grey{background:var(--muted)}
+  .stats{display:flex; gap:4mm; margin:4mm 0; flex-wrap:wrap}
+  .stat{flex:1 1 30mm; border:1px solid var(--line); border-radius:3px; padding:3mm 4mm; text-align:center; page-break-inside:avoid}
+  .stat .v{font-family:Archivo,Inter,sans-serif; font-weight:700; font-size:1.5rem; display:block}
+  .stat .l{font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em}
+  .stat.hot .v{color:var(--accent)}
+  .stat.good .v{color:var(--ok)}
+  ul{margin:.3rem 0 .8rem; padding-left:5mm} li{margin:.25rem 0}
+  .screen-note{font-size:.8rem; color:var(--muted); border-left:3px solid var(--line); padding-left:3mm}
+  .verdict{border:2px solid var(--ink); border-radius:3px; padding:4mm 5mm; margin:0 0 6mm}
+  .verdict p:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="kicker">Project PurvaPhalguni · Release engineering</div>
+  <h1>Production Readiness Report</h1>
+  <p class="subtitle">Code-level status of the <code>pre-production</code> release candidate, the checks that were
+  actually executed, and the exact items that remain owner- or deployment-gated.</p>
+  <div class="meta">
+    <span><b>Date</b> 2026-12-13</span>
+    <span><b>Branch</b> pre-production</span>
+    <span><b>Code under verification</b> 484578b</span>
+    <span><b>Runtime</b> Node v24.23.0 · npm 11.21.3</span>
+  </div>
+</header>
+
+<div class="verdict">
+  <p><span class="badge ok">Code complete</span> <span class="badge warn">Live launch blocked</span></p>
+  <p>Every code-only item in the remediation objective is closed and re-verified on the final code.
+  The release candidate is <b>not</b> live-production ready, because the production Firebase project,
+  hosting runtime, secrets and authenticated end-to-end acceptance all sit with the owner. No deployment,
+  DNS change, rules deployment, payment call or live acceptance test was performed.</p>
+</div>
+
+<div class="stats">
+  <div class="stat good"><span class="v">688</span><span class="l">tests passing</span></div>
+  <div class="stat good"><span class="v">0</span><span class="l">test failures</span></div>
+  <div class="stat good"><span class="v">0</span><span class="l">lint / type errors</span></div>
+  <div class="stat hot"><span class="v">8</span><span class="l">open residual risks</span></div>
+</div>
+
+<section>
+<h2><span class="num">1.</span> Scope and method</h2>
+<p>The branch was inspected end to end: application source, Firebase rules and indexes, Cloudflare/Functions
+artifacts, the payment gateway and staging bundles under <code>deploy/</code>, the GitHub Actions workflows,
+the test suites, and the documentation set. Defects that could be fixed without private credentials, cloud
+account access, billing, DNS, live data or legal determinations were fixed. Everything that needs those was
+written down as an owner step rather than simulated.</p>
+<p>Claims in this report are limited to what a command or a browser run in this task actually produced.
+Where a figure comes from an earlier pass of the same remediation it is labelled as such.</p>
+<p class="screen-note">Print to PDF with the browser's print dialog (A4). Screen-only notes like this one are
+omitted from the print output.</p>
+</section>
+
+<section>
+<h2><span class="num">2.</span> Checks executed on the final code</h2>
+<table>
+  <thead><tr><th>Check</th><th>Command</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Full test suite (unit, integration, rules, emulator-backed)</td>
+      <td><code>npm run test:all</code></td>
+      <td><b>Pass</b> — 688 tests (513 + 53 + 122), 0 failures, exit 0</td>
+    </tr>
+    <tr>
+      <td>Type check / lint</td>
+      <td><code>npm run lint</code> (<code>tsc --noEmit</code>)</td>
+      <td><b>Pass</b> — exit 0</td>
+    </tr>
+    <tr>
+      <td>Release build with explicit production config</td>
+      <td><code>npm run build</code> with <code>ADMIN_RELEASE_ENV=production</code> and <code>VITE_FIREBASE_CONFIG</code></td>
+      <td><b>Pass</b> — release bundle written to <code>dist/</code></td>
+    </tr>
+    <tr>
+      <td>Fail-closed guard</td>
+      <td><code>npm run build</code> with no release config</td>
+      <td><b>Pass</b> — non-zero exit by design; a production build cannot silently ship the development project</td>
+    </tr>
+    <tr>
+      <td>Studio build</td>
+      <td><code>npm run build:studio</code></td>
+      <td><b>Pass</b></td>
+    </tr>
+    <tr>
+      <td>Supply chain</td>
+      <td><code>npm run test:supply-chain</code>, <code>npm run check:supply-chain</code></td>
+      <td><b>Pass</b> — 0 failures</td>
+    </tr>
+    <tr>
+      <td>Browser verification of the release bundle</td>
+      <td>Headless Chromium, 1440 × 900, served from <code>dist/</code></td>
+      <td><b>Pass</b> — see §3</td>
+    </tr>
+    <tr>
+      <td>CI</td>
+      <td>GitHub Actions, Validate PurvaPhalguni</td>
+      <td><b>Pass</b> on 484578b</td>
+    </tr>
+    <tr>
+      <td>Performance budget</td>
+      <td><code>npm run bench</code></td>
+      <td><b>Not available</b> — this repository defines no <code>bench</code> script, so no budget was measured</td>
+    </tr>
+  </tbody>
+</table>
+<p>Running the suite needs the loopback addresses out of the workspace HTTP proxy
+(<code>NO_PROXY="localhost,127.0.0.1,127.0.0.2,::1"</code>); without it, one suite that spoofs a
+<code>Host</code> header is rewritten by the proxy and fails. Plain <code>npm test</code> stops inside the
+emulator-gated suites by design — <code>npm run test:all</code> is the release command.</p>
+</section>
+
+<section>
+<h2><span class="num">3.</span> Browser verification</h2>
+<p>Run against the production bundle (<code>dist/</code>, built with an explicit release config) served on
+<code>127.0.0.1:3000</code>, not the dev server, so the built output is what was exercised.</p>
+<table>
+  <thead><tr><th>Viewport</th><th>Flow</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>1440 × 900</td>
+      <td>First-visit notice → dismiss → brand heading → menu toggle → <i>Read About</i> → About section</td>
+      <td><b>Pass</b> — every assertion matched, route settled on <code>/about</code> (title
+      “About — PurvaPhalguni”), no horizontal overflow, no layout finding</td>
+    </tr>
+    <tr>
+      <td>Phone, tablet, desktop</td>
+      <td>Landing → About navigation, accessibility and overflow pass (earlier pass of this remediation)</td>
+      <td><b>Pass</b> — three advisory axe notes on <code>/policy/privacy</code> only (see R5)</td>
+    </tr>
+  </tbody>
+</table>
+<p>Two earlier “red” browser runs were diagnosed rather than patched: both were harness artifacts, not app
+defects. One had no server listening on port 3000. The other clicked the header while the first-visit notice
+was open — that notice is modal and deliberately makes the page inert until dismissed, which is the intended
+behaviour and is now covered by the flow above.</p>
+<p class="screen-note">Console output during these runs contains <code>firestore.googleapis.com</code>
+failures: the verification bundle points at a placeholder production project and that host is blocked in
+this workspace. It is an environment limit, not an application fault.</p>
+</section>
+
+<section>
+<h2><span class="num">4.</span> Findings and residual risk</h2>
+<p>Each row states who can close it. Nothing in this table is a hidden failure: no check is green because a
+test was weakened, skipped or deleted.</p>
+<table>
+  <thead><tr><th>#</th><th>Finding</th><th>Severity</th><th>Status / owner</th></tr></thead>
+  <tbody>
+    <tr><td>R1</td><td>Production Firebase project is still unconfirmed. The release build fails closed, so a launch cannot silently ship the development project — but the real public config is not in this workspace.</td><td>Blocker for launch</td><td>Owner supplies <code>VITE_FIREBASE_CONFIG</code></td></tr>
+    <tr><td>R2</td><td>Booking browser suites (<code>test:booking:browser</code>, <code>:runtime:</code>, <code>:navigation:</code>) were not executed. They need a live local stack (auth + Firestore emulators and a serving app); the node-level booking and rules suites do run (part of the 688).</td><td>High</td><td>Run on a machine with the local stack</td></tr>
+    <tr><td>R3</td><td>Cumulative layout shift 0.73 on <code>/policy/privacy</code> (budget 0.1), measured in an earlier pass; not re-measured since.</td><td>Medium</td><td>Open — needs a measured fix</td></tr>
+    <tr><td>R4</td><td>Seven phone-width text runs render at 10–11 px (brand and footer lines).</td><td>Medium</td><td>Open — typography pass</td></tr>
+    <tr><td>R5</td><td>Two advisory axe notes on <code>/policy/privacy</code>: heading order and content outside landmarks.</td><td>Low</td><td>Open — accessibility pass</td></tr>
+    <tr><td>R6</td><td>The “Testing Phase” notice renders in the production bundle and gates the page on first visit.</td><td>Low</td><td>Product decision — keep or remove before launch</td></tr>
+    <tr><td>R7</td><td>Runtime hotlinks to <code>framerusercontent.com</code> (hero video) and <code>upload.wikimedia.org</code> (tarot art): third-party availability and privacy exposure.</td><td>Medium</td><td>Open — self-host the assets</td></tr>
+    <tr><td>R8</td><td><code>build:studio</code> ships <code>demoData</code>, including the seeded admin scrypt hash and salt, in the Studio bundle. Docs describe that bundle as a loopback-only local artifact; whether <code>--mode release</code> excludes it is unverified.</td><td>Medium</td><td>Verify or exclude before any Studio deployment</td></tr>
+  </tbody>
+</table>
+<h3>Security scanning</h3>
+<p>Recorded earlier in this remediation with the scanners installed locally: trivy and <code>npm audit</code>
+clean; semgrep 24 findings over 15 rules, each code-relevant hit read and judged acceptable
+(<code>firestore.rules:104</code> public contact doc is get-only; the CORS handler in
+<code>src/server/app.ts</code> never reflects arbitrary origins with credentials; every interpolation in
+<code>src/server/feedback.ts</code> is escaped; the <code>missing-integrity</code> hit on <code>index.html</code>
+is a canonical link, a false positive); gitleaks hits are fixture and demo credential material in
+<code>src/services/demoData.ts</code> and <code>src/tests/</code>. In a workspace without those binaries the
+scanner wrapper reports <code>ERROR</code>, not “clean” — CI is the right place to enforce them.</p>
+</section>
+
+<section>
+<h2><span class="num">5.</span> Owner setup pending</h2>
+<ul>
+  <li>Create or confirm the production Firebase project, then provide the public Web config and the admin
+      release environment (see <code>docs/ENVIRONMENT_VARIABLE_MATRIX.md</code>).</li>
+  <li>Provision the Node hosting runtime for the API and payment gateway, and the secrets they read
+      (see <code>docs/API_ROUTE_INVENTORY.md</code>, <code>docs/RELEASE_AND_ROLLBACK.md</code>).</li>
+  <li>Deploy <code>firestore.rules</code> and <code>firestore.indexes.json</code> to that project, and run a
+      restore drill against a backup before the first real client record exists.</li>
+  <li>Decide the retention and erasure policy (<code>docs/PERSONAL_DATA_RETENTION.md</code>) — the code holds
+      by default and deletes nothing automatically.</li>
+  <li>Keep live payments, receipts and notifications switched off until provider accounts are approved.</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="num">6.</span> Not performed</h2>
+<ul>
+  <li>No deployment to Cloudflare Pages/Workers, Firebase or any other host.</li>
+  <li>No DNS, IAM, billing or plan change; no Firebase project or rules deployment.</li>
+  <li>No live booking, payment, receipt or notification run; no production restore or retention job.</li>
+  <li>No merge into <code>production</code> or any other protected branch.</li>
+</ul>
+<p>Deployment remains manual and stays a separate, explicit approval from the owner.</p>
+</section>
+
+<section>
+<h2><span class="num">7.</span> Reproduce these results</h2>
+<pre>git checkout pre-production
+git rev-parse --short HEAD          # 484578b
+
+# tests (loopback out of the proxy so the Host-header suite is not rewritten)
+NO_PROXY="localhost,127.0.0.1,127.0.0.2,::1" \
+no_proxy="localhost,127.0.0.1,127.0.0.2,::1" npm run test:all
+
+npm run lint
+
+ADMIN_RELEASE_ENV=production \
+VITE_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"&lt;project&gt;.firebaseapp.com","projectId":"&lt;project&gt;","storageBucket":"&lt;project&gt;.firebasestorage.app","messagingSenderId":"...","appId":"..."}' \
+npm run build
+
+# the guard: must exit non-zero
+npm run build
+
+# serve the built bundle, then open it at 1440x900
+npx serve dist -l 3000</pre>
+</section>
+
+<section>
+<h2><span class="num">8.</span> Statement of evidence</h2>
+<p>The checks in §2 and §3 were run in this task on the code at <code>484578b</code>; this report and the
+documentation updates that accompany it are the only files added after those runs. Figures attributed to an
+earlier pass are labelled in place. Nothing here represents a live production deployment, a payment success
+or an acceptance test against real client data.</p>
+<p class="screen-note">Companion documents: <code>docs/PRE_PRODUCTION_AUDIT_2026-12-13.md</code>,
+<code>docs/PRE_PRODUCTION_REMEDIATION_2026-12-13.md</code>, <code>docs/OWNER_HANDOFF.md</code>,
+<code>docs/TESTING_GUIDE.md</code>.</p>
+</section>
+
+</body>
+</html>

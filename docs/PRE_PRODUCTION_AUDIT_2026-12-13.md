@@ -206,3 +206,19 @@ Run on the branch head after the last code change:
 - Browser check of the production bundle at phone, tablet and desktop widths:
   no layout, tap-target or serious accessibility findings; three advisory axe
   notes on `/login` and `/policy/privacy` are listed in the remediation record.
+
+### Verification addendum — 1440 px rerun (2026-12-13)
+
+- Browser check of the production bundle at 1440×900: pass. The run asserts the
+  first-visit notice, dismisses it, matches `PURVAPHALGUNI`, opens the navigation
+  menu, clicks *Read About* and lands on `/about` (“About — PurvaPhalguni”) with
+  no horizontal overflow and no layout finding.
+- The two earlier 1440 red runs were harness artifacts, not app defects. One had
+  no server listening on port 3000. The other clicked the header while the
+  first-visit notice was open: that notice is modal and makes the page inert
+  until dismissed, so header clicks cannot land.
+- `npm run test:all` (with loopback out of `NO_PROXY`), `npm run lint`,
+  `npm run test:supply-chain` and the release build were rerun on the same head
+  with the same results as above; the build without release config still exits
+  non-zero. Handover report: `reports/PRODUCTION_READINESS_2026-12-13.html`.
+

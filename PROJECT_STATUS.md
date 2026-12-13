@@ -26,6 +26,15 @@ server binds loopback and denies unknown Host headers, so preview from a phone
 needs the production server or an explicit `DEV_REMOTE` allowlist. Details in the
 remediation record.
 
+Readiness report for handover: `reports/PRODUCTION_READINESS_2026-12-13.html`
+(print to PDF). It separates code-complete work from owner-gated launch items.
+The last browser pass in it ran against the production bundle at 1440×900 and
+dismissed the first-visit notice before navigating — that notice is modal and
+locks the page until dismissed, which is why earlier automated clicks on the
+header failed; it is intended behaviour, not a defect. Verdict: code complete,
+live launch still blocked on the production Firebase project, hosting runtime
+and owner acceptance.
+
 ## Latest completion review
 
 - Affiliate bulletins and payouts load through authorized Firebase reads (`src/server/affiliatePortal.ts`, `src/services/affiliatePortalService.ts`) instead of the in-memory `PracticeStore` view. Affiliates receive only bulletins addressed to them and only their own payout records; acknowledgement writes are persisted per affiliate.
