@@ -40,7 +40,7 @@ export function renderBrowserHeaders(options: Parameters<typeof browserSecurityH
 export function globalBrowserHeaders(text: string): Record<string,string> {
   const headers:Record<string,string>={};let active=false;
   for(const line of text.split('\n')){
-    if(line.trim()&&!/^\\s/.test(line)){active=line.trim()==='/*';continue;}
+    if(line.trim()&&!/^\s/.test(line)){active=line.trim()==='/*';continue;}
     if(!active)continue;
     const index=line.indexOf(':');if(index<0)continue;
     const name=line.slice(0,index).trim(),value=line.slice(index+1).trim();
