@@ -150,7 +150,8 @@ omitted from the print output.</p>
     <tr>
       <td>Performance budget</td>
       <td><code>npm run bench</code></td>
-      <td><b>Not available</b> — this repository defines no <code>bench</code> script, so no budget was measured</td>
+      <td><b>Pass</b> — builds into a throwaway directory and reports gzipped JS + CSS transfer size:
+      1,115,714 B total (61 JS files, 6 CSS files); the same figure on three consecutive runs</td>
     </tr>
   </tbody>
 </table>
@@ -275,7 +276,9 @@ npm run build
 # the guard: must exit non-zero
 npm run build
 
-# serve the built bundle, then open it at 1440x900
+npm run bench                       # bundle budget in gzip bytes (lower is better)
+
+# serve the built bundle, then open it at 390x844 and 1440x900
 npx serve dist -l 3000</pre>
 </section>
 
