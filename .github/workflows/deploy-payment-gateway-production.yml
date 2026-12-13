@@ -1,7 +1,8 @@
 name: Deploy Payment Gateway Worker PRODUCTION
 
-# Run only when deliberately dispatched after the production Cloudflare
-# deployment token and encrypted runtime credentials have been provisioned.
+# Production deployment requires the Cloudflare deployment credentials and
+# Firebase runtime identity. Set FIREBASE_CLIENT_EMAIL_PRODUCTION as a GitHub
+# Actions repository variable; the private key remains a Cloudflare Worker secret.
 on:
   push:
     branches: [production]
