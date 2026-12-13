@@ -59,9 +59,22 @@ export default defineConfig(({ mode }) => {
   const release = mode === "release";
   const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
   if (previewConfig && !release) throw new Error("Preview Studio requires release mode; local emulator output cannot be a preview.");
+  const websitePublicConfig = release
+    ? resolvePublicFirebaseConfig(websiteFirebaseConfig, process.env, {
+        releaseEnvironment:
+          process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production",
+        allowDevelopmentProject:
+          process.env.VITE_ALLOW_DEVELOPMENT_FIREBASE_PROJECT === "true",
+      })
+    : null;
+  // Studio defaults to the same resolved public Firebase project as the website.
+  // An explicit Studio config remains supported, but must pass the shared-project
+  // check below; no second undocumented repository variable is required.
   const config = publicFirebaseConfig(
     release
-      ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON || "null")
+      ? (process.env.STUDIO_FIREBASE_CONFIG_JSON
+          ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON)
+          : previewConfig || websitePublicConfig)
       : localConfig,
   );
   if (release && (!config?.projectId || !config?.apiKey || !config?.appId))
@@ -71,12 +84,7 @@ export default defineConfig(({ mode }) => {
   // The Studio release must share the website's public project. The website
   // project now comes from the same build-time variables the site build uses.
   const websiteProject = release
-    ? resolvePublicFirebaseConfig(websiteFirebaseConfig, process.env, {
-        releaseEnvironment:
-          process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production",
-        allowDevelopmentProject:
-          process.env.VITE_ALLOW_DEVELOPMENT_FIREBASE_PROJECT === "true",
-      }).projectId
+    ? (previewConfig?.projectId || websitePublicConfig!.projectId)
     : websiteFirebaseConfig.projectId;
   if (release) requireSharedProject(config, previewConfig?.projectId || websiteProject);
   let revision = "unversioned";
