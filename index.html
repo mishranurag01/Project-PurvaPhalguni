@@ -82,11 +82,14 @@
         -webkit-backdrop-filter: blur(7px);
         backdrop-filter: blur(7px);
         opacity: 0;
-        transition: opacity 650ms ease;
+        visibility: hidden;
+        transition: opacity 650ms ease, visibility 0s linear 650ms;
       }
       .pf-testing-first:not(.pf-testing-dismissed) #testing-phase-backdrop {
         display: block;
         opacity: 1;
+        visibility: visible;
+        transition-delay: 0s, 0s;
       }
       .pf-testing-first.pf-testing-dismissed #testing-phase-backdrop {
         display: block;
@@ -95,6 +98,8 @@
       .pf-testing-reopened.pf-testing-reopened #testing-phase-backdrop {
         display: block;
         opacity: 1;
+        visibility: visible;
+        transition-delay: 0s, 0s;
       }
       /* The notice is a press-and-hold control, not selectable/copyable text. */
       #testing-phase-popup, #testing-phase-popup * {

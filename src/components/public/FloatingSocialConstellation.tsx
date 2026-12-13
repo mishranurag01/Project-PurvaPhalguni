@@ -119,7 +119,7 @@ export function FloatingSocialConstellation() {
  const offsets=useMemo(()=>open&&position?chooseOrbit(position):[],[open,position,windowSize]);
  const {width}=windowSize;
  const bubbleRight=position ? point.x+SIZE/2>width/2 : true;
- return <div ref={root} className="fixed z-[90] isolate" style={{left:point.x,top:point.y,width:SIZE,height:SIZE,visibility:position?'visible':'hidden'}} aria-label="Connect with PurvaPhalguni">
+ return <div ref={root} className="fixed z-[90] isolate group" style={{left:point.x,top:point.y,width:SIZE,height:SIZE,visibility:position?'visible':'hidden'}} aria-label="Connect with PurvaPhalguni">
   {contacts.map(({label,Icon},index)=>{
    const offset=offsets[index]??{x:0,y:0};
    const href=label==='Facebook'?'':contacts[index].href;
@@ -137,7 +137,7 @@ export function FloatingSocialConstellation() {
     </span>
    );
   })}
-  {!open&&!dragging&&<span className={`absolute bottom-[calc(100%+12px)] whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#101412] px-3 py-2 text-xs font-medium text-[#E8D0A8] shadow-lg motion-safe:animate-pulse pointer-events-none ${bubbleRight?'right-0':'left-0'}`}>Don't be shy, let's connect</span>}
+  {!open&&!dragging&&<span className={`absolute bottom-[calc(100%+12px)] invisible whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#101412] px-3 py-2 text-xs font-medium text-[#E8D0A8] opacity-0 shadow-lg transition-opacity duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 motion-safe:animate-pulse motion-reduce:transition-none pointer-events-none ${bubbleRight?'right-0':'left-0'}`}>Don't be shy, let's connect</span>}
   <button type="button" aria-label={open?'Close contact options':'Open contact options'} aria-expanded={open}
    onPointerDown={begin} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
    onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setOpen(value=>!value);}}

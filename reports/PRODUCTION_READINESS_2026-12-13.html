@@ -188,11 +188,13 @@ emulator-gated suites by design — <code>npm run test:all</code> is the release
     </tr>
   </tbody>
 </table>
-<p>On <code>/policy/privacy</code> at 390 px the layout checker reported four overlaps. All four are fixed
-overlays over scrolling text, not reflow defects: the first-visit notice (until it is dismissed) and the
-draggable “connect” widget anchored in a corner. They are listed here rather than “fixed”, because moving a
-deliberate floating control and a modal notice is a design decision, not a layout bug — the page itself has
-no clipped text, no contrast failure and no horizontal overflow.</p>
+<p>On <code>/policy/privacy</code> at 390 px the layout checker reports overlaps that come from fixed
+overlays, not from reflow. Two of them were defects and are fixed: the “connect” widget’s call-out is now a
+hover/focus reveal instead of a permanently visible sticker over the text, and the first-visit notice’s
+backdrop is now actually hidden once the notice is dismissed instead of staying as a transparent full-screen
+layer at <code>z-index: 49</code>. What remains is the notice itself while it is open (a modal that covers the
+page until dismissed or until it closes by itself) and the widget’s 52 px circular button, which is a fixed
+floating control. The page has no clipped text, no contrast failure and no horizontal overflow.</p>
 <p>Two earlier “red” browser runs were diagnosed rather than patched: both were harness artifacts, not app
 defects. One had no server listening on port 3000. The other clicked the header while the first-visit notice
 was open — that notice is modal and deliberately makes the page inert until dismissed, which is the intended
