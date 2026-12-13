@@ -1,9 +1,9 @@
 {
-  "authDomain": "purvaphalguni092.firebaseapp.com",
-  "projectId": "purvaphalguni092",
-  "storageBucket": "purvaphalguni092.firebasestorage.app",
-  "messagingSenderId": "543885009758",
-  "appId": "1:543885009758:web:5574bebd24f33d2df4e5cf",
-  "measurementId": "G-7ZVB1BT6SE",
+  "authDomain": "purvaphalguni-production.firebaseapp.com",
+  "projectId": "purvaphalguni-production",
+  "storageBucket": "purvaphalguni-production.firebasestorage.app",
+  "messagingSenderId": "231966083450",
+  "appId": "1:231966083450:web:e9c38373fd246c45136ec3",
+  "measurementId": "G-650BQL7X0J",
   "firestoreDatabaseId": "(default)"
 }
