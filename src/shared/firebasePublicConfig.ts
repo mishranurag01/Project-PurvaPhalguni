@@ -1,11 +1,10 @@
 /**
  * Build-time resolution of the public Firebase Web configuration.
  *
- * `firebase-applet-config.json` describes the development project. A production
- * artifact must never inherit that project implicitly: releases supply an
- * explicit public config through `VITE_FIREBASE_CONFIG` (JSON) or the
- * individual `VITE_FIREBASE_*` variables. A production build that still
- * resolves to the development project fails closed.
+ * `firebase-applet-config.json` supplies the base public config. Releases may
+ * override it through `VITE_FIREBASE_CONFIG` (JSON) or individual
+ * `VITE_FIREBASE_*` variables. A production build that still resolves to the
+ * development project fails closed.
  */
 
 export const DEVELOPMENT_FIREBASE_PROJECT_ID = 'purvaphalguni092';
