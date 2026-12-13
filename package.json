@@ -74,7 +74,8 @@
     "restore:firestore:emulator": "node scripts/firestore-backup/restore.mjs",
     "test:firestore-backup": "node --test scripts/firestore-backup/*.test.mjs",
     "test:firestore-backup:emulator": "XDG_CONFIG_HOME=\"${XDG_CONFIG_HOME:-${TMPDIR:-/tmp}/firebase-tools-config}\" FIREBASE_PROJECT_ID=demo-purvaphalguni npx --yes firebase-tools@15.34.1 emulators:exec --only firestore --project demo-purvaphalguni \"node scripts/firestore-backup/emulator.integration.mjs\"",
-    "test:production-runtime": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/productionApiProxy.test.ts src/tests/firebaseAdminConfig.test.ts && tsx scripts/testProductionStartup.ts"
+    "test:production-runtime": "tsx --test --test-concurrency=1 --test-timeout=120000 src/tests/productionApiProxy.test.ts src/tests/firebaseAdminConfig.test.ts && tsx scripts/testProductionStartup.ts",
+    "build:studio:release": "vite build --config studio/vite.config.ts --mode release"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
