@@ -1,8 +1,8 @@
 import { loopbackEmulatorHost } from '../shared/emulatorHosts';
 /**
  * Firebase Client SDK Initialization & Error Handling
- * Prefers the build-time public Firebase config when Vite supplies one (release
- * builds), then the Studio config, then the tracked development project.
+ * Prefers the Studio config when a Studio build supplies one, then the build-time
+ * public release config, then the tracked development project.
  */
 
 import { initializeApp } from 'firebase/app';

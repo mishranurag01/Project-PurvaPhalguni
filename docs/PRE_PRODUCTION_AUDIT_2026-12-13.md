@@ -162,3 +162,47 @@ A code-complete result means:
 6. The final report clearly separates **code complete**, **owner setup pending**, **deployment not performed**, and **live acceptance not performed**.
 
 A code-only completion must never be represented as full live-production readiness while the owner-managed backend/runtime, secrets, IAM, deployed rules, backup restore, domain/routing and authenticated end-to-end checks remain outstanding.
+
+---
+
+## Remediation status — 2026-12-13 (same branch)
+
+Executed work and evidence are recorded in
+`docs/PRE_PRODUCTION_REMEDIATION_2026-12-13.md`. Summary:
+
+- **P0-B (Firebase release provenance): fixed in code.** Release builds resolve
+  the public Firebase config from build-time variables; a production build that
+  still resolves the development project now fails closed. Verified by unit
+  tests, a failing production build without config, and a passing build whose
+  `release.json`/CSP name the production project.
+- **P0-H (CI coverage): fixed.** `pre-production` and `production` pushes are
+  covered by validation and coordinated verification; production deployment
+  remains manual-only.
+- **P1-J (dependencies): verified clean.** `npm audit` reports 0 vulnerabilities
+  and the supply-chain check reports 0 failures.
+- **P0-A/C/D/E: owner- or environment-gated.** No production backend, live
+  booking acceptance, payment call or production restore was performed.
+- **P2 retention:** inventory and a hold-by-default design are documented; no
+  automated deletion was added.
+
+No production deployment, Firebase/IAM/billing change, DNS change or live
+acceptance test was performed in this pass.
+
+### Verification addendum — final pass (2026-12-13)
+
+Run on the branch head after the last code change:
+
+- `npm run lint` (`tsc --noEmit`): pass.
+- `npm run test:all` with emulators: 688 tests, 0 failures (513 + 53 + 122).
+  The one failure in the first run was the workspace HTTP proxy rejecting the
+  spoofed `Host` header in `developmentAccess.test.ts`; with `127.0.0.2` in
+  `NO_PROXY` the suite passes. `npm test` on its own stops inside the
+  emulator-gated suites by design.
+- `npm run build` with an explicit release config: pass; without it: fails
+  closed with a non-zero exit. `npm run build:studio`: pass.
+- `npm run test:supply-chain`: pass. `npm run scan:security`: `npm audit`
+  scanner clean; semgrep, gitleaks and trivy are unavailable in this workspace,
+  so those scanners report `ERROR` rather than clean — run them in CI.
+- Browser check of the production bundle at phone, tablet and desktop widths:
+  no layout, tap-target or serious accessibility findings; three advisory axe
+  notes on `/login` and `/policy/privacy` are listed in the remediation record.
