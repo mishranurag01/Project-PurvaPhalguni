@@ -48,6 +48,7 @@ export function requireStagingRuntime(env: NodeJS.ProcessEnv) {
     env.NODE_ENV !== "production" ||
     !project ||
     (project === production.projectId && !approvedDevelopment) ||
+    (project === 'purvaphalguni092' && !approvedDevelopment) ||
     project.startsWith("demo-") ||
     !/^[a-z][a-z0-9-]{4,62}$/.test(project) ||
     env.FIREBASE_PROJECT_ID !== project
