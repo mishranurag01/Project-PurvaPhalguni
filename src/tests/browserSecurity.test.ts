@@ -12,8 +12,8 @@ test('browser CSP is explicit and preserves known auth/media/font/API requiremen
  assert.ok(csp.includes("frame-ancestors 'none'"));assert.ok(!csp.includes('unsafe-eval'));assert.ok(!/script-src[^;]*unsafe-inline/.test(csp));assert.ok(!csp.includes('*'));
  assert.doesNotMatch(csp,/fonts\.(googleapis|gstatic)\.com/);
  assert.ok(csp.includes("font-src 'self'"));
- for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni092.firebaseapp.com'])assert.ok(csp.includes(host));
- assert.ok(csp.includes('https://purvaphalguni-payment-gateway.mishranurag01.workers.dev'));
+ for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni-production.firebaseapp.com'])assert.ok(csp.includes(host));
+ assert.ok(csp.includes('https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev'));
  assert.ok(!browserSecurityHeaders({studio:true})['Content-Security-Policy'].includes('purvaphalguni-payment-gateway'));
  assert.ok(csp.includes("media-src 'self'"));assert.ok(csp.includes("worker-src 'self'"));
  assert.ok(!csp.includes('127.0.0.1'));assert.ok(browserSecurityHeaders({studio:true,localEmulators:true})['Content-Security-Policy'].includes('http://127.0.0.1:9099'));
