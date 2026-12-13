@@ -3,6 +3,12 @@ name: Deploy Payment Gateway Worker PRODUCTION
 # Run only when deliberately dispatched after the production Cloudflare
 # deployment token and encrypted runtime credentials have been provisioned.
 on:
+  push:
+    branches: [production]
+    paths:
+      - "deploy/payments/**"
+      - "scripts/buildPaymentGatewayWorker.ts"
+      - ".github/workflows/deploy-payment-gateway-production.yml"
   workflow_dispatch:
 
 permissions:
@@ -36,9 +42,15 @@ jobs:
         run: npm run test:payment-gateway
 
       - name: Build production Worker bundle
-        run: npm run build:payment-gateway
+        env:
+          FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL_PRODUCTION }}
+        run: |
+          test -n "$FIREBASE_CLIENT_EMAIL"
+          npm run build:payment-gateway
 
       - name: Verify production-only artifact
+        env:
+          FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL_PRODUCTION }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -48,6 +60,7 @@ jobs:
           if (config.vars.PAYMENT_GATEWAY_MODE !== 'production') throw new Error('Worker is not production mode');
           if (config.vars.PAYMENT_GATEWAY_API_ORIGIN !== 'https://api.cashfree.com') throw new Error('Cashfree live API origin missing');
           if (config.vars.FIREBASE_PROJECT_ID !== 'purvaphalguni-production') throw new Error('Production Firebase project missing');
+          if (!config.vars.FIREBASE_CLIENT_EMAIL || config.vars.FIREBASE_CLIENT_EMAIL !== process.env.FIREBASE_CLIENT_EMAIL) throw new Error('Production Firebase client email missing or mismatched');
           if (/sandbox\\.cashfree\\.com|purvaphalguni092|TEST[0-9A-F]{8}/i.test(JSON.stringify(config))) throw new Error('Sandbox configuration found');
           if (/PAYMENT_GATEWAY_KEY_SECRET|FIREBASE_PRIVATE_KEY/.test(JSON.stringify(config))) throw new Error('Secret material must not be in deployment config');
           if (!source.includes('payment_gateway_unconfigured')) throw new Error('Expected fail-closed configuration guard missing');
