@@ -69,7 +69,7 @@
   <div class="meta">
     <span><b>Date</b> 2026-12-13</span>
     <span><b>Branch</b> pre-production</span>
-    <span><b>Code under verification</b> 484578b</span>
+    <span><b>Code under verification</b> acbf3d9</span>
     <span><b>Runtime</b> Node v24.23.0 · npm 11.21.3</span>
   </div>
 </header>
@@ -145,7 +145,7 @@ omitted from the print output.</p>
     <tr>
       <td>CI</td>
       <td>GitHub Actions, Validate PurvaPhalguni</td>
-      <td><b>Pass</b> on 484578b</td>
+      <td><b>Pass</b> on acbf3d9</td>
     </tr>
     <tr>
       <td>Performance budget</td>
@@ -259,7 +259,7 @@ scanner wrapper reports <code>ERROR</code>, not “clean” — CI is the right 
 <section>
 <h2><span class="num">7.</span> Reproduce these results</h2>
 <pre>git checkout pre-production
-git rev-parse --short HEAD          # 484578b
+git rev-parse --short HEAD          # acbf3d9
 
 # tests (loopback out of the proxy so the Host-header suite is not rewritten)
 NO_PROXY="localhost,127.0.0.1,127.0.0.2,::1" \
@@ -284,7 +284,7 @@ npx serve dist -l 3000</pre>
 
 <section>
 <h2><span class="num">8.</span> Statement of evidence</h2>
-<p>The checks in §2 and §3 were run in this task on the code at <code>484578b</code>; this report and the
+<p>The checks in §2 and §3 were run in this task on the code at <code>acbf3d9</code>; this report and the
 documentation updates that accompany it are the only files added after those runs. Figures attributed to an
 earlier pass are labelled in place. Nothing here represents a live production deployment, a payment success
 or an acceptance test against real client data.</p>
