@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { safeBuildId } from "./src/version.ts";
 import websiteFirebaseConfig from "../firebase-applet-config.json" with { type: "json" };
 import { previewFirebaseConfig, publicFirebaseConfig, requireSharedProject } from "./config.ts";
+import { resolvePublicFirebaseConfig } from "../src/shared/firebasePublicConfig.ts";
 import { defineConfig, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -55,19 +56,37 @@ export default defineConfig(({ mode }) => {
   const access = developmentAccess();
   // Safe local build by default. Release is a separate, explicit configuration
   // choice; this neither provisions nor deploys any Firebase/hosting resource.
-  const release = mode === "release" || process.env.CF_PAGES === "1";
+  const release = mode === "release" || process.env.CF_PAGES === "1" || process.env.CF_PAGES === "true";
   const previewConfig = previewFirebaseConfig(process.env.ADMIN_RELEASE_ENV, process.env.ADMIN_PREVIEW_FIREBASE_CONFIG_JSON, websiteFirebaseConfig.projectId);
   if (previewConfig && !release) throw new Error("Preview Studio requires release mode; local emulator output cannot be a preview.");
+  const websitePublicConfig = release
+    ? resolvePublicFirebaseConfig(websiteFirebaseConfig, process.env, {
+        releaseEnvironment:
+          process.env.ADMIN_RELEASE_ENV === "preview" ? "preview" : "production",
+        allowDevelopmentProject:
+          process.env.VITE_ALLOW_DEVELOPMENT_FIREBASE_PROJECT === "true",
+      })
+    : null;
+  // Studio defaults to the same resolved public Firebase project as the website.
+  // An explicit Studio config remains supported, but must pass the shared-project
+  // check below; no second undocumented repository variable is required.
   const config = publicFirebaseConfig(
     release
-      ? (process.env.STUDIO_FIREBASE_CONFIG_JSON ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON) : { apiKey: process.env.VITE_FIREBASE_API_KEY, authDomain: websiteFirebaseConfig.authDomain, projectId: websiteFirebaseConfig.projectId, storageBucket: websiteFirebaseConfig.storageBucket, messagingSenderId: websiteFirebaseConfig.messagingSenderId, appId: websiteFirebaseConfig.appId, measurementId: websiteFirebaseConfig.measurementId })
+      ? (process.env.STUDIO_FIREBASE_CONFIG_JSON
+          ? JSON.parse(process.env.STUDIO_FIREBASE_CONFIG_JSON)
+          : previewConfig || websitePublicConfig)
       : localConfig,
   );
   if (release && (!config?.projectId || !config?.apiKey || !config?.appId))
     throw new Error(
       "Release requires explicit public STUDIO_FIREBASE_CONFIG_JSON. No implicit production target.",
     );
-  if (release) requireSharedProject(config, previewConfig?.projectId || websiteFirebaseConfig.projectId);
+  // The Studio release must share the website's public project. The website
+  // project now comes from the same build-time variables the site build uses.
+  const websiteProject = release
+    ? (previewConfig?.projectId || websitePublicConfig!.projectId)
+    : websiteFirebaseConfig.projectId;
+  if (release) requireSharedProject(config, previewConfig?.projectId || websiteProject);
   let revision = "unversioned";
   try {
     revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
