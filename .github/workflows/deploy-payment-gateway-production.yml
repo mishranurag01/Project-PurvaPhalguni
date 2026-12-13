@@ -1,11 +1,8 @@
 name: Deploy Payment Gateway Worker PRODUCTION
 
-# Deploy the production Worker whenever the production branch changes.
-# The Worker remains fail-closed until all encrypted credentials and the
-# explicit PAYMENT_GATEWAY_LIVE_ACK binding are installed.
+# Run only when deliberately dispatched after the production Cloudflare
+# deployment token and encrypted runtime credentials have been provisioned.
 on:
-  push:
-    branches: [production]
   workflow_dispatch:
 
 permissions:
