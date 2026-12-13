@@ -2,7 +2,7 @@ name: Verify coordinated administration
 on:
   pull_request:
   push:
-    branches: ["VISION", "feature/**", "fix/**"]
+    branches: ["production", "pre-production", "VISION", "feature/**", "fix/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -140,6 +140,7 @@ jobs:
           STUDIO_FIREBASE_CONFIG_JSON: ${{ vars.STUDIO_FIREBASE_CONFIG_JSON }}
           VITE_STUDIO_VAPID_KEY: ${{ vars.VITE_STUDIO_VAPID_KEY }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
         run: |
           npm run build
           npm run build:studio -- --mode release

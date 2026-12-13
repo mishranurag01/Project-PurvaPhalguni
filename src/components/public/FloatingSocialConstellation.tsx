@@ -137,7 +137,7 @@ export function FloatingSocialConstellation() {
     </span>
    );
   })}
-  {!open&&!dragging&&<span className={`absolute bottom-[calc(100%+12px)] whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#101412] px-3 py-2 text-xs font-medium text-[#E8D0A8] shadow-lg motion-safe:animate-pulse pointer-events-none ${bubbleRight?'right-0':'left-0'}`}>Don't be shy, let's connect</span>}
+  {!open&&!dragging&&<span className={`absolute bottom-[calc(100%+12px)] hidden whitespace-nowrap rounded-full border border-[#D9A87B]/40 bg-[#101412] px-3 py-2 text-xs font-medium text-[#E8D0A8] shadow-lg motion-safe:animate-pulse pointer-events-none sm:block ${bubbleRight?'right-0':'left-0'}`}>Don't be shy, let's connect</span>}
   <button type="button" aria-label={open?'Close contact options':'Open contact options'} aria-expanded={open}
    onPointerDown={begin} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
    onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setOpen(value=>!value);}}

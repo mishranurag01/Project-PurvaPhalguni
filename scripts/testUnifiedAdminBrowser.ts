@@ -194,8 +194,10 @@ try {
       }
       next();
     });
-    app.use(sharedApi);
+    // Serve frontend routes/assets before the API app. The API app's
+    // catch-all 404 must not shadow the Studio SPA entry point on either origin.
     app.use(express.static(output));
+    app.use(sharedApi);
     app.get('*', (_req, res) => res.sendFile(path.join(output, 'index.html')));
     const server = await new Promise<Server>((resolve, reject) => {
       const listener = app.listen(port, '127.0.0.1', () => resolve(listener));

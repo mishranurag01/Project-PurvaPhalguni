@@ -1,6 +1,39 @@
 # Project PurvaPhalguni status
 
-This workspace contains the imported `VISION` source, but its local Git branch is `master` and it has no configured Git remote. This handover distinguishes local verification from production deployment: no Firebase, Render, Cloudflare, or other production infrastructure was deployed or edited.
+This handover distinguishes local verification from production deployment: no Firebase, Render, Cloudflare, or other production infrastructure was deployed or edited.
+
+## Pre-production remediation (2026-12-13)
+
+On branch `pre-production` (baseline `d9c584f`), release builds now resolve the
+public Firebase Web config from build-time variables and fail closed if a
+production build still points at the development project; `pre-production` and
+`production` pushes are covered by the validation and coordinated-verification
+workflows. Dependencies audit clean. The production backend, live booking
+acceptance, payment calls and production restore remain owner-gated and were not
+performed. Full evidence and residual risks:
+`docs/PRE_PRODUCTION_REMEDIATION_2026-12-13.md`; owner steps:
+`docs/OWNER_HANDOFF.md`.
+
+Final pass on the same branch: `npm run test:all` is green (688 tests, 0
+failures) once the sandbox proxy is out of the way (`NO_PROXY` note in
+`docs/TESTING_GUIDE.md`), `npm run lint`, the release build and the Studio build
+pass, and a build without release config still fails closed. The only red run is
+`npm test` on its own, which stops in the emulator-gated suites by design.
+In-browser rendering was checked against the production bundle at phone, tablet
+and desktop widths with no layout or serious accessibility findings. The managed
+dev preview stays blank through the workspace proxy by design: the development
+server binds loopback and denies unknown Host headers, so preview from a phone
+needs the production server or an explicit `DEV_REMOTE` allowlist. Details in the
+remediation record.
+
+Readiness report for handover: `reports/PRODUCTION_READINESS_2026-12-13.html`
+(print to PDF). It separates code-complete work from owner-gated launch items.
+The last browser pass in it ran against the production bundle at 1440×900 and
+dismissed the first-visit notice before navigating — that notice is modal and
+locks the page until dismissed, which is why earlier automated clicks on the
+header failed; it is intended behaviour, not a defect. Verdict: code complete,
+live launch still blocked on the production Firebase project, hosting runtime
+and owner acceptance.
 
 ## Latest completion review
 
@@ -116,8 +149,14 @@ The latest completion review above is the current local result. Older imported h
 
 ## Git commit and synchronization details
 
-- Local working branch: `master`.
-- No Git remote is configured in this workspace. The intended upstream target is the `VISION` branch of `mishranurag01/Project-PurvaPhalguni`.
-- Local HEAD and coordinated build metadata: `510478adb09cc27b9dc37e83104b23da07fa4bf1`. This is not an upstream VISION commit or a commit of the imported changes.
-- The imported source and completion changes remain local, mostly untracked. No commit, push, pull request, or deployment was performed.
-- Build output, emulator logs, and temporary audit evidence are not source deliverables.
+- Working branch: `pre-production`; protected branches (`master`, `production`) are
+  not touched.
+- Remote: `origin` → https://github.com/mishranurag01/Project-PurvaPhalguni.git.
+- Commits on this branch: `f1535d3` (release config separated from the
+  development project) and `791b13d` (verification workflows gate
+  `pre-production`/`production`). Documentation and the Firebase config comment
+  follow in the next commit.
+- No deployment, pull request or production configuration change was performed
+  from this workspace; deployment stays manual.
+- Build output, emulator logs, and temporary audit evidence are not source
+  deliverables.
