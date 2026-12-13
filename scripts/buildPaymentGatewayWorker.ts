@@ -37,12 +37,12 @@ writeFileSync(
         .update(result.outputFiles[0].contents)
         .digest('hex'),
       permissions:
-        'Payment session routes for authenticated clients, signed provider webhooks and health only; no routes, no secret material, no client write access',
+        'Authenticated payment-session routes, signed provider webhooks and health only; no secrets or client-controlled payment state',
     },
     null,
     2,
   ),
 );
 console.log(
-  'PASS local payment gateway artifact: no routes, no secrets, no worker.dev or preview URL',
+  'PASS production payment gateway artifact: production API origin, workers.dev endpoint enabled, previews disabled, no secrets in bundle',
 );
