@@ -29,6 +29,8 @@ export function paymentGatewayWorkerConfig() {
     },
     vars: {
       PAYMENT_GATEWAY_MODE: "production",
+      // Explicit owner acknowledgement required by the production fail-closed guard.
+      PAYMENT_GATEWAY_LIVE_ACK: "enabled",
       PAYMENT_GATEWAY_API_ORIGIN: "https://api.cashfree.com",
       PAYMENT_GATEWAY_API_VERSION: "2025-01-01",
       PAYMENT_GATEWAY_PUBLIC_ORIGIN: "https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev",
