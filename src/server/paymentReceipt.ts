@@ -22,29 +22,26 @@ export interface PaymentReceipt {
   verifiedAt: string;
   bookingStatus: string;
   businessName: string;
-  businessAddress: string;
+  businessAddress?: string;
   taxDetails: string;
 }
 export function receiptBusiness(): {
   businessName: string;
-  businessAddress: string;
   taxDetails: string;
 } {
   const businessName = process.env.RECEIPT_BUSINESS_NAME?.trim();
-  const businessAddress = process.env.RECEIPT_BUSINESS_ADDRESS?.trim();
   const taxDetails = process.env.RECEIPT_TAX_DETAILS?.trim();
   if (
     !businessName ||
-    !businessAddress ||
     !taxDetails ||
-    [businessName, businessAddress, taxDetails].some((s) => s.length > 500)
+    [businessName, taxDetails].some((s) => s.length > 500)
   ) {
     throw new RequestError(
       503,
       "Official receipt business and tax information has not been configured. Contact the administrator.",
     );
   }
-  return { businessName, businessAddress, taxDetails };
+  return { businessName, taxDetails };
 }
 
 /**
@@ -145,7 +142,7 @@ export function receiptFromEvidence(
       409,
       "Payment evidence does not belong to this booking.",
     );
-  const { businessName, businessAddress, taxDetails } = receiptBusiness();
+  const { businessName, taxDetails } = receiptBusiness();
   for (const value of [
     booking.clientName,
     booking.serviceName,
@@ -179,7 +176,6 @@ export function receiptFromEvidence(
     verifiedAt: v.verifiedAt,
     bookingStatus: booking.status,
     businessName,
-    businessAddress,
     taxDetails,
   };
 }
@@ -273,7 +269,7 @@ const escapeHtml = (s: string) =>
       ]!,
   );
 export function paymentReceiptHtml(r: PaymentReceipt): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>PurvaPhalguni payment receipt</title><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{background:white;color:#303030;font:14px/1.5 Arial,sans-serif;margin:24px auto;max-width:760px}h1{font-size:26px;border-bottom:3px solid #D9A87B;padding-bottom:18px}header p{white-space:pre-wrap}dl{margin-top:28px}dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;padding:9px 0;border-bottom:1px solid #e5e5e5;break-inside:avoid}dt{color:#666}dd{margin:0;overflow-wrap:anywhere}footer{margin-top:28px;padding-top:18px;border-top:1px solid #D9A87B}@media print{body{margin:0;max-width:none}}</style></head><body><header><h1>PurvaPhalguni · Payment receipt</h1><strong>${escapeHtml(r.businessName)}</strong><p>${escapeHtml(r.businessAddress)}</p></header><dl>${paymentReceiptRows(
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>PurvaPhalguni payment receipt</title><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{background:white;color:#303030;font:14px/1.5 Arial,sans-serif;margin:24px auto;max-width:760px}h1{font-size:26px;border-bottom:3px solid #D9A87B;padding-bottom:18px}header p{white-space:pre-wrap}dl{margin-top:28px}dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;padding:9px 0;border-bottom:1px solid #e5e5e5;break-inside:avoid}dt{color:#666}dd{margin:0;overflow-wrap:anywhere}footer{margin-top:28px;padding-top:18px;border-top:1px solid #D9A87B}@media print{body{margin:0;max-width:none}}</style></head><body><header><h1>PurvaPhalguni · Payment receipt</h1><strong>${escapeHtml(r.businessName)}</strong></header><dl>${paymentReceiptRows(
     r,
   )
     .map(
@@ -287,7 +283,6 @@ export function paymentReceiptHtml(r: PaymentReceipt): string {
 export async function paymentReceiptPdf(r: PaymentReceipt): Promise<Buffer> {
   const printable = [
     r.businessName,
-    r.businessAddress,
     ...paymentReceiptRows(r).map(([, value]) => value),
   ].map((value) => value.replaceAll("—", "-"));
   if (
@@ -325,7 +320,6 @@ export async function paymentReceiptPdf(r: PaymentReceipt): Promise<Buffer> {
     .moveDown()
     .fontSize(11)
     .text(r.businessName)
-    .text(r.businessAddress, { width: 499 })
     .moveDown();
   for (const [label, value] of paymentReceiptRows(r)) {
     if (doc.y > 720) doc.addPage();
