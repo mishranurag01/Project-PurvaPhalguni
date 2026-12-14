@@ -91,7 +91,6 @@ app.get("/__receipt-test", (_req, res) =>
       verifiedAt: "2026-11-01T10:30:00.000Z",
       bookingStatus: "pending_verification",
       businessName: "Fictional QA Business - TEST ONLY",
-      businessAddress: "Fictional QA address",
       taxDetails: "QA only - not valid for tax purposes",
     }),
   ),
