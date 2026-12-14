@@ -68,6 +68,7 @@ jobs:
           const source = fs.readFileSync('build/payment-gateway/worker.mjs', 'utf8');
           if (config.name !== 'purvaphalguni-payment-gateway') throw new Error('Unexpected Worker name');
           if (config.vars.PAYMENT_GATEWAY_MODE !== 'production') throw new Error('Worker is not production mode');
+          if (config.vars.PAYMENT_GATEWAY_LIVE_ACK !== 'enabled') throw new Error('Explicit live payment acknowledgement missing');
           if (config.vars.PAYMENT_GATEWAY_API_ORIGIN !== 'https://api.cashfree.com') throw new Error('Cashfree live API origin missing');
           if (config.vars.FIREBASE_PROJECT_ID !== 'purvaphalguni-production') throw new Error('Production Firebase project missing');
           if (!config.vars.FIREBASE_CLIENT_EMAIL || config.vars.FIREBASE_CLIENT_EMAIL !== process.env.FIREBASE_CLIENT_EMAIL) throw new Error('Production Firebase client email missing or mismatched');
