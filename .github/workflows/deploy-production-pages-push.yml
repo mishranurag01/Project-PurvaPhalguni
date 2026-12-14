@@ -5,6 +5,7 @@ on:
     branches: [production]
     paths:
       - "src/**"
+      - "index.html"
       - "public/**"
       - "functions/**"
       - "packages/**"
