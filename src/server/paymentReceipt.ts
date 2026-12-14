@@ -22,7 +22,6 @@ export interface PaymentReceipt {
   verifiedAt: string;
   bookingStatus: string;
   businessName: string;
-  businessAddress?: string;
   taxDetails: string;
 }
 export function receiptBusiness(): {
@@ -217,8 +216,13 @@ export async function loadPaymentReceipt(
             409,
             "Receipt evidence changed. Contact the administrator.",
           );
-        // Payment/business snapshots are immutable. Show the current appointment status separately.
-        return { ...saved, publicReference: result.publicReference, bookingStatus: result.bookingStatus };
+        // Payment/business snapshots are immutable. Strip any legacy address
+        // field before returning an older saved receipt; addresses are never
+        // collected, persisted or exposed by the current receipt contract.
+        const safeSaved = Object.fromEntries(
+          Object.entries(saved).filter(([key]) => key !== "businessAddress"),
+        ) as PaymentReceipt & { clientId: string };
+        return { ...safeSaved, publicReference: result.publicReference, bookingStatus: result.bookingStatus };
       }
       tx.create(receiptRef, { ...result, clientId: uid });
       return result;
