@@ -52,8 +52,10 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_CONFIG: ${{ vars.VITE_FIREBASE_CONFIG }}
           PRODUCTION_API_ORIGIN: https://purvaphalguni.onrender.com
+          VITE_PAYMENT_GATEWAY_URL: https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev
         run: |
           test -n "$VITE_FIREBASE_API_KEY"
+          test "$VITE_PAYMENT_GATEWAY_URL" = "https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev"
           npm run build
           test -s dist/index.html
 
