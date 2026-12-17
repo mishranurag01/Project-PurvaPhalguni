@@ -15,7 +15,7 @@ export async function onRequest(context) {
 
   const canonicalHost = host === 'www.purvaphalguni.com' ? 'purvaphalguni.com' : host;
   const origin = `https://${canonicalHost}`;
-  const image = `${origin}/og-cover.png`;
+  const image = `${origin}/og-cover.jpg`;
   const rewrite = new HTMLRewriter()
     .on('meta[property]', {
       element(element) {
