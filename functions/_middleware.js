@@ -13,7 +13,8 @@ export async function onRequest(context) {
     return response;
   }
 
-  const origin = `https://${host}`;
+  const canonicalHost = host === 'www.purvaphalguni.com' ? 'purvaphalguni.com' : host;
+  const origin = `https://${canonicalHost}`;
   const image = `${origin}/og-cover.png`;
   const rewrite = new HTMLRewriter()
     .on('meta[property]', {

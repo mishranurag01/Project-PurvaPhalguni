@@ -1,6 +1,6 @@
 {
-  "name": "PurvaPhalungi",
-  "description": "PurvaPhalungi — Modern celestial sanctuary and Vedic astrology workspace offering luminous personal readings, refined chart calculations, and private consultation management.",
+  "name": "PurvaPhalguni",
+  "description": "PurvaPhalguni is a modern digital space exploring Vedic astrology, medical astrology, tarot, cartomancy and Ayurveda with curiosity, responsibility and respect for evidence.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

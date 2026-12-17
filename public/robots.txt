@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://purvaphalguni.com/sitemap.xml
