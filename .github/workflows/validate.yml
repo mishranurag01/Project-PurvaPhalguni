@@ -72,6 +72,9 @@ jobs:
       - name: Run automated tests with Firebase emulators
         run: npm run test:all
 
+      - name: Test clean production Firebase bootstrap data
+        run: npm run test:firebase-bootstrap
+
       - name: Test encrypted Firestore backup format and restore guards
         run: npm run test:firestore-backup
 
