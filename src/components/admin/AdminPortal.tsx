@@ -176,7 +176,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     return () => setStudioDraftPending('studio-services', false);
   }, [shellNavigation, priceDrafts, availabilityDrafts]);
   const saveVisionPrice = async (service: ServicePlan) => {
-    const next = getPriceDraft(service);
+    const isActive = availabilityDrafts[service.id] ?? service.isActive;
+    const currentDraft = getPriceDraft(service);
+    const next = isActive && currentDraft.buttonLabel.trim().toLowerCase() === 'coming soon'
+      ? { ...currentDraft, buttonLabel: 'Book now' }
+      : currentDraft;
     if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) {
       const message = 'Please enter valid non-negative prices before saving.';
       setServiceErrors(previous => ({ ...previous, [service.id]: message }));
@@ -186,7 +190,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     if (!window.confirm(`Apply pricing and availability changes for ${service.name} to future bookings now? Existing confirmed appointments and their recorded details will not change.`)) return;
     setSavingPriceId(service.id);
     try {
-      const isActive = availabilityDrafts[service.id] ?? service.isActive;
       const nextServices = services.map(item => {
         const { duration: _legacyDuration, durationMinutes: _legacyDurationMinutes, ...withoutDuration } =
           item as ServicePlan & { duration?: unknown; durationMinutes?: unknown };
@@ -818,8 +821,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <div className="space-y-6">
                 {services.map((s) => {
-                  const pricing = getPriceDraft(s);
                   const isActive = availabilityDrafts[s.id] ?? s.isActive;
+                  const currentPricing = getPriceDraft(s);
+                  const pricing = isActive && currentPricing.buttonLabel.trim().toLowerCase() === 'coming soon'
+                    ? { ...currentPricing, buttonLabel: 'Book now' }
+                    : currentPricing;
                   const hasDraft = !!priceDrafts[s.id] || availabilityDrafts[s.id] !== undefined;
                   const currentPrice = s.visionPricing ? servicePriceDisplay(s.visionPricing).amount : s.price;
                   return (
