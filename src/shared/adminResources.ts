@@ -201,7 +201,6 @@ export function validAdminResource(
             "name",
             "shortDesc",
             "fullDesc",
-            "duration",
             "preparationInstructions",
           ]) &&
           stringList(v.includes) &&
@@ -209,9 +208,6 @@ export function validAdminResource(
           v.price >= 0 &&
           v.currency === "INR" &&
           typeof v.isActive === "boolean" &&
-          Number.isInteger(v.durationMinutes) &&
-          v.durationMinutes > 0 &&
-          v.durationMinutes <= 1440 &&
           (v.visionPricing == null ||
             (typeof v.visionPricing === "object" &&
               !Array.isArray(v.visionPricing) &&
@@ -221,7 +217,7 @@ export function validAdminResource(
                   Number.isFinite(v.visionPricing[t]) &&
                   v.visionPricing[t] >= 0,
               ) &&
-              ["showOriginal", "showDiscounted", "serviceEnabled"].every(
+              ["showOriginal", "showDiscounted"].every(
                 (k) => typeof v.visionPricing[k] === "boolean",
               ) &&
               typeof v.visionPricing.buttonLabel === "string" &&

@@ -1,6 +1,6 @@
 import { INITIAL_SETTINGS } from '../src/services/releaseStoreDefaults';
 import { SERVICE_PRESENTATION } from '../src/services/serviceCatalog';
-import { INITIAL_SERVICE_PRICES, servicePriceDisplay } from '../src/utils/servicePricing';
+import { INITIAL_SERVICE_AVAILABILITY, INITIAL_SERVICE_PRICES, servicePriceDisplay } from '../src/utils/servicePricing';
 import { normalizeCatalogServices } from '../src/shared/publicServiceCatalog';
 import { publicAdminProjection } from '../src/shared/publicProjection';
 
@@ -25,7 +25,7 @@ export function buildProductionBootstrapDocuments(publishedAt: string) {
       ...service,
       price: servicePriceDisplay(visionPricing).amount,
       currency: 'INR',
-      isActive: visionPricing.serviceEnabled,
+      isActive: INITIAL_SERVICE_AVAILABILITY[service.code as keyof typeof INITIAL_SERVICE_AVAILABILITY],
       isPopular: false,
       visionPricing,
     };

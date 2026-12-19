@@ -29,7 +29,7 @@ export function normalizeCatalogServices(value: unknown): ServicePlan[] {
       throw new Error('Complete service identities and pricing are required.');
     const p=s.visionPricing;
     if (![p.original,p.discounted,p.festive].every(n=>Number.isSafeInteger(n) && n>=0 && n<=10000000) ||
-        s.price!==servicePriceDisplay(p).amount || s.isActive!==p.serviceEnabled)
+        s.price!==servicePriceDisplay(p).amount || typeof s.isActive!=='boolean')
       throw new Error('Service amount, active tier and availability must agree.');
     s.visionPricing={...p,activeTier:p.activeTier ?? 'discounted'};
   }
@@ -69,5 +69,5 @@ export const catalogContent = (services: ServicePlan[]) => canonicalValue(normal
 export function servicePriceAcknowledgement(service: ServicePlan): string {
   return JSON.stringify([service.id, service.currency, service.visionPricing?.activeTier ?? 'discounted',
     service.visionPricing ? servicePriceDisplay(service.visionPricing).amount : null,
-    service.isActive,service.visionPricing?.serviceEnabled === true]);
+    service.isActive]);
 }

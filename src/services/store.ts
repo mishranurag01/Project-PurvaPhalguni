@@ -401,7 +401,7 @@ export class PracticeStore {
       actor?.name || 'Local Administrator',
       'admin',
       'SERVICES_CHANGED',
-      `Updated ${services.length} services configuration (pricing/durations).`
+      `Updated ${services.length} services configuration (pricing and availability).`
     );
     this.notifySync('SERVICES_UPDATED', {
       services,
@@ -420,16 +420,6 @@ export class PracticeStore {
       ...updates
     };
 
-    // Keep duration string & durationMinutes synchronized
-    if (updates.durationMinutes !== undefined && !updates.duration) {
-      updated.duration = `${updates.durationMinutes} min`;
-    } else if (updates.duration && updates.durationMinutes === undefined) {
-      const parsed = parseInt(updates.duration.replace(/\D/g, ''), 10);
-      if (!isNaN(parsed) && parsed > 0) {
-        updated.durationMinutes = parsed;
-      }
-    }
-
     services[idx] = updated;
     this.save('services', services);
 
@@ -438,7 +428,7 @@ export class PracticeStore {
       'Local Administrator',
       'admin',
       'SERVICES_CHANGED',
-      `Updated service "${updated.name}" (${updated.code}): Price ₹${updated.price}, Duration ${updated.duration}.`
+      `Updated service "${updated.name}" (${updated.code}): Price ₹${updated.price}, availability ${updated.isActive ? "enabled" : "disabled"}.`
     );
 
     this.notifySync('SERVICES_UPDATED', {

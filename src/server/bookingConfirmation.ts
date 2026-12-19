@@ -37,13 +37,9 @@ export async function publishSlot(db: Firestore, uid: string, raw: unknown) {
     if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus'))) throw new RequestError(409, 'Practitioner is unavailable.');
     const services = (await readAdminResource(db, 'services', tx)).value;
     const service = services.find((item: any) => item.id === b.serviceId);
-    const requiredMinutes = service?.durationMinutes;
-    if (!service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true)
+    if (!service || service.isActive !== true)
       throw new RequestError(409, 'This service is not enabled in the administrator-published catalog.');
     requestPrice(b.serviceId, services);
-    if (typeof requiredMinutes !== 'number' || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 ||
-        Date.parse(b.endAt) - Date.parse(b.startAt) !== requiredMinutes * 60000)
-      throw new RequestError(400, 'Availability must exactly match the administrator-configured duration for this service.');
     tx.create(ref, { practitionerId: b.practitionerId, serviceId: b.serviceId, startAt: b.startAt, endAt: b.endAt,
       timezone: b.timezone, enabled: true, bookingId: null, publishedBy: uid, publishedAt: new Date().toISOString(), digest });
     tx.create(db.doc('bookingEvents/slot-' + id), { action:'availability_published', actorUid:uid, slotId:id,
@@ -86,11 +82,10 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     const s = slot.data();
     const catalogServices = (await readAdminResource(db, 'services', tx)).value;
     const service = catalogServices.find((entry: any) => entry.id === booking.get('serviceId'));
-    const requiredMinutes = service?.durationMinutes;
-    if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true || service.visionPricing?.serviceEnabled !== true ||
-        typeof requiredMinutes !== 'number' || !Number.isInteger(requiredMinutes) || requiredMinutes < 1 || requiredMinutes > 1440 || s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
+    if (!s || !idPattern.test(s.practitionerId || '') || !service || service.isActive !== true ||
+        s.serviceId !== booking.get('serviceId') || s.enabled !== true || s.bookingId ||
         !canonicalInstant(s.startAt) || !canonicalInstant(s.endAt) || s.timezone !== 'Etc/UTC' || s.startAt <= new Date().toISOString() ||
-        Date.parse(s.endAt) - Date.parse(s.startAt) !== requiredMinutes * 60000 || Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or does not match the administrator-configured duration.');
+        Date.parse(s.endAt) - Date.parse(s.startAt) > 86400000) throw new RequestError(409, 'The published slot is unavailable or invalid.');
     const lockRef = db.doc('practitionerScheduleLocks/' + s.practitionerId);
     // This lock serializes overlapping reservations even across different slot IDs.
     const [bank, client, practitioner, lock, appointments] = await Promise.all([
@@ -113,7 +108,7 @@ export async function confirmBooking(db: Firestore, uid: string, id: string, raw
     }
     if (!client.exists || client.get('id') !== booking.get('clientId') || client.get('role') !== 'client' ||
         !isActiveStatus(client.get('activeStatus')) || !consentEvidenceCurrent(client.data()!, booking.get('consentSnapshot'))) throw new RequestError(409, 'Current client eligibility and per-request consent after the last withdrawal are required.');
-    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus')) || service?.isActive !== true || service?.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
+    if (!practitioner.exists || practitioner.get('role') !== 'affiliate' || !isActiveStatus(practitioner.get('activeStatus')) || service?.isActive !== true) throw new RequestError(409, 'Service or practitioner is unavailable.');
     if (appointments.size >= 501) throw new RequestError(503, 'Schedule history requires review before confirmation.');
     for (const appointment of appointments.docs) {
       if (!['confirmed','rescheduled'].includes(appointment.get('status'))) continue;

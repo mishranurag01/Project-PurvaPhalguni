@@ -72,7 +72,7 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   const canonicalCode = codes?.[0];
   const code = service?.code == null ? canonicalCode : String(service.code);
   const name = service?.name == null ? presentation?.name : service.name;
-  if (!codes || !service || !code || !(codes as readonly string[]).includes(code) || typeof name !== 'string' || !name.trim() || service.isActive !== true || service.currency !== 'INR' || service.visionPricing?.serviceEnabled !== true) throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
+  if (!codes || !service || !code || !(codes as readonly string[]).includes(code) || typeof name !== 'string' || !name.trim() || service.isActive !== true || service.currency !== 'INR') throw new RequestError(409, 'Service is unavailable. Please review the current catalog.');
   const definition = { code: code as BookingSession['serviceCode'], name };
   const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';

@@ -19,8 +19,6 @@ export const PUBLIC_SERVICE_FIELDS = [
   "name",
   "shortDesc",
   "fullDesc",
-  "duration",
-  "durationMinutes",
   "price",
   "currency",
   "includes",
@@ -35,7 +33,6 @@ export const PUBLIC_PRICE_FIELDS = [
   "festive",
   "showOriginal",
   "showDiscounted",
-  "serviceEnabled",
   "buttonLabel",
   "activeTier",
 ] as const;

@@ -156,8 +156,6 @@ export interface ServicePlan {
   name: string;
   shortDesc: string;
   fullDesc: string;
-  duration: string; // e.g. "60 min"
-  durationMinutes: number;
   price: number; // e.g. 260
   currency: string;
   includes: string[];

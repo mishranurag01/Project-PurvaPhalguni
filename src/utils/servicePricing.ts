@@ -7,17 +7,18 @@ export interface ServicePriceConfig {
   festive: number;
   showOriginal: boolean;
   showDiscounted: boolean;
-  serviceEnabled: boolean;
   buttonLabel: string;
 }
 
+export const INITIAL_SERVICE_AVAILABILITY: Record<'C' | 'A' | 'M' | 'MA' | 'MCa' | 'MAC', boolean> = { C: true, A: true, M: false, MA: false, MCa: false, MAC: false };
+
 export const INITIAL_SERVICE_PRICES: Record<'C' | 'A' | 'M' | 'MA' | 'MCa' | 'MAC', ServicePriceConfig> = {
-  C: { original: 499, discounted: 399, festive: 0, showOriginal: true, showDiscounted: true, serviceEnabled: true, buttonLabel: 'Claim offer' },
-  A: { original: 799, discounted: 499, festive: 9, showOriginal: true, showDiscounted: true, serviceEnabled: true, buttonLabel: 'Purchase service' },
-  M: { original: 999, discounted: 799, festive: 799, showOriginal: true, showDiscounted: true, serviceEnabled: false, buttonLabel: 'Coming soon' },
-  MA: { original: 4999, discounted: 1199, festive: 1199, showOriginal: true, showDiscounted: true, serviceEnabled: false, buttonLabel: 'Coming soon' },
-  MCa: { original: 3999, discounted: 999, festive: 999, showOriginal: true, showDiscounted: true, serviceEnabled: false, buttonLabel: 'Coming soon' },
-  MAC: { original: 7999, discounted: 1499, festive: 1499, showOriginal: true, showDiscounted: true, serviceEnabled: false, buttonLabel: 'Coming soon' }
+  C: { original: 499, discounted: 399, festive: 0, showOriginal: true, showDiscounted: true, buttonLabel: 'Claim offer' },
+  A: { original: 799, discounted: 499, festive: 9, showOriginal: true, showDiscounted: true, buttonLabel: 'Purchase service' },
+  M: { original: 999, discounted: 799, festive: 799, showOriginal: true, showDiscounted: true, buttonLabel: 'Coming soon' },
+  MA: { original: 4999, discounted: 1199, festive: 1199, showOriginal: true, showDiscounted: true, buttonLabel: 'Coming soon' },
+  MCa: { original: 3999, discounted: 999, festive: 999, showOriginal: true, showDiscounted: true, buttonLabel: 'Coming soon' },
+  MAC: { original: 7999, discounted: 1499, festive: 1499, showOriginal: true, showDiscounted: true, buttonLabel: 'Coming soon' }
 };
 
 /** User-defined rounding: fractional .8+ rounds up; .7 or less rounds down.

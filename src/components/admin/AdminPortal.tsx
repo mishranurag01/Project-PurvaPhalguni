@@ -145,52 +145,52 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [services, setServices] = useState<ServicePlan[]>([]);
   // Pricing changes stay in the editor until the administrator explicitly saves.
   const [priceDrafts, setPriceDrafts] = useState<Record<string, ServicePriceConfig>>({});
-  const [durationDrafts, setDurationDrafts] = useState<Record<string, number>>({});
+  const [availabilityDrafts, setAvailabilityDrafts] = useState<Record<string, boolean>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [serviceErrors, setServiceErrors] = useState<Record<string, string>>({});
   const getPriceDraft = (service: ServicePlan): ServicePriceConfig =>
     priceDrafts[service.id] ?? service.visionPricing ?? INITIAL_SERVICE_PRICES[service.code as keyof typeof INITIAL_SERVICE_PRICES] ?? {
       original: service.price, discounted: service.price, festive: service.price,
-      showOriginal: false, showDiscounted: false, serviceEnabled: service.isActive, buttonLabel: 'Book now'
+      showOriginal: false, showDiscounted: false, buttonLabel: 'Book now'
     };
   const updateVisionPrice = (service: ServicePlan, patch: Partial<ServicePriceConfig>) => {
     if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
     setPriceDrafts(previous => ({
       ...previous,
-      [service.id]: { ...(previous[service.id] ?? { ...getPriceDraft(service), serviceEnabled: service.isActive }), ...patch }
+      [service.id]: { ...(previous[service.id] ?? getPriceDraft(service)), ...patch }
     }));
   };
-  const updateDurationDraft = (service: ServicePlan, minutes: number) => {
+  const updateAvailabilityDraft = (service: ServicePlan, enabled: boolean) => {
     if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
-    setDurationDrafts(previous => ({ ...previous, [service.id]: minutes }));
+    setAvailabilityDrafts(previous => ({ ...previous, [service.id]: enabled }));
   };
   useEffect(() => {
     if (!shellNavigation) return;
-    setStudioDraftPending('studio-services', Object.keys(priceDrafts).length > 0 || Object.keys(durationDrafts).length > 0);
+    setStudioDraftPending('studio-services', Object.keys(priceDrafts).length > 0 || Object.keys(availabilityDrafts).length > 0);
     return () => setStudioDraftPending('studio-services', false);
-  }, [shellNavigation, priceDrafts, durationDrafts]);
+  }, [shellNavigation, priceDrafts, availabilityDrafts]);
   const saveVisionPrice = async (service: ServicePlan) => {
-    const next = { ...getPriceDraft(service), serviceEnabled: priceDrafts[service.id]?.serviceEnabled ?? service.isActive };
+    const next = getPriceDraft(service);
     if ([next.original, next.discounted, next.festive].some(v => !Number.isFinite(v) || v < 0)) {
       const message = 'Please enter valid non-negative prices before saving.';
       setServiceErrors(previous => ({ ...previous, [service.id]: message }));
       setActionNotification(message);
       return;
     }
-    if (!window.confirm(`Apply pricing, duration, and availability changes for ${service.name} to future bookings now? Existing confirmed appointments and their recorded details will not change.`)) return;
+    if (!window.confirm(`Apply pricing and availability changes for ${service.name} to future bookings now? Existing confirmed appointments and their recorded details will not change.`)) return;
     setSavingPriceId(service.id);
     try {
-      const durationMinutes = durationDrafts[service.id] ?? service.durationMinutes;
-      const nextServices = services.map(item => item.id === service.id ? { ...service, durationMinutes, duration: `${durationMinutes} min`, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive: next.serviceEnabled } : item);
-      if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, duration and button text.');
+      const isActive = availabilityDrafts[service.id] ?? service.isActive;
+      const nextServices = services.map(item => item.id === service.id ? { ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive } : item);
+      if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, availability and button text.');
       PracticeStore.saveServices(nextServices, priceVersions.current[service.id], { id: admin.id, name: admin.name });
       await PracticeStore.waitForAdministration();
       delete priceVersions.current[service.id];
       setServices(PracticeStore.getServices());
       setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
-      setDurationDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+
       setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
       setActionNotification('Changes saved and applied to new booking options. Existing appointments are unchanged.');
     } catch (error) {
@@ -203,6 +203,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   };
   const discardServiceDraft = (serviceId: string) => {
     setPriceDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
+    setAvailabilityDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     setDurationDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     delete priceVersions.current[serviceId];
@@ -803,9 +804,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <div className="space-y-6">
                 {services.map((s) => {
-                  const pricing = { ...getPriceDraft(s), serviceEnabled: priceDrafts[s.id]?.serviceEnabled ?? s.isActive };
-                  const durationMinutes = durationDrafts[s.id] ?? s.durationMinutes;
-                  const hasDraft = !!priceDrafts[s.id] || durationDrafts[s.id] !== undefined;
+                  const pricing = getPriceDraft(s);
+                  const isActive = availabilityDrafts[s.id] ?? s.isActive;
+                  const hasDraft = !!priceDrafts[s.id] || availabilityDrafts[s.id] !== undefined;
                   const currentPrice = s.visionPricing ? servicePriceDisplay(s.visionPricing).amount : s.price;
                   return (
                   <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
@@ -813,7 +814,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <div>
                         <h4 className="service-title text-sm font-semibold text-black">{s.name} <span className="service-code">({s.code})</span></h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current: {s.duration} · {formatServiceINR(currentPrice)}</span>
+                          <span className="text-xs text-[#64748B]">Current price: {formatServiceINR(currentPrice)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                             s.isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -825,28 +826,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
-                        {/* Duration Control */}
-                        <div className="service-duration flex items-center gap-1.5 text-xs bg-white p-2 rounded-xl border border-[#E8E2D8]">
-                          <label htmlFor={`studio-service-duration-${s.id}`} className="text-[#64748B] font-medium">Duration</label>
-                          <input
-                            id={`studio-service-duration-${s.id}`}
-                            aria-label={`Duration for ${s.name} in minutes`}
-                            type="number"
-                            min={1}
-                            max={1440}
-                            step={1}
-                            inputMode="numeric"
-                            value={Number.isFinite(durationMinutes) ? durationMinutes : ''}
-                            disabled={savingPriceId !== null}
-                            onChange={(e) => updateDurationDraft(s, e.target.value === '' ? Number.NaN : Number(e.target.value))}
-                            className="w-20 bg-transparent font-mono text-xs font-semibold text-[#0F172A] focus:outline-none"
-                          />
-                          <span className="text-[#64748B]">min</span>
-                        </div>
-                        <AccessibleSwitch checked={pricing.serviceEnabled} disabled={savingPriceId !== null} label="Available for new bookings" onChange={enabled => {
+                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Available for new bookings" onChange={enabled => {
                           if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
                           soundSynth.playSoftTap();
-                          updateVisionPrice(s, { serviceEnabled: enabled });
+                          updateAvailabilityDraft(s, enabled);
                         }} />
                       </div>
                     </div>
@@ -891,9 +874,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <div className="service-preview-card" aria-label={`Public service preview for ${s.name}`}>
                         <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
                         <p>{s.shortDesc}</p>
-                        <p>{durationMinutes} min · <ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
-                        <p>{pricing.serviceEnabled ? 'Available for new bookings' : 'Not available for new bookings'}</p>
-                        <button type="button" disabled={!pricing.serviceEnabled}>{pricing.buttonLabel}</button>
+                        <p><ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
+                        <p>{isActive ? 'Available for new bookings' : 'Not available for new bookings'}</p>
+                        <button type="button" disabled={!isActive}>{pricing.buttonLabel}</button>
                       </div>
                     </details>
 
