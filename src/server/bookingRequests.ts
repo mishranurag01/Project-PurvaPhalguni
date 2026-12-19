@@ -313,8 +313,7 @@ bookingRequestsRouter.post("/", async (req, res, next) => {
       }
       if (Date.parse(input.requestedStartAt) <= Date.now())
         throw new RequestError(400, "Choose a future date/time preference.");
-      // Shared administration read preserves administrator-owned durations and
-      // overlays only the persisted legacy public price/availability fields.
+      // Shared administration read supplies the authoritative service catalog.
       // The reader restores fixed identity metadata for older catalog rows.
       const catalogServices = (await readAdminResource(db, "services", tx)).value;
       const service = validateBookingQuote(input, catalogServices);

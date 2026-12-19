@@ -23,24 +23,23 @@ test('request validates dates, UTC preference, phone, consent and forbidden paym
 test('pricing and availability follow the administrator-published catalog for all six services', async () => {
   const { DEMO_SERVICES } = await import('../services/demoData');
   for (const source of DEMO_SERVICES) {
-    const enabled = { ...source, isActive:true, visionPricing:{ ...source.visionPricing!, serviceEnabled:true } };
+    const enabled = { ...source, isActive:true };
     assert.equal(requestPrice(source.id,[enabled]).name,source.name);
     assert.equal(requestPrice(source.id,[enabled]).code,source.code);
     assert.equal(requestPrice(source.id,[enabled]).amount,source.price);
     assert.throws(() => requestPrice(source.id,[{ ...enabled, isActive:false }]));
-    assert.throws(() => requestPrice(source.id,[{ ...enabled, visionPricing:{ ...enabled.visionPricing, serviceEnabled:false } }]));
   }
-  const service = {id:'service-a',code:'A',name:'Astrology',isActive:true,currency:'INR',price:499,visionPricing:{original:799,discounted:499,festive:9,serviceEnabled:true}};
+  const service = {id:'service-a',code:'A',name:'Astrology',isActive:true,currency:'INR',price:499,visionPricing:{original:799,discounted:499,festive:9}};
   assert.equal(requestPrice('service-a',[service]).amount,499);
   assert.equal(requestPrice('service-a',[{...service,price:9,visionPricing:{...service.visionPricing,activeTier:'festive'}}]).amount,9);
-  for (const changed of [{price:1},{currency:'USD'},{isActive:false},{visionPricing:{...service.visionPricing,serviceEnabled:false}},{price:0.1,visionPricing:{...service.visionPricing,discounted:0.1}}]) assert.throws(() => requestPrice('service-a',[{...service,...changed}]));
+  for (const changed of [{price:1},{currency:'USD'},{isActive:false},{price:0.1,visionPricing:{...service.visionPricing,discounted:0.1}}]) assert.throws(() => requestPrice('service-a',[{...service,...changed}]));
   assert.throws(() => requestPrice('service-a',undefined));
   assert.throws(() => requestPrice('constructor',[{...service,id:'constructor'}]));
 });
 test('legacy public catalog rows with null or absent service codes retain canonical identity', async () => {
   const { DEMO_SERVICES } = await import('../services/demoData');
   for (const source of DEMO_SERVICES) {
-    const legacy = { ...source, code: null, isActive: true, visionPricing: { ...source.visionPricing!, serviceEnabled: true } };
+    const legacy = { ...source, code: null, isActive: true, visionPricing: { ...source.visionPricing! } };
     assert.equal(requestPrice(source.id, [legacy]).code, source.code);
     assert.equal(requestPrice(source.id, [legacy]).name, source.name);
     const withoutCode: Record<string, unknown> = { ...legacy };

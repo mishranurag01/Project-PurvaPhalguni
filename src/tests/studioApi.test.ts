@@ -180,10 +180,6 @@ test('the retired manual UPI workflow cannot record or reconcile a payment, and 
   const testServices = structuredClone(DEMO_SERVICES);
   await db.doc('administration/services').set({ value: testServices });
   await db.doc('publicCatalog/vision').set({ services: testServices });
-  const configuredMinutes = testServices.find((service:any) => service.id === 'service-a')?.durationMinutes;
-  if (typeof configuredMinutes !== 'number' || !Number.isInteger(configuredMinutes) || configuredMinutes < 1) {
-    throw new Error('The deterministic service fixture must define a positive whole-minute duration.');
-  }
   process.env.STUDIO_UPI_ACCOUNT_IDS = 'studio-receiving-account';
   await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true});
   await db.doc('users/studio-affiliate').set({id:'studio-affiliate',role:'affiliate',name:'Test Practitioner'});
@@ -214,7 +210,7 @@ test('the retired manual UPI workflow cannot record or reconcile a payment, and 
   await assert.rejects(importBankStatement(db,'trusted-operator','studio-receiving-account',statementHash,[{...row,direction:'debit'}]));
   const bankRef=db.doc('bankTransactions/'+evidenceId(record.reference));
   assert.equal((await bankRef.get()).get('ledgerDate'), '2026-11-21');
-  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:'2099-06-01T10:00:00.000Z',endAt:new Date(Date.parse('2099-06-01T10:00:00.000Z') + configuredMinutes * 60000).toISOString(),timezone:'Etc/UTC'};
+  const availability={practitionerId:'studio-affiliate',serviceId:'service-a',startAt:'2099-06-01T10:00:00.000Z',endAt:'2099-06-01T10:30:00.000Z',timezone:'Etc/UTC'};
   assert.equal((await request('/slots',clientToken,'POST',{...availability,operationId:'slot-operation-00001'})).status,403);
   const slot=await request('/slots',adminToken,'POST',{...availability,operationId:'slot-operation-00001'});
   assert.equal(slot.status,200);
@@ -224,7 +220,7 @@ test('the retired manual UPI workflow cannot record or reconcile a payment, and 
   assert.equal((await request('/bookings/recon-forged/confirm',adminToken,'POST',confirmation)).status,409);
   assert.equal((await request('/slots',adminToken,'POST',{...availability,practitionerId:['studio-affiliate'],operationId:'bad-slot-operation-01'})).status,400);
   const shortResponse=await request('/slots',adminToken,'POST',{...availability,startAt:'2099-06-01T12:00:00.000Z',endAt:'2099-06-01T12:10:00.000Z',operationId:'slot-operation-short'});
-  assert.equal(shortResponse.status,400,'short slots are rejected at publication using the configured service duration');
+  assert.equal(shortResponse.status,200,'valid shorter availability is accepted without a service-duration setting');
 });
 
 test('INR parsing is exact and rejects unsafe monetary inputs',()=>{
@@ -259,7 +255,7 @@ test('legitimate free confirmations never fabricate payments and recheck live ca
  assert.equal((await confirmation()).status,409);
  const disabledFreeCatalog=structuredClone(catalog);
  const disabledFreeService=disabledFreeCatalog.services.find((service:any)=>service.id==='service-c')!;
- disabledFreeService.isActive=false;disabledFreeService.visionPricing={...disabledFreeService.visionPricing!,serviceEnabled:false};
+ disabledFreeService.isActive=false;disabledFreeService.visionPricing={...disabledFreeService.visionPricing!};
  await db.doc('publicCatalog/vision').set(disabledFreeCatalog);assert.equal((await confirmation()).status,409);
  await db.doc('publicCatalog/vision').set(catalog);
  await db.doc('users/studio-client').update({consentWithdrawn:true});assert.equal((await confirmation()).status,409);
@@ -316,7 +312,7 @@ test('template validation bounds content and rejects forged fields', () => {
 test('unified administration uses shared persistent records, guarded saves and public projections', async () => {
   const { db } = getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import('../services/demoData');
-  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,code:s.code,name:s.name,price:s.price,currency:s.currency,isActive:s.isActive,durationMinutes:s.durationMinutes,visionPricing:s.visionPricing}))});
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,code:s.code,name:s.name,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
   await db.doc('admins/studio-admin').set({});
   for (const token of [undefined,clientToken,affiliateToken]) {
     assert.equal((await request('/administration',token)).status,token ? 403 : 401);
@@ -352,15 +348,14 @@ test('unified administration uses shared persistent records, guarded saves and p
   await db.doc('admins/studio-admin').set({});
 });
 
-test('shared service configuration persists price tiers, strike-through, locks and duration together', async () => {
+test('shared service configuration persists price tiers, strike-through, and availability', async () => {
   const { db } = getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import('../services/demoData');
-  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,code:s.code,name:s.name,price:s.price,currency:s.currency,isActive:s.isActive,durationMinutes:s.durationMinutes,visionPricing:s.visionPricing}))});
+  await db.doc('publicCatalog/vision').set({services:DEMO_SERVICES.map(s=>({id:s.id,code:s.code,name:s.name,price:s.price,currency:s.currency,isActive:s.isActive,visionPricing:s.visionPricing}))});
   const state = await (await request('/administration',adminToken)).json() as any;
   const values = structuredClone(state.services.value);
   const service = values.find((s:any)=>s.id==='service-a');
-  service.durationMinutes = 45; service.duration = '45 min';
-  service.visionPricing = {...service.visionPricing,original:900,discounted:600,festive:300,showOriginal:true,showDiscounted:true,activeTier:'festive',buttonLabel:'Reserve',serviceEnabled:false};
+  service.visionPricing = {...service.visionPricing,original:900,discounted:600,festive:300,showOriginal:true,showDiscounted:true,activeTier:'festive',buttonLabel:'Reserve'};
   service.price = 300; service.isActive = false;
   const response = await request('/administration/services',adminToken,'PUT',{value:values,version:state.services.version});
   assert.equal(response.status,200,await response.text());
@@ -375,21 +370,18 @@ test('shared service configuration persists price tiers, strike-through, locks a
     if (before) {
       assert.equal(after.price,before.price);
       assert.equal(after.isActive,before.isActive);
-      assert.equal(after.durationMinutes,before.durationMinutes);
       assert.equal(after.visionPricing.original,before.visionPricing?.original);
       assert.equal(after.visionPricing.discounted,before.visionPricing?.discounted);
       assert.equal(after.visionPricing.festive,before.visionPricing?.festive);
-      assert.equal(after.visionPricing.serviceEnabled,before.visionPricing?.serviceEnabled);
     }
   }
 });
 
-test('availability publication follows administrator service switches and configured duration', async () => {
+test('availability publication accepts flexible windows and follows the administrator service switch', async () => {
   const { db } = getFirebaseAdminServices();
   const { DEMO_SERVICES } = await import('../services/demoData');
   const catalogServices = structuredClone(DEMO_SERVICES);
   const service = catalogServices.find((entry:any) => entry.id === 'service-a')!;
-  service.durationMinutes = 20; service.duration = '20 min';
   await db.doc('administration/services').set({ value: catalogServices });
   await db.doc('publicCatalog/vision').set({ services: catalogServices });
   await db.doc('users/slot-publication-practitioner').set({
@@ -399,13 +391,11 @@ test('availability publication follows administrator service switches and config
     operationId, practitionerId: 'slot-publication-practitioner', serviceId: 'service-a',
     startAt: '2099-01-01T10:00:00.000Z', endAt, timezone: 'Etc/UTC',
   });
-  assert.equal((await publish('slot-publish-long-0001', '2099-01-01T10:30:00.000Z')).status, 400, '30-minute availability must be rejected when the administrator configured 20 minutes');
-  assert.equal((await publish('slot-publish-overlong-0001', '2099-01-01T10:45:00.000Z')).status, 400, '45-minute availability must be rejected when the administrator configured 20 minutes');
   const saved = await publish('slot-publish-valid-0001', '2099-01-01T10:20:00.000Z');
   assert.equal(saved.status, 200, await saved.text());
   const disabledCatalog = structuredClone(catalogServices);
   const disabledService = disabledCatalog.find((entry:any) => entry.id === 'service-a')!;
-  disabledService.isActive = false; disabledService.visionPricing = { ...disabledService.visionPricing!, serviceEnabled: false };
+  disabledService.isActive = false; disabledService.visionPricing = { ...disabledService.visionPricing! };
   await db.doc('publicCatalog/vision').set({ services: disabledCatalog });
   assert.equal((await publish('slot-publish-disabled-01', '2099-01-01T10:20:00.000Z')).status, 409);
 });
@@ -495,42 +485,6 @@ test('legacy administrative APIs cannot provide a second live authority; public 
   assert.equal(selected.status,200);assert.deepEqual(Object.keys(await selected.json()).sort(),['reviews','settings']);
   for(const query of ['users','settings,settings','settings&resources=reviews'])
     assert.equal((await fetch(publicUrl+'?resources='+query)).status,400);
-});
-
-test('confirmation enforces the administrator-configured session duration exactly', async () => {
-  const { db } = getFirebaseAdminServices();
-  const { DEMO_SERVICES } = await import('../services/demoData');
-  await db.doc('administration/services').set({ value: structuredClone(DEMO_SERVICES) });
-  await db.doc('publicCatalog/vision').set({ services: structuredClone(DEMO_SERVICES) });
-  const state = await (await request('/administration',adminToken)).json() as any;
-  const services = structuredClone(state.services.value);
-  const cartomancy = services.find((s:any)=>s.id==='service-c');
-  cartomancy.durationMinutes=45; cartomancy.duration='45 min'; cartomancy.price=0;
-  cartomancy.visionPricing={...cartomancy.visionPricing,activeTier:'festive',festive:0,serviceEnabled:true}; cartomancy.isActive=true;
-  assert.equal((await request('/administration/services',adminToken,'PUT',{version:state.services.version,value:services})).status,200);
-  await db.doc('users/studio-client').set({id:'studio-client',role:'client',consentGiven:true,consentWithdrawn:false});
-  // Independent scheduling scenario starts in a fresh rolling intake window.
-  for (const record of (await db.collection('bookings').where('clientId','==','studio-client').get()).docs) {
-    if (record.get('requestDigest')) await record.ref.update({createdAt:new Date(Date.now()-86400001).toISOString()});
-  }
-  await db.doc('users/unified-duration-practitioner').set({id:'unified-duration-practitioner',role:'affiliate',name:'Practitioner',activeStatus:'active'});
-  const intake = await fetch(base.replace('/studio','/bookings'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${clientToken}`},body:JSON.stringify({workflow:'unpaid_request',priceAcknowledgement:servicePriceAcknowledgement(cartomancy),idempotencyKey:'unified-duration-request-001',serviceId:'service-c',clientName:'Duration client',clientPhone:'',whatsappConsent:false,date:'2099-12-03',time:'10:00',timezone:'Etc/UTC',consentVersion:'v2.4',consentAccepted:true,nonMedicalConfirmed:true,clientIntention:'',birthDetails:{date:'2000-01-01',time:'12:00',city:'City',latitude:0,longitude:0}})});
-  assert.equal(intake.status,201); const booking = await intake.json() as any;
-  const slot = async (minutes:number) => {
-    const response = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:`2099-12-03T10:${minutes}:00.000Z`,timezone:'Etc/UTC',operationId:'unified-duration-slot-'+minutes});
-    assert.equal(response.status,200); return (await response.json() as any).id;
-  };
-  const confirm = (slotId:string,operationId:string) => request(`/bookings/${booking.id}/confirm`,adminToken,'POST',{version:1,slotId,operationId,notes:'Shared duration and availability reviewed'});
-  const tooShort = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:'2099-12-03T10:30:00.000Z',timezone:'Etc/UTC',operationId:'unified-duration-slot-too-short'});
-  assert.equal(tooShort.status,400,'30-minute availability must be rejected when the administrator configured 45 minutes');
-  const tooLong = await request('/slots',adminToken,'POST',{practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:'2099-12-03T11:00:00.000Z',timezone:'Etc/UTC',operationId:'unified-duration-slot-too-long'});
-  assert.equal(tooLong.status,400,'60-minute availability must be rejected when the administrator configured 45 minutes');
-  for (const [slotId, minutes] of [['unified-duration-manual-short',30],['unified-duration-manual-long',60]] as const) {
-    await db.doc('bookingSlots/'+slotId).set({practitionerId:'unified-duration-practitioner',serviceId:'service-c',startAt:'2099-12-03T10:00:00.000Z',endAt:new Date(Date.parse('2099-12-03T10:00:00.000Z')+minutes*60000).toISOString(),timezone:'Etc/UTC',enabled:true,bookingId:null});
-    assert.equal((await confirm(slotId,'unified-duration-confirm-invalid-'+minutes)).status,409,'confirmation must reject a slot that does not exactly match administrator duration');
-  }
-  assert.equal((await confirm(await slot(45),'unified-duration-confirm-valid')).status,200);
-  assert.equal((await db.doc('bookings/'+booking.id).get()).get('paymentStatus'),'not_required');
 });
 
 test('Phase 5 device registration is admin-only, owner-bound, removable and preferences shared', async()=>{

@@ -646,7 +646,7 @@ test('Browser administrators must publish valid catalog pricing through the trus
     id, price, currency: 'INR', isActive: true,
     visionPricing: {
       original: price + 100, discounted: price, festive: 0,
-      showOriginal: true, showDiscounted: true, serviceEnabled: true,
+      showOriginal: true, showDiscounted: true,
       buttonLabel: 'Explore service',
     },
   });
@@ -660,7 +660,7 @@ test('Public catalog rejects malformed nested pricing and oversized service list
   const service = (id: string) => ({
     id, price: 499, currency: 'INR', isActive: true,
     visionPricing: { original: '499', discounted: 399, festive: 0,
-      showOriginal: true, showDiscounted: true, serviceEnabled: true, buttonLabel: 'Book' },
+      showOriginal: true, showDiscounted: true, buttonLabel: 'Book' },
   });
   await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [
     service('service-c'), service('service-a'), service('service-m'),
@@ -670,7 +670,7 @@ test('Public catalog rejects malformed nested pricing and oversized service list
   const validService = (id: string) => ({
     id, price: 499, currency: 'INR', isActive: true,
     visionPricing: { original: 599, discounted: 499, festive: 0,
-      showOriginal: true, showDiscounted: true, serviceEnabled: true,
+      showOriginal: true, showDiscounted: true,
       buttonLabel: 'Book', unexpectedNestedField: 'blocked' },
   });
   await assertFails(setDoc(doc(dbFor('admin1'), 'publicCatalog/vision'), { services: [

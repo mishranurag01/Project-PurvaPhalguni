@@ -124,7 +124,7 @@ if (!(await catalogRef.get()).exists) {
     return {
       ...service,
       price: visionPricing[activeTier],
-      isActive: visionPricing.serviceEnabled,
+      isActive: service.isActive,
       visionPricing: { ...visionPricing, activeTier },
     };
   });

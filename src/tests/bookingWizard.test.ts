@@ -61,10 +61,9 @@ test('consultation modes require an available mode and a channel only for text c
 test('all six supported services become requestable only when the published admin catalog enables them', () => {
   assert.equal(requestableService(fields.service), true);
   for (const service of DEMO_SERVICES) {
-    const enabled = { ...service, isActive: true, visionPricing: { ...service.visionPricing!, serviceEnabled: true } };
+    const enabled = { ...service, isActive: true };
     assert.equal(requestableService(enabled), true, service.id);
     assert.equal(requestableService({ ...enabled, isActive: false }), false, service.id);
-    assert.equal(requestableService({ ...enabled, visionPricing: { ...enabled.visionPricing!, serviceEnabled: false } }), false, service.id);
   }
   assert.equal(requestableService({ ...fields.service!, id: 'constructor', isActive: true }), false);
   assert.equal(requestableService(undefined), false);

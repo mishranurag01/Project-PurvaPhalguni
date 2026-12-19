@@ -38,13 +38,11 @@ const service = {
   name: "Astrology",
   currency: "INR",
   isActive: true,
-  durationMinutes: 40,
   price: AMOUNT_RUPEES,
   visionPricing: {
     original: 799,
     discounted: AMOUNT_RUPEES,
     festive: 9,
-    serviceEnabled: true,
   },
 };
 
