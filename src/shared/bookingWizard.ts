@@ -15,6 +15,7 @@ export function requestableService(service: ServicePlan | undefined): boolean {
     !!service &&
     Object.hasOwn(SERVICE_IDENTITIES, service.id) &&
     service.isActive === true &&
+    !!service.visionPricing &&
     service.currency === "INR" &&
     Number.isSafeInteger(service.price) &&
     service.price >= 0 &&

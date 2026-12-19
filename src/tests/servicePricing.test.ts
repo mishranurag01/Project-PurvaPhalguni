@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INITIAL_SERVICE_AVAILABILITY, INITIAL_SERVICE_PRICES, serviceDiscountPercent, servicePriceDisplay, serviceRoundPercent } from '../utils/servicePricing';
 
-test('the catalog has all six services and keeps medical-inclusive services unavailable', () => {
+test('the catalog defines all six services and keeps initial availability separate from pricing', () => {
   assert.deepEqual(Object.keys(INITIAL_SERVICE_PRICES), ['C','A','M','MA','MCa','MAC']);
   for (const code of ['M','MA','MCa','MAC'] as const) assert.equal(INITIAL_SERVICE_AVAILABILITY[code], false);
 });

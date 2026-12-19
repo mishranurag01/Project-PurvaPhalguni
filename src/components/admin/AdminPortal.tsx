@@ -204,7 +204,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const discardServiceDraft = (serviceId: string) => {
     setPriceDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     setAvailabilityDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
-    setDurationDrafts(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[serviceId]; return updated; });
     delete priceVersions.current[serviceId];
     setActionNotification('Unsaved service changes discarded.');
