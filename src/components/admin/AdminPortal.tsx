@@ -830,11 +830,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-xs text-[#64748B]">Current price: {formatServiceINR(currentPrice)}</span>
                           <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
-                            s.isActive
+                            isActive
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                               : 'bg-gray-100 text-gray-600 border-gray-200'
                           }`}>
-                            {s.isActive ? 'Available for new bookings' : 'Unavailable for new bookings'}
+                            {isActive ? 'Available for new bookings' : 'Unavailable for new bookings'}
                           </span>
                         </div>
                       </div>

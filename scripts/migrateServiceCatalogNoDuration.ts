@@ -26,22 +26,29 @@ const adminRef = db.doc('administration/services');
 const publicRef = db.doc('publicCatalog/vision');
 const [adminSnap, publicSnap] = await Promise.all([adminRef.get(), publicRef.get()]);
 if (!adminSnap.exists || !publicSnap.exists) throw new Error('Both administration/services and publicCatalog/vision must exist.');
-const adminServices = cleanServices(adminSnap.get('value'));
-const publicServices = cleanServices(publicSnap.get('services'));
+const rawAdminServices = adminSnap.get('value');
+const rawPublicServices = publicSnap.get('services');
+const legacyDurationFields = [...rawAdminServices, ...rawPublicServices].reduce((n, s: any) =>
+  n + Number('duration' in s) + Number('durationMinutes' in s), 0);
+const adminServices = cleanServices(rawAdminServices);
+const publicServices = cleanServices(rawPublicServices);
 if (JSON.stringify(adminServices.map(s=>[s.id,s.isActive,s.price])) !== JSON.stringify(publicServices.map(s=>[s.id,s.isActive,s.price])))
   throw new Error('Private and public service catalogues disagree. Reconcile them before migration.');
 const publicData = publicSnap.data()!;
 const revision = Number.isSafeInteger(publicData.revision) ? publicData.revision + 1 : 1;
 console.log(JSON.stringify({ project: PROJECT_ID, apply, privateServices: adminServices.length, publicServices: publicServices.length,
   enabled: adminServices.filter(s=>s.isActive).map(s=>s.id), disabled: adminServices.filter(s=>!s.isActive).map(s=>s.id),
-  legacyDurationFields: adminServices.reduce((n,s:any)=>n+Number('duration' in s)+Number('durationMinutes' in s),0) }, null, 2));
+  legacyDurationFields }, null, 2));
 if (apply) {
   await db.runTransaction(async tx => {
     const [a,p] = await Promise.all([tx.get(adminRef),tx.get(publicRef)]);
     if (!a.exists || !p.exists) throw new Error('Catalog disappeared during migration.');
     const currentAdmin = cleanServices(a.get('value'));
     const currentPublic = cleanServices(p.get('services'));
-    if (JSON.stringify(currentAdmin)!==JSON.stringify(adminServices) || JSON.stringify(currentPublic)!==JSON.stringify(publicServices))
+    if (JSON.stringify(a.get('value')) !== JSON.stringify(rawAdminServices) ||
+        JSON.stringify(p.data()?.services) !== JSON.stringify(rawPublicServices) ||
+        p.get('revision') !== publicData.revision || p.get('publishedAt') !== publicData.publishedAt ||
+        JSON.stringify(currentAdmin)!==JSON.stringify(adminServices) || JSON.stringify(currentPublic)!==JSON.stringify(publicServices))
       throw new Error('Catalog changed after preview; rerun migration.');
     tx.update(adminRef, { value: adminServices, updatedAt: new Date().toISOString(), updatedBy: 'service-catalog-duration-removal' });
     tx.set(publicRef, { ...publicData, schemaVersion: 1, revision, publishedAt: new Date().toISOString(), services: publicServices });
