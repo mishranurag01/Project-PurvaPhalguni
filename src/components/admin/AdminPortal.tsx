@@ -204,6 +204,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       delete priceVersions.current[service.id];
       setServices(PracticeStore.getServices());
       setPriceDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
+      setAvailabilityDrafts(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
 
       setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
       setActionNotification('Changes saved and applied to new booking options. Existing appointments are unchanged.');
