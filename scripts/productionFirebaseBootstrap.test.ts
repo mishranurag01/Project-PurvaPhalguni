@@ -6,7 +6,7 @@ import { SERVICE_PRESENTATION } from '../src/services/serviceCatalog';
 
 test('production bootstrap builds only clean business configuration', () => {
   const documents = buildProductionBootstrapDocuments('2026-12-18T00:00:00.000Z');
-  const byPath = new Map(documents.map((document) => [document.path, document.data]));
+  const byPath = new Map<string, any>(documents.map((document) => [document.path, document.data]));
 
   assert.equal(PRODUCTION_FIREBASE_PROJECT_ID, 'purvaphalguni-production');
   assert.deepEqual([...byPath.keys()], [

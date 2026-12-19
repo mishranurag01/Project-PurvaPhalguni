@@ -1,4 +1,4 @@
-import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { applicationDefault, deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { pathToFileURL } from 'node:url';
 import {
@@ -69,7 +69,7 @@ async function main() {
       const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
       const occupied = snapshots
         .map((snapshot, index) => snapshot.exists ? documents[index].path : null)
-        .filter((path): path is string => path !== null);
+        .filter((path) => path !== null);
       if (occupied.length) {
         throw new Error(
           'Refusing to overwrite existing bootstrap documents: ' + occupied.join(', '),
@@ -82,7 +82,7 @@ async function main() {
     console.log('Existing production admin document preserved unchanged.');
     console.log('No users, bookings, payments or historical records were created.');
   } finally {
-    await app.delete();
+    await deleteApp(app);
   }
 }
 
