@@ -13,7 +13,7 @@ import { requestableService } from '../shared/bookingWizard';
 import { PracticeStore } from '../services/store';
 import { publicAdminProjection } from '../shared/publicProjection';
 import type { ServicePlan } from '../types/practice';
-const config = {original:799,discounted:499,festive:9,showOriginal:true,showDiscounted:true,serviceEnabled:true,buttonLabel:'Book'};
+const config = {original:799,discounted:499,festive:9,showOriginal:true,showDiscounted:true,buttonLabel:'Book'};
 function service(tier: 'original'|'discounted'|'festive' = 'festive', patch = {}): ServicePlan {
   const pricing = {...config,activeTier:tier,...patch};
   return {...DEMO_SERVICES[1],price:pricing[tier],visionPricing:pricing};
