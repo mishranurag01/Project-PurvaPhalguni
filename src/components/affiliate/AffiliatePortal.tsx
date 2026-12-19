@@ -1133,7 +1133,6 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                         <div className="font-semibold text-[#0F172A] text-sm">{b.date} · {b.timeSlot}</div>
                         <div className="text-[#526071]">{b.clientName} · {b.serviceName}</div>
                         <div className="text-[11px] text-[#A87F32] mt-1 flex flex-wrap items-center gap-2">
-                          <span>
                           <span>Client Fee: ₹${b.amount}</span>
                           <span>·</span>
                           <span className="text-emerald-700 font-semibold font-mono">
