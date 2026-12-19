@@ -148,15 +148,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [availabilityDrafts, setAvailabilityDrafts] = useState<Record<string, boolean>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [serviceErrors, setServiceErrors] = useState<Record<string, string>>({});
-  const cleanPriceConfig = (value: ServicePriceConfig): ServicePriceConfig => {
-    const { serviceEnabled: _legacyAvailability, ...clean } = value as ServicePriceConfig & { serviceEnabled?: unknown };
-    return clean;
-  };
   const getPriceDraft = (service: ServicePlan): ServicePriceConfig =>
-    cleanPriceConfig(priceDrafts[service.id] ?? service.visionPricing ?? INITIAL_SERVICE_PRICES[service.code as keyof typeof INITIAL_SERVICE_PRICES] ?? {
+    priceDrafts[service.id] ?? service.visionPricing ?? INITIAL_SERVICE_PRICES[service.code as keyof typeof INITIAL_SERVICE_PRICES] ?? {
       original: service.price, discounted: service.price, festive: service.price,
       showOriginal: false, showDiscounted: false, buttonLabel: 'Book now'
-    });
+    };
   const updateVisionPrice = (service: ServicePlan, patch: Partial<ServicePriceConfig>) => {
     if (!(service.id in priceVersions.current)) priceVersions.current[service.id] = PracticeStore.getAdministrationVersion('services');
     setServiceErrors(previous => { const updated = { ...previous }; delete updated[service.id]; return updated; });
@@ -187,17 +183,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setSavingPriceId(service.id);
     try {
       const isActive = availabilityDrafts[service.id] ?? service.isActive;
-      const nextServices = services.map(item => {
-        const { duration: _legacyDuration, durationMinutes: _legacyDurationMinutes, ...withoutDuration } =
-          item as ServicePlan & { duration?: unknown; durationMinutes?: unknown };
-        const cleanService = {
-          ...withoutDuration,
-          ...(withoutDuration.visionPricing ? { visionPricing: cleanPriceConfig(withoutDuration.visionPricing) } : {}),
-        };
-        return item.id === service.id
-          ? { ...cleanService, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive }
-          : cleanService;
-      });
+      const nextServices = services.map(item => item.id === service.id ? { ...service, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive } : item);
       if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, availability and button text.');
       PracticeStore.saveServices(nextServices, priceVersions.current[service.id], { id: admin.id, name: admin.name });
       await PracticeStore.waitForAdministration();

@@ -159,7 +159,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
         const updated = event.payload?.updatedService;
         if (updated) {
           setServiceNotice(
-            `Director Update: Service "${updated.name}" updated to ${updated.duration} ($₹${updated.price} · Your Honorarium: $₹${Math.round(updated.price * (affiliate.payoutSplitPercentage || 60) / 100)}).`
+            `Director Update: Service "${updated.name}" pricing and availability updated ($₹${updated.price} · Your Honorarium: $₹${Math.round(updated.price * (affiliate.payoutSplitPercentage || 60) / 100)}).`
           );
         } else {
           setServiceNotice('Director Update: Consultation catalog & rates updated in real time.');
@@ -704,7 +704,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
                 </div>
 
                 <p className="text-xs text-[#64748B]">
-                  Official practice session durations and honorarium compensation per consultation (Split: {affiliate.payoutSplitPercentage || 60}%).
+                  Official service rates and honorarium compensation per consultation (Split: {affiliate.payoutSplitPercentage || 60}%).
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
