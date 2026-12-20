@@ -13,7 +13,7 @@ test('custom handler URL preserves Firebase action parameters and fixes the dest
   assert.equal(result.searchParams.get('apiKey'), 'synthetic-public-key');
   assert.equal(result.searchParams.get('continueUrl'), 'https://purvaphalguni.com/');
   assert.throws(() => customAuthActionUrl(verificationLink, 'resetPassword'), /incomplete/);
-  assert.throws(() => customAuthActionUrl('https://attacker.example/?mode=verifyEmail&oobCode=x&apiKey=y', 'verifyEmail'), /incomplete/);
+  assert.throws(() => customAuthActionUrl('https://attacker.example/?mode=verifyEmail&oobCode=x&apiKey=y', 'verifyEmail'), /untrusted/);
 });
 
 test('verification endpoint authenticates the Firebase user and emails the custom handler link', async () => {
