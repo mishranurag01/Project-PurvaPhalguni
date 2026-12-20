@@ -99,7 +99,8 @@ test('login diagnostics distinguish Firebase credential/config errors from API r
   assert.match(sessionVerificationFailure({ status: 0 }), /network\/CORS errors/);
   assert.match(sessionVerificationFailure({ status: 404 }), /not routed/);
   assert.match(sessionVerificationFailure(Object.assign(new Error('Studio backend is not enabled.'), { status: 503 })), /HTTP 503.*not enabled/);
-  assert.match(sessionVerificationFailure({ status: 504 }), /HTTP 504/);
+  assert.match(sessionVerificationFailure({ status: 504 }), /60-second session window/);
+  assert.match(sessionVerificationFailure({ status: 502 }), /invalid upstream response/);
   assert.match(sessionVerificationFailure({ status: 403 }), /administrator membership/);
 });
 test('the documented Studio dev command starts Auth, Firestore, and the local API with the UI', () => {
