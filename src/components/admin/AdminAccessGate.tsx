@@ -72,11 +72,22 @@ export function AccessScreen({
   const elapsedLabel = `Waiting ${String(Math.floor(waitSeconds / 60)).padStart(2, "0")}:${String(waitSeconds % 60).padStart(2, "0")}`;
   return (
     <main className="access-screen">
-      <section className="access-card" aria-label="Administrator sign-in">
-        <p className="eyebrow">PurvaPhalguni</p>
-        <h1>Administration</h1>
+      <div className="access-shell">
+        <aside className="access-brand-panel" aria-label="PurvaPhalguni Studio">
+          <div className="access-brand-top">
+            <span className="access-wordmark">PURVAPHALGUNI</span>
+            <RenderWakeControl />
+          </div>
+          <div className="access-orbit-art" aria-hidden="true"><span /><span /><span /><span /><i /></div>
+          <div className="access-brand-bottom">
+            <p className="eyebrow">Private Practice Studio</p>
+            <p>Your workspace for thoughtful practice.</p>
+          </div>
+        </aside>
+        <section className="access-card" aria-label="Administrator sign-in">
+        <p className="eyebrow">Administration</p>
+        <h1>Welcome back</h1>
         <p className="muted">Your private practice workspace.</p>
-        <RenderWakeControl />
         {state.phase === "checking" || state.phase === "signing_out" ? (
           <div className="studio-connection-progress" role="status" aria-live="polite" aria-atomic="true">
             <p>{state.phase === "signing_out" ? "Signing out securely…" : signInProgress === "authenticating" ? "Firebase is securely authenticating you…" : signInProgress === "backend" ? "Firebase authentication complete. Connecting to the Studio backend automatically…" : connectionMessage}</p>
@@ -196,7 +207,8 @@ export function AccessScreen({
           trusted backend. Reconnect to open private records; offline writes are
           unavailable.
         </p>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
