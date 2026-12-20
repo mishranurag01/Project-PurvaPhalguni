@@ -104,3 +104,17 @@ Never put a service-account JSON, private key, Cashfree secret, or other server 
 - The Firestore rules and indexes are deployed to the production project.
 
 A successful GitHub build does not publish Firebase rules or initialize Firestore documents. The bootstrap, Firestore deployment and application deployment are separate operations.
+
+
+## 7. Custom verification and password-reset email delivery
+
+The public website uses the custom handler at `https://purvaphalguni.com/auth/action`. The trusted Node backend generates one-time links with the Firebase Admin SDK, retargets only the generated `mode`, `oobCode`, `apiKey`, `continueUrl`, and `lang` parameters to that handler, and sends the email through Resend. This avoids dependence on the Firebase Console's Customize action URL setting.
+
+Configure these variables on the existing Render backend service:
+
+- `RESEND_API_KEY`: the private Resend API key.
+- `RESEND_FROM_EMAIL=notifications@notify.purvaphalguni.com`: the verified sender address (or another verified sender on the configured Resend domain).
+
+The backend already requires `FIREBASE_PROJECT_ID=purvaphalguni-production` and its existing Firebase Admin credential. Never expose either secret to the browser or commit them to Git. The verification endpoint requires a valid Firebase ID token; password-reset responses do not reveal whether an account exists. Both endpoints are rate-limited.
+
+The Firebase Console action URL may remain unchanged. Existing client-side Firebase email dispatch has been replaced with the backend endpoints, while the deployed `/auth/action` page continues to apply the Firebase action code.

@@ -11,7 +11,7 @@ import {
 } from "../../services/studio/customerPayments";
 import { IndiaBirthLocation, type IndiaBirthPlace } from "./IndiaBirthLocation";
 import { PUBLISHED_CONSENT_VERSION } from "../../shared/consentPolicy";
-import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
+import { requestEmailVerification, requestPasswordReset } from "../../services/authEmailActions";
 import { IdentityAccessService } from "../../services/identityAccessService";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1313,10 +1313,7 @@ export function BookingWizard({
                             onClick={async () => {
                               setAuthBusy(true);
                               try {
-                                await sendPasswordResetEmail(
-                                  auth,
-                                  accountEmail.trim(),
-                                );
+                                await requestPasswordReset(accountEmail.trim());
                                 setError(
                                   "Password recovery requested. Check your inbox.",
                                 );
@@ -1666,7 +1663,7 @@ export function BookingWizard({
                           onClick={async () => {
                             try {
                               setCooldown(60);
-                              await sendEmailVerification(user);
+                              await requestEmailVerification(user);
                               setVerificationSent(true);
                               setError("");
                             } catch (e) {
