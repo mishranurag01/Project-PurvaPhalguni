@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { auth } from '../../services/firebase';
+import { requestEmailVerification, requestPasswordReset } from '../../services/authEmailActions';
 import { usePractice } from '../../context/PracticeContext';
 import { soundSynth } from '../../utils/soundAmbience';
 import { wakeRender } from '../../services/renderWake';
@@ -85,6 +87,25 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     }
   };
 
+  const handlePasswordReset = async () => {
+    setErrorMessage(null);
+    setSuccessNotice(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMessage('Enter your registered email address first.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await requestPasswordReset(cleanEmail);
+      setSuccessNotice('If an account exists for that email address, a password reset email will be sent.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Password reset email could not be sent. Please try again later.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Handle Client Self-Registration
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,7 +157,16 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         consentAccepted: acceptedTerms
       });
       soundSynth.playCelestialChime();
-      setSuccessNotice(`Client sanctuary established for ${user.name}. Entering portal...`);
+      let notice = `Client sanctuary established for ${user.name}. Entering portal...`;
+      if (auth.currentUser && !auth.currentUser.emailVerified) {
+        try {
+          await requestEmailVerification(auth.currentUser);
+          notice = `Account created. A verification email has been sent to ${cleanEmail}. Please verify it before booking.`;
+        } catch {
+          notice = `Account created, but the verification email could not be sent right now. Please use the resend option from your booking page or contact support.`;
+        }
+      }
+      setSuccessNotice(notice);
     } catch (err: any) {
       soundSynth.playSoftTap();
       setErrorMessage(err?.message || 'Could not complete registration. Please try again.');
@@ -263,6 +293,10 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button type="button" onClick={handlePasswordReset} disabled={isSubmitting} className="text-xs font-semibold text-[#805627] underline underline-offset-4 disabled:opacity-50">Forgot password?</button>
               </div>
 
               {/* Submit Button */}
