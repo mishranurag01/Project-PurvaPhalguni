@@ -44,8 +44,10 @@ export function sessionVerificationFailure(error: unknown): string {
     return 'Firebase authenticated this identity, but /api/studio/session is not routed to the Studio API.';
   if (status === 503)
     return `Firebase authenticated this identity, but the Studio API is unavailable (HTTP 503${message ? `: ${message}` : ''}). Check backend enablement, Render readiness, and API proxy configuration.`;
-  if (status === 502 || status === 504)
-    return `Firebase authenticated this identity, but the API health/session route failed (HTTP ${status}). Check Render health and proxy routing.`;
+  if (status === 504)
+    return 'Firebase authenticated this identity, but Render did not respond within the 60-second session window. It may still be waking up; wait briefly and retry. Your Firebase sign-in was successful.';
+  if (status === 502)
+    return 'Firebase authenticated this identity, but the Studio API proxy received an invalid upstream response. Check the Render service and Cloudflare proxy route.';
   if (status === 401 || status === 403)
     return `The Studio API denied this identity (HTTP ${status}). The account needs an active administrator membership and profile; sign-in alone does not grant access.`;
   if (typeof status === 'number')
