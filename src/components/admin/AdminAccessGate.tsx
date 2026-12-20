@@ -15,6 +15,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../../services/firebase";
 import {
   onStudioAuthorizationFailure,
+  onStudioSessionConnectionProgress,
   studioRequest,
 } from "../../services/studio/studioApi";
 import {
@@ -39,6 +40,34 @@ export function AccessScreen({
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [connectionStage, setConnectionStage] = useState<"connecting" | "waking" | "awake">("connecting");
+  const [waitSeconds, setWaitSeconds] = useState(0);
+  useEffect(() => {
+    if (state.phase !== "checking") {
+      setWaitSeconds(0);
+      setConnectionStage("connecting");
+      return;
+    }
+    const startedAt = Date.now();
+    setWaitSeconds(0);
+    setConnectionStage("connecting");
+    const stopProgress = onStudioSessionConnectionProgress(setConnectionStage);
+    const timer = window.setInterval(() => {
+      setWaitSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+      stopProgress();
+    };
+  }, [state.phase]);
+  const connectionMessage = connectionStage === "awake"
+    ? "Render is responding. Completing your secure administrator session…"
+    : waitSeconds >= 20
+      ? "Render is waking up. Please keep this screen open; we will continue automatically."
+      : waitSeconds >= 4
+        ? "Render may be sleeping. Sending the session request to wake it…"
+        : "Checking your administrator session and Render availability…";
+  const elapsedLabel = `Waiting ${String(Math.floor(waitSeconds / 60)).padStart(2, "0")}:${String(waitSeconds % 60).padStart(2, "0")}`;
   return (
     <main className="access-screen">
       <section className="access-card" aria-label="Administrator sign-in">
@@ -47,7 +76,10 @@ export function AccessScreen({
         <p className="muted">Your private practice workspace.</p>
         <RenderWakeControl />
         {state.phase === "checking" || state.phase === "signing_out" ? (
-          <p role="status">{state.phase === "signing_out" ? "Signing out securely…" : "Verifying your administrator session…"}</p>
+          <div className="studio-connection-progress" role="status" aria-live="polite" aria-atomic="true">
+            <p>{state.phase === "signing_out" ? "Signing out securely…" : connectionMessage}</p>
+            {state.phase === "checking" && <p className="muted">{elapsedLabel} · Keep this screen open; no need to sign in again.</p>}
+          </div>
         ) : (
           <>
             {state.phase === "denied" ? <WorkspaceState kind="permission" title="Administrator access required">{state.message || "Sign in with an authorized administrator account to continue."}</WorkspaceState> : state.message && <p role="alert">{state.message}</p>}
@@ -91,6 +123,7 @@ export function AccessScreen({
                 <button className="gold-button" disabled={busy} type="submit">
                   {busy ? "Signing in…" : "Sign in to administration"}
                 </button>
+                {busy && <p role="status" className="muted">Firebase is securely authenticating you. Next, we will connect to the Studio backend automatically.</p>}
               </form>
             )}
             {error && <p role="alert">{error}</p>}
