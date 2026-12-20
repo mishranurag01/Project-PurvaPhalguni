@@ -215,7 +215,7 @@ test('Firebase email action route is served by the SPA and handled before the ac
   assert.match(handler, /safeContinueUrl/);
   assert.match(handler, /target\.protocol !== 'https:'/);
   assert.match(handler, /target\.hostname/);
-  assert.match(handler, /onClick=\{\(\) => void verify\(\)\}/);
+  assert.match(handler, /onClick=\{\(\) => void completeAction\(\)\}/);
   assert.match(handler, /expired-action-code/);
   assert.match(handler, /invalid-action-code/);
 });
