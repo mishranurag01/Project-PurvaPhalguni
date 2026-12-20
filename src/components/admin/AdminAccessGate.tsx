@@ -40,6 +40,7 @@ export function AccessScreen({
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [signInProgress, setSignInProgress] = useState<"authenticating" | "backend" | null>(null);
   const [error, setError] = useState("");
   const [connectionStage, setConnectionStage] = useState<"connecting" | "waking" | "awake">("connecting");
   const [waitSeconds, setWaitSeconds] = useState(0);
@@ -78,7 +79,7 @@ export function AccessScreen({
         <RenderWakeControl />
         {state.phase === "checking" || state.phase === "signing_out" ? (
           <div className="studio-connection-progress" role="status" aria-live="polite" aria-atomic="true">
-            <p>{state.phase === "signing_out" ? "Signing out securely…" : connectionMessage}</p>
+            <p>{state.phase === "signing_out" ? "Signing out securely…" : signInProgress === "authenticating" ? "Firebase is securely authenticating you…" : signInProgress === "backend" ? "Firebase authentication complete. Connecting to the Studio backend automatically…" : connectionMessage}</p>
             {state.phase === "checking" && <p className="muted">{elapsedLabel} · Keep this screen open; no need to sign in again.</p>}
           </div>
         ) : (
@@ -90,12 +91,15 @@ export function AccessScreen({
                   event.preventDefault();
                   if (busy) return;
                   setBusy(true);
+                  setSignInProgress("authenticating");
                   setError("");
                   try {
                     await onSignIn(email, password);
+                    setSignInProgress("backend");
                     setPassword("");
                     setPasswordVisible(false);
                   } catch (signInError) {
+                    setSignInProgress(null);
                     setError(firebaseSignInFailure(signInError));
                   } finally {
                     setBusy(false);
@@ -126,7 +130,6 @@ export function AccessScreen({
                     />
                     <button
                       type="button"
-                      className="quiet"
                       aria-label={passwordVisible ? "Hide password" : "Show password"}
                       aria-pressed={passwordVisible}
                       aria-controls="studio-admin-password"
@@ -141,6 +144,12 @@ export function AccessScreen({
                         width: "2.5rem",
                         height: "2.5rem",
                         padding: 0,
+                        border: 0,
+                        background: "transparent",
+                        boxShadow: "none",
+                        borderRadius: 0,
+                        color: "inherit",
+                        cursor: "pointer",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -165,7 +174,6 @@ export function AccessScreen({
                 <button className="gold-button" disabled={busy} type="submit">
                   {busy ? "Signing in…" : "Sign in to administration"}
                 </button>
-                {busy && <p role="status" className="muted">Firebase is securely authenticating you. Next, we will connect to the Studio backend automatically.</p>}
               </form>
             )}
             {error && <p role="alert">{error}</p>}
