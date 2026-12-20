@@ -61,10 +61,10 @@ export function AccessScreen({
     };
   }, [state.phase]);
   const connectionMessage = connectionStage === "awake"
-    ? "Render is responding. Completing your secure administrator session…"
+    ? "Render is awake. Moving ahead with your secure administrator session…"
     : waitSeconds >= 20
       ? "Render is waking up. Please keep this screen open; we will continue automatically."
-      : waitSeconds >= 4
+      : connectionStage === "waking" || waitSeconds >= 4
         ? "Render may be sleeping. Sending the session request to wake it…"
         : "Checking your administrator session and Render availability…";
   const elapsedLabel = `Waiting ${String(Math.floor(waitSeconds / 60)).padStart(2, "0")}:${String(waitSeconds % 60).padStart(2, "0")}`;
