@@ -33,10 +33,6 @@ export function customAuthActionUrl(generatedLink: string, expectedMode: 'verify
   if (source.protocol !== 'https:' || !trustedHosts.has(source.hostname)) {
     throw new Error('Firebase returned an untrusted account action link.');
   }
-  const trustedHosts = new Set(['purvaphalguni-production.firebaseapp.com', 'purvaphalguni-production.web.app']);
-  if (source.protocol !== 'https:' || !trustedHosts.has(source.hostname)) {
-    throw new Error('Firebase returned an untrusted account action link.');
-  }
   const mode = source.searchParams.get('mode');
   const oobCode = source.searchParams.get('oobCode');
   const apiKey = source.searchParams.get('apiKey');

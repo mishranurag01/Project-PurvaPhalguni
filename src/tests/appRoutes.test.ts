@@ -206,7 +206,12 @@ test('Firebase email action route is served by the SPA and handled before the ac
   assert.match(app, /Firebase Email Action/);
   assert.match(handler, /applyActionCode\(auth, code\)/);
   assert.match(handler, /isActionMode\(mode\)/);
-  assert.match(handler, /verifyAndChangeEmail/);\n  assert.match(handler, /recoverEmail/);\n  assert.match(handler, /resetPassword/);\n  assert.match(handler, /verifyPasswordResetCode\(auth, code\)/);\n  assert.match(handler, /confirmPasswordReset\(auth, code, password\)/);\n  assert.match(handler, /applyActionCode\(auth, code\)/);
+  assert.match(handler, /verifyAndChangeEmail/);
+  assert.match(handler, /recoverEmail/);
+  assert.match(handler, /resetPassword/);
+  assert.match(handler, /verifyPasswordResetCode\(auth, code\)/);
+  assert.match(handler, /confirmPasswordReset\(auth, code, password\)/);
+  assert.match(handler, /applyActionCode\(auth, code\)/);
   assert.match(handler, /safeContinueUrl/);
   assert.match(handler, /target\.protocol !== 'https:'/);
   assert.match(handler, /target\.hostname/);
