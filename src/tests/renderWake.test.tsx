@@ -46,18 +46,18 @@ test('network, non-JSON, redirects and rate limit failures never become online',
 test('Render status stays neutral until a request, transitions checking to waking, and only a verified result reports online', () => {
   assert.equal(wakeStatusLabel('unchecked', 0), 'Not checked');
   assert.doesNotMatch(wakeStatusLabel('unchecked', 0), /error|offline|online/i);
-  assert.equal(wakeStatusLabel('checking', 0), 'Checking Render health…');
+  assert.equal(wakeStatusLabel('checking', 0), 'Sending a secure health check to Render…');
   assert.match(wakeStatusLabel('checking', 30), /Still waking Render/);\n  assert.match(wakeStatusLabel('checking', 50), /taking longer than usual/);
   assert.equal(wakeStatusLabel('online', 4, 'online'), 'Online');
-  assert.match(wakeStatusLabel('error', 60, 'timeout'), /timed out/i);
+  assert.match(wakeStatusLabel('error', 60, 'timeout'), /did not respond within 65 seconds/i);
   assert.match(wakeStatusLabel('error', 3, 'unavailable'), /could not be verified/i);
   assert.match(wakeStatusLabel('limited', 0, 'limited'), /wait/i);
 });
-test('timer clamps at thirty seconds independently of backend status; initial UI is accessible', () => {
+test('timer continues through the full bounded wake request; initial UI is accessible', () => {
   assert.equal(wakeElapsed(1000, 1000), 0); assert.equal(wakeElapsed(0, 29000), 29);
   assert.equal(wakeElapsed(0, 30000), 30); assert.equal(wakeElapsed(0, 99000), 65);
   const html = renderToStaticMarkup(<RenderWakeControl />);
-  assert.match(html, /Check Render/); assert.match(html, /Not checked/); assert.doesNotMatch(html, /Online/);
+  assert.match(html, /Recheck Render/); assert.match(html, /Checking/); assert.doesNotMatch(html, /Online/);
   assert.equal(renderWakeTimerStyle.fontSize, 14);
   // The current contract is a one-way reveal, not an expandable/collapsible panel.
   const affirmation = renderToStaticMarkup(<DailyAffirmation />);
