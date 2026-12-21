@@ -26,11 +26,11 @@ export async function studioRequest<T>(path: string, method = 'GET', body?: unkn
   }
   const response = await fetch(`/api/studio/${path}`, { method, headers: {
     Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
-  }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path === 'session' ? 60000 : 15000) }).catch(error => {
+  }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(path === 'session' ? 120000 : 15000) }).catch(error => {
     if (wakeTimer) clearTimeout(wakeTimer);
     const name = (error as { name?: string })?.name;
     if (name === 'TimeoutError' || name === 'AbortError')
-      throw new StudioApiError(path === 'session' ? 'Studio backend did not respond within 60 seconds. Render may still be waking; wait briefly and retry.' : 'Studio API request timed out.', 504);
+      throw new StudioApiError(path === 'session' ? 'Studio backend did not respond within 120 seconds. Render may still be waking; wait briefly and retry.' : 'Studio API request timed out.', 504);
     throw new StudioApiError('Studio API request received no response.', 0);
   });
   if (wakeTimer) clearTimeout(wakeTimer);
