@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { wakeElapsed, wakeRender, wakeStatusLabel, type WakeResult, type WakeUiState } from '../../src/services/renderWake';
 
+export const renderWakeTimerStyle = { fontSize: 14 } as const;
+
 export function RenderWakeControl() {
   const [state, setState] = useState<WakeUiState>('unchecked');
   const [result, setResult] = useState<WakeResult>();
