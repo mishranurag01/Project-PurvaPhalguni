@@ -75,7 +75,7 @@ export function AccessScreen({
       <div className="access-shell">
         <aside className="access-brand-panel" aria-label="PurvaPhalguni Studio">
           <div className="access-brand-top">
-            <span className="access-wordmark">Purvaphalguni</span>
+            <span className="access-brand-lockup"><span className="access-wordmark">Purvaphalguni</span><span className="access-studio-word">Studio</span></span>
             <RenderWakeControl />
           </div>
           <div className="access-orbit-art" aria-hidden="true">
