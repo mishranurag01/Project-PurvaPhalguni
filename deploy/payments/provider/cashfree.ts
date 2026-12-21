@@ -110,7 +110,7 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
 
   constructor(private readonly options: CashfreeAdapterOptions) {
     this.protocol = `cashfree-orders-${options.apiVersion ?? CASHFREE_API_VERSION}`;
-    this.fetchImpl = options.fetch ?? ((...args) => fetch(...args));
+    this.fetchImpl = (options.fetch ?? fetch).bind(globalThis);
     this.timeoutMs = options.timeoutMs ?? 10_000;
     this.maxSkewMs = (options.maxWebhookSkewSeconds ?? 600) * 1000;
     this.now = options.now ?? (() => Date.now());
