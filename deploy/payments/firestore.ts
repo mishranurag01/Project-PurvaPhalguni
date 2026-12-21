@@ -43,9 +43,11 @@ export class FirestoreRest {
   private readonly base: string;
   private readonly nameBase: string;
   private readonly clock: () => number;
+  private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly options: FirestoreRestOptions) {
     this.clock = options.clock ?? (() => Date.now());
+    this.fetchImpl = options.fetch.bind(globalThis);
     const root = options.root ?? "https://firestore.googleapis.com/v1";
     this.base = `${root}/projects/${options.projectId}/databases/(default)/documents`;
     this.nameBase = `projects/${options.projectId}/databases/(default)/documents`;
@@ -71,7 +73,7 @@ export class FirestoreRest {
     );
     const signature = await this.sign(utf8(`${header}.${claims}`));
     const assertion = `${header}.${claims}.${signature}`;
-    const response = await this.options.fetch(
+    const response = await this.fetchImpl(
       this.options.tokenUrl ?? "https://oauth2.googleapis.com/token",
       {
         method: "POST",
@@ -124,7 +126,7 @@ export class FirestoreRest {
     init: RequestInit = {},
   ): Promise<Response> {
     const token = await this.accessToken();
-    return this.options.fetch(`${this.base}${path}`, {
+    return this.fetchImpl(`${this.base}${path}`, {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,
