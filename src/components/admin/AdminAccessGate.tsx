@@ -1,5 +1,6 @@
 import { WorkspaceState } from "./WorkspaceState";
 import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
+import { wakeRender } from '../../services/renderWake';
 import { appHref } from '../../shared/appNavigation';
 import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
@@ -207,6 +208,9 @@ export function AuthGate({
       verify: async (uid) => {
         if (auth.currentUser?.uid !== uid)
           throw Object.assign(new Error("Identity changed."), { status: 401 });
+        // Wait for the shared Render wake check before asking the backend to authorize this session.
+        // A failed health probe does not block authorization; the session request remains authoritative.
+        await wakeRender();
         const response = await studioRequest<{ uid: string; authorized: boolean; adminContract: number }>("session");
         requireAdminContract(response.adminContract);
         return response;
@@ -320,11 +324,8 @@ export function AuthGate({
           email.trim(),
           password,
         );
-        controller.current?.identityChanged({
-          uid: result.user.uid,
-          email: result.user.email || "",
-          name: result.user.displayName || "Administrator",
-        });
+        // onIdTokenChanged is the single source of truth for session verification.
+        void result;
       }}
     />
   );
