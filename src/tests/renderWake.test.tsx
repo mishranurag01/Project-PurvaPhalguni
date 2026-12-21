@@ -47,8 +47,9 @@ test('Render status stays neutral until a request, transitions checking to wakin
   assert.equal(wakeStatusLabel('unchecked', 0), 'Not checked');
   assert.doesNotMatch(wakeStatusLabel('unchecked', 0), /error|offline|online/i);
   assert.equal(wakeStatusLabel('checking', 0), 'Sending a secure health check to Render…');
-  assert.match(wakeStatusLabel('checking', 30), /Still waking Render/);\n  assert.match(wakeStatusLabel('checking', 50), /taking longer than usual/);
-  assert.equal(wakeStatusLabel('online', 4, 'online'), 'Online');
+  assert.match(wakeStatusLabel('checking', 30), /Still waking Render/);
+  assert.match(wakeStatusLabel('checking', 50), /taking longer than usual/);
+  assert.equal(wakeStatusLabel('online', 4, 'online'), 'Render is online and responding.');
   assert.match(wakeStatusLabel('error', 60, 'timeout'), /did not respond within 65 seconds/i);
   assert.match(wakeStatusLabel('error', 3, 'unavailable'), /could not be verified/i);
   assert.match(wakeStatusLabel('limited', 0, 'limited'), /wait/i);
