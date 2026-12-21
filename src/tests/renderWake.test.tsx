@@ -26,7 +26,7 @@ test('same-tab activations join one in-flight request; failed checks can retry a
   resolve(Response.json({ status: 'process-ready' })); assert.equal(await first, 'online');
   assert.equal(await wake(), 'limited'); time = 5000;
   const retry = wake(); resolve(Response.json({ status: 'wrong' })); assert.equal(await retry, 'unavailable');
-  time = 10000; const third = wake(); resolve(new Response('bad', { status: 503 })); assert.equal(await third, 'unavailable');
+  time = 10000; const third = wake(); resolve(new Response('bad', { status: 503 })); assert.equal(await third, 'proxy-error');
 });
 test('timeouts do not imply readiness and retries are manual', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
