@@ -1,10 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { wakeElapsed, wakeRender, wakeStatusLabel, type WakeResult, type WakeUiState } from '../../src/services/renderWake';
-export const renderWakeTimerStyle: React.CSSProperties = {
-  fontSize: 14,
-  fontVariantNumeric: 'tabular-nums',
-  color: 'var(--muted, #475569)',
-};
+
 export function RenderWakeControl() {
   const [state, setState] = useState<WakeUiState>('unchecked');
   const [result, setResult] = useState<WakeResult>();
@@ -12,21 +8,30 @@ export function RenderWakeControl() {
   const [started, setStarted] = useState<number | null>(null);
   const mounted = useRef(true);
   const busy = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   useEffect(() => {
     if (started === null || state !== 'checking') return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       const seconds = wakeElapsed(started, Date.now());
       setElapsed(seconds);
-      if (seconds === 30) clearInterval(timer);
+      if (seconds === 30) window.clearInterval(timer);
     }, 250);
-    return () => clearInterval(timer);
+    return () => window.clearInterval(timer);
   }, [started, state]);
+
   async function check() {
     if (busy.current) return;
     busy.current = true;
     const start = Date.now();
-    setElapsed(0); setStarted(start); setResult(undefined); setState('checking');
+    setElapsed(0);
+    setStarted(start);
+    setResult(undefined);
+    setState('checking');
     try {
       const health = await wakeRender();
       busy.current = false;
@@ -42,12 +47,38 @@ export function RenderWakeControl() {
       setState('error');
     }
   }
+
+  useEffect(() => { void check(); }, []);
+
   const label = wakeStatusLabel(state, elapsed, result);
-  return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, maxWidth: '100%', color: 'var(--text, #334155)' }}>
-    <button type="button" className="quiet" style={{ minHeight: 44, padding: '8px 12px', border: '1px solid currentColor', borderRadius: 10 }} disabled={state === 'checking'} onClick={() => void check()}>
-      {state === 'unchecked' ? 'Check Render' : 'Recheck Render'}
-    </button>
-    <span role="status" aria-live="polite" style={{ fontSize: 12 }}>{label}</span>
-    {started !== null && <span aria-label="Health check elapsed time" style={renderWakeTimerStyle}>00:{String(elapsed).padStart(2, '0')}</span>}
-  </div>;
+  const statusText = state === 'online' ? 'Online'
+    : state === 'checking' ? (elapsed >= 30 ? 'Waking' : 'Checking')
+    : state === 'limited' ? 'Wait'
+    : state === 'error' ? 'Unavailable' : 'Checking';
+
+  return (
+    <div className={`render-wake-control is-${state}`}>
+      <span className="render-status-pill" role="status" aria-live="polite" title={label}>
+        <span className="render-status-dot" aria-hidden="true" />
+        <span>{statusText}</span>
+      </span>
+      <button
+        type="button"
+        className="render-refresh-button"
+        aria-label="Recheck Render health"
+        title="Recheck Render"
+        disabled={state === 'checking'}
+        onClick={() => void check()}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </button>
+      <span className="render-desktop-status">{state === 'online' ? `System Online · ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false})}` : label}</span>
+      <button type="button" className="render-desktop-recheck" disabled={state === 'checking'} onClick={() => void check()}>Recheck Render</button>
+    </div>
+  );
 }
