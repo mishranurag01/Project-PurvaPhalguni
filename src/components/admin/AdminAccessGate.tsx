@@ -83,7 +83,6 @@ export function AccessScreen({
           </div>
           <div className="access-brand-bottom">
             <p className="eyebrow">Private Practice Studio</p>
-            <p>Your workspace for thoughtful practice.</p>
           </div>
         </aside>
 
