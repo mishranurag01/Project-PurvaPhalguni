@@ -24,6 +24,7 @@ export class StudioSession {
   private stopped = false;
   private signedOutLocally = false;
   private signingOut = false;
+  private pendingVerification: { uid: string; promise: Promise<void> } | null = null;
   constructor(private deps: SessionDependencies) {}
   identityChanged(identity: Identity | null) {
     if (this.stopped || this.signedOutLocally) return;
@@ -58,8 +59,10 @@ export class StudioSession {
       });
       return;
     }
+    if (this.pendingVerification?.uid === identity.uid) return this.pendingVerification.promise;
     if (this.authorizedUid !== identity.uid)
       this.deps.emit({ phase: "checking" });
+    const verification = (async () => {
     try {
       const session = await this.deps.verify(identity.uid);
       if (this.stopped || version !== this.version) return;
@@ -103,6 +106,11 @@ export class StudioSession {
         if (!this.stopped && version === this.version)
           this.deps.emit({ phase: "denied", message: "Administrator access was denied or revoked. Sign out and contact the owner." });
       }
+    }
+    })();
+    this.pendingVerification = { uid: identity.uid, promise: verification };
+    try { await verification; } finally {
+      if (this.pendingVerification?.promise === verification) this.pendingVerification = null;
     }
   }
   async signOut() {
