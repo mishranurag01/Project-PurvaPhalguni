@@ -529,3 +529,21 @@ body { background: var(--studio-background); color: var(--text); }
 @media (prefers-reduced-motion:reduce) {
   .access-screen *, .access-screen *::before, .access-screen *::after { animation:none !important; transition:none !important; }
 }
+
+/* Render wake progress: visible status and elapsed time while the single health request is pending. */
+.render-wake-control { flex-wrap:wrap; }
+.render-wake-detail {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  flex:1 0 100%; min-width:0; margin-top:9px; padding:9px 12px;
+  border:1px solid var(--access-line); border-radius:12px;
+  background:rgba(253,252,250,.88); color:var(--access-secondary);
+  font:400 .76rem/1.45 Inter,system-ui,sans-serif;
+}
+.render-wake-elapsed { flex:0 0 auto; color:var(--access-ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.render-wake-detail.is-error { color:#8a4440; background:#f6e7e5; border-color:rgba(138,68,64,.14); }
+@media (min-width:960px) {
+  .access-brand-top > .render-wake-control .render-wake-detail {
+    position:absolute; left:0; top:calc(100% + 10px); width:min(390px,40vw);
+    background:rgba(253,252,250,.94); box-shadow:0 8px 24px rgba(45,36,22,.08);
+  }
+}
