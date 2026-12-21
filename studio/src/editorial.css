@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap');
 /* Studio's editorial skin. No public website or backend theme changes. */
 @font-face {
   font-family: Inter; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -409,7 +410,6 @@ body { background: var(--studio-background); color: var(--text); }
 
 
 /* Administration sign-in — reference-matched responsive layout. */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap');
 .access-screen {
   --access-outer:#eae4d9; --access-linen:#f4f1ea; --access-sheet:#fdfcfa;
   --access-ink:#1f1c18; --access-secondary:#686259; --access-muted:#8a8377;
@@ -506,7 +506,8 @@ body { background: var(--studio-background); color: var(--text); }
   .access-brand-panel { flex:1.15; min-height:0; padding:40px 44px; }
   .access-orbit-art { width:680px; height:680px; right:-210px; top:50%; transform:translateY(-50%); }
   .access-brand-bottom { display:block; }
-  .access-brand-top > .render-wake-control { position:absolute; left:0; bottom:-56px; overflow:visible; border:0; background:transparent; box-shadow:none; backdrop-filter:none; }
+  .access-brand-top { position:static; }
+  .access-brand-top > .render-wake-control { position:absolute; left:44px; bottom:40px; overflow:visible; border:0; background:transparent; box-shadow:none; backdrop-filter:none; }
   .access-brand-top > .render-wake-control .render-status-pill { padding:7px 14px; border-radius:9999px; background:#dce5dc; color:#2f4234; }
   .access-brand-top > .render-wake-control .render-refresh-button { display:none; }
   .access-brand-top > .render-wake-control .render-desktop-status { display:inline; margin-left:14px; color:var(--access-secondary); font-size:.78rem; white-space:nowrap; }
