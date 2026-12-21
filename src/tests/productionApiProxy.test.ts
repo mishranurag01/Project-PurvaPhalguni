@@ -138,3 +138,30 @@ test("preserves bounded retry guidance for rate-limited requests", async () => {
   assert.equal(response.status, 429);
   assert.equal(response.headers.get("retry-after"), "60");
 });
+
+
+test("routes booking draft reads and saves through the production API origin", async () => {
+  const forwarded: string[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    forwarded.push(String(input) + " " + String(init?.method || "GET"));
+    return new Response(JSON.stringify({ draft: null }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  const read = await proxyProductionApi(request("/api/bookings/draft"), env, fetcher);
+  assert.equal(read.status, 200);
+  assert.deepEqual(await read.json(), { draft: null });
+
+  const save = await proxyProductionApi(request("/api/bookings/draft", {
+    method: "PUT",
+    headers: { Authorization: "Bearer firebase-id-token", "Content-Type": "application/json" },
+    body: JSON.stringify({ publicReference: "PF26-ABCDEFGH", revision: 0, fields: {} }),
+  }), env, fetcher);
+  assert.equal(save.status, 200);
+  assert.deepEqual(forwarded, [
+    env.PRODUCTION_API_ORIGIN + "/api/bookings/draft GET",
+    env.PRODUCTION_API_ORIGIN + "/api/bookings/draft PUT",
+  ]);
+});
