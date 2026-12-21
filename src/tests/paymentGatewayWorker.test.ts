@@ -327,8 +327,47 @@ function harness(options: { limits?: Record<string, string>; bookingState?: Reco
       body: { bookingId: "booking-1" },
       headers: { "idempotency-key": idempotencyKey },
     });
-  return { provider, store, worker, request, initiate, calls, config };
+  return { provider, store, worker, request, initiate, calls, config, fetchImpl };
 }
+
+
+test("binds injected fetch to globalThis for native Worker fetch compatibility", async () => {
+  const h = harness();
+  const projectId = "fetch-binding-regression-project";
+  const config = {
+    ...h.config,
+    firebase: { ...h.config.firebase, projectId },
+  };
+  const boundReceiverFetch = function (
+    this: unknown,
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) {
+    assert.equal(this, globalThis);
+    return h.fetchImpl(input, init);
+  };
+  const worker = createPaymentWorker({
+    config,
+    store: h.store,
+    provider: undefined,
+    fetchImpl: boundReceiverFetch as typeof fetch,
+    clock,
+  });
+  const response = await worker(new Request("https://payments.test/v1/payment-sessions", {
+    method: "POST",
+    headers: {
+      origin: "https://app.example.test",
+      authorization: `Bearer ${makeToken(CLIENT, {
+        audience: projectId,
+        issuer: `https://securetoken.google.com/${projectId}`,
+      })}`,
+      "content-type": "application/json",
+      "idempotency-key": "fetch-binding-test-key-0001",
+    },
+    body: JSON.stringify({ bookingId: "booking-1" }),
+  }));
+  assert.equal(response.status, 201);
+});
 
 function webhookBody(
   event: string,
