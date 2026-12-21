@@ -505,7 +505,7 @@ body { background: var(--studio-background); color: var(--text); }
   .access-shell { height:min(760px,calc(100svh - 56px)); min-height:680px; flex-direction:row; border:1px solid rgba(255,255,255,.65); }
   .access-brand-panel { flex:1.15; min-height:0; padding:40px 44px; }
   .access-orbit-art { width:680px; height:680px; right:-210px; top:50%; transform:translateY(-50%); }
-  .access-brand-bottom { display:block; }
+  .access-brand-bottom { display:block; position:absolute; left:44px; bottom:88px; }
   .access-brand-top { position:static; }
   .access-brand-top > .render-wake-control { position:absolute; left:44px; bottom:40px; overflow:visible; border:0; background:transparent; box-shadow:none; backdrop-filter:none; }
   .access-brand-top > .render-wake-control .render-status-pill { padding:7px 14px; border-radius:9999px; background:#dce5dc; color:#2f4234; }
