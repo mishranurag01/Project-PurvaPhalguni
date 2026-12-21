@@ -21,7 +21,7 @@ test('verification endpoint authenticates the Firebase user and emails the custo
   const dependencies: AuthEmailActionDependencies = {
     verifyIdToken: async token => { assert.equal(token, 'synthetic-id-token'); return { uid: 'user-123' }; },
     getUser: async uid => { assert.equal(uid, 'user-123'); return { email: 'client@example.test', emailVerified: false }; },
-    generateEmailVerificationLink: async (_email, settings) => { assert.equal(settings.url, 'https://purvaphalguni.com/'); return verificationLink; },
+    generateEmailVerificationLink: async (_email, settings) => { assert.equal(settings.url, 'https://purvaphalguni-production.firebaseapp.com/'); return verificationLink; },
     generatePasswordResetLink: async () => { throw new Error('not used'); },
     sendEmail: async message => { sent.push(message); },
   };
@@ -42,7 +42,7 @@ test('password reset uses a generic response for unknown accounts and sends no e
   const dependencies: AuthEmailActionDependencies = {
     verifyIdToken: async () => ({ uid: 'unused' }), getUser: async () => ({ email: 'unused@example.test' }),
     generateEmailVerificationLink: async () => verificationLink,
-    generatePasswordResetLink: async () => { throw Object.assign(new Error('not found'), { code: 'auth/user-not-found' }); },
+    generatePasswordResetLink: async (_email, settings) => { assert.equal(settings.url, 'https://purvaphalguni-production.firebaseapp.com/'); throw Object.assign(new Error('not found'), { code: 'auth/user-not-found' }); },
     sendEmail: async () => { sends++; },
   };
   const app = express(); app.use(express.json()); app.use('/auth-actions', createAuthEmailActionsRouter(dependencies));
