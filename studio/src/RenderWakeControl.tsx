@@ -79,12 +79,12 @@ export function RenderWakeControl() {
       <span className="render-desktop-status">{state === 'online' ? 'System Online · ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false}) : label}</span>
       <button type="button" className="render-desktop-recheck" disabled={state === 'checking'} onClick={() => void check()}>Recheck Render</button>
       {state === 'checking' && (
-        <span className="render-wake-detail" role="status" aria-live="polite">
+        <span className="render-wake-message" role="status" aria-live="polite">
           <span>{label}</span><span className="render-wake-elapsed">Waiting {elapsedText}</span>
         </span>
       )}
-      {state === 'error' && <span className="render-wake-detail is-error" role="status" aria-live="polite">{label}</span>}
-      {state === 'limited' && <span className="render-wake-detail" role="status" aria-live="polite">{label}</span>}
+      {state === 'error' && <span className="render-wake-message is-error" role="status" aria-live="polite">{label}</span>}
+      {state === 'limited' && <span className="render-wake-message" role="status" aria-live="polite">{label}</span>}
     </div>
   );
 }
