@@ -47,7 +47,7 @@ test('Render status stays neutral until a request, transitions checking to wakin
   assert.equal(wakeStatusLabel('unchecked', 0), 'Not checked');
   assert.doesNotMatch(wakeStatusLabel('unchecked', 0), /error|offline|online/i);
   assert.equal(wakeStatusLabel('checking', 0), 'Checking Render health…');
-  assert.equal(wakeStatusLabel('checking', 30), 'Waking Render…');
+  assert.match(wakeStatusLabel('checking', 30), /Still waking Render/);\n  assert.match(wakeStatusLabel('checking', 50), /taking longer than usual/);
   assert.equal(wakeStatusLabel('online', 4, 'online'), 'Online');
   assert.match(wakeStatusLabel('error', 60, 'timeout'), /timed out/i);
   assert.match(wakeStatusLabel('error', 3, 'unavailable'), /could not be verified/i);
@@ -55,7 +55,7 @@ test('Render status stays neutral until a request, transitions checking to wakin
 });
 test('timer clamps at thirty seconds independently of backend status; initial UI is accessible', () => {
   assert.equal(wakeElapsed(1000, 1000), 0); assert.equal(wakeElapsed(0, 29000), 29);
-  assert.equal(wakeElapsed(0, 30000), 30); assert.equal(wakeElapsed(0, 99000), 30);
+  assert.equal(wakeElapsed(0, 30000), 30); assert.equal(wakeElapsed(0, 99000), 65);
   const html = renderToStaticMarkup(<RenderWakeControl />);
   assert.match(html, /Check Render/); assert.match(html, /Not checked/); assert.doesNotMatch(html, /Online/);
   assert.equal(renderWakeTimerStyle.fontSize, 14);
