@@ -75,138 +75,122 @@ export function AccessScreen({
       <div className="access-shell">
         <aside className="access-brand-panel" aria-label="PurvaPhalguni Studio">
           <div className="access-brand-top">
-            <span className="access-wordmark">PURVAPHALGUNI</span>
+            <span className="access-wordmark">Purvaphalguni</span>
             <RenderWakeControl />
           </div>
-          <div className="access-orbit-art" aria-hidden="true"><span /><span /><span /><span /><i /></div>
+          <div className="access-orbit-art" aria-hidden="true">
+            <span /><span /><span /><span /><i />
+          </div>
           <div className="access-brand-bottom">
             <p className="eyebrow">Private Practice Studio</p>
             <p>Your workspace for thoughtful practice.</p>
           </div>
         </aside>
+
         <section className="access-card" aria-label="Administrator sign-in">
-        <p className="eyebrow">Administration</p>
-        <h1>Welcome back</h1>
-        <p className="muted">Your private practice workspace.</p>
-        {state.phase === "checking" || state.phase === "signing_out" ? (
-          <div className="studio-connection-progress" role="status" aria-live="polite" aria-atomic="true">
-            <p>{state.phase === "signing_out" ? "Signing out securely…" : signInProgress === "authenticating" ? "Firebase is securely authenticating you…" : signInProgress === "backend" ? "Firebase authentication complete. Connecting to the Studio backend automatically…" : connectionMessage}</p>
-            {state.phase === "checking" && <p className="muted">{elapsedLabel} · Keep this screen open; no need to sign in again.</p>}
-          </div>
-        ) : (
-          <>
-            {state.phase === "denied" ? <WorkspaceState kind="permission" title="Administrator access required">{state.message || "Sign in with an authorized administrator account to continue."}</WorkspaceState> : state.message && <p role="alert">{state.message}</p>}
-            {(state.phase === "signed_out" || state.phase === "denied") && (
-              <form
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  if (busy) return;
-                  setBusy(true);
-                  setSignInProgress("authenticating");
-                  setError("");
-                  try {
-                    await onSignIn(email, password);
-                    setSignInProgress("backend");
-                    setPassword("");
-                    setPasswordVisible(false);
-                  } catch (signInError) {
-                    setSignInProgress(null);
-                    setError(firebaseSignInFailure(signInError));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <label>
-                  Email
-                  <input
-                    type="email"
-                    autoComplete="username"
-                    required
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Password
-                  <div style={{ position: "relative" }}>
-                    <input
-                      id="studio-admin-password"
-                      type={passwordVisible ? "text" : "password"}
-                      autoComplete="current-password"
-                      required
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      style={{ paddingRight: "3rem" }}
-                    />
-                    <button
-                      type="button"
-                      aria-label={passwordVisible ? "Hide password" : "Show password"}
-                      aria-pressed={passwordVisible}
-                      aria-controls="studio-admin-password"
-                      title={passwordVisible ? "Hide password" : "Show password"}
-                      disabled={busy}
-                      onClick={() => setPasswordVisible((visible) => !visible)}
-                      style={{
-                        position: "absolute",
-                        right: "0.35rem",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        width: "2.5rem",
-                        height: "2.5rem",
-                        padding: 0,
-                        border: 0,
-                        background: "transparent",
-                        boxShadow: "none",
-                        borderRadius: 0,
-                        color: "inherit",
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {passwordVisible ? (
-                        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="m3 3 18 18" />
-                          <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-                          <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16.8 16.8 0 0 1-4.1 4.8" />
-                          <path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8" />
-                        </svg>
-                      ) : (
-                        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      )}
+          <div className="access-form-content">
+            <p className="eyebrow">Administration</p>
+            <h1>Welcome back</h1>
+            <p className="muted">Your private practice workspace.</p>
+
+            {state.phase === "checking" || state.phase === "signing_out" ? (
+              <div className="studio-connection-progress" role="status" aria-live="polite" aria-atomic="true">
+                <p>{state.phase === "signing_out" ? "Signing out securely…" : signInProgress === "authenticating" ? "Firebase is securely authenticating you…" : signInProgress === "backend" ? "Firebase authentication complete. Connecting to the Studio backend automatically…" : connectionMessage}</p>
+                {state.phase === "checking" && <p className="muted">{elapsedLabel} · Keep this screen open; no need to sign in again.</p>}
+              </div>
+            ) : (
+              <>
+                {state.phase === "denied" ? <WorkspaceState kind="permission" title="Administrator access required">{state.message || "Sign in with an authorized administrator account to continue."}</WorkspaceState> : state.message && <p role="alert">{state.message}</p>}
+                {(state.phase === "signed_out" || state.phase === "denied") && (
+                  <form
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      if (busy) return;
+                      setBusy(true);
+                      setSignInProgress("authenticating");
+                      setError("");
+                      try {
+                        await onSignIn(email, password);
+                        setSignInProgress("backend");
+                        setPassword("");
+                        setPasswordVisible(false);
+                      } catch (signInError) {
+                        setSignInProgress(null);
+                        setError(firebaseSignInFailure(signInError));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <label>
+                      Email
+                      <div>
+                        <input
+                          type="email"
+                          autoComplete="username"
+                          required
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          placeholder="admin@purvaphalguni.com"
+                        />
+                      </div>
+                    </label>
+                    <label>
+                      Password
+                      <div style={{ position: "relative" }}>
+                        <input
+                          id="studio-admin-password"
+                          type={passwordVisible ? "text" : "password"}
+                          autoComplete="current-password"
+                          required
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder="Enter your password"
+                          style={{ paddingRight: "3rem" }}
+                        />
+                        <button
+                          type="button"
+                          aria-label={passwordVisible ? "Hide password" : "Show password"}
+                          aria-pressed={passwordVisible}
+                          aria-controls="studio-admin-password"
+                          title={passwordVisible ? "Hide password" : "Show password"}
+                          disabled={busy}
+                          onClick={() => setPasswordVisible((visible) => !visible)}
+                        >
+                          {passwordVisible ? (
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m3 3 18 18" />
+                              <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                              <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16.8 16.8 0 0 1-4.1 4.8" />
+                              <path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8" />
+                            </svg>
+                          ) : (
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                              <circle cx="12" cy="12" r="3" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    </label>
+                    {error && <p role="alert">{error}</p>}
+                    <button className="gold-button" disabled={busy} type="submit">
+                      {busy ? "Signing in…" : "Sign in to administration"}
                     </button>
-                  </div>
-                </label>
-                <button className="gold-button" disabled={busy} type="submit">
-                  {busy ? "Signing in…" : "Sign in to administration"}
+                  </form>
+                )}
+                {(state.phase === "offline" || state.phase === "error") && (
+                  <button type="button" onClick={onRetry}>Retry verification</button>
+                )}
+                <button type="button" className="quiet" onClick={() => void onSignOut()}>
+                  Sign out &amp; clear session
                 </button>
-              </form>
+              </>
             )}
-            {error && <p role="alert">{error}</p>}
-            {(state.phase === "offline" || state.phase === "error") && (
-              <button type="button" onClick={onRetry}>
-                Retry verification
-              </button>
-            )}
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => void onSignOut()}
-            >
-              Sign out / clear this session
-            </button>
-          </>
-        )}
-        <p className="fine-print">
-          No account creation or role switcher. Access is verified by the
-          trusted backend. Reconnect to open private records; offline writes are
-          unavailable.
-        </p>
+          </div>
+          <p className="fine-print">
+            Verified by trusted backend · Offline writes unavailable
+          </p>
         </section>
       </div>
     </main>
