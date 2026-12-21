@@ -3,7 +3,11 @@ import { Router, type Request, type Response } from 'express';
 import { getFirebaseAdminServices } from './firebaseAdmin';
 
 const ACTION_HANDLER = 'https://purvaphalguni.com/auth/action';
-const CONTINUE_URL = 'https://purvaphalguni.com/';
+// Firebase Admin requires this URL's host to be in Authentication > Authorized domains.
+// The project's default Firebase Hosting domain is provisioned with the project, so
+// verification/reset generation does not depend on a manually maintained custom-domain allowlist.
+// customAuthActionUrl still sends the user to the branded purvaphalguni.com/auth/action page.
+const CONTINUE_URL = 'https://purvaphalguni-production.firebaseapp.com/';
 const RATE_WINDOW_MS = 15 * 60_000;
 const RATE_LIMIT = 4;
 const recentRequests = new Map<string, number[]>();

@@ -108,7 +108,7 @@ A successful GitHub build does not publish Firebase rules or initialize Firestor
 
 ## 7. Custom verification and password-reset email delivery
 
-The public website uses the custom handler at `https://purvaphalguni.com/auth/action`. The trusted Node backend generates one-time links with the Firebase Admin SDK, retargets only the generated `mode`, `oobCode`, `apiKey`, `continueUrl`, and `lang` parameters to that handler, and sends the email through Resend. This avoids dependence on the Firebase Console's Customize action URL setting.
+The public website uses the custom handler at `https://purvaphalguni.com/auth/action`. The trusted Node backend generates one-time links with the Firebase Admin SDK using the project's default `https://purvaphalguni-production.firebaseapp.com/` domain as the Firebase `continueUrl` (this default project domain is provisioned with Firebase Authentication). It then retargets only the generated `mode`, `oobCode`, `apiKey`, `continueUrl`, and `lang` parameters to the branded custom handler and sends the email through Resend. This avoids `auth/invalid-continue-uri` when the custom apex domain has not been added to Firebase Authentication's Authorized domains, and avoids dependence on the Firebase Console's Customize action URL setting. The custom action page validates the continuation target and safely returns to the public homepage.
 
 Configure these variables on the existing Render backend service:
 
