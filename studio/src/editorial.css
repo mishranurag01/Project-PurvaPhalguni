@@ -445,13 +445,13 @@ body { background: var(--studio-background); color: var(--text); }
 .access-orbit-art i { position:absolute; left:23%; top:59%; width:7px; height:7px; border-radius:50%; background:var(--access-gold); box-shadow:0 0 0 4px rgba(186,143,78,.14); }
 .access-brand-bottom { position:relative; z-index:2; display:none; }
 .access-brand-bottom .eyebrow { margin:0 0 14px; color:var(--access-ink); font:500 1.75rem/1.2 'Cormorant Garamond',Georgia,serif; letter-spacing:-.01em; }
-.render-wake-control { position:relative; z-index:3; display:inline-flex; align-items:center; gap:0; overflow:hidden; border:1px solid var(--access-line); border-radius:9999px; background:rgba(253,252,250,.78); color:var(--access-ink); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
-.render-status-pill { display:inline-flex; align-items:center; gap:8px; padding:7px 13px; color:var(--access-ink); font-size:.78rem; font-weight:500; white-space:nowrap; }
+.render-wake-control { position:relative; z-index:3; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 10px; min-width:0; max-width:min(100%,360px); overflow:visible; border:0; border-radius:0; background:transparent; color:var(--access-ink); backdrop-filter:none; -webkit-backdrop-filter:none; }
+.render-status-pill { display:inline-flex; align-items:center; gap:8px; padding:0; border:0; border-radius:0; background:transparent; color:var(--access-ink); font-size:.78rem; font-weight:500; white-space:nowrap; }
 .render-status-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:var(--access-muted); box-shadow:0 0 0 3px rgba(138,131,119,.12); }
 .render-wake-control.is-online .render-status-dot { background:#5b8266; box-shadow:0 0 0 3px rgba(91,130,102,.16); }
 .render-wake-control.is-checking .render-status-dot { background:var(--access-gold); box-shadow:0 0 0 3px rgba(186,143,78,.18); }
 .render-wake-control.is-error .render-status-dot,.render-wake-control.is-limited .render-status-dot { background:#a64d46; }
-.render-refresh-button { display:inline-flex; align-items:center; justify-content:center; width:42px; height:34px; min-height:34px; padding:0; border:0; border-left:1px solid var(--access-line); border-radius:0; background:transparent; color:var(--access-secondary); box-shadow:none; cursor:pointer; }
+.render-refresh-button { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; min-height:36px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--access-secondary); box-shadow:none; cursor:pointer; }
 .render-refresh-button svg { width:17px; height:17px; }
 .render-refresh-button:disabled { opacity:.55; cursor:wait; }
 .render-wake-control.is-checking .render-refresh-button svg { animation:access-spin .8s linear infinite; }
@@ -508,7 +508,7 @@ body { background: var(--studio-background); color: var(--text); }
   .access-brand-bottom { display:block; position:absolute; left:44px; bottom:88px; }
   .access-brand-top { position:static; }
   .access-brand-top > .render-wake-control { position:absolute; left:44px; bottom:40px; overflow:visible; border:0; background:transparent; box-shadow:none; backdrop-filter:none; }
-  .access-brand-top > .render-wake-control .render-status-pill { padding:7px 14px; border-radius:9999px; background:#dce5dc; color:#2f4234; }
+  .access-brand-top > .render-wake-control .render-status-pill { padding:0; border:0; border-radius:0; background:transparent; color:var(--access-ink); }
   .access-brand-top > .render-wake-control .render-refresh-button { display:none; }
   .access-brand-top > .render-wake-control .render-desktop-status { display:inline; margin-left:14px; color:var(--access-secondary); font-size:.78rem; white-space:nowrap; }
   .access-brand-top > .render-wake-control .render-desktop-recheck { display:inline-flex; min-height:0; margin-left:16px; padding:2px 0; border:0; border-radius:0; background:transparent; color:var(--access-secondary); box-shadow:none; font-size:.82rem; text-decoration:underline; text-underline-offset:4px; }
@@ -530,23 +530,20 @@ body { background: var(--studio-background); color: var(--text); }
   .access-screen *, .access-screen *::before, .access-screen *::after { animation:none !important; transition:none !important; }
 }
 
-/* Render wake progress: visible status and elapsed time while the single health request is pending. */
-.render-wake-control { flex-wrap:wrap; }
-.render-wake-detail {
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-  flex:1 0 100%; min-width:0; margin-top:9px; padding:9px 12px;
-  border:1px solid var(--access-line); border-radius:12px;
-  background:rgba(253,252,250,.88); color:var(--access-secondary);
-  font:400 .76rem/1.45 Inter,system-ui,sans-serif;
-}
+/* Render health text stays directly on the linen background: no status card or nested box. */
+.render-wake-message { display:flex; align-items:flex-start; gap:8px; flex:1 0 100%; min-width:0; margin:2px 0 0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--access-secondary); font:400 .76rem/1.5 Inter,system-ui,sans-serif; text-align:left; }
+.render-wake-message.is-error { color:#8a4440; }
 .render-wake-elapsed { flex:0 0 auto; color:var(--access-ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.render-wake-detail.is-error { color:#8a4440; background:#f6e7e5; border-color:rgba(138,68,64,.14); }
-@media (min-width:960px) {
-  .access-brand-top > .render-wake-control .render-wake-detail {
-    position:absolute; left:0; top:calc(100% + 10px); width:min(390px,40vw);
-    background:rgba(253,252,250,.94); box-shadow:0 8px 24px rgba(45,36,22,.08);
-  }
+.render-wake-control .render-desktop-status { flex:1 0 100%; margin:2px 0 0; color:var(--access-secondary); font-size:.76rem; line-height:1.5; white-space:normal; }
+@media (max-width:959px) {
+  .access-brand-top { align-items:flex-start; }
+  .access-brand-top > .render-wake-control { align-items:flex-end; max-width:48%; }
+  .render-wake-control .render-status-pill { white-space:nowrap; }
+  .render-wake-control .render-desktop-recheck { display:none; }
+  .render-wake-control .render-desktop-status { display:block; }
+  .render-wake-message { max-width:100%; }
 }
+
 
 /* Brand hierarchy: Purvaphalguni is the quiet brand label; Studio is the product title. */
 .access-brand-lockup { display:flex; flex-direction:column; align-items:flex-start; gap:5px; position:relative; z-index:2; }
