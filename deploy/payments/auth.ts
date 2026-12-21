@@ -38,7 +38,8 @@ async function signingKey(
   const now = (options.clock ?? (() => Date.now()))();
   let cached = keyCache.get(options.projectId);
   if (!cached || cached.expiresAt <= now) {
-    const response = await options.fetch(JWK_URL, {
+    const fetchImpl = options.fetch.bind(globalThis);
+    const response = await fetchImpl(JWK_URL, {
       headers: { accept: "application/json" },
     });
     if (!response.ok)
