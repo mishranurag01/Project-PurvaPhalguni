@@ -547,3 +547,16 @@ body { background: var(--studio-background); color: var(--text); }
     background:rgba(253,252,250,.94); box-shadow:0 8px 24px rgba(45,36,22,.08);
   }
 }
+
+/* Brand hierarchy: Purvaphalguni is the quiet brand label; Studio is the product title. */
+.access-brand-lockup { display:flex; flex-direction:column; align-items:flex-start; gap:5px; position:relative; z-index:2; }
+.access-wordmark { display:block; font-size:.82rem; letter-spacing:.2em; line-height:1.15; }
+.access-studio-word {
+  display:block; color:var(--access-ink);
+  font:500 clamp(2.2rem,5.4vw,3.25rem)/.98 'Cormorant Garamond',Georgia,serif;
+  letter-spacing:-.025em;
+}
+@media (max-width:420px) {
+  .access-wordmark { font-size:.72rem; letter-spacing:.16em; }
+  .access-studio-word { font-size:2.45rem; }
+}
