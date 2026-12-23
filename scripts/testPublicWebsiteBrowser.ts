@@ -346,7 +346,7 @@ try {
     checks.push(`${width}: Future and Past search complete and return control to the interface`);
 
     // Planet details retain the mobile bottom-sheet / desktop right-drawer transition.
-    await engine.locator('#transitsList .transit-row').filter({ hasText: "Jupiter" }).click();
+    await engine.locator('#transitsList .transit-row').filter({ hasText: "Jupiter" }).first().click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
     const drawer = engine.locator(".planet-modal");
     const transition = await drawer.evaluate((node: Element) => getComputedStyle(node).transition);
@@ -358,7 +358,7 @@ try {
     await engine.locator("[data-outer-toggle]").first().click();
     await engine.locator("#planetTableBody .pos-row").nth(11).waitFor({ state: "attached" });
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 12, "outer toggle adds Uranus, Neptune and Pluto");
-    await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).click();
+    await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).first().click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
     assert.equal(await engine.locator("#planetModalContent .pm-step-title").count(), 5, "outer planet detail keeps all five guide sections");
     assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/);
