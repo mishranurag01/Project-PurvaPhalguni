@@ -334,10 +334,12 @@ try {
     // A preset exercises the actual search loop in both directions.
     const preset = engine.locator("#presetBar button").filter({ hasText: "Budhaditya Yoga" });
     await preset.click();
+    await engine.locator("#searchBtn").click();
     await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
     await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
     await engine.locator('#directionTabs [data-dir="past"]').click();
     await preset.click();
+    await engine.locator("#searchBtn").click();
     await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
     await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
     assert.match(await engine.locator("#resultsMeta").textContent() || "", /past/i);
