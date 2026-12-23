@@ -281,6 +281,8 @@ try {
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9, "nine traditional Grahas are the default");
     assert.equal(await engine.locator("#panchangStrip .panchang-item").count(), 5, "all five Panchang limbs render");
     await engine.locator("#transitsList .transit-row").first().waitFor({ state: "visible", timeout: 60000 });
+    const initialSkyText = (await engine.locator("#planetTableBody").innerText()) + (await engine.locator("#panchangStrip").innerText()) + (await engine.locator("#transitsList").innerText());
+    assert.doesNotMatch(initialSkyText, /\\b(?:NaN|undefined|Infinity)\\b/, "initial engine values must be finite");
     checks.push(`${width}: strict-CSP engine boots, populates Lagna/chart/positions/Panchang/transits`);
 
     const chartBeforeRotation = await engine.locator("#chartSvg").innerHTML();
@@ -302,6 +304,14 @@ try {
     await engine.locator("#themeToggleBtn").click();
     assert.equal(await engine.locator("html").getAttribute("data-theme"), "linen");
     await engine.locator("#timezoneSelect").selectOption("America/New_York");
+    await engine.locator("#ayanamshaChips button").filter({ hasText: "KP" }).click();
+    assert.match(await engine.locator("#headerAyanamshaReadout").innerText(), /KP/);
+    assert.equal(await engine.locator("#transitsAyanamshaLabel").textContent(), "KP");
+    await engine.locator("#ayanamshaChips button").filter({ hasText: "Raman" }).click();
+    assert.match(await engine.locator("#headerAyanamshaReadout").innerText(), /Raman/);
+    await engine.locator("#ayanamshaChips button").filter({ hasText: "Tropical" }).click();
+    assert.match(await engine.locator("#headerAyanamshaReadout").innerText(), /Tropical/);
+    await engine.locator("#ayanamshaChips button").filter({ hasText: "Lahiri" }).click();
 
     await engine.locator("#addPlacementBtn").click();
     const sign = engine.locator('#placementsContainer [data-field="signIndex"]');
