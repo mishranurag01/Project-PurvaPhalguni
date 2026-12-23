@@ -18,10 +18,12 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   }
   if(!options.studio)connect.push(PAYMENT_GATEWAY_ORIGIN,'https://ipinfo.io','https://api.bigdatacloud.net','https://freehoroscopeapi.com','https://jagannatha-hora-359167915530.europe-west1.run.app');
   if(options.localEmulators)connect.push('http://127.0.0.1:8080','http://127.0.0.1:9099','http://localhost:8080','http://localhost:9099');
+  const engineOrigins=options.studio?[]:['https://purvaphalguni.com','https://www.purvaphalguni.com','https://test.purvaphalguni.com'];
+  const engineSourceSuffix=engineOrigins.length?' '+engineOrigins.join(' '):'';
   const csp=["default-src 'none'","base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'",
-    "script-src 'self' https://apis.google.com https://www.gstatic.com",
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
+    `script-src 'self'${engineSourceSuffix} https://apis.google.com https://www.gstatic.com`,
+    `style-src 'self' 'unsafe-inline'${engineSourceSuffix}`,
+    `font-src 'self'${engineSourceSuffix}`,
     "img-src 'self' data: blob: https://www.google.com/images/cleardot.gif https://commons.wikimedia.org https://upload.wikimedia.org",
     "media-src 'self' https://framerusercontent.com",
     `connect-src ${connect.join(' ')}`,`frame-src 'self' https://${domain}${options.localEmulators?' http://127.0.0.1:9099 http://localhost:9099':''}`,
