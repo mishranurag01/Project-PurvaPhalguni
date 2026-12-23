@@ -353,7 +353,7 @@ try {
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 12, "outer toggle adds Uranus, Neptune and Pluto");
     await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
-    assert.equal(await engine.locator("#planetModalContent .pm-step-num").count(), 5, "outer planet detail keeps all five guide sections");
+    assert.equal(await engine.locator("#planetModalContent .pm-step-title").count(), 5, "outer planet detail keeps all five guide sections");
     assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/);
     assert.match(await engine.locator("#planetModalContent").innerText(), /No official Vimshottari Dasha lordship/);
     await engine.locator("#pmCloseBtn").click();
