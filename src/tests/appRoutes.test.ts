@@ -264,6 +264,8 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(engineScript, /function findUpcomingTransits/);
   assert.match(engineScript, /function chooseCoarseStepMs/);
   assert.match(engineScript, /function getVargaData/);
+  assert.match(engineScript, /Nakshatra Affinity/);
+  assert.match(engineScript, /not a classical Vimshottari lordship/);
   assert.match(engine, /transform: translateY\(100%\)/);
   assert.match(engine, /transform: translateX\(100%\)/);
   const staticIds = [...engine.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
