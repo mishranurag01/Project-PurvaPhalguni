@@ -92,7 +92,14 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   const engineConsoleErrors: string[] = [];
+  const engineAssetFailures: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
+  page.on("requestfailed", (request: any) => {
+    if (/CelestialQueryEngine\\.js|public-fonts\\.css|\\/fonts\\/.*\\.woff2/i.test(request.url())) engineAssetFailures.push(request.url());
+  });
+  page.on("response", (response: any) => {
+    if (/CelestialQueryEngine\\.js|public-fonts\\.css|\\/fonts\\/.*\\.woff2/i.test(response.url()) && !response.ok()) engineAssetFailures.push(`${response.status()} ${response.url()}`);
+  });
   page.on("console", (message: any) => {
     if (["error", "warning"].includes(message.type()) && /Celestial Query Engine|CelestialQueryEngine\.js|Refused to (?:execute|load)|Content Security Policy/i.test(message.text())) engineConsoleErrors.push(message.text());
   });
@@ -342,7 +349,8 @@ try {
     checks.push(`${width}: outer-planet toggle, five-part guide and responsive detail drawer work`);
   }
   assert.deepEqual(engineConsoleErrors, [], "no engine console errors, warnings or CSP violations");
-  checks.push("Celestial Query Engine emits no console errors/warnings under strict CSP");
+  assert.deepEqual(engineAssetFailures, [], "engine script, local font CSS and font files load successfully");
+  checks.push("Celestial Query Engine emits no console errors/warnings and all local assets load under strict CSP");
 
   for (const route of ["/admin", "/client", "/affiliate"]) {
     await page.goto(origin + base.replace(/\/$/, "") + route);
