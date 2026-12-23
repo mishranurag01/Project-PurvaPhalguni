@@ -221,12 +221,13 @@ test('Firebase email action route is served by the SPA and handled before the ac
   assert.match(handler, /invalid-action-code/);
 });
 
-test("Astrologers Corner has a dedicated page and both entry points navigate to it", () => {
+test("Astrologers Corner route, entry points and embedded engine are wired", () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const routes = readFileSync('src/shared/appRoutes.ts', 'utf8');
   const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
   const observatory = readFileSync('src/components/public/ObservatorySystemSection.tsx', 'utf8');
   const page = readFileSync('src/components/public/AstrologersCornerPage.tsx', 'utf8');
+  const engine = readFileSync('src/components/public/astrologers-corner/CelestialQueryEngine.html', 'utf8');
   assert.equal(resolveAppRoute('/astrologers-corner'), '/astrologers-corner');
   assert.match(routes, /"\/astrologers-corner"/);
   assert.match(app, /currentRoute === '\/astrologers-corner'/);
@@ -235,7 +236,15 @@ test("Astrologers Corner has a dedicated page and both entry points navigate to 
   assert.match(observatory, /href=\{appHref\('\/astrologers-corner'\)\}/);
   assert.match(observatory, /<ArrowRight/);
   assert.doesNotMatch(observatory, /Celestial pattern finder|Coming soon/);
-  assert.match(observatory, /Discover when chosen planetary combinations appeared in the past/);
-  assert.match(page, /The planetary combination search interface will be placed here/);
+  assert.match(observatory, /Astrologer's Corner/);
+  assert.match(observatory, /Discover when planetary combinations have occurred/);
+  assert.match(page, /CelestialQueryEngine\.html\?raw/);
+  assert.match(page, /srcDoc=\{celestialQueryEngineHtml\}/);
+  assert.match(page, /sandbox="allow-scripts allow-forms allow-downloads"/);
+  assert.match(engine, /<title>Astrologer's Corner<\/title>/);
+  assert.match(engine, /id="searchBtn"/);
+  assert.match(engine, /Find Future Dates/);
+  assert.match(engine, /Find Past Dates/);
+  assert.match(engine, /function executeSearch/);
   assert.ok(PUBLIC_APP_PATHS.includes('/astrologers-corner'));
 });
