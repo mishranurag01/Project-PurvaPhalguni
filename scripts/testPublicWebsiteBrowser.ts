@@ -334,14 +334,14 @@ try {
     // A preset exercises the actual search loop in both directions.
     const preset = engine.locator("#presetBar button").filter({ hasText: "Budhaditya Yoga" });
     await preset.click();
-    await engine.locator("#searchBtn").click();
-    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
-    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
+    await engine.locator("#resultsMeta").filter({ hasText: /upcoming|future/i }).waitFor({ state: "visible", timeout: 60000 });
+    assert.equal(await engine.locator("#searchBtn").isDisabled(), false, "Future search returns control to the search button");
+    const futureMeta = await engine.locator("#resultsMeta").textContent() || "";
+    assert.match(futureMeta, /upcoming|future/i);
     await engine.locator('#directionTabs [data-dir="past"]').click();
     await preset.click();
-    await engine.locator("#searchBtn").click();
-    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
-    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
+    await engine.locator("#resultsMeta").filter({ hasText: /past/i }).waitFor({ state: "visible", timeout: 60000 });
+    assert.equal(await engine.locator("#searchBtn").isDisabled(), false, "Past search returns control to the search button");
     assert.match(await engine.locator("#resultsMeta").textContent() || "", /past/i);
     checks.push(`${width}: Future and Past search complete and return control to the interface`);
 
