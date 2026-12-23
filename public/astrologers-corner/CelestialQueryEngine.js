@@ -1157,9 +1157,9 @@
                 <p class="pm-ref-note">${profile.aspectNote}</p>
               </div>
               <div class="pm-ref-card">
-                <span class="micro-label">${profile.isOuter ? "Nakshatra Affinity" : "Nakshatra Lordship"}</span>
+                <span class="micro-label">Nakshatra Lordship</span>
                 <div class="pm-ref-pills">${profile.nakshatraLords.map(n => `<span class="pm-nak-pill">${n}</span>`).join("")}</div>
-                <p class="pm-ref-note">${profile.isOuter ? "Modern interpretive affinity; not a classical Vimshottari lordship." : "Rules these 3 Nakshatras in Vimshottari order."}</p>
+                <p class="pm-ref-note">Rules these 3 Nakshatras in Vimshottari order.</p>
               </div>
             </div>
             <div class="pm-section">
@@ -1352,6 +1352,7 @@
           showSnapshot(getAllPlanetsSnapshot(nowMs, "lahiri"), "Live transit · Today (Lahiri)", []);
           renderNextTransits();
           el("resultsContainer").innerHTML = `<p class="quiet-empty">Select a preset above or add rules and click <strong>Find Future Dates</strong>.</p>`;
+          el("resultsMeta").textContent = "Showing today's live transit above";
         } catch (error) {
           console.error("[Celestial Query Engine] Initialization failed:", error);
           const alert = document.createElement("div");
