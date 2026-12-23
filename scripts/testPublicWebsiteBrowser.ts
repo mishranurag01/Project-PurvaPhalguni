@@ -352,7 +352,7 @@ try {
     const transition = await drawer.evaluate((node: Element) => getComputedStyle(node).transition);
     assert.match(transition, /transform/);
     await page.waitForTimeout(450);
-    assert.match(await drawer.evaluate((node: Element) => getComputedStyle(node).transform), /matrix\\(1, 0, 0, 1, 0, 0\\)/, "drawer completes its responsive slide-in transition");
+    assert.match(await drawer.evaluate((node: Element) => getComputedStyle(node).transform), /matrix\(1, 0, 0, 1, 0, 0\)/, "drawer completes its responsive slide-in transition");
     await engine.locator("#pmCloseBtn").click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "hidden" });
 
