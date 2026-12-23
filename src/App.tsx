@@ -12,6 +12,7 @@ import { HeroSection } from './components/public/HeroSection';
 const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
 import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
+const AstrologersCornerPage = lazy(() => import('./components/public/AstrologersCornerPage'));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
 const AboutPage = lazy(() => import('./features/about/AboutPage'));
 const AudioLibraryPage = lazy(() => import('./components/public/AudioLibraryPage'));
@@ -285,6 +286,17 @@ function MainSanctuaryLayout() {
 
   if (currentRoute === '/feedback') {
     return <Suspense fallback={<div className="min-h-screen bg-[#070a12]" aria-busy="true" />}><FeedbackPage /></Suspense>;
+  }
+
+  if (currentRoute === '/astrologers-corner') {
+    return <div className="relative z-10 flex min-h-screen flex-col bg-[#080D18]">
+      <PublicHeader settings={settings} activeTab="home" onNavigate={navigatePublic} onOpenSignIn={openSignIn} reducedMotion={reducedMotion} />
+      <Suspense fallback={<main role="status" className="flex flex-1 items-center justify-center bg-[#080D18] text-sm text-[#D9A87B]">Loading Astrologer's Corner…</main>}>
+        <AstrologersCornerPage onBack={() => { navigateTo('/'); setPublicTab('home'); }} />
+      </Suspense>
+      <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
+      <CookieConsentManager />
+    </div>;
   }
 
   if (currentRoute === '/wishlist') {
