@@ -75,7 +75,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({
           <nav aria-label="Footer navigation" className="lg:col-span-2 grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-x-10">
             {[
               { title:'Explore', items:[
-                ['Home','home'],['Consultations & Plans','services'],['Shri Ram Shalaka Prashnavali','/ram-shalaka'],['Daily Horoscope & Panchang','/#daily-horoscope'],['Celestial Observatory','/#observatory'],['Daily Affirmation','/#daily-affirmation']] },
+                ['Home','home'],['Consultations & Plans','services'],['Shri Ram Shalaka Prashnavali','/ram-shalaka'],['Daily Horoscope & Panchang','/#daily-horoscope'],['Celestial Observatory','/#observatory'],["Astrologer's Corner",'/#astrologers-corner'],['Daily Affirmation','/#daily-affirmation']] },
               { title:'Our Disciplines', items:[
                 ['Astrology','/#observatory'],['Ayurveda & Humoral Rhythm','/#medical-astrology'],['Cartomancy','/#cartomancy'],['About','about']] },
               { title:'Services & Resources', items:[
