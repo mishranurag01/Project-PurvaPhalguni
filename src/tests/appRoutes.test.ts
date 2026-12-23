@@ -263,6 +263,7 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(engineScript, /Uranus:120, Neptune:168, Pluto:240/);
   assert.match(engineScript, /transitRenderToken/);
   assert.match(engineScript, /function cancelActiveSearch/);
+  assert.match(engineScript, /resultsMeta"\)\.textContent = "Showing today's live transit above"/);
   assert.match(engineScript, /maxSteps/);
   assert.match(engineScript, /Non-finite ephemeris result/);
   assert.match(engineScript, /function computePanchang/);
