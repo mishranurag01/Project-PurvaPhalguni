@@ -228,6 +228,7 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   const observatory = readFileSync('src/components/public/ObservatorySystemSection.tsx', 'utf8');
   const page = readFileSync('src/components/public/AstrologersCornerPage.tsx', 'utf8');
   const engine = readFileSync('src/components/public/astrologers-corner/CelestialQueryEngine.html', 'utf8');
+  const engineScript = readFileSync('public/astrologers-corner/CelestialQueryEngine.js', 'utf8');
   assert.equal(resolveAppRoute('/astrologers-corner'), '/astrologers-corner');
   assert.match(routes, /"\/astrologers-corner"/);
   assert.match(app, /currentRoute === '\/astrologers-corner'/);
@@ -239,8 +240,29 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(observatory, /Astrologer's Corner/);
   assert.match(observatory, /Discover when planetary combinations have occurred/);
   assert.match(page, /CelestialQueryEngine\.html\?raw/);
-  assert.match(page, /srcDoc=\{celestialQueryEngineHtml\}/);
+  assert.match(page, /BASE_URL}astrologers-corner\//);
+  assert.match(page, /srcDoc=\{engineDocument\}/);
   assert.match(page, /sandbox="allow-scripts allow-forms allow-downloads"/);
+  assert.match(engine, /<script src="\.\/CelestialQueryEngine\.js" defer><\/script>/);
+  assert.match(engine, /fonts\/public-fonts\.css/);
+  assert.doesNotMatch(engine, /fonts\.(googleapis|gstatic)\.com/);
+  assert.doesNotMatch(engine, /<script>([\s\S]*?)<\/script>/i);
+  assert.doesNotMatch(engine, /id="pmName"/);
+  assert.doesNotThrow(() => new Function(engineScript), 'external engine must parse');
+  assert.match(engineScript, /document\.readyState === "loading"/);
+  assert.match(engineScript, /DOMContentLoaded/);
+  assert.match(engineScript, /REQUIRED_DOM_IDS/);
+  assert.match(engineScript, /timezoneSelect")\?\.addEventListener/);
+  assert.match(engineScript, /themeToggleBtn")\?\.addEventListener/);
+  assert.match(engineScript, /Uranus:120, Neptune:168, Pluto:240/);
+  assert.match(engineScript, /transitRenderToken/);
+  const staticIds = [...engine.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  assert.equal(new Set(staticIds).size, staticIds.length, 'static markup IDs must be unique');
+  const optionalIds = new Set(['headerAyanamshaReadout', 'timezoneSelect', 'themeToggleBtn', 'themeIcon', 'themeLabel']);
+  const referencedIds = [...engineScript.matchAll(/\bel\(["']([^"']+)["']\)/g)].map(match => match[1]);
+  for (const id of new Set(referencedIds)) {
+    if (!optionalIds.has(id)) assert.ok(staticIds.includes(id), 'missing required engine DOM id: ' + id);
+  }
   assert.match(engine, /<title>Astrologer's Corner<\/title>/);
   assert.match(engine, /id="searchBtn"/);
   assert.match(engine, /Find Future Dates/);
