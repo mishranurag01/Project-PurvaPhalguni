@@ -135,10 +135,10 @@ try {
       const testingNoticeDismiss = page.locator("#testing-phase-dismiss");
       if (await testingNoticeDismiss.isVisible()) {
         await testingNoticeDismiss.click();
-        await page.waitForFunction(() =>
-          !document.querySelector("#root")?.hasAttribute("inert")
-        );
       }
+      await page.waitForFunction(() =>
+        !document.querySelector("#root")?.hasAttribute("inert")
+      );
       // Consent is mounted after the first render. Wait for a decision or the
       // dialog before deciding whether an interaction needs to be audited.
       await page.waitForFunction(() => !!localStorage.getItem('purva_cookie_consent') || !!document.querySelector('[data-cookie-consent-banner]'));
@@ -157,10 +157,15 @@ try {
         assert.ok(placement.top > placement.viewportHeight / 2,
           `Cookie consent strip is not a compact bottom sheet: ${JSON.stringify(placement)}`);
 
+        await reject.waitFor({ state: "visible" });
+        await accept.waitFor({ state: "visible" });
         await reject.focus();
+        await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Reject all");
         await page.keyboard.press("Tab");
+        await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Accept all");
         assert.equal(await accept.evaluate((node: Element) => document.activeElement === node), true);
         await page.keyboard.press("Shift+Tab");
+        await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "Reject all");
         assert.equal(await reject.evaluate((node: Element) => document.activeElement === node), true);
         await auditPublic(page, route + '#cookie-consent', width, '[data-cookie-consent-banner]');
 
