@@ -11,6 +11,11 @@ interface AstrologersCornerPageProps {
  * The original HTML is loaded as-is; its markup, styles, and script remain untouched.
  */
 export default function AstrologersCornerPage({ onBack }: AstrologersCornerPageProps) {
+  const engineDocument = celestialQueryEngineHtml.replace(
+    '<head>',
+    `<head>\n  <base href="${import.meta.env.BASE_URL}astrologers-corner/" />`,
+  );
+
   return (
     <main className="flex w-full flex-1 flex-col bg-[#080D18]">
       <div className="shrink-0 px-4 py-3 sm:px-6">
@@ -25,7 +30,7 @@ export default function AstrologersCornerPage({ onBack }: AstrologersCornerPageP
       </div>
       <iframe
         title="PurvaPhalguni Celestial Query Engine"
-        srcDoc={celestialQueryEngineHtml}
+        srcDoc={engineDocument}
         sandbox="allow-scripts allow-forms allow-downloads"
         loading="eager"
         referrerPolicy="strict-origin-when-cross-origin"
