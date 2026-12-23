@@ -256,6 +256,16 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(engineScript, /themeToggleBtn")\?\.addEventListener/);
   assert.match(engineScript, /Uranus:120, Neptune:168, Pluto:240/);
   assert.match(engineScript, /transitRenderToken/);
+  assert.match(engineScript, /function cancelActiveSearch/);
+  assert.match(engineScript, /maxSteps/);
+  assert.match(engineScript, /Non-finite ephemeris result/);
+  assert.match(engineScript, /function computePanchang/);
+  assert.match(engineScript, /function findPlanetEvents/);
+  assert.match(engineScript, /function findUpcomingTransits/);
+  assert.match(engineScript, /function chooseCoarseStepMs/);
+  assert.match(engineScript, /function getVargaData/);
+  assert.match(engine, /transform: translateY\\(100%\\)/);
+  assert.match(engine, /transform: translateX\\(100%\\)/);
   const staticIds = [...engine.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   assert.equal(new Set(staticIds).size, staticIds.length, 'static markup IDs must be unique');
   const optionalIds = new Set(['headerAyanamshaReadout', 'timezoneSelect', 'themeToggleBtn', 'themeIcon', 'themeLabel']);
