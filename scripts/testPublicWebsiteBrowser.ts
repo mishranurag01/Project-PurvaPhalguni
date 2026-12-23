@@ -6,6 +6,7 @@ import path from "node:path";
 import express from "express";
 import { DEMO_SETTINGS, DEMO_SERVICES } from "../src/services/demoData";
 import { publicAdminProjection } from "../src/server/adminPublicProjection";
+import { browserSecurityHeaders } from "../src/shared/browserSecurity";
 const browserRequire = createRequire(new URL('../tools/browser/package.json', import.meta.url));
 const { chromium } = browserRequire(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
 const axePath = process.env.AXE_CORE_PATH || browserRequire.resolve("axe-core/axe.min.js");
@@ -14,6 +15,8 @@ const html = readFileSync(path.join(root, "index.html"), "utf8");
 const base = /(?:src|href)="([^" ]*\/)assets\//.exec(html)?.[1] || "/";
 const origin = "http://127.0.0.1:4194";
 const app = express();
+const localCsp = browserSecurityHeaders()["Content-Security-Policy"].replaceAll("https://purvaphalguni.com", origin);
+app.use((_req, res, next) => { res.setHeader("Content-Security-Policy", localCsp); next(); });
 app.get("/api/administration-public", (_req, res) =>
   res.json({
     settings: publicAdminProjection("settings", DEMO_SETTINGS),
@@ -88,7 +91,11 @@ try {
   );
   const page = await context.newPage();
   const errors: string[] = [];
+  const engineConsoleErrors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
+  page.on("console", (message: any) => {
+    if (["error", "warning"].includes(message.type()) && /Celestial Query Engine|CelestialQueryEngine\\.js|Refused to (?:execute|load)|Content Security Policy/i.test(message.text())) engineConsoleErrors.push(message.text());
+  });
   for (const width of [320, 375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, heading] of [
@@ -249,6 +256,85 @@ try {
       }
     }
   }
+  // The Celestial Query Engine must execute under the same strict CSP used by production.
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(origin + base.replace(/\\/$/, "") + "/astrologers-corner", { waitUntil: "domcontentloaded" });
+    const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
+    await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
+    await engine.locator("#chartSvg svg").waitFor({ state: "attached", timeout: 30000 });
+    assert.equal(await engine.locator("#lagnaSelect option").count(), 12, "all 12 Lagna options render");
+    assert.equal(await engine.locator("#chartHeading").textContent(), "North Indian");
+    assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9, "nine traditional Grahas are the default");
+    assert.equal(await engine.locator("#panchangStrip .panchang-item").count(), 5, "all five Panchang limbs render");
+    await engine.locator("#transitsList .transit-row").first().waitFor({ state: "visible", timeout: 60000 });
+    checks.push(`${width}: strict-CSP engine boots, populates Lagna/chart/positions/Panchang/transits`);
+
+    await engine.locator("#lagnaSelect").selectOption("4");
+    assert.equal(await engine.locator("#lagnaSelect").inputValue(), "4");
+    await engine.locator('#vargaTabs [data-varga="d9"]').click();
+    assert.match(await engine.locator("#posTableTitle").textContent() || "", /D9/);
+    await engine.locator('#vargaTabs [data-varga="d1"]').click();
+    await engine.locator('#styleTabs [data-style="south"]').click();
+    await engine.locator('#styleTabs [data-style="western"]').click();
+    await engine.locator('#styleTabs [data-style="north"]').click();
+    await engine.locator('#directionTabs [data-dir="past"]').click();
+    assert.equal(await engine.locator("#searchBtn").textContent(), "Find Past Dates");
+    await engine.locator('#directionTabs [data-dir="future"]').click();
+    assert.equal(await engine.locator("#searchBtn").textContent(), "Find Future Dates");
+    await engine.locator("#themeToggleBtn").click();
+    assert.equal(await engine.locator("html").getAttribute("data-theme"), "night");
+    await engine.locator("#themeToggleBtn").click();
+    assert.equal(await engine.locator("html").getAttribute("data-theme"), "linen");
+    await engine.locator("#timezoneSelect").selectOption("America/New_York");
+
+    await engine.locator("#addPlacementBtn").click();
+    const sign = engine.locator('#placementsContainer [data-field="signIndex"]');
+    const nak = engine.locator('#placementsContainer [data-field="nakshatra"]');
+    await sign.selectOption("0");
+    await nak.selectOption("Ashwini");
+    await engine.locator('#placementsContainer [data-pada="2"]').click();
+    assert.equal(await engine.locator('#placementsContainer [data-pada="2"]').getAttribute("class").then((v: string | null) => v?.includes("active")), true);
+    await sign.selectOption("1");
+    assert.equal(await nak.inputValue(), "", "changing Rashi clears an incompatible Nakshatra");
+    checks.push(`${width}: Lagna, D1/D9, chart styles, Future/Past, theme, timezone and Rashi/Nakshatra/Pada controls work`);
+
+    // A preset exercises the actual search loop in both directions.
+    const preset = engine.locator("#presetBar button").filter({ hasText: "Budhaditya Yoga" });
+    await preset.click();
+    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
+    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
+    await engine.locator('#directionTabs [data-dir="past"]').click();
+    await preset.click();
+    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "visible", timeout: 10000 });
+    await engine.getByRole("button", { name: "Scanning…" }).waitFor({ state: "hidden", timeout: 60000 });
+    assert.match(await engine.locator("#resultsMeta").textContent() || "", /past/i);
+    checks.push(`${width}: Future and Past search complete and return control to the interface`);
+
+    // Planet details retain the mobile bottom-sheet / desktop right-drawer transition.
+    await engine.locator('#transitsList .transit-row').filter({ hasText: "Jupiter" }).click();
+    await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
+    const drawer = engine.locator(".planet-modal");
+    const transition = await drawer.evaluate((node: Element) => getComputedStyle(node).transition);
+    assert.match(transition, /transform/);
+    if (width < 768) assert.match(await drawer.evaluate((node: Element) => getComputedStyle(node).transform), /matrix/);
+    await engine.locator("#pmCloseBtn").click();
+    await engine.locator("#planetModalBackdrop.open").waitFor({ state: "hidden" });
+
+    await engine.locator("[data-outer-toggle]").first().click();
+    await engine.locator("#planetTableBody .pos-row").nth(11).waitFor({ state: "attached" });
+    assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 12, "outer toggle adds Uranus, Neptune and Pluto");
+    await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).click();
+    await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
+    assert.equal(await engine.locator("#planetModalContent .pm-step-num").count(), 5, "outer planet detail keeps all five guide sections");
+    await engine.locator("#pmCloseBtn").click();
+    await engine.locator("[data-outer-toggle]").first().click();
+    assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9);
+    checks.push(`${width}: outer-planet toggle, five-part guide and responsive detail drawer work`);
+  }
+  assert.deepEqual(engineConsoleErrors, [], "no engine console errors, warnings or CSP violations");
+  checks.push("Celestial Query Engine emits no console errors/warnings under strict CSP");
+
   for (const route of ["/admin", "/client", "/affiliate"]) {
     await page.goto(origin + base.replace(/\/$/, "") + route);
     await page.waitForTimeout(500);
