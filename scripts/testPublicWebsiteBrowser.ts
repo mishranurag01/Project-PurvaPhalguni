@@ -94,7 +94,7 @@ try {
   const engineConsoleErrors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   page.on("console", (message: any) => {
-    if (["error", "warning"].includes(message.type()) && /Celestial Query Engine|CelestialQueryEngine\\.js|Refused to (?:execute|load)|Content Security Policy/i.test(message.text())) engineConsoleErrors.push(message.text());
+    if (["error", "warning"].includes(message.type()) && /Celestial Query Engine|CelestialQueryEngine\.js|Refused to (?:execute|load)|Content Security Policy/i.test(message.text())) engineConsoleErrors.push(message.text());
   });
   for (const width of [320, 375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -259,7 +259,7 @@ try {
   // The Celestial Query Engine must execute under the same strict CSP used by production.
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(origin + base.replace(/\\/$/, "") + "/astrologers-corner", { waitUntil: "domcontentloaded" });
+    await page.goto(origin + base.replace(/\/$/, "") + "/astrologers-corner", { waitUntil: "domcontentloaded" });
     const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
     await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
     await engine.locator("#chartSvg").waitFor({ state: "attached", timeout: 30000 });
