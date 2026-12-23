@@ -61,7 +61,7 @@ const PracticeContext = createContext<PracticeContextType | undefined>(undefined
 
 const loadIdentityAccessService = () => import('../services/identityAccessService');
 
-const PUBLIC_ROUTES = new Set(['/', '/about', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
+const PUBLIC_ROUTES = new Set(['/', '/about', '/astrologers-corner', '/feedback', '/login', '/policy', '/client', '/affiliate', '/admin', '/ram-shalaka', '/ayurveda/kapha', '/ayurveda/pitta', '/ayurveda/vata']);
 function resolveRoute(pathname: string): string {
   const normalized = pathname.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
   if (normalized === '/affiliated') return '/affiliate';
