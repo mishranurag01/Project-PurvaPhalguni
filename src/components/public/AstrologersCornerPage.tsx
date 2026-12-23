@@ -26,7 +26,7 @@ export default function AstrologersCornerPage({ onBack }: AstrologersCornerPageP
       <iframe
         title="PurvaPhalguni Celestial Query Engine"
         srcDoc={celestialQueryEngineHtml}
-        sandbox="allow-scripts allow-forms"
+        sandbox="allow-scripts allow-forms allow-downloads"
         loading="eager"
         referrerPolicy="strict-origin-when-cross-origin"
         className="block w-full flex-1 border-0 bg-[#f5f2eb]"
