@@ -356,34 +356,53 @@
         const token = ++activeSearchToken;
         const t0 = performance.now();
         const isPast = direction === "past";
-        const spanMs = yearsSpan * 365.25 * 86400 * 1000;
+        const spanMs = Number(yearsSpan) * 365.25 * 86400 * 1000;
         const limitUtcMs = isPast ? startUtcMs - spanMs : startUtcMs + spanMs;
         const stepMs = chooseCoarseStepMs(query) * (isPast ? -1 : 1);
+        const maxSteps = Math.ceil(spanMs / Math.abs(stepMs)) + 1;
+        if (!Number.isFinite(startUtcMs) || !Number.isFinite(spanMs) || spanMs <= 0 ||
+            !Number.isFinite(limitUtcMs) || !Number.isFinite(stepMs) || stepMs === 0 ||
+            !Number.isFinite(maxSteps) || maxSteps < 1 || !Number.isInteger(maxResults) || maxResults < 1) {
+          onDone({ windows: [], bestPartial: null, elapsedMs: 0, error: new RangeError("The search range or sampling step is invalid.") });
+          return;
+        }
         const windows = [];
-        let bestPartial = null, inWindow = false, edgeA = null, prevT = null, t = startUtcMs;
-        const withinLimit = cur => isPast ? cur >= limitUtcMs : cur <= limitUtcMs;
+        let scanned = 0, bestPartial = null, inWindow = false, edgeA = null, prevT = null, t = startUtcMs;
+        const withinLimit = cur => Number.isFinite(cur) && (isPast ? cur >= limitUtcMs : cur <= limitUtcMs);
 
         function pushWin(a, b) {
+          if (!Number.isFinite(a) || !Number.isFinite(b)) return;
           const s = Math.min(a, b), e = Math.max(a, b), peakMs = findPeakMs(query, s, e);
           windows.push({ startMs: s, endMs: e, peakMs, hasAspect: query.aspects.length > 0, snapshot: getAllPlanetsSnapshot(peakMs, query.ayanamshaId) });
         }
         function chunk() {
           if (token !== activeSearchToken) return;
-          const cs = performance.now();
-          while (withinLimit(t) && windows.length < maxResults) {
-            const res = evaluateQuery(query, t);
-            const score = res.total > 0 ? res.matched / res.total : 0;
-            if (!res.allMatched && (!bestPartial || score > bestPartial.score)) bestPartial = { score, utcMs: t, matched: res.matched, total: res.total };
-            if (res.allMatched && !inWindow) { edgeA = prevT === null ? t : binarySearchBoundary(query, t, prevT); inWindow = true; }
-            else if (!res.allMatched && inWindow && prevT !== null && edgeA !== null) { pushWin(edgeA, binarySearchBoundary(query, prevT, t)); inWindow = false; edgeA = null; }
-            prevT = t; t += stepMs;
-            if (performance.now() - cs >= 18) break;
+          let failure = null;
+          try {
+            const cs = performance.now();
+            while (withinLimit(t) && windows.length < maxResults && scanned < maxSteps) {
+              const res = evaluateQuery(query, t);
+              const score = res.total > 0 ? res.matched / res.total : 0;
+              if (!res.allMatched && (!bestPartial || score > bestPartial.score)) bestPartial = { score, utcMs: t, matched: res.matched, total: res.total };
+              if (res.allMatched && !inWindow) { edgeA = prevT === null ? t : binarySearchBoundary(query, t, prevT); inWindow = true; }
+              else if (!res.allMatched && inWindow && prevT !== null && edgeA !== null) { pushWin(edgeA, binarySearchBoundary(query, prevT, t)); inWindow = false; edgeA = null; }
+              prevT = t;
+              t += stepMs;
+              scanned++;
+              if (performance.now() - cs >= 18) break;
+            }
+            onProgress(Math.min(100, Math.round((scanned / Math.max(1, maxSteps)) * 100)));
+          } catch (error) {
+            failure = error;
           }
-          onProgress(Math.min(100, Math.round((Math.abs(t - startUtcMs) / Math.max(1, spanMs)) * 100)));
-          if (withinLimit(t) && windows.length < maxResults) setTimeout(chunk, 0);
+          if (failure) {
+            if (token === activeSearchToken) onDone({ windows: [], bestPartial: null, elapsedMs: Math.round(performance.now() - t0), error: failure });
+            return;
+          }
+          if (withinLimit(t) && windows.length < maxResults && scanned < maxSteps) setTimeout(chunk, 0);
           else {
             if (inWindow && edgeA !== null && windows.length < maxResults) pushWin(edgeA, limitUtcMs);
-            onDone({ windows, bestPartial, elapsedMs: Math.round(performance.now() - t0) });
+            onDone({ windows, bestPartial, elapsedMs: Math.round(performance.now() - t0), error: null });
           }
         }
         chunk();
@@ -1218,8 +1237,14 @@
         el("searchBtn").disabled = true; el("searchBtn").textContent = "Scanning…"; el("cancelBtn").style.display = "inline-flex"; el("progressWrap").classList.add("active");
         runFutureSearchAsync(query, startUtcMs, state.horizon, state.maxResults, dir,
           pct => { el("progressFill").style.width = `${pct}%`; el("progressLabel").textContent = `${pct}%`; },
-          ({ windows, bestPartial, elapsedMs }) => {
+          ({ windows, bestPartial, elapsedMs, error }) => {
             el("searchBtn").disabled = false; el("searchBtn").textContent = `Find ${dirWord} Dates`; el("cancelBtn").style.display = "none"; el("progressWrap").classList.remove("active");
+            if (error) {
+              console.error("[Celestial Query Engine] Search failed:", error);
+              el("validationBox").className = "inline-alert";
+              el("validationBox").textContent = "The search could not complete. Please review your filters and try again.";
+              return;
+            }
             state.results = windows; state.selectedWindowIdx = windows.length ? 0 : -1;
             const cfg = AYANAMSHAS.find(a => a.id === query.ayanamshaId) || AYANAMSHAS[0];
             el("computeBadge").style.display = "inline-flex"; el("computeBadge").textContent = `${elapsedMs} ms`;
