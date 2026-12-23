@@ -282,7 +282,7 @@ try {
     assert.equal(await engine.locator("#panchangStrip .panchang-item").count(), 5, "all five Panchang limbs render");
     await engine.locator("#transitsList .transit-row").first().waitFor({ state: "visible", timeout: 60000 });
     const initialSkyText = (await engine.locator("#planetTableBody").innerText()) + (await engine.locator("#panchangStrip").innerText()) + (await engine.locator("#transitsList").innerText());
-    assert.doesNotMatch(initialSkyText, /\\b(?:NaN|undefined|Infinity)\\b/, "initial engine values must be finite");
+    assert.doesNotMatch(initialSkyText, /\b(?:NaN|undefined|Infinity)\b/, "initial engine values must be finite");
     checks.push(`${width}: strict-CSP engine boots, populates Lagna/chart/positions/Panchang/transits`);
 
     const chartBeforeRotation = await engine.locator("#chartSvg").innerHTML();
