@@ -489,12 +489,23 @@
       const el = id => document.getElementById(id);
       function cancelActiveSearch() {
         activeSearchToken++;
+        state.results = [];
+        state.selectedWindowIdx = -1;
         const button = el("searchBtn");
         if (button) { button.disabled = false; button.textContent = state.direction === "past" ? "Find Past Dates" : "Find Future Dates"; }
         const cancel = el("cancelBtn");
         if (cancel) cancel.style.display = "none";
         const progress = el("progressWrap");
         if (progress) progress.classList.remove("active");
+        const fill = el("progressFill"), label = el("progressLabel");
+        if (fill) fill.style.width = "0%";
+        if (label) label.textContent = "0%";
+        const results = el("resultsContainer");
+        if (results) results.innerHTML = '<p class="quiet-empty">Search parameters changed. Run the search again to refresh the matching windows.</p>';
+        const meta = el("resultsMeta");
+        if (meta) meta.textContent = "Search parameters changed · run a new search";
+        const badge = el("computeBadge");
+        if (badge) badge.style.display = "none";
       }
       const REQUIRED_DOM_IDS = ["chartTooltip","toast","startDateInput","lagnaSelect","resetLagnaBtn","ayanamshaShiftNote","ayanamshaChips","horizonChips","maxResultsChips","presetBar","validationBox","placementsContainer","aspectsContainer","chartHeading","posTableTitle","chartDateLabel","chartSubtitle","chartSvg","panchangStrip","planetTableBody","planetModalContent","planetModalBackdrop","transitsList","transitsAyanamshaLabel","searchBtn","cancelBtn","progressWrap","progressFill","progressLabel","computeBadge","resultsMeta","resultsContainer","horizonLabel","resultsHeading","addPlacementBtn","addAspectBtn","resetBtn","pmCloseBtn","showTodayBtn"];
       const missingDomIds = REQUIRED_DOM_IDS.filter(id => !el(id));
