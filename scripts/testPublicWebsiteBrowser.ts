@@ -351,7 +351,8 @@ try {
     const drawer = engine.locator(".planet-modal");
     const transition = await drawer.evaluate((node: Element) => getComputedStyle(node).transition);
     assert.match(transition, /transform/);
-    if (width < 768) assert.match(await drawer.evaluate((node: Element) => getComputedStyle(node).transform), /matrix/);
+    await page.waitForTimeout(450);
+    assert.match(await drawer.evaluate((node: Element) => getComputedStyle(node).transform), /matrix\\(1, 0, 0, 1, 0, 0\\)/, "drawer completes its responsive slide-in transition");
     await engine.locator("#pmCloseBtn").click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "hidden" });
 
@@ -361,8 +362,8 @@ try {
     await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).first().click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
     assert.equal(await engine.locator("#planetModalContent .pm-step-title").count(), 5, "outer planet detail keeps all five guide sections");
-    assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/);
-    assert.match(await engine.locator("#planetModalContent").innerText(), /No official Vimshottari Dasha lordship/);
+    assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/i);
+    assert.match(await engine.locator("#planetModalContent").innerText(), /No official Vimshottari Dasha lordship/i);
     await engine.locator("#pmCloseBtn").click();
     await engine.locator("[data-outer-toggle]").first().click();
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9);
