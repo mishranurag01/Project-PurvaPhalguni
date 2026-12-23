@@ -278,6 +278,7 @@ try {
     assert.equal(await engine.locator("#chartSvg .planet-node").count(), 9, "nine planet placements render in the chart");
     assert.equal(await engine.locator("#lagnaSelect option").count(), 12, "all 12 Lagna options render");
     assert.equal(await engine.locator("#chartHeading").textContent(), "North Indian");
+    assert.equal(await engine.locator("#resultsMeta").textContent(), "Showing today's live transit above", "initial results metadata is not a stale-change message");
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9, "nine traditional Grahas are the default");
     assert.equal(await engine.locator("#panchangStrip .panchang-item").count(), 5, "all five Panchang limbs render");
     await engine.locator("#transitsList .transit-row").first().waitFor({ state: "visible", timeout: 60000 });
@@ -354,7 +355,7 @@ try {
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
     assert.equal(await engine.locator("#planetModalContent .pm-step-num").count(), 5, "outer planet detail keeps all five guide sections");
     assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/);
-    assert.match(await engine.locator("#planetModalContent").innerText(), /not a classical Vimshottari lordship/);
+    assert.match(await engine.locator("#planetModalContent").innerText(), /No official Vimshottari Dasha lordship/);
     await engine.locator("#pmCloseBtn").click();
     await engine.locator("[data-outer-toggle]").first().click();
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9);
