@@ -10,7 +10,7 @@ export const API_SECURITY_HEADERS: Record<string,string> = {
 export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:string;localEmulators?:boolean;apiBaseUrl?:string} = {}) {
   const domain=options.authDomain || DEFAULT_AUTH_DOMAIN;
   if(!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(domain)||domain.includes('..'))throw new Error('CSP requires an exact Firebase auth hostname.');
-  const connect=["'self'",'https://identitytoolkit.googleapis.com','https://securetoken.googleapis.com','https://firestore.googleapis.com','https://firebaseinstallations.googleapis.com','https://fcmregistrations.googleapis.com','https://fcm.googleapis.com',`https://${domain}`];
+  const connect=["'self'",'https://cloudflareinsights.com','https://identitytoolkit.googleapis.com','https://securetoken.googleapis.com','https://firestore.googleapis.com','https://firebaseinstallations.googleapis.com','https://fcmregistrations.googleapis.com','https://fcm.googleapis.com',`https://${domain}`];
   if(options.apiBaseUrl){
     const api=new URL(options.apiBaseUrl);
     if(api.username||api.password||api.search||api.hash||(api.protocol!=='https:'&&!(options.localEmulators&&api.protocol==='http:'&&['localhost','127.0.0.1'].includes(api.hostname))))throw new Error('CSP requires an approved HTTPS API origin.');
@@ -21,7 +21,7 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   const engineOrigins=options.studio?[]:['https://purvaphalguni.com','https://www.purvaphalguni.com','https://test.purvaphalguni.com'];
   const engineSourceSuffix=engineOrigins.length?' '+engineOrigins.join(' '):'';
   const csp=["default-src 'none'",`base-uri 'self'${engineSourceSuffix}`,"object-src 'none'","frame-ancestors 'none'","form-action 'self'",
-    `script-src 'self'${engineSourceSuffix} https://apis.google.com https://www.gstatic.com`,
+    `script-src 'self'${engineSourceSuffix} https://apis.google.com https://www.gstatic.com https://static.cloudflareinsights.com`,
     `style-src 'self' 'unsafe-inline'${engineSourceSuffix}`,
     `font-src 'self'${engineSourceSuffix}`,
     "img-src 'self' data: blob: https://www.google.com/images/cleardot.gif https://commons.wikimedia.org https://upload.wikimedia.org",
