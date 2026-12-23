@@ -254,6 +254,12 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(engineScript, /REQUIRED_DOM_IDS/);
   assert.match(engineScript, /timezoneSelect"\)\?\.addEventListener/);
   assert.match(engineScript, /themeToggleBtn"\)\?\.addEventListener/);
+  assert.match(engineScript, /if \(headerReadout\)/);
+  assert.match(engineScript, /if \(icon\)/);
+  assert.match(engineScript, /if \(label\)/);
+  assert.doesNotMatch(engine, /\son[a-z]+\s*=/i);
+  assert.doesNotMatch(engineScript, /\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/);
+  assert.doesNotMatch(engineScript, /\beval\s*\(/);
   assert.match(engineScript, /Uranus:120, Neptune:168, Pluto:240/);
   assert.match(engineScript, /transitRenderToken/);
   assert.match(engineScript, /function cancelActiveSearch/);
