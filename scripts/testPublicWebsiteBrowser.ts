@@ -300,6 +300,7 @@ try {
     assert.equal(await engine.locator('#placementsContainer [data-pada="2"]').getAttribute("class").then((v: string | null) => v?.includes("active")), true);
     await sign.selectOption("1");
     assert.equal(await nak.inputValue(), "", "changing Rashi clears an incompatible Nakshatra");
+    assert.match(await engine.locator("#resultsMeta").textContent() || "", /parameters changed/i, "filter changes clear stale results");
     checks.push(`${width}: Lagna, D1/D9, chart styles, Future/Past, theme, timezone and Rashi/Nakshatra/Pada controls work`);
 
     // A preset exercises the actual search loop in both directions.
