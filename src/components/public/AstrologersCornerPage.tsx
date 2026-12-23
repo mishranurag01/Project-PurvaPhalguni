@@ -8,7 +8,7 @@ interface AstrologersCornerPageProps {
 
 /**
  * Hosts the standalone Celestial Query Engine from its source-controlled HTML file.
- * The original HTML is loaded as-is; its markup, styles, and script remain untouched.
+ * The engine markup and styles stay source-controlled; its script and fonts load as same-origin assets so the site CSP can remain strict.
  */
 export default function AstrologersCornerPage({ onBack }: AstrologersCornerPageProps) {
   const engineDocument = celestialQueryEngineHtml.replace(
