@@ -353,6 +353,8 @@ try {
     await engine.locator('#transitsList .transit-row').filter({ hasText: "Uranus" }).click();
     await engine.locator("#planetModalBackdrop.open").waitFor({ state: "visible" });
     assert.equal(await engine.locator("#planetModalContent .pm-step-num").count(), 5, "outer planet detail keeps all five guide sections");
+    assert.match(await engine.locator("#planetModalContent").innerText(), /Nakshatra Affinity/);
+    assert.match(await engine.locator("#planetModalContent").innerText(), /not a classical Vimshottari lordship/);
     await engine.locator("#pmCloseBtn").click();
     await engine.locator("[data-outer-toggle]").first().click();
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9);
