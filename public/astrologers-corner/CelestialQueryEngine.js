@@ -1,4 +1,5 @@
 (function () {
+  const boot = () => {
       const CHEVRON_SVG = `<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
       const PRECESSION_DEG_PER_YR = 50.28796195 / 3600;
 
@@ -115,7 +116,13 @@
 
       const mod360 = x => ((x % 360) + 360) % 360;
       const msToJD = utcMs => utcMs / 86400000 + 2440587.5;
-      const fmtDM = deg => `${Math.floor(deg)}°${String(Math.round((deg - Math.floor(deg)) * 60)).padStart(2, "0")}′`;
+      const fmtDM = deg => {
+        if (!Number.isFinite(deg)) return "—";
+        const totalMinutes = Math.round(deg * 60);
+        const degrees = Math.floor(totalMinutes / 60);
+        const minutes = ((totalMinutes % 60) + 60) % 60;
+        return `${degrees}°${String(minutes).padStart(2, "0")}′`;
+      };
 
       function getNakshatrasForSign(signIndex) {
         if (signIndex === null || signIndex === undefined) {
@@ -451,6 +458,17 @@
       };
 
       const el = id => document.getElementById(id);
+      const REQUIRED_DOM_IDS = ["chartTooltip","toast","startDateInput","lagnaSelect","resetLagnaBtn","ayanamshaShiftNote","ayanamshaChips","horizonChips","maxResultsChips","presetBar","validationBox","placementsContainer","aspectsContainer","chartHeading","posTableTitle","chartDateLabel","chartSubtitle","chartSvg","panchangStrip","planetTableBody","planetModalContent","planetModalBackdrop","transitsList","transitsAyanamshaLabel","searchBtn","cancelBtn","progressWrap","progressFill","progressLabel","computeBadge","resultsMeta","resultsContainer","horizonLabel","resultsHeading","addPlacementBtn","addAspectBtn","resetBtn","pmCloseBtn","showTodayBtn"];
+      const missingDomIds = REQUIRED_DOM_IDS.filter(id => !el(id));
+      if (missingDomIds.length) {
+        console.error("[Celestial Query Engine] Required markup is missing:", missingDomIds);
+        const alert = document.createElement("div");
+        alert.className = "inline-alert";
+        alert.setAttribute("role", "alert");
+        alert.textContent = "The celestial engine could not start because part of its interface is missing. Please refresh this page.";
+        (document.querySelector(".page") || document.body).prepend(alert);
+        return;
+      }
       const getVisiblePlanets = () => state.showOuter ? PLANETS : PLANETS.filter(p => !p.isOuter);
       function setOuterPlanets(enabled) {
         state.showOuter = Boolean(enabled);
@@ -499,7 +517,8 @@
       function updateAyanamshaReadout(utcMs) {
         const cfg = AYANAMSHAS.find(a => a.id === state.ayanamshaId) || AYANAMSHAS[0];
         const shift = getAyanamsaDeg(state.ayanamshaId, msToJD(utcMs || getStartUtcMs()));
-        el("headerAyanamshaReadout").innerHTML = cfg.isTropical ? `Tropical <span>0°00′</span>` : `${cfg.label} <span>−${fmtDM(shift)}</span>`;
+        const headerReadout = el("headerAyanamshaReadout");
+        if (headerReadout) headerReadout.innerHTML = cfg.isTropical ? `Tropical <span>0°00′</span>` : `${cfg.label} <span>−${fmtDM(shift)}</span>`;
         el("ayanamshaShiftNote").textContent = cfg.isTropical ? "0° (Western)" : `−${shift.toFixed(2)}° shift`;
       }
 
@@ -999,7 +1018,7 @@
           el("planetModalContent").innerHTML = `
             <div class="pm-hero">
               <div class="pm-emblem" style="color:${p.color}; border-color:${p.color}55; background:${p.color}14;">${p.glyph}</div>
-              <div><h2 class="pm-name" id="pmName">${p.id}</h2><div class="pm-sanskrit">${profile.sanskrit} · ${cfg.label}</div></div>
+              <div><h2 class="pm-name" id="planetModalTitle">${p.id}</h2><div class="pm-sanskrit">${profile.sanskrit} · ${cfg.label}</div></div>
             </div>
             <div class="pm-stat-strip">
               <div class="pm-stat-box"><div class="pm-stat-k">Discovered</div><div class="pm-stat-v">${profile.discovered}</div></div>
@@ -1060,7 +1079,7 @@
           el("planetModalContent").innerHTML = `
             <div class="pm-hero">
               <div class="pm-emblem" style="color:${p.color};">${p.glyph}</div>
-              <div><h2 class="pm-name" id="pmName">${p.id}</h2><div class="pm-sanskrit">${profile.sanskrit} · ${cfg.label}</div></div>
+              <div><h2 class="pm-name" id="planetModalTitle">${p.id}</h2><div class="pm-sanskrit">${profile.sanskrit} · ${cfg.label}</div></div>
             </div>
             <div class="pm-grid">
               <div><span class="micro-label">Significations &amp; Nature</span><p class="pm-desc">${profile.summary}</p><div class="pm-keywords">${profile.keywords.map(k => `<span class="pm-kw">${k}</span>`).join("")}</div></div>
@@ -1209,7 +1228,7 @@
         btn.addEventListener("click", () => setOuterPlanets(!state.showOuter));
       });
 
-      el("timezoneSelect").addEventListener("change", e => {
+      el("timezoneSelect")?.addEventListener("change", e => {
         state.timezone = e.target.value;
         renderChartView();
         renderNextTransits();
@@ -1221,11 +1240,12 @@
         showToast(`Timezone: ${getTzShortLabel(state.timezone)}`);
       });
 
-      el("themeToggleBtn").addEventListener("click", () => {
+      el("themeToggleBtn")?.addEventListener("click", () => {
         const next = document.documentElement.getAttribute("data-theme") === "linen" ? "night" : "linen";
         document.documentElement.setAttribute("data-theme", next);
-        el("themeIcon").textContent = next === "linen" ? "☾" : "☀";
-        el("themeLabel").textContent = next === "linen" ? "Night Sky" : "Linen";
+        const icon = el("themeIcon"), label = el("themeLabel");
+        if (icon) icon.textContent = next === "linen" ? "☾" : "☀";
+        if (label) label.textContent = next === "linen" ? "Night Sky" : "Linen";
       });
       el("addPlacementBtn").addEventListener("click", () => { state.placements.push({ uid: state.nextId++, planet: "Jupiter", signIndex: 4, nakshatra: "", pada: null, retrograde: "any", dignity: "" }); state.activePresetIdx = -1; renderPresets(); renderPlacements(); });
       el("addAspectBtn").addEventListener("click", () => { state.aspects.push({ uid: state.nextId++, planetA: "Sun", planetB: "Mercury", angle: 0, orb: 3 }); state.activePresetIdx = -1; renderPresets(); renderAspects(); });
@@ -1238,12 +1258,27 @@
       el("showTodayBtn").addEventListener("click", () => { showSnapshot(getAllPlanetsSnapshot(Date.now(), state.ayanamshaId), `Live transit · Today (${AYANAMSHAS.find(a => a.id === state.ayanamshaId).label})`, []); });
 
       (function init() {
-        const nowMs = Date.now(), nowD = new Date(nowMs);
-        el("startDateInput").value = nowD.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-        populateLagnaSelect(); renderPresets(); renderAyanamshaChips(); renderHorizonChips(); renderMaxResultsChips();
-        renderPlacements(); renderAspects();
-        showSnapshot(getAllPlanetsSnapshot(nowMs, "lahiri"), "Live transit · Today (Lahiri)", []);
-        renderNextTransits();
-        el("resultsContainer").innerHTML = `<p class="quiet-empty">Select a preset above or add rules and click <strong>Find Future Dates</strong>.</p>`;
+        try {
+          const nowMs = Date.now(), nowD = new Date(nowMs);
+          el("startDateInput").value = nowD.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+          populateLagnaSelect(); renderPresets(); renderAyanamshaChips(); renderHorizonChips(); renderMaxResultsChips();
+          renderPlacements(); renderAspects();
+          showSnapshot(getAllPlanetsSnapshot(nowMs, "lahiri"), "Live transit · Today (Lahiri)", []);
+          renderNextTransits();
+          el("resultsContainer").innerHTML = `<p class="quiet-empty">Select a preset above or add rules and click <strong>Find Future Dates</strong>.</p>`;
+        } catch (error) {
+          console.error("[Celestial Query Engine] Initialization failed:", error);
+          const alert = document.createElement("div");
+          alert.className = "inline-alert";
+          alert.setAttribute("role", "alert");
+          alert.textContent = "The celestial engine could not initialize. Please refresh the page; if the problem continues, contact support.";
+          (document.querySelector(".page") || document.body).prepend(alert);
+        }
       })();
-    })();
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
+})();
