@@ -260,6 +260,9 @@ try {
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin + base.replace(/\/$/, "") + "/astrologers-corner", { waitUntil: "domcontentloaded" });
+    const testingNoticeDismiss = page.locator("#testing-phase-dismiss");
+    if (await testingNoticeDismiss.isVisible()) await testingNoticeDismiss.click();
+    await page.waitForFunction(() => !document.querySelector("#root")?.hasAttribute("inert"));
     const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
     await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
     await engine.locator("#chartSvg").waitFor({ state: "attached", timeout: 30000 });
@@ -273,8 +276,10 @@ try {
     await engine.locator("#transitsList .transit-row").first().waitFor({ state: "visible", timeout: 60000 });
     checks.push(`${width}: strict-CSP engine boots, populates Lagna/chart/positions/Panchang/transits`);
 
+    const chartBeforeRotation = await engine.locator("#chartSvg").innerHTML();
     await engine.locator("#lagnaSelect").selectOption("4");
     assert.equal(await engine.locator("#lagnaSelect").inputValue(), "4");
+    assert.notEqual(await engine.locator("#chartSvg").innerHTML(), chartBeforeRotation, "Lagna selection rotates the chart");
     await engine.locator('#vargaTabs [data-varga="d9"]').click();
     assert.match(await engine.locator("#posTableTitle").textContent() || "", /D9/);
     await engine.locator('#vargaTabs [data-varga="d1"]').click();
