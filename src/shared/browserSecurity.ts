@@ -20,7 +20,7 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
   if(options.localEmulators)connect.push('http://127.0.0.1:8080','http://127.0.0.1:9099','http://localhost:8080','http://localhost:9099');
   const engineOrigins=options.studio?[]:['https://purvaphalguni.com','https://www.purvaphalguni.com','https://test.purvaphalguni.com'];
   const engineSourceSuffix=engineOrigins.length?' '+engineOrigins.join(' '):'';
-  const csp=["default-src 'none'","base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'",
+  const csp=["default-src 'none'",`base-uri 'self'${engineSourceSuffix}`,"object-src 'none'","frame-ancestors 'none'","form-action 'self'",
     `script-src 'self'${engineSourceSuffix} https://apis.google.com https://www.gstatic.com`,
     `style-src 'self' 'unsafe-inline'${engineSourceSuffix}`,
     `font-src 'self'${engineSourceSuffix}`,
