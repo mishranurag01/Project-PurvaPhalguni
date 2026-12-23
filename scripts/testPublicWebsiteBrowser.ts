@@ -263,6 +263,9 @@ try {
     const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
     await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
     await engine.locator("#chartSvg").waitFor({ state: "attached", timeout: 30000 });
+    assert.ok(await engine.locator("#chartSvg rect").count() >= 1, "chart square renders");
+    assert.ok(await engine.locator("#chartSvg line").count() >= 2, "chart diagonals render");
+    assert.equal(await engine.locator("#chartSvg .planet-node").count(), 9, "nine planet placements render in the chart");
     assert.equal(await engine.locator("#lagnaSelect option").count(), 12, "all 12 Lagna options render");
     assert.equal(await engine.locator("#chartHeading").textContent(), "North Indian");
     assert.equal(await engine.locator("#planetTableBody .pos-row").count(), 9, "nine traditional Grahas are the default");
