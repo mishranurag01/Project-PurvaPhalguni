@@ -676,6 +676,30 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         )}
       </section>
 
+      {/* Astrologer's Corner entry point placeholder; the feature implementation is intentionally untouched. */}
+      <section
+        id="astrologers-corner"
+        aria-labelledby="astrologers-corner-title"
+        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-5"
+      >
+        <div className="relative overflow-hidden rounded-2xl border border-[#D9A87B]/45 bg-[#0C1220] px-5 py-5 shadow-sm sm:px-7 sm:py-6">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D9A87B]/10 blur-3xl" />
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <span className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D9A87B]/35 bg-[#D9A87B]/10 text-[#E7C18D]">
+                <Orbit className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-[#D9A87B]">Celestial pattern finder</p>
+                <h3 id="astrologers-corner-title" className="mt-1 font-serif text-2xl text-[#F8E9D5]">Astrologer's Corner</h3>
+                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[#C3C6D0]">Trace a planetary pattern back to the dates it appeared in the sky.</p>
+              </div>
+            </div>
+            <span className="relative inline-flex w-fit shrink-0 items-center rounded-full border border-[#D9A87B]/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#E7C18D]">Coming soon</span>
+          </div>
+        </div>
+      </section>
+
       {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
       <div ref={dailyRef} id="daily-astrology" className="scroll-mt-24" onFocusCapture={activateDaily}>
         {dailyModuleReady ? (
