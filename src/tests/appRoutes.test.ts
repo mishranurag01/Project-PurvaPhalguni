@@ -5,6 +5,7 @@ test("existing Ayurveda and Ram Shalaka routes survive direct/reload/history res
   for (const route of [
     "/auth/action",
     "/about",
+    "/astrologers-corner",
     "/feedback",
     "/privacy-policy",
     "/refund-policy",
@@ -218,4 +219,23 @@ test('Firebase email action route is served by the SPA and handled before the ac
   assert.match(handler, /onClick=\{\(\) => void completeAction\(\)\}/);
   assert.match(handler, /expired-action-code/);
   assert.match(handler, /invalid-action-code/);
+});
+
+test("Astrologers Corner has a dedicated page and both entry points navigate to it", () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const routes = readFileSync('src/shared/appRoutes.ts', 'utf8');
+  const footer = readFileSync('src/components/public/PublicFooter.tsx', 'utf8');
+  const observatory = readFileSync('src/components/public/ObservatorySystemSection.tsx', 'utf8');
+  const page = readFileSync('src/components/public/AstrologersCornerPage.tsx', 'utf8');
+  assert.equal(resolveAppRoute('/astrologers-corner'), '/astrologers-corner');
+  assert.match(routes, /"\/astrologers-corner"/);
+  assert.match(app, /currentRoute === '\/astrologers-corner'/);
+  assert.match(app, /AstrologersCornerPage onBack=/);
+  assert.ok(footer.includes("/astrologers-corner"));
+  assert.match(observatory, /href=\{appHref\('\/astrologers-corner'\)\}/);
+  assert.match(observatory, /<ArrowRight/);
+  assert.doesNotMatch(observatory, /Celestial pattern finder|Coming soon/);
+  assert.match(observatory, /Discover when chosen planetary combinations appeared in the past/);
+  assert.match(page, /The planetary combination search interface will be placed here/);
+  assert.ok(PUBLIC_APP_PATHS.includes('/astrologers-corner'));
 });
