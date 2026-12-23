@@ -11,6 +11,7 @@
       ];
 
       function getAyanamsaDeg(id, jd) {
+        if (!Number.isFinite(jd)) throw new RangeError("Ayanamsha requires a finite Julian date.");
         const cfg = AYANAMSHAS.find(a => a.id === id) || AYANAMSHAS[0];
         return cfg.isTropical ? 0 : cfg.j2000 + PRECESSION_DEG_PER_YR * ((jd - 2451545.0) / 365.25);
       }
@@ -125,6 +126,7 @@
       };
 
       function getNakshatrasForSign(signIndex) {
+        if (signIndex !== null && signIndex !== undefined && (!Number.isInteger(signIndex) || signIndex < 0 || signIndex > 11)) return [];
         if (signIndex === null || signIndex === undefined) {
           return NAKSHATRAS.map((name, idx) => ({ idx, name, padas: [1, 2, 3, 4] }));
         }
@@ -150,6 +152,7 @@
       function heliocentricXYZ(body, jd) {
         const T = (jd - 2451545.0) / 36525.0;
         const el = ORBITAL_ELEMENTS[body];
+        if (!el || !Number.isFinite(jd)) throw new RangeError(`Unsupported orbital body or Julian date: ${body}`);
         const a = el[0] + el[6] * T, e = el[1] + el[7] * T, I = (el[2] + el[8] * T) * DEG2RAD;
         const L = mod360(el[3] + el[9] * T), wBar = mod360(el[4] + el[10] * T), Odeg = mod360(el[5] + el[11] * T);
         const O = Odeg * DEG2RAD, w = mod360(wBar - Odeg) * DEG2RAD, M = (mod360(L - wBar + 180) - 180) * DEG2RAD;
@@ -181,11 +184,14 @@
       }
 
       function getPlanetState(planetId, utcMs, ayanamshaId) {
+        if (!Number.isFinite(utcMs)) throw new RangeError("Planet state requires a finite UTC timestamp.");
+        if (!PLANETS.some(planet => planet.id === planetId)) throw new RangeError(`Unknown planet: ${planetId}`);
         const jd = msToJD(utcMs);
         const trop = tropicalLon(planetId, jd);
         const dt = 1 / 24;
         const speed = (mod360(tropicalLon(planetId, jd + dt) - tropicalLon(planetId, jd - dt) + 180) - 180) / (2 * dt);
         const shift = getAyanamsaDeg(ayanamshaId, jd);
+        if (![trop, speed, shift].every(Number.isFinite)) throw new RangeError(`Non-finite ephemeris result for ${planetId}.`);
         const lon = mod360(trop - shift);
         const signIndex = Math.floor(lon / 30) % 12;
         const degInSign = lon % 30;
@@ -235,6 +241,7 @@
         return tz;
       }
       function formatInTz(utcMs) {
+        if (!Number.isFinite(utcMs)) return "Date unavailable";
         const d = new Date(utcMs);
         const opts = getTzOptions(state.timezone);
         const dateStr = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", ...opts });
@@ -242,6 +249,7 @@
         return `${dateStr}, ${timeStr} ${getTzShortLabel(state.timezone)}`;
       }
       function getWeekdayInTz(utcMs) {
+        if (!Number.isFinite(utcMs)) return "Unknown";
         return new Date(utcMs).toLocaleDateString("en-US", { weekday: "long", ...getTzOptions(state.timezone) });
       }
       function computePanchang(snap) {
@@ -323,9 +331,11 @@
       }
 
       function binarySearchBoundary(query, tIn, tOut, prec = 60000) {
-        let lo = tIn, hi = tOut;
-        while (Math.abs(hi - lo) > prec) {
+        let lo = tIn, hi = tOut, iterations = 0;
+        if (![lo, hi, prec].every(Number.isFinite) || prec <= 0) return lo;
+        while (Math.abs(hi - lo) > prec && iterations++ < 64) {
           const mid = lo + (hi - lo) / 2;
+          if (!Number.isFinite(mid)) break;
           if (evaluateQuery(query, mid).allMatched) lo = mid; else hi = mid;
         }
         return lo;
@@ -458,6 +468,15 @@
       };
 
       const el = id => document.getElementById(id);
+      function cancelActiveSearch() {
+        activeSearchToken++;
+        const button = el("searchBtn");
+        if (button) { button.disabled = false; button.textContent = state.direction === "past" ? "Find Past Dates" : "Find Future Dates"; }
+        const cancel = el("cancelBtn");
+        if (cancel) cancel.style.display = "none";
+        const progress = el("progressWrap");
+        if (progress) progress.classList.remove("active");
+      }
       const REQUIRED_DOM_IDS = ["chartTooltip","toast","startDateInput","lagnaSelect","resetLagnaBtn","ayanamshaShiftNote","ayanamshaChips","horizonChips","maxResultsChips","presetBar","validationBox","placementsContainer","aspectsContainer","chartHeading","posTableTitle","chartDateLabel","chartSubtitle","chartSvg","panchangStrip","planetTableBody","planetModalContent","planetModalBackdrop","transitsList","transitsAyanamshaLabel","searchBtn","cancelBtn","progressWrap","progressFill","progressLabel","computeBadge","resultsMeta","resultsContainer","horizonLabel","resultsHeading","addPlacementBtn","addAspectBtn","resetBtn","pmCloseBtn","showTodayBtn"];
       const missingDomIds = REQUIRED_DOM_IDS.filter(id => !el(id));
       if (missingDomIds.length) {
@@ -471,6 +490,7 @@
       }
       const getVisiblePlanets = () => state.showOuter ? PLANETS : PLANETS.filter(p => !p.isOuter);
       function setOuterPlanets(enabled) {
+        cancelActiveSearch();
         state.showOuter = Boolean(enabled);
         document.querySelectorAll("[data-outer-toggle]").forEach(btn => {
           btn.classList.toggle("active", state.showOuter);
@@ -498,7 +518,9 @@
         const val = el("startDateInput").value;
         if (!val) return Date.now();
         const [y, m, d] = val.split("-").map(Number);
-        return Date.UTC(y, m - 1, d, 0, 0, 0) - 5.5 * 3600000;
+        if (![y, m, d].every(Number.isInteger) || m < 1 || m > 12 || d < 1 || d > 31) return Date.now();
+        const start = Date.UTC(y, m - 1, d, 0, 0, 0) - 5.5 * 3600000;
+        return Number.isFinite(start) ? start : Date.now();
       }
 
       function populateLagnaSelect() {
@@ -528,6 +550,7 @@
           const b = document.createElement("button"); b.type = "button";
           b.className = "chip" + (state.ayanamshaId === a.id ? " active" : ""); b.textContent = a.label;
           b.addEventListener("click", () => {
+            cancelActiveSearch();
             state.ayanamshaId = a.id; state.activePresetIdx = -1;
             renderPresets(); renderAyanamshaChips();
             if (state.currentSnapshot) showSnapshot(getAllPlanetsSnapshot(state.currentSnapshot.utcMs, state.ayanamshaId), state.currentSubtitle, state.currentHighlighted);
@@ -541,7 +564,7 @@
         HORIZONS.forEach(yrs => {
           const b = document.createElement("button"); b.type = "button";
           b.className = "chip compact" + (state.horizon === yrs ? " active" : ""); b.textContent = `${yrs}Y`;
-          b.addEventListener("click", () => { state.horizon = yrs; state.activePresetIdx = -1; renderPresets(); renderHorizonChips(); });
+          b.addEventListener("click", () => { cancelActiveSearch(); state.horizon = yrs; state.activePresetIdx = -1; renderPresets(); renderHorizonChips(); });
           box.appendChild(b);
         });
       }
@@ -550,7 +573,7 @@
         MAX_OPTS.forEach(n => {
           const b = document.createElement("button"); b.type = "button";
           b.className = "chip compact" + (state.maxResults === n ? " active" : ""); b.textContent = `${n}`;
-          b.addEventListener("click", () => { state.maxResults = n; renderMaxResultsChips(); });
+          b.addEventListener("click", () => { cancelActiveSearch(); state.maxResults = n; renderMaxResultsChips(); });
           box.appendChild(b);
         });
       }
@@ -570,6 +593,7 @@
       }
 
       function renderPlacements() {
+        cancelActiveSearch();
         const box = el("placementsContainer"); box.innerHTML = "";
         if (!state.placements.length) { box.innerHTML = `<p class="quiet-empty">No placement filters yet.</p>`; showValidationBanner(); return; }
         state.placements.forEach(rule => {
@@ -638,6 +662,7 @@
       }
 
       function renderAspects() {
+        cancelActiveSearch();
         const box = el("aspectsContainer"); box.innerHTML = "";
         if (!state.aspects.length) { box.innerHTML = `<p class="quiet-empty">No aspect rules yet.</p>`; showValidationBanner(); return; }
         state.aspects.forEach(asp => {
@@ -947,18 +972,21 @@
       const COMBUST_ORB = { Moon: 12, Mars: 17, Mercury: 14, Jupiter: 11, Venus: 10, Saturn: 15 };
 
       function findUpcomingTransits(planetId, startMs, ayanamshaId, count = 4) {
-        const stepH = { Moon:1, Sun:6, Mercury:6, Venus:8, Mars:12, Jupiter:24, Saturn:48, Rahu:48, Ketu:48, Uranus:240, Neptune:360, Pluto:480 }[planetId];
+        const stepH = { Moon:1, Sun:6, Mercury:6, Venus:8, Mars:12, Jupiter:24, Saturn:48, Rahu:48, Ketu:48, Uranus:120, Neptune:168, Pluto:240 }[planetId];
         const maxD = { Moon:60, Sun:160, Mercury:260, Venus:320, Mars:540, Jupiter:1800, Saturn:4200, Rahu:2400, Ketu:2400, Uranus:12000, Neptune:22000, Pluto:32000 }[planetId];
+        if (!Number.isFinite(startMs) || !Number.isFinite(stepH) || stepH <= 0 || !Number.isFinite(maxD) || maxD <= 0 || !Number.isFinite(count) || count <= 0) return [];
         const stepMs = stepH * 3600000, endMs = startMs + maxD * 86400000, events = [];
-        let prevT = startMs, prevSt = getPlanetState(planetId, prevT, ayanamshaId);
-        for (let t = startMs + stepMs; t <= endMs && events.length < count; t += stepMs) {
+        const maxSteps = Math.ceil(maxD * 24 / stepH) + 1;
+        let prevT = startMs, prevSt = getPlanetState(planetId, prevT, ayanamshaId), scanned = 0;
+        for (let t = startMs + stepMs; t <= endMs && events.length < count && scanned++ < maxSteps; t += stepMs) {
           const curSt = getPlanetState(planetId, t, ayanamshaId);
           if (curSt.signIndex !== prevSt.signIndex) {
             let lo = prevT, hi = t;
-            while (hi - lo > 60000) { const mid = lo + (hi - lo) / 2; if (getPlanetState(planetId, mid, ayanamshaId).signIndex === prevSt.signIndex) lo = mid; else hi = mid; }
+            let iterations = 0;
+            while (hi - lo > 60000 && iterations++ < 64) { const mid = lo + (hi - lo) / 2; if (!Number.isFinite(mid)) break; if (getPlanetState(planetId, mid, ayanamshaId).signIndex === prevSt.signIndex) lo = mid; else hi = mid; }
             const atEv = getPlanetState(planetId, hi, ayanamshaId);
             events.push({ planetId, fromShort: prevSt.signShort, toSign: atEv.signName.split(" ")[0], toShort: atEv.signShort, nakshatra: atEv.nakshatra, pada: atEv.pada, exactMs: hi, isRetrograde: atEv.isRetrograde });
-            prevT = hi + 3600000; prevSt = getPlanetState(planetId, prevT, ayanamshaId); t = prevT; continue;
+            prevT = hi + Math.min(3600000, stepMs / 10); prevSt = getPlanetState(planetId, prevT, ayanamshaId); t = prevT; continue;
           }
           prevT = t; prevSt = curSt;
         }
@@ -991,7 +1019,8 @@
           const curSt = getPlanetState(planetId, t, ayanamshaId);
           if (curSt.isRetrograde !== prevSt.isRetrograde) {
             let lo = t - stepMs, hi = t;
-            while (hi - lo > 3600000) { const mid = lo + (hi - lo) / 2; if (getPlanetState(planetId, mid, ayanamshaId).isRetrograde === prevSt.isRetrograde) lo = mid; else hi = mid; }
+            let iterations = 0;
+            while (hi - lo > 3600000 && iterations++ < 32) { const mid = lo + (hi - lo) / 2; if (!Number.isFinite(mid)) break; if (getPlanetState(planetId, mid, ayanamshaId).isRetrograde === prevSt.isRetrograde) lo = mid; else hi = mid; }
             const atS = getPlanetState(planetId, hi, ayanamshaId);
             events.push({ title: atS.isRetrograde ? "Stations Retrograde (Vakri)" : "Stations Direct (Margi)", detail: `Turns in ${atS.signShort} ${atS.degInSign.toFixed(1)}° · ${atS.nakshatra} P${atS.pada}`, ms: hi, tag: atS.isRetrograde ? "Vakri" : "Margi" });
           }
@@ -1218,7 +1247,7 @@
         el("searchBtn").textContent = isPast ? "Find Past Dates" : "Find Future Dates";
         el("resultsHeading").textContent = isPast ? "Past Windows" : "Upcoming Windows";
       }
-      document.querySelectorAll("#directionTabs .chart-tab").forEach(tab => tab.addEventListener("click", () => { state.direction = tab.dataset.dir; syncDirectionUI(); }));
+      document.querySelectorAll("#directionTabs .chart-tab").forEach(tab => tab.addEventListener("click", () => { cancelActiveSearch(); state.direction = tab.dataset.dir; syncDirectionUI(); }));
       document.querySelectorAll("#styleTabs .chart-tab").forEach(tab => tab.addEventListener("click", () => { state.chartStyle = tab.dataset.style; renderChartView(); }));
       document.querySelectorAll("#vargaTabs .chart-tab").forEach(tab => tab.addEventListener("click", () => { state.varga = tab.dataset.varga; renderChartView(); }));
 
@@ -1228,6 +1257,7 @@
         btn.addEventListener("click", () => setOuterPlanets(!state.showOuter));
       });
 
+      el("startDateInput").addEventListener("change", cancelActiveSearch);
       el("timezoneSelect")?.addEventListener("change", e => {
         state.timezone = e.target.value;
         renderChartView();
@@ -1250,8 +1280,8 @@
       el("addPlacementBtn").addEventListener("click", () => { state.placements.push({ uid: state.nextId++, planet: "Jupiter", signIndex: 4, nakshatra: "", pada: null, retrograde: "any", dignity: "" }); state.activePresetIdx = -1; renderPresets(); renderPlacements(); });
       el("addAspectBtn").addEventListener("click", () => { state.aspects.push({ uid: state.nextId++, planetA: "Sun", planetB: "Mercury", angle: 0, orb: 3 }); state.activePresetIdx = -1; renderPresets(); renderAspects(); });
       el("searchBtn").addEventListener("click", executeSearch);
-      el("cancelBtn").addEventListener("click", () => { activeSearchToken++; el("searchBtn").disabled = false; el("searchBtn").textContent = state.direction === "past" ? "Find Past Dates" : "Find Future Dates"; el("cancelBtn").style.display = "none"; el("progressWrap").classList.remove("active"); });
-      el("resetBtn").addEventListener("click", () => { activeSearchToken++; state.placements = []; state.aspects = []; state.results = []; state.activePresetIdx = -1; renderPresets(); renderPlacements(); renderAspects(); el("resultsContainer").innerHTML = `<p class="quiet-empty">Add rules or choose a preset above.</p>`; el("resultsMeta").textContent = "Showing today's live transit above"; el("computeBadge").style.display = "none"; el("validationBox").classList.add("hidden"); });
+      el("cancelBtn").addEventListener("click", cancelActiveSearch);
+      el("resetBtn").addEventListener("click", () => { cancelActiveSearch(); state.placements = []; state.aspects = []; state.results = []; state.activePresetIdx = -1; renderPresets(); renderPlacements(); renderAspects(); el("resultsContainer").innerHTML = `<p class="quiet-empty">Add rules or choose a preset above.</p>`; el("resultsMeta").textContent = "Showing today's live transit above"; el("computeBadge").style.display = "none"; el("validationBox").classList.add("hidden"); });
       el("pmCloseBtn").addEventListener("click", closePlanetDetail);
       el("planetModalBackdrop").addEventListener("click", e => { if (e.target === el("planetModalBackdrop")) closePlanetDetail(); });
       document.addEventListener("keydown", e => { if (e.key === "Escape") closePlanetDetail(); });
