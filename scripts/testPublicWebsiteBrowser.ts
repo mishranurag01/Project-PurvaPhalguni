@@ -95,10 +95,10 @@ try {
   const engineAssetFailures: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   page.on("requestfailed", (request: any) => {
-    if (/CelestialQueryEngine\\.js|public-fonts\\.css|\\/fonts\\/.*\\.woff2/i.test(request.url())) engineAssetFailures.push(request.url());
+    if (/CelestialQueryEngine\.js|public-fonts\.css|\/fonts\/.*\.woff2/i.test(request.url())) engineAssetFailures.push(request.url());
   });
   page.on("response", (response: any) => {
-    if (/CelestialQueryEngine\\.js|public-fonts\\.css|\\/fonts\\/.*\\.woff2/i.test(response.url()) && !response.ok()) engineAssetFailures.push(`${response.status()} ${response.url()}`);
+    if (/CelestialQueryEngine\.js|public-fonts\.css|\/fonts\/.*\.woff2/i.test(response.url()) && !response.ok()) engineAssetFailures.push(response.status() + " " + response.url());
   });
   page.on("console", (message: any) => {
     if (["error", "warning"].includes(message.type()) && /Celestial Query Engine|CelestialQueryEngine\.js|Refused to (?:execute|load)|Content Security Policy/i.test(message.text())) engineConsoleErrors.push(message.text());
