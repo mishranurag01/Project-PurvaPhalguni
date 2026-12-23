@@ -1154,33 +1154,53 @@
       }
       function closePlanetDetail() { el("planetModalBackdrop").classList.remove("open"); document.body.style.overflow = ""; }
 
+      let transitRenderToken = 0;
       function renderNextTransits() {
         const list = el("transitsList"); if (!list) return;
         const cfg = AYANAMSHAS.find(a => a.id === state.ayanamshaId) || AYANAMSHAS[0];
-        el("transitsAyanamshaLabel").textContent = cfg.label;
-        const baseMs = Date.now(); list.innerHTML = "";
-        getVisiblePlanets().forEach(p => {
-          if (p.id === "Uranus") {
-            const div = document.createElement("div");
-            div.className = "transit-divider";
-            div.textContent = "Outer Planets · Generational Guide";
-            list.appendChild(div);
+        const label = el("transitsAyanamshaLabel");
+        if (label) label.textContent = cfg.label;
+        const token = ++transitRenderToken, baseMs = Date.now(), planets = getVisiblePlanets();
+        list.innerHTML = "";
+        const status = document.createElement("p");
+        status.className = "quiet-empty";
+        status.textContent = "Calculating planetary transits…";
+        list.appendChild(status);
+        let index = 0;
+        function renderNextPlanet() {
+          if (token !== transitRenderToken) return;
+          if (index >= planets.length) { status.remove(); return; }
+          const p = planets[index++];
+          try {
+            if (p.id === "Uranus") {
+              const div = document.createElement("div");
+              div.className = "transit-divider";
+              div.textContent = "Outer Planets · Generational Guide";
+              list.appendChild(div);
+            }
+            const events = findUpcomingTransits(p.id, baseMs, state.ayanamshaId, p.id === "Jupiter" ? 2 : 1);
+            const displayEvents = (events.length === 2 && events[0].isRetrograde) ? events : [events[0]].filter(Boolean);
+            displayEvents.forEach((ev, idx) => {
+              const row = document.createElement("div"); row.className = "transit-row";
+              const isNode = p.id === "Rahu" || p.id === "Ketu";
+              const badge = ev.isRetrograde ? `<span class="tiny-tag retro" style="margin-left:0;">${isNode ? "Mean Retro" : "Retrograde"}</span>` : (idx === 1 ? `<span class="reentry-tag">Final / Direct</span>` : "");
+              row.innerHTML = `
+                <div class="transit-planet"><span style="color:${p.color}; width:16px; text-align:center;">${p.glyph}</span><span>${p.id}${idx === 1 ? " <span style='font-size:0.68rem; color:var(--ink-muted); font-weight:400;'>(2nd)</span>" : ""}</span></div>
+                <div class="transit-move"><div>${ev.fromShort} → <strong>${ev.toSign}</strong></div><div class="transit-sub">${ev.nakshatra} · Pada ${ev.pada}</div></div>
+                <div class="transit-time"><span>${formatInTz(ev.exactMs)}</span><span class="transit-sub">${ev.isRetrograde && !isNode ? "Backward crossing" : "Forward ingress"}</span></div>
+                <div class="transit-tags">${badge}<span class="sage-pill">${formatCountdown(baseMs, ev.exactMs)}</span></div>`;
+              row.addEventListener("click", () => openPlanetDetail(p.id));
+              list.appendChild(row);
+            });
+            status.remove();
+          } catch (error) {
+            console.error("[Celestial Query Engine] Transit calculation failed for", p.id, error);
+            status.textContent = "Some transit data could not be calculated.";
           }
-          const events = findUpcomingTransits(p.id, baseMs, state.ayanamshaId, p.id === "Jupiter" ? 2 : 1);
-          const displayEvents = (events.length === 2 && events[0].isRetrograde) ? events : [events[0]].filter(Boolean);
-          displayEvents.forEach((ev, idx) => {
-            const row = document.createElement("div"); row.className = "transit-row";
-            const isNode = p.id === "Rahu" || p.id === "Ketu";
-            const badge = ev.isRetrograde ? `<span class="tiny-tag retro" style="margin-left:0;">${isNode ? "Mean Retro" : "Retrograde"}</span>` : (idx === 1 ? `<span class="reentry-tag">Final / Direct</span>` : "");
-            row.innerHTML = `
-              <div class="transit-planet"><span style="color:${p.color}; width:16px; text-align:center;">${p.glyph}</span><span>${p.id}${idx === 1 ? " <span style='font-size:0.68rem; color:var(--ink-muted); font-weight:400;'>(2nd)</span>" : ""}</span></div>
-              <div class="transit-move"><div>${ev.fromShort} → <strong>${ev.toSign}</strong></div><div class="transit-sub">${ev.nakshatra} · Pada ${ev.pada}</div></div>
-              <div class="transit-time"><span>${formatInTz(ev.exactMs)}</span><span class="transit-sub">${ev.isRetrograde && !isNode ? "Backward crossing" : "Forward ingress"}</span></div>
-              <div class="transit-tags">${badge}<span class="sage-pill">${formatCountdown(baseMs, ev.exactMs)}</span></div>`;
-            row.addEventListener("click", () => openPlanetDetail(p.id));
-            list.appendChild(row);
-          });
-        });
+          if (index < planets.length) setTimeout(renderNextPlanet, 0);
+          else status.remove();
+        }
+        setTimeout(renderNextPlanet, 0);
       }
 
       function showSnapshot(snap, subtitle, highlighted) {
