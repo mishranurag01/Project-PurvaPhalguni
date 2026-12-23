@@ -283,8 +283,8 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   }
   assert.match(engine, /<title>Astrologer's Corner<\/title>/);
   assert.match(engine, /id="searchBtn"/);
-  assert.match(engine, /Find Future Dates/);
-  assert.match(engine, /Find Past Dates/);
-  assert.match(engine, /function executeSearch/);
+  assert.match(engineScript, /Find Future Dates/);
+  assert.match(engineScript, /Find Past Dates/);
+  assert.match(engineScript, /function executeSearch/);
   assert.ok(PUBLIC_APP_PATHS.includes('/astrologers-corner'));
 });
