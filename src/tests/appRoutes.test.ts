@@ -301,3 +301,15 @@ test('public header sticks to the viewport top without reserving the retired tes
   assert.match(header, /className="sticky top-0 z-40 w-full bg-\[#FAF8F5\]"/);
   assert.doesNotMatch(header, /sticky top-\[32px\]/);
 });
+
+
+test('public header stays in normal document flow and planet detail uses page scrolling', () => {
+  const header = readFileSync('src/components/public/PublicHeader.tsx', 'utf8');
+  const engine = readFileSync('src/components/public/astrologers-corner/CelestialQueryEngine.html', 'utf8');
+  const engineScript = readFileSync('public/astrologers-corner/CelestialQueryEngine.js', 'utf8');
+  assert.match(header, /className="relative z-40 w-full shrink-0 bg-\[#FAF8F5\]"/);
+  assert.doesNotMatch(header, /className="sticky top-/);
+  assert.match(engine, /\.modal-backdrop\s*\{\s*position: absolute;/);
+  assert.match(engine, /\.planet-modal\s*\{[^}]*max-height: none; overflow: visible;/s);
+  assert.doesNotMatch(engineScript, /document\.body\.style\.overflow\s*=\s*["']hidden["']/);
+});
