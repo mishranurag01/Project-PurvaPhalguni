@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { appHref } from '../../shared/appNavigation';
 import { RamShalakaBanner } from './RamShalakaBanner';
+import { AstrologersCornerBanner } from './AstrologersCornerBanner';
 import { createPortal } from 'react-dom';
 
 let kundaliModule: ReturnType<typeof importKundali> | null = null;
@@ -678,32 +679,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         )}
       </section>
 
-      {/* Astrologer's Corner entry point placeholder; the feature implementation is intentionally untouched. */}
-      <section
-        id="astrologers-corner"
-        aria-labelledby="astrologers-corner-title"
-        className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] pt-5"
-      >
-        <a
-          href={appHref('/astrologers-corner')}
-          aria-labelledby="astrologers-corner-title"
-          className="group relative block overflow-hidden rounded-2xl border border-[#D9A87B]/45 bg-[#0C1220] px-5 py-5 shadow-sm transition-all duration-300 hover:border-[#D9A87B]/80 hover:shadow-[0_14px_38px_rgba(12,18,32,.18)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9A87B] sm:px-7 sm:py-6"
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#D9A87B]/10 blur-3xl" />
-          <div className="relative flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-4">
-              <span className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D9A87B]/35 bg-[#D9A87B]/10 text-[#E7C18D]">
-                <Orbit className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h3 id="astrologers-corner-title" className="font-serif text-2xl text-[#F8E9D5]">Astrologer's Corner</h3>
-                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[#C3C6D0]">Discover when planetary combinations have occurred—or when they will align in the future.</p>
-              </div>
-            </div>
-            <ArrowRight className="relative h-5 w-5 shrink-0 text-[#E7C18D] transition-transform group-hover:translate-x-1" aria-hidden="true" />
-          </div>
-        </a>
-      </section>
+      {/* Astrologer's Corner banner replaces the former compact entry card in place. */}
+      <AstrologersCornerBanner />
 
       {/* Independent daily features immediately after the Observatory, before Ram Shalaka. */}
       <div ref={dailyRef} id="daily-astrology" className="scroll-mt-24" onFocusCapture={activateDaily}>
