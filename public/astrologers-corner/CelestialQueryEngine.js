@@ -1180,9 +1180,9 @@
             el("chartHeading").scrollIntoView({ behavior: "smooth", block: "start" });
           });
         });
-        el("planetModalBackdrop").classList.add("open"); document.body.style.overflow = "hidden";
+        el("planetModalBackdrop").classList.add("open");
       }
-      function closePlanetDetail() { el("planetModalBackdrop").classList.remove("open"); document.body.style.overflow = ""; }
+      function closePlanetDetail() { el("planetModalBackdrop").classList.remove("open"); }
 
       let transitRenderToken = 0;
       function renderNextTransits() {
