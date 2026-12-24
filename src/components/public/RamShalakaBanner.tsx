@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Flower2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { appHref } from '../../shared/appNavigation';
 
 /** Full-width devotional entry banner. */
@@ -14,10 +14,9 @@ export function RamShalakaBanner() {
         <img src="/Shree%20Ram.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 -z-10 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.025]" />
         <div aria-hidden="true" className="absolute inset-0 -z-[1] bg-gradient-to-r from-black/25 via-black/10 to-transparent" />
         <div className="relative z-10 flex h-full w-[58%] flex-col justify-center px-4 py-3 text-left sm:w-[54%] sm:px-7 lg:w-[52%] lg:px-12">
-          <span className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.18em] text-[#E9C77F] sm:mb-3 sm:text-[10px] sm:tracking-[0.24em]"><Flower2 className="h-3 w-3 sm:h-4 sm:w-4" aria-hidden="true" />A devotional reflection</span>
-          <h2 className="font-serif text-[clamp(1.05rem,3.2vw,3.15rem)] font-semibold leading-[1.02] tracking-[0.01em] text-[#FFF2D6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">श्री राम शलाका</h2>
-          <p className="mt-1 max-w-[30rem] text-[9px] leading-snug text-[#F0E2C9] drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] sm:mt-2 sm:text-xs lg:text-sm">Seek a moment of stillness. Reflect upon the wisdom of the Ramcharitmanas.</p>
-          <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#E8C77F]/65 bg-black/55 px-2.5 py-1 text-[9px] font-medium tracking-wide text-[#FFE8B5] backdrop-blur-sm transition-colors group-hover:bg-[#8B6427]/70 sm:mt-4 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">Enter Prashnavali<ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1 sm:h-4 sm:w-4" aria-hidden="true" /></span>
+          <h2 className="font-serif text-[clamp(1.25rem,4.1vw,3.65rem)] font-semibold leading-[1.02] tracking-[0.01em] text-[#FFF2D6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">Shri Ram Shalaka</h2>
+          <p className="mt-2 max-w-[34rem] text-[10px] leading-relaxed text-[#F0E2C9] drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] sm:mt-3 sm:text-sm lg:text-base">Seek a moment of stillness. Reflect upon the wisdom of the Ramcharitmanas.</p>
+          <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#E8C77F]/65 bg-black/55 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#FFE8B5] backdrop-blur-sm transition-colors group-hover:bg-[#8B6427]/70 sm:mt-5 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm">Enter Prashnavali<ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1 sm:h-4 sm:w-4" aria-hidden="true" /></span>
         </div>
         <span className="sr-only">Opens the free Shri Ram Shalaka experience.</span>
       </a>
