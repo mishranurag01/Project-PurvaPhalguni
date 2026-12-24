@@ -534,54 +534,7 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         </div>
         <p className="-mt-8 mb-12 text-center text-xs leading-relaxed text-[#5F6F83]">Traditional sequence: अष्टाङ्गहृदय, सूत्रस्थान १/७ · Fixed four-hour periods are conventional approximations based on local clock time.</p>
 
-        {/* The 12 Bhavas of Vitality Overview */}
-        <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-10 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E8E2D8]/60">
-            <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7A5B20] font-semibold">
-                Iatromathematical Houses of the Body
-              </span>
-              <h3 className="text-2xl font-serif font-bold text-[#0F172A] mt-1">
-                The 4 Vitality Gateways
-              </h3>
-            </div>
-            <span className="text-xs text-[#78716C] font-mono">Parashari Shastra Canonical Model</span>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-6">
-            <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#7A5B20] font-bold">1st Bhava (Lagna)</span>
-              <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Vital Constitution</h4>
-              <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
-                The physical vessel, congenital vitality, primal temperament, and neurological orientation to external stimuli.
-              </p>
-            </div>
-
-            <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#7A5B20] font-bold">6th Bhava (Roga)</span>
-              <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Daily Disciplines</h4>
-              <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
-                Digestive rhythms, cellular immunity, friction with routine, and the management of acute physiological stress.
-              </p>
-            </div>
-
-            <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#7A5B20] font-bold">8th Bhava (Ayur)</span>
-              <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Somatic Regeneration</h4>
-              <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
-                Endocrine longevity, deep cellular repair, psychological thresholds, and the transmutative release of deep exhaustion.
-              </p>
-            </div>
-
-            <div className="p-4 bg-[#FCFBF9] rounded-2xl border border-[#E8E2D8]">
-              <span className="font-mono text-xs text-[#7A5B20] font-bold">12th Bhava (Moksha)</span>
-              <h4 className="text-base font-serif font-semibold text-[#0F172A] mt-1">Restorative Haven</h4>
-              <p className="text-xs text-[#526071] mt-1.5 leading-relaxed">
-                Sleep architecture, involuntary nervous restoration, solitary retreat, and subconscious decompression.
-              </p>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/*
