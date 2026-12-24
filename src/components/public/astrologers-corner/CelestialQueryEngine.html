@@ -382,15 +382,16 @@
 
     /* Planet Detail Modal — swipe up on mobile, slide in from right on desktop */
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 60; background: rgba(24, 20, 14, 0.38);
+      position: absolute; inset: 0 0 auto; z-index: 60; min-height: 100%;
+      height: max-content; background: rgba(24, 20, 14, 0.38);
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      display: flex; align-items: flex-end; justify-content: center;
+      display: flex; align-items: flex-start; justify-content: center;
       opacity: 0; pointer-events: none;
       transition: opacity 0.28s ease;
     }
     .modal-backdrop.open { opacity: 1; pointer-events: auto; }
     .planet-modal {
-      width: 100%; max-width: 100%; max-height: 90dvh; overflow-y: auto;
+      width: 100%; max-width: 100%; height: auto; max-height: none; overflow: visible;
       background: var(--bg-sheet); border: 1px solid var(--hairline-strong);
       border-radius: 28px 28px 0 0; padding: 26px 20px 32px;
       box-shadow: 0 -16px 60px -18px rgba(24, 20, 14, 0.28); position: relative;
@@ -400,9 +401,9 @@
     }
     .modal-backdrop.open .planet-modal { transform: translateY(0); }
     @media (min-width: 768px) {
-      .modal-backdrop { align-items: stretch; justify-content: flex-end; padding: 0; }
+      .modal-backdrop { align-items: flex-start; justify-content: flex-end; padding: 0; }
       .planet-modal {
-        width: min(500px, 92vw); max-width: 500px; height: 100dvh; max-height: 100dvh;
+        width: min(500px, 92vw); max-width: 500px; height: auto; max-height: none; overflow: visible;
         border-radius: 28px 0 0 28px; border-right: 0; border-top: 0; border-bottom: 0;
         padding: 34px 32px 40px;
         box-shadow: -20px 0 70px -20px rgba(24, 20, 14, 0.24);
