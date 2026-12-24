@@ -292,7 +292,7 @@ function MainSanctuaryLayout() {
     return <div className="relative z-10 flex min-h-screen flex-col bg-[#080D18]">
       <PublicHeader settings={settings} activeTab="home" onNavigate={navigatePublic} onOpenSignIn={openSignIn} reducedMotion={reducedMotion} />
       <Suspense fallback={<main role="status" className="flex flex-1 items-center justify-center bg-[#080D18] text-sm text-[#D9A87B]">Loading Astrologer's Corner…</main>}>
-        <AstrologersCornerPage onBack={() => { navigateTo('/'); setPublicTab('home'); }} />
+        <AstrologersCornerPage />
       </Suspense>
       <PublicFooter settings={settings} onOpenSignIn={openSignIn} onNavigate={navigatePublic} />
       <CookieConsentManager />
