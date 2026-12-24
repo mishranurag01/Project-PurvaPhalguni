@@ -1381,6 +1381,8 @@
     const heightObserver = new ResizeObserver(scheduleHeightReport);
     heightObserver.observe(document.documentElement);
     heightObserver.observe(document.body);
+    const contentObserver = new MutationObserver(scheduleHeightReport);
+    contentObserver.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
     window.addEventListener("load", scheduleHeightReport, { once: true });
     window.addEventListener("resize", scheduleHeightReport);
     scheduleHeightReport();
