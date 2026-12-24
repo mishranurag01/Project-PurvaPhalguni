@@ -278,7 +278,7 @@ try {
     const testingNoticeDismiss = page.locator("#testing-phase-dismiss");
     if (await testingNoticeDismiss.isVisible()) await testingNoticeDismiss.click();
     await page.waitForFunction(() => !document.querySelector("#root")?.hasAttribute("inert"));
-    const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
+    const engine = page.frameLocator('iframe[title="PurvaPhalguni Astrologer\'s Corner"]');
     await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
     assert.equal(await engine.locator("h1.brand-title").textContent(), "Astrologer's Corner");
     assert.equal(await engine.locator(".brand-mark, .brand-divider").count(), 0, "duplicated brand label is removed");
