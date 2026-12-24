@@ -9,6 +9,7 @@ import AuthActionPage from './components/auth/AuthActionPage';
 const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then(module => ({ default: module.UnifiedLoginPage })));
 import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
+import { RamShalakaBanner } from './components/public/RamShalakaBanner';
 const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
 import { PublicFooter } from './components/public/PublicFooter';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
@@ -461,6 +462,8 @@ function MainSanctuaryLayout() {
                   onExploreServices={() => document.getElementById('sixfold-journey')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })}
                   reducedMotion={reducedMotion}
                 />
+
+                <RamShalakaBanner />
 
                 <Suspense fallback={null}>
                   {loadHomeSections && <HomeBelowFoldSections
