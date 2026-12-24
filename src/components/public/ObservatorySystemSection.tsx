@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { appHref } from '../../shared/appNavigation';
+import { RamShalakaBanner } from './RamShalakaBanner';
 import { createPortal } from 'react-dom';
 
 let kundaliModule: ReturnType<typeof importKundali> | null = null;
@@ -744,24 +745,8 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
         />
       )}
 
-      {/* Free devotional reflection, framed by the same dividers as the observatory sections. */}
-      <section className="scroll-mt-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 border-t border-[#E8E2D8] mt-0! pt-3 pb-3">
-        <button
-          type="button"
-          onClick={onOpenRamShalaka}
-          className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[#EBDAB5] bg-white/90 px-5 py-3.5 sm:px-8 sm:py-4 text-left transition-colors hover:border-[#C59B4B] hover:bg-[#FCFBF9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B4B]"
-        >
-          <span className="flex min-w-0 items-center gap-4">
-            <span className="shrink-0 text-2xl text-[#7A5B20]" aria-hidden="true">✿</span>
-            <span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#7A5B20] mb-1">A moment of devotion</span>
-              <span className="block font-serif text-xl sm:text-2xl text-[#0F172A]">श्री राम शलाका प्रश्नावली</span>
-              <span className="block mt-1.5 text-xs sm:text-sm leading-relaxed text-[#64748B]">मन में प्रश्न रखें, एक अक्षर चुनें। · Have a question? Explore Shri Ram’s Shalaka.</span>
-            </span>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 text-[#7A5B20] transition-transform group-hover:translate-x-1" aria-hidden="true" />
-        </button>
-      </section>
+      {/* Shri Ram Shalaka devotional banner replaces the former compact card in its original position. */}
+      <RamShalakaBanner />
 
       {/*
         SECTION 4: HERMETIC CARTOMANCY & DECANATE SYNTHESIS (#cartomancy)
