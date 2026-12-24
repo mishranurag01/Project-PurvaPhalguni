@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Orbit } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { appHref } from '../../shared/appNavigation';
 
 /** Panoramic Astrologer's Corner entry banner, using the founder artwork in public/. */
@@ -21,11 +21,7 @@ export function AstrologersCornerBanner() {
         />
         <div aria-hidden="true" className="absolute inset-0 -z-[1] bg-gradient-to-r from-[#030711]/90 via-[#030711]/60 to-transparent" />
         <div className="relative z-10 flex h-full w-[58%] flex-col justify-center px-4 py-3 text-left sm:w-[54%] sm:px-7 lg:w-[52%] lg:px-12">
-          <span className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.18em] text-[#E9C77F] sm:mb-3 sm:text-[10px] sm:tracking-[0.24em]">
-            <Orbit className="h-3 w-3 sm:h-4 sm:w-4" aria-hidden="true" />
-            Jyotish · Celestial inquiry · Runes
-          </span>
-          <h2 className="font-serif text-[clamp(1.05rem,3.2vw,3.15rem)] font-semibold leading-[1.02] tracking-[0.01em] text-[#FFF2D6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+          <h2 className="font-serif text-[clamp(1.25rem,3.8vw,3.6rem)] font-semibold leading-[1.02] tracking-[0.01em] text-[#FFF2D6] drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
             Astrologer's Corner
           </h2>
           <p className="mt-1 max-w-[30rem] text-[9px] leading-snug text-[#F0E2C9] drop-shadow-[0_1px_5px_rgba(0,0,0,0.95)] sm:mt-2 sm:text-xs lg:text-sm">
