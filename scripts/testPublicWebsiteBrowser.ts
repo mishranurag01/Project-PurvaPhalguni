@@ -17,6 +17,9 @@ const origin = "http://127.0.0.1:4194";
 const app = express();
 const localCsp = browserSecurityHeaders()["Content-Security-Policy"].replaceAll("https://purvaphalguni.com", origin);
 app.use((_req, res, next) => { res.setHeader("Content-Security-Policy", localCsp); next(); });
+app.get("/__test/axe.min.js", (_req, res) =>
+  res.type("application/javascript").send(readFileSync(axePath, "utf8")),
+);
 app.get("/api/administration-public", (_req, res) =>
   res.json({
     settings: publicAdminProjection("settings", DEMO_SETTINGS),
@@ -38,7 +41,7 @@ const checks: string[] = [],
   functionalErrors: string[] = [],
   measurements: any[] = [];
 async function auditPublic(page: any, route: string, width: number, selector?: string) {
-  if (!await page.evaluate(() => !!(window as any).axe)) await page.addScriptTag({ path: axePath });
+  if (!await page.evaluate(() => !!(window as any).axe)) await page.addScriptTag({ url: origin + "/__test/axe.min.js" });
       const audit = await page.evaluate(async (selector: string | undefined) =>
         (window as any).axe.run(selector ? document.querySelector(selector) : document, {
           runOnly: {
@@ -277,7 +280,14 @@ try {
     await page.waitForFunction(() => !document.querySelector("#root")?.hasAttribute("inert"));
     const engine = page.frameLocator('iframe[title="PurvaPhalguni Celestial Query Engine"]');
     await engine.locator("h1.brand-title").waitFor({ state: "visible", timeout: 30000 });
+    assert.equal(await engine.locator("h1.brand-title").textContent(), "Astrologer's Corner");
+    assert.equal(await engine.locator(".brand-mark, .brand-divider").count(), 0, "duplicated brand label is removed");
     await engine.locator("#chartSvg").waitFor({ state: "attached", timeout: 30000 });
+    assert.equal(await page.locator('iframe[title="PurvaPhalguni Astrologer\'s Corner"]').count(), 1);
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('iframe[title="PurvaPhalguni Astrologer\'s Corner"]') as HTMLIFrameElement | null;
+      return !!frame && Number.parseFloat(frame.style.height) > 1200;
+    }, { timeout: 30000 });
     assert.ok(await engine.locator("#chartSvg rect").count() >= 1, "chart square renders");
     assert.ok(await engine.locator("#chartSvg line").count() >= 2, "chart diagonals render");
     assert.equal(await engine.locator("#chartSvg .planet-node").count(), 9, "nine planet placements render in the chart");
