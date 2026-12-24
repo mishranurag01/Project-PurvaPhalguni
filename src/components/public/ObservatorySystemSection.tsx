@@ -447,20 +447,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
               {activeHumor === 'kapha' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">KAPHA KAAL</span>}
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#15803D] font-semibold">
-                Element: Water · Moon &amp; Venus
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#15803D] flex items-center justify-center">
-                <Droplets className="w-5 h-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
+            <img src="/Kapha_image.jpeg" alt="Kapha constitution" loading="lazy" decoding="async" className="mb-5 aspect-[4/3] w-full rounded-2xl object-cover object-center" />
+            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] text-center">
               <span className="decoration-dotted underline underline-offset-4 decoration-current">Kapha Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
-            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-              Governs structural lubrication, immune resilience, somatic groundedness, and fluid balance. Lunar tides and seasonal stagnancy call for invigorating movement, bitter aromatics, and morning sunlight.
-            </p>
+            <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">Element: Water · Moon &amp; Venus</p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#15803D] font-medium flex items-center gap-1.5">
               <span>Traditional Dosha Periods: 6–10 AM · 6–10 PM</span>
             </div>
@@ -479,20 +470,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
               {activeHumor === 'pitta' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">PITTA KAAL</span>}
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#B45309] font-semibold">
-                Element: Fire · Sun &amp; Mars
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#B45309] flex items-center justify-center">
-                <Flame className="w-5 h-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
+            <img src="/Pitta_image.jpeg" alt="Pitta constitution" loading="lazy" decoding="async" className="mb-5 aspect-[4/3] w-full rounded-2xl object-cover object-center" />
+            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] text-center">
               <span className="decoration-dotted underline underline-offset-4 decoration-current">Pitta Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
-            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-              Governs metabolic heat, enzyme conversion, sharp intellectual discernment, and liver vitality. High solar and martial aspects amplify internal fire, necessitating cooling routines and release of perfectionism.
-            </p>
+            <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">Element: Fire · Sun &amp; Mars</p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#7A5B20] font-medium flex items-center gap-1.5">
               <span>Traditional Dosha Periods: 10 AM–2 PM · 10 PM–2 AM</span>
             </div>
@@ -512,20 +494,11 @@ export const ObservatorySystemSection: React.FC<ObservatorySystemSectionProps> =
             <div className="absolute inset-x-7 top-2 h-5 flex items-center justify-center" aria-live="off">
               {activeHumor === 'vata' && <span className="rounded-full bg-[#C59B4B]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6B4D18]">VATA KAAL</span>}
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono tracking-widest text-[#6D58A0] font-semibold">
-                Element: Air · Mercury &amp; Saturn
-              </span>
-              <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#6D58A0] flex items-center justify-center">
-                <Wind className="w-5 h-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] mt-3">
+            <img src="/Vata_image.jpeg" alt="Vata constitution" loading="lazy" decoding="async" className="mb-5 aspect-[4/3] w-full rounded-2xl object-cover object-center" />
+            <h3 className="text-2xl font-serif font-semibold text-[#0F172A] text-center">
               <span className="decoration-dotted underline underline-offset-4 decoration-current">Vata Constitution</span><sup aria-hidden="true" className="relative -top-1 ml-0.5 text-[0.55em] leading-none">↗</sup>
             </h3>
-            <p className="text-xs text-[#526071] mt-2 leading-relaxed">
-              Governs sensory communication, rapid nervous firing, respiration, and cellular movement. Variable planetary transits induce dry fatigue and restless sleep, resolved through rhythmic warmth and oiling.
-            </p>
+            <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-wider text-[#6D58A0]">Element: Air · Mercury &amp; Saturn</p>
             <div className="mt-4 pt-3 border-t border-[#E8E2D8]/60 text-[11px] text-[#6D58A0] font-medium flex items-center gap-1.5">
               <span>Traditional Dosha Periods: 2–6 AM · 2–6 PM</span>
             </div>
