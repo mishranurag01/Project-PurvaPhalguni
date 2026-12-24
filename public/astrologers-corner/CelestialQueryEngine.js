@@ -1362,6 +1362,28 @@
           (document.querySelector(".page") || document.body).prepend(alert);
         }
       })();
+    // Keep the iframe content-sized so the host page (and its footer) share
+    // one natural document scroll instead of nested, competing scroll regions.
+    const reportDocumentHeight = () => {
+      const root = document.documentElement;
+      const body = document.body;
+      const height = Math.max(
+        root.scrollHeight, root.offsetHeight, root.clientHeight,
+        body.scrollHeight, body.offsetHeight, body.clientHeight
+      );
+      window.parent.postMessage({ type: "purvaphalguni:engine-height", height }, "*");
+    };
+    let heightFrame = 0;
+    const scheduleHeightReport = () => {
+      if (heightFrame) cancelAnimationFrame(heightFrame);
+      heightFrame = requestAnimationFrame(reportDocumentHeight);
+    };
+    const heightObserver = new ResizeObserver(scheduleHeightReport);
+    heightObserver.observe(document.documentElement);
+    heightObserver.observe(document.body);
+    window.addEventListener("load", scheduleHeightReport, { once: true });
+    window.addEventListener("resize", scheduleHeightReport);
+    scheduleHeightReport();
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });
