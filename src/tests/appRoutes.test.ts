@@ -232,7 +232,7 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.equal(resolveAppRoute('/astrologers-corner'), '/astrologers-corner');
   assert.match(routes, /"\/astrologers-corner"/);
   assert.match(app, /currentRoute === '\/astrologers-corner'/);
-  assert.match(app, /AstrologersCornerPage onBack=/);
+  assert.match(app, /AstrologersCornerPage \/>/);
   assert.ok(footer.includes("/astrologers-corner"));
   assert.match(observatory, /href=\{appHref\('\/astrologers-corner'\)\}/);
   assert.match(observatory, /<ArrowRight/);
@@ -243,6 +243,11 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(page, /BASE_URL}astrologers-corner\//);
   assert.match(page, /srcDoc=\{engineDocument\}/);
   assert.match(page, /sandbox="allow-scripts allow-forms allow-downloads"/);
+  assert.match(page, /purvaphalguni:engine-height/);
+  assert.doesNotMatch(page, /Back to Observatory/);
+  assert.match(engine, /<h1 class="brand-title">Astrologer's Corner<\/h1>/);
+  assert.doesNotMatch(engine, /<span class="brand-mark">Purvaphalguni<\/span>/);
+  assert.doesNotMatch(engine, /position: sticky; top: 0; z-index: 30;/);
   assert.match(engine, /<script src="\.\/CelestialQueryEngine\.js" defer><\/script>/);
   assert.match(engine, /fonts\/public-fonts\.css/);
   assert.doesNotMatch(engine, /fonts\.(googleapis|gstatic)\.com/);
