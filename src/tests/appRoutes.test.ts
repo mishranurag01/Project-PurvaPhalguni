@@ -294,3 +294,10 @@ test("Astrologers Corner route, entry points and embedded engine are wired", () 
   assert.match(engineScript, /function executeSearch/);
   assert.ok(PUBLIC_APP_PATHS.includes('/astrologers-corner'));
 });
+
+
+test('public header sticks to the viewport top without reserving the retired testing-banner gap', () => {
+  const header = readFileSync('src/components/public/PublicHeader.tsx', 'utf8');
+  assert.match(header, /className="sticky top-0 z-40 w-full bg-\[#FAF8F5\]"/);
+  assert.doesNotMatch(header, /sticky top-\[32px\]/);
+});
