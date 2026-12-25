@@ -886,33 +886,32 @@
 
 
 /* Shared responsive page-width baseline.
-   Widen only page-level shells; nested reading measures and cards remain intentional. */
-@layer components {
-  main[class*="max-w-"] {
-    width: 100%;
-    max-width: min(100% - 2rem, 1440px);
-  }
-  main > .mx-auto[class*="max-w-"],
-  main > div > .mx-auto[class*="max-w-"],
-  main > section > .mx-auto[class*="max-w-"] {
-    width: 100%;
-    max-width: min(100%, 1440px);
-  }
-  .pp-portal {
-    width: 100%;
-    max-width: min(100% - 2rem, 1440px);
-  }
+   Unlayered declarations intentionally override narrow Tailwind max-width utilities
+   only on page-level shells; nested reading measures and cards remain unchanged. */
+main[class*="max-w-"] {
+  width: 100%;
+  max-width: min(calc(100% - 2rem), 1440px) !important;
+}
+main > .mx-auto[class*="max-w-"],
+main > div > .mx-auto[class*="max-w-"],
+main > section > .mx-auto[class*="max-w-"] {
+  width: 100%;
+  max-width: min(100%, 1440px) !important;
+}
+.pp-portal {
+  width: 100%;
+  max-width: min(calc(100% - 2rem), 1440px) !important;
 }
 @media (min-width: 1024px) {
   main[class*="max-w-"] {
-    max-width: min(100% - 4rem, 1600px);
+    max-width: min(calc(100% - 4rem), 1600px) !important;
   }
   main > .mx-auto[class*="max-w-"],
   main > div > .mx-auto[class*="max-w-"],
   main > section > .mx-auto[class*="max-w-"] {
-    max-width: min(100%, 1600px);
+    max-width: min(100%, 1600px) !important;
   }
   .pp-portal {
-    max-width: min(100% - 4rem, 1600px);
+    max-width: min(calc(100% - 4rem), 1600px) !important;
   }
 }
