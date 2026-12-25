@@ -299,7 +299,7 @@ export const AffiliatePortal: React.FC<AffiliatePortalProps> = ({
   const referralUrl = `https://practice.org/reserve?ref=${affiliate.affiliateCode || 'CROFT20'}`;
 
   return (
-    <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div className="pp-portal py-8 px-4 sm:px-6 lg:px-8 max-w-[1440px] mx-auto">
       {/* Top Banner */}
       <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
