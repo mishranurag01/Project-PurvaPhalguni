@@ -48,7 +48,7 @@ const sharedKarmaIntro = 'दोषधातुमला मूलं सदा 
 const general = 'चयो वृद्धिः स्वधाम्न्येव प्रद्वेषो वृद्धिहेतुषु।\nविपरीतगुणेच्छा च कोपस्तून्मार्गगामिता॥';
 export const DoshaKnowledgePage: React.FC<{ dosha: Dosha; onBack: () => void; onSelect: (dosha: Dosha) => void }> = ({dosha,onBack,onSelect}) => {
  const d = content[dosha];
- return <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
+ return <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-8 lg:px-10 2xl:px-12">
  <button onClick={onBack} className="mb-8 inline-flex items-center gap-2 text-sm text-[#7A5B20] hover:underline"><ArrowLeft size={16}/> Back to Medical Astrology</button>
  <div className="mb-8 flex items-center gap-3 text-[#7A5B20]"><BookOpen size={20}/><span className="text-xs font-mono tracking-widest">CLASSICAL AYURVEDA · STUDY REFERENCE</span></div>
  <h1 className="font-serif text-4xl text-[#0F172A]">{d.name} Constitution</h1>
