@@ -883,3 +883,36 @@
 .pp-admin-console button { min-width: 44px; }
 .pp-admin-console .flex > *, .pp-admin-console .grid > * { min-width: 0; }
 .pp-admin-console { overflow-wrap: anywhere; }
+
+
+/* Shared responsive page-width baseline.
+   Widen only page-level shells; nested reading measures and cards remain intentional. */
+@layer components {
+  main[class*="max-w-"] {
+    width: 100%;
+    max-width: min(100% - 2rem, 1440px);
+  }
+  main > .mx-auto[class*="max-w-"],
+  main > div > .mx-auto[class*="max-w-"],
+  main > section > .mx-auto[class*="max-w-"] {
+    width: 100%;
+    max-width: min(100%, 1440px);
+  }
+  .pp-portal {
+    width: 100%;
+    max-width: min(100% - 2rem, 1440px);
+  }
+}
+@media (min-width: 1024px) {
+  main[class*="max-w-"] {
+    max-width: min(100% - 4rem, 1600px);
+  }
+  main > .mx-auto[class*="max-w-"],
+  main > div > .mx-auto[class*="max-w-"],
+  main > section > .mx-auto[class*="max-w-"] {
+    max-width: min(100%, 1600px);
+  }
+  .pp-portal {
+    max-width: min(100% - 4rem, 1600px);
+  }
+}
