@@ -13,7 +13,7 @@ export const RamShalakaPage: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const reading = selected === null ? null : READINGS[selected % 9];
 
   return (
-    <main className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+    <main className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-6 sm:py-7 lg:px-10 2xl:px-12">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs text-[#526071] hover:text-[#7A5B20] mb-4 sm:mb-5">
         <ArrowLeft className="w-4 h-4" /> Back to Observatory
       </button>
