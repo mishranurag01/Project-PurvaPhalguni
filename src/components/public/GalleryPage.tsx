@@ -60,7 +60,7 @@ export default function GalleryPage() {
 
   return (
     <main className="min-h-screen bg-[#090909] px-5 py-16 text-[#FAF8F5] sm:px-10">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto w-full max-w-[1440px]">
         <Images size={28} className="mb-5 text-[#D9A87B]" />
         <p className="text-xs uppercase tracking-[.25em] text-[#D9A87B]">An illustrated archive</p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl">Celestial Gallery</h1>
