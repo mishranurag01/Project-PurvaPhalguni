@@ -915,3 +915,13 @@ main > section > .mx-auto[class*="max-w-"] {
     max-width: min(calc(100% - 4rem), 1600px) !important;
   }
 }
+
+/* Full-width reusable page shells that are rendered as divs rather than main. */
+div.mx-auto.w-full[class*="max-w-"] {
+  max-width: min(calc(100% - 2rem), 1440px) !important;
+}
+@media (min-width: 1024px) {
+  div.mx-auto.w-full[class*="max-w-"] {
+    max-width: min(calc(100% - 4rem), 1600px) !important;
+  }
+}
