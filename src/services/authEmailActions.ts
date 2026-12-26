@@ -1,5 +1,5 @@
 import { sendEmailVerification, sendPasswordResetEmail, type User } from 'firebase/auth';
-import { authPersistenceReady } from './firebase';
+import { auth, authPersistenceReady } from './firebase';
 
 // Firebase Authentication sends these messages using the project's native
 // templates. Firebase Console's template action URL points to this site's
