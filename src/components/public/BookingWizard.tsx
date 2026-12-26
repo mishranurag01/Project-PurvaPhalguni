@@ -250,9 +250,7 @@ export function BookingWizard({
   const [consultationMode, setConsultationMode] = useState<"in_person" | "online_text" | "">("");
   const [communicationChannel, setCommunicationChannel] = useState<"whatsapp" | "telegram" | "email" | "">("");
   const [serviceId, setServiceId] = useState(
-    preselectedService && requestableService(preselectedService)
-      ? preselectedService.id
-      : "",
+    preselectedService?.id ?? "",
   );
   const service = services.find((s) => s.id === serviceId);
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
@@ -1194,8 +1192,8 @@ export function BookingWizard({
                         <button
                           type="button"
                           key={item.id}
-                          disabled={!requestableService(item)}
                           aria-pressed={serviceId === item.id}
+                          aria-disabled={!requestableService(item)}
                           onClick={() => setServiceId(item.id)}
                           className={`booking-service ${serviceId === item.id ? "is-selected" : ""}`}
                         >
@@ -1219,6 +1217,12 @@ export function BookingWizard({
                         </button>
                       ))}
                     </div>
+                    {service && !requestableService(service) && (
+                      <div role="status" className="mt-4 rounded-xl border border-[#E8E2D8] bg-[#FAF8F5] p-4 text-sm text-[#526071]">
+                        <strong className="block text-[#7A5B20]">Coming Soon — Currently Unavailable</strong>
+                        <span className="mt-1 block">You can explore this service, but new booking requests and payments are not open yet. Choose Astrology or Cartomancy to continue with a booking.</span>
+                      </div>
+                    )}
                   </>
                 )}
                 {step === 2 && (
