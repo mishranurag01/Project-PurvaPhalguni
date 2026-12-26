@@ -102,7 +102,7 @@ export function StudioWorkspace({
         <AdministrationNavigation active={route.adminFeature} onNavigate={navigate} />
       </aside>
       <div className="studio-main">
-        <header className="studio-topbar">
+        {!isServicesCatalog && <header className="studio-topbar">
           <button type="button" className="drawer-trigger" aria-label="Open administration" aria-haspopup="dialog" aria-controls="studio-admin-drawer" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><Menu size={21} aria-hidden="true" /></button>
           <a href="#/home" className="mobile-brand" onClick={navigate}>
             PurvaPhalguni <strong>Studio</strong>
@@ -112,8 +112,8 @@ export function StudioWorkspace({
             {online ? "Connected" : "Offline"}
           </span>
           <AccountMenu user={user} onSignOut={onSignOut} />
-        </header>
-        <div className="studio-servicebar"><span className="servicebar-label">Practice connectivity</span><RenderWakeControl /></div>
+        </header>}
+        {!isServicesCatalog && <div className="studio-servicebar"><span className="servicebar-label">Practice connectivity</span><RenderWakeControl /></div>}
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
           {!isServicesCatalog && <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
