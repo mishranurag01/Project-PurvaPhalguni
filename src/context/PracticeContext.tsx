@@ -102,31 +102,30 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
     let disposed = false;
     let stopCatalog: (() => void) | undefined;
     let stopAdministration: (() => void) | undefined;
-    const timer = window.setTimeout(() => {
-      void Promise.all([
-        import('../services/publicServiceCatalogClient'),
-        import('../services/adminPublic'),
-      ]).then(([catalog, administration]) => {
-        if (disposed) return;
-        stopCatalog = catalog.subscribePublicServiceCatalog(
-          error => logError(error, 'public service catalog'),
-          state => {
-            catalogServicesRef.current = state.catalog;
-            catalogStatusRef.current = state.status;
-            setCatalogStatus(state.status);
-            setServices(state.status === 'ready' ? state.catalog?.services ?? [] : []);
-          },
-        );
-        stopAdministration = administration.subscribeAdminPublic(
-          error => logError(error, 'public administration subscription'),
-        );
-      }).catch(error => {
-        if (!disposed) logError(error, 'Public data module loading');
-      });
-    }, 350);
+    // Start public catalogue subscriptions immediately; homepage sections render
+    // independently and use their own skeletons while live data is resolving.
+    void Promise.all([
+      import('../services/publicServiceCatalogClient'),
+      import('../services/adminPublic'),
+    ]).then(([catalog, administration]) => {
+      if (disposed) return;
+      stopCatalog = catalog.subscribePublicServiceCatalog(
+        error => logError(error, 'public service catalog'),
+        state => {
+          catalogServicesRef.current = state.catalog;
+          catalogStatusRef.current = state.status;
+          setCatalogStatus(state.status);
+          setServices(state.status === 'ready' ? state.catalog?.services ?? [] : []);
+        },
+      );
+      stopAdministration = administration.subscribeAdminPublic(
+        error => logError(error, 'public administration subscription'),
+      );
+    }).catch(error => {
+      if (!disposed) logError(error, 'Public data module loading');
+    });
     return () => {
       disposed = true;
-      window.clearTimeout(timer);
       stopCatalog?.();
       stopAdministration?.();
     };
