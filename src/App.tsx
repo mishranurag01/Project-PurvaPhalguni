@@ -28,6 +28,7 @@ const MedicalDisclaimerPage = lazy(() => import('./components/public/MedicalDisc
 import CosmicErrorPage from './components/public/CosmicErrorPage';
 const loadHomeBelowFoldSections = () => import('./components/public/HomeBelowFoldSections').then(module => ({ default: module.HomeBelowFoldSections }));
 const HomeBelowFoldSections = lazy(loadHomeBelowFoldSections);
+import { HomeBelowFoldSkeleton } from './components/public/HomeBelowFoldSkeleton';
 const loadIntroSequence = () => import('./components/intro/IntroSequence').then(module => ({ default: module.IntroSequence }));
 const IntroSequence = lazy(loadIntroSequence);
 
@@ -117,9 +118,8 @@ function MainSanctuaryLayout() {
     try { return sessionStorage.getItem('purvaphalguni:intro-seen') !== '1'; }
     catch { return true; }
   });
-  const [loadServices, setLoadServices] = useState(false);
-  const [loadHomeSections, setLoadHomeSections] = useState(false);
-  const [homeSectionsReady, setHomeSectionsReady] = useState(false);
+  const [loadServices, setLoadServices] = useState(true);
+  const [loadHomeSections, setLoadHomeSections] = useState(true);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   useEffect(() => {
     const syncConnectivity = () => setIsOffline(!navigator.onLine);
@@ -176,7 +176,6 @@ function MainSanctuaryLayout() {
       paymentLinkHandled.current=true;completeIntro();setPublicTab('booking');
     }
   },[currentRoute,setPublicTab,completeIntro]);
-  const revealHomeSections = useCallback(() => setHomeSectionsReady(true), []);
   useEffect(() => {
     if (showIntro && currentRoute === '/') {
       // Mark on display so refresh or navigation during the sequence cannot replay it.
@@ -189,18 +188,14 @@ function MainSanctuaryLayout() {
     }
   }, [showIntro, currentRoute]);
 
-  // Allow the initial homepage render and Observatory work to start first.
-  // Begin fetching services section after a short delay, regardless of scroll position.
+  // Start the complete homepage experience as soon as the home route renders.
+  // The skeleton remains visible while its code and data dependencies resolve.
   useEffect(() => {
-    if (currentRoute !== '/' || publicTab !== 'home') return;
-    const timer = window.setTimeout(() => setLoadServices(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [currentRoute, publicTab]);
-
-  // Let the Hero paint, then fetch the complete below-fold experience. The
-  // Observatory still mounts early and retains its own chart-module preloads.
-  useEffect(() => {
-    if (currentRoute === '/' && publicTab === 'home') setLoadHomeSections(true);
+    if (currentRoute === '/' && publicTab === 'home') {
+      void loadHomeBelowFoldSections().catch(() => {
+        // React.lazy retries the import when the route renders again.
+      });
+    }
   }, [currentRoute, publicTab]);
 
   // Restore section anchors after a full navigation from a standalone policy page.
@@ -340,7 +335,7 @@ function MainSanctuaryLayout() {
   return (
     <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
-      {!['/login', '/refund-policy'].includes(currentRoute) && (currentRoute !== '/' || publicTab !== 'home' || homeSectionsReady) && <CelestialBackdrop reducedMotion={reducedMotion} />}
+      {!['/login', '/refund-policy'].includes(currentRoute) && (currentRoute !== '/' || publicTab !== 'home') && <CelestialBackdrop reducedMotion={reducedMotion} />}
       {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
@@ -462,7 +457,7 @@ function MainSanctuaryLayout() {
                   reducedMotion={reducedMotion}
                 />
 
-                <Suspense fallback={null}>
+                <Suspense fallback={<HomeBelowFoldSkeleton reducedMotion={reducedMotion} />}>
                   {loadHomeSections && <HomeBelowFoldSections
                     services={services}
                     catalogStatus={catalogStatus}
@@ -472,7 +467,6 @@ function MainSanctuaryLayout() {
                     onBookService={handleBookService}
                     onOpenDosha={(dosha) => navigateTo(`/ayurveda/${dosha}`)}
                     onOpenRamShalaka={() => { navigateTo('/ram-shalaka'); window.scrollTo(0, 0); }}
-                    onReady={revealHomeSections}
                   />}
                 </Suspense>
               </>
@@ -515,7 +509,7 @@ function MainSanctuaryLayout() {
           </main>
 
           {/* Footer */}
-          {(publicTab !== 'home' || homeSectionsReady) && (
+          {(
             <PublicFooter
               settings={settings}
               onOpenSignIn={openSignIn}
