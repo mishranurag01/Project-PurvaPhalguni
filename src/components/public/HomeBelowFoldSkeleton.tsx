@@ -13,13 +13,13 @@ export function HomeBelowFoldSkeleton({ reducedMotion = false }: Props) {
   return (
     <div role="status" aria-label="Loading the rest of the PurvaPhalguni homepage" aria-live="polite" aria-busy="true" className="mx-auto w-full max-w-[1600px] space-y-10 px-3 py-10 sm:space-y-14 sm:px-6 lg:px-10">
       <span className="sr-only">Loading the Observatory, services, reviews and helpful information…</span>
-      <section aria-hidden="true" className="space-y-5 rounded-[2rem] border border-[#e8e2d8] bg-white p-5 shadow-sm sm:p-8">
+      <section id="medical-astrology" aria-hidden="true" className="space-y-5 rounded-[2rem] border border-[#e8e2d8] bg-white p-5 shadow-sm sm:p-8">
         <div className="space-y-3 text-center">
           <Shimmer reducedMotion={reducedMotion} className="mx-auto h-3 w-44" />
           <Shimmer reducedMotion={reducedMotion} className="mx-auto h-9 w-72 max-w-full" />
           <Shimmer reducedMotion={reducedMotion} className="mx-auto h-4 w-full max-w-xl" />
         </div>
-        <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+        <div id="observatory" className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
           <Shimmer reducedMotion={reducedMotion} className="min-h-[280px] rounded-2xl sm:min-h-[360px]" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <Shimmer reducedMotion={reducedMotion} className="min-h-[132px] rounded-2xl" />
@@ -28,7 +28,7 @@ export function HomeBelowFoldSkeleton({ reducedMotion = false }: Props) {
         </div>
       </section>
 
-      <section aria-hidden="true" className="space-y-5 rounded-[2rem] bg-[#f8f5ee] p-5 sm:p-8">
+      <section id="sixfold-journey" aria-hidden="true" className="space-y-5 rounded-[2rem] bg-[#f8f5ee] p-5 sm:p-8">
         <div className="space-y-3 text-center">
           <Shimmer reducedMotion={reducedMotion} className="mx-auto h-3 w-40" />
           <Shimmer reducedMotion={reducedMotion} className="mx-auto h-9 w-64 max-w-full" />
@@ -39,7 +39,7 @@ export function HomeBelowFoldSkeleton({ reducedMotion = false }: Props) {
         </div>
       </section>
 
-      <section aria-hidden="true" className="space-y-5 py-4">
+      <section id="daily-astrology" aria-hidden="true" className="space-y-5 py-4">
         <Shimmer reducedMotion={reducedMotion} className="mx-auto h-8 w-64 max-w-full" />
         <div className="grid gap-4 sm:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
@@ -53,7 +53,7 @@ export function HomeBelowFoldSkeleton({ reducedMotion = false }: Props) {
         </div>
       </section>
 
-      <section aria-hidden="true" className="space-y-5 rounded-[2rem] bg-white p-5 sm:p-8">
+      <section id="cartomancy" aria-hidden="true" className="space-y-5 rounded-[2rem] bg-white p-5 sm:p-8">
         <Shimmer reducedMotion={reducedMotion} className="mx-auto h-8 w-56 max-w-full" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
