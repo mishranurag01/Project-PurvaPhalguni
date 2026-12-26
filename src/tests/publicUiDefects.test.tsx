@@ -8,19 +8,16 @@ import WishlistPage from '../components/public/WishlistPage';
 import { DEMO_SERVICES } from '../services/demoData';
 import { readFileSync } from 'node:fs';
 
-test('locked service cards hide prices and arrows beneath the full-card overlay', () => {
+test('all six service cards remain bright, priced and clickable regardless of booking availability', () => {
   const markup = renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} onBookService={() => {}} reducedMotion />);
-  const cards = [...markup.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(match => match[0]);
+  const cards = [...markup.matchAll(/<article\\b[\\s\\S]*?<\\/article>/g)].map(match => match[0]);
   assert.equal(cards.length, 6);
   for (const card of cards) {
-    if (!card.includes('Locked — coming soon')) continue;
-    assert.match(card, /absolute inset-0 z-40/);
-    assert.match(card, /backdrop-blur-\[5px\]/);
-    assert.match(card, /Coming Soon/);
-    assert.doesNotMatch(card, /Payable price:|Original price:|Discounted reference price:|data-service-action="Book|lucide-arrow-right/);
+    assert.doesNotMatch(card, /Locked — coming soon|Coming Soon|backdrop-blur/);
+    assert.match(card, /data-service-action="Open /);
+    assert.match(card, /lucide-arrow-right/);
+    assert.match(card, /Payable price:/);
   }
-  assert.ok(cards.some(card => card.includes('Locked — coming soon')));
-  assert.ok(cards.some(card => card.includes('Payable price:')));
 });
 
 test('services gallery shows only non-transactional cards without a published catalog', () => {
