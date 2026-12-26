@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Home, MessageCircle, BriefcaseBusiness, Star, Sun, Leaf, PlusCircle, PanelsTopLeft, Moon, Monitor, Sparkles, X, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BriefcaseBusiness, Star, Sun, Leaf, PlusCircle, PanelsTopLeft, Moon, Monitor, X, Plus } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
 import type { ServicePriceConfig } from '../../utils/servicePricing';
 import { servicePriceDisplay } from '../../utils/servicePricing';
@@ -43,6 +43,8 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
   });
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
+  const [customMessage, setCustomMessage] = useState('');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
   const selected = services.find(service => service.id === selectedId) || null;
   const hasChanges = Object.keys(priceDrafts).length > 0 || Object.keys(availabilityDrafts).length > 0;
   const openCount = services.filter(service => availabilityDrafts[service.id] ?? service.isActive).length;
@@ -50,7 +52,7 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
   useEffect(() => {
     const apply = () => {
       const dark = themeMode === 'dark' || (themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.dataset.ppCatalogTheme = dark ? 'dark' : 'light';
+      setResolvedTheme(dark ? 'dark' : 'light');
     };
     apply();
     try { localStorage.setItem('pp-theme-mode', themeMode); } catch { /* storage may be unavailable */ }
@@ -62,12 +64,12 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
 
   const preview = selected ? getPriceDraft(selected) : null;
   const previewPrice = preview ? preview[preview.activeTier ?? 'discounted'] : 0;
-  const previewReference = preview && (preview.activeTier === 'festive' && preview.showDiscounted
-    ? preview.discounted : preview.showOriginal ? preview.original : null);
+  const previewReference = preview && (preview.showOriginal && preview.activeTier !== 'original'
+    ? preview.original : preview.activeTier === 'festive' && preview.showDiscounted ? preview.discounted : null);
   const isDirty = (service: ServicePlan) => service.id in priceDrafts || service.id in availabilityDrafts;
 
   return (
-    <section className="pp-ref" data-theme={themeMode === 'dark' ? 'dark' : 'light'}>
+    <section className="pp-ref" data-theme={resolvedTheme}>
       <style>{STYLES}</style>
       <header className="pp-ref-header">
         <div className="pp-ref-brand"><span className="pp-ref-crest">✦</span><span>PurvaPhalguni</span></div>
@@ -97,8 +99,8 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
             const active = availabilityDrafts[service.id] ?? service.isActive;
             const pricing = getPriceDraft(service);
             const amount = pricing[pricing.activeTier ?? 'discounted'];
-            const reference = pricing.activeTier === 'festive' && pricing.showDiscounted
-              ? pricing.discounted : pricing.showOriginal && pricing.activeTier !== 'original' ? pricing.original : null;
+            const reference = pricing.showOriginal && pricing.activeTier !== 'original'
+              ? pricing.original : pricing.activeTier === 'festive' && pricing.showDiscounted ? pricing.discounted : null;
             const Icon = iconFor(service.code);
             return (
               <article key={service.id} className={`pp-ref-service ${selectedId === service.id ? 'selected' : ''} ${isDirty(service) ? 'pending' : ''}`}>
@@ -141,7 +143,7 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
                 </label>
               ))}
             </div>
-            <div className="pp-ref-custom-tier"><input placeholder="Custom offer (e.g. Diwali)" value={customName} onChange={event => setCustomName(event.target.value)} /><input aria-label="Custom offer price" placeholder="₹ Price" type="number" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /><button disabled={!customName.trim() || customPrice === ''} onClick={() => { setCustomName(''); setCustomPrice(''); }}>+ Add</button></div>
+            <div className="pp-ref-custom-tier"><input placeholder="Custom offer (e.g. Diwali)" value={customName} onChange={event => setCustomName(event.target.value)} /><input aria-label="Custom offer price" placeholder="₹ Price" type="number" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /><button disabled={!customName.trim() || customPrice === ''} onClick={() => setCustomMessage('Custom named price tiers are not supported by the current Firestore pricing schema. No data was changed.')}>+ Add</button></div>{customMessage && <p className="pp-ref-error" role="status">{customMessage}</p>}
             <label className="pp-ref-field">Booking button label<input value={preview.buttonLabel} maxLength={60} onChange={event => onPriceChange(selected, { buttonLabel: event.target.value })} /></label>
             <label className="pp-ref-toggle-row">Strike original price<input type="checkbox" checked={preview.showOriginal} onChange={event => onPriceChange(selected, { showOriginal: event.target.checked })} /></label>
             <label className="pp-ref-toggle-row">Strike discounted price<input type="checkbox" checked={preview.showDiscounted} onChange={event => onPriceChange(selected, { showDiscounted: event.target.checked })} /></label>
