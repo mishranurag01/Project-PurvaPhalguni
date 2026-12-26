@@ -215,6 +215,13 @@ try {
       await page.screenshot({path:"/tmp/booking-wizard-browser/before-theme-replayed.png",fullPage:true});
       await style.evaluate((e:Element)=>e.remove());
     }
+    const unavailableService = page.locator(".booking-service").filter({ hasText: /^Ayurveda/ });
+    await unavailableService.click();
+    await page.getByText("Coming Soon — Currently Unavailable").waitFor();
+    await page.getByText(/new booking requests and payments are not open yet/i).waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("heading", { name: "Choose Your Consultation", exact: true }).waitFor();
+    assert.equal(await page.getByText("Coming Soon — Currently Unavailable").count(), 1);
     await page
       .locator(".booking-service")
       .filter({ hasText: /^Cartomancy/ })
