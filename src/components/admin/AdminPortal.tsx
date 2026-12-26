@@ -898,7 +898,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
                         <p>{s.shortDesc}</p>
                         <p><ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
-                        <p>{isActive ? 'Accepting new bookings' : 'Not available for new bookings'}</p>
+                        <p>{isActive ? 'Accepting new bookings' : 'Not accepting new bookings'}</p>
                         <button type="button" disabled={!isActive}>{pricing.buttonLabel}</button>
                       </div>
                     </details>
