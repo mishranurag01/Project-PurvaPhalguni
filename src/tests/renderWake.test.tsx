@@ -152,7 +152,7 @@ test('public activation wiring is fire-and-forget and every service opens its bo
   assert.doesNotMatch(context, /if \(!service\.isActive\) return/);
   assert.match(context, /if \(target === '\/login' \|\| target === '\/booking'\) void wakeRender\(\)/);
   assert.doesNotMatch(read('src/components/public/ServicesPage.tsx'), /if \(service\.isActive\) onBookService/);
-  assert.match(read('src/components/public/ServicesSection.tsx'), /published\?\.isActive/);
+  assert.match(read('src/components/public/ServicesSection.tsx'), /data-service-action=\{published \? `Open/);\n  assert.doesNotMatch(read('src/components/public/ServicesSection.tsx'), /Locked — coming soon|LockKeyhole/);
   assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
   assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
 });
