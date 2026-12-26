@@ -183,7 +183,7 @@ export const ServicesSection: React.FC<Props> = ({ services, onBookService, redu
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className={`relative z-10 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
                     <span className={`${published ? 'text-xl sm:text-2xl' : 'text-xs sm:text-sm'} ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
-                      {published?.isActive ? <ServicePrice service={published} /> : published ? null : 'Price temporarily unavailable'}
+                      {published?.isActive ? <ServicePrice service={published} /> : published ? null : catalogStatus === 'loading' ? <span role="status" aria-label="Loading live price" className="inline-block h-5 w-24 rounded bg-[#e8e0d2] motion-safe:animate-pulse" /> : 'Price temporarily unavailable'}
                     </span>
                     {(!published || published.isActive) && <ArrowRight size={17} aria-hidden="true"/>}
                   </div>
