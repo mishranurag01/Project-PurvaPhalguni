@@ -76,7 +76,10 @@ export function requestPrice(id: string, records: unknown): { amount: number; co
   const definition = { code: code as BookingSession['serviceCode'], name };
   const pricing = service.visionPricing as ServicePriceConfig;
   const tier = pricing.activeTier ?? 'discounted';
-  if (!['original', 'discounted', 'festive'].includes(tier)) throw new RequestError(503, 'Service pricing is unavailable.');
+  if (!['original', 'discounted', 'festive'].includes(tier) &&
+      !(typeof tier === 'string' && tier.startsWith('custom:') &&
+        (pricing.customOffers ?? []).some(offer => offer.id === tier.slice(7))))
+    throw new RequestError(503, 'Service pricing is unavailable.');
   const amount = servicePriceDisplay(pricing).amount;
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000 || service.price !== amount) throw new RequestError(503, 'Service pricing requires administrator review.');
   return { ...definition, amount, activeTier: tier };
