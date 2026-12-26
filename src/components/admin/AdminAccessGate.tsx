@@ -116,7 +116,19 @@ export function AccessScreen({
                         setPasswordVisible(false);
                       } catch (signInError) {
                         setSignInProgress(null);
-                        setError(firebaseSignInFailure(signInError));
+                        const authErrorCode = typeof (signInError as { code?: unknown })?.code === "string"
+                          ? (signInError as { code: string }).code : "unknown";
+                        const runtime = {
+                          stage: "firebase-password-auth",
+                          code: authErrorCode,
+                          projectId: auth.app.options.projectId || "missing",
+                          authDomain: auth.app.options.authDomain || "missing",
+                          buildId: import.meta.env?.VITE_STUDIO_BUILD_ID || "unknown",
+                          timestamp: new Date().toISOString(),
+                        };
+                        // Never log credentials, email addresses, tokens or user data.
+                        console.error("[PurvaPhalguni Studio sign-in diagnostic]", runtime);
+                        setError(`${firebaseSignInFailure(signInError)}\\nDiagnostic: ${authErrorCode} · project ${runtime.projectId} · build ${runtime.buildId}`);
                       } finally {
                         setBusy(false);
                       }
