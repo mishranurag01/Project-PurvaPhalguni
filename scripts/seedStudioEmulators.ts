@@ -123,7 +123,7 @@ if (!(await catalogRef.get()).exists) {
 
     return {
       ...service,
-      price: visionPricing[activeTier],
+      price: servicePriceDisplay(visionPricing).amount,
       isActive: service.isActive,
       visionPricing: { ...visionPricing, activeTier },
     };
