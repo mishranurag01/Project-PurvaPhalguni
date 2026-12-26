@@ -9,10 +9,10 @@ const actionCodeSettings = {
   handleCodeInApp: false,
 };
 
-export async function requestEmailVerification(user: Pick<User, 'sendEmailVerification'> | User): Promise<void> {
+export async function requestEmailVerification(user: User): Promise<void> {
   await authPersistenceReady;
   if (user.emailVerified) return;
-  await sendEmailVerification(user as User, actionCodeSettings);
+  await sendEmailVerification(user, actionCodeSettings);
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
