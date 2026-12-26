@@ -251,6 +251,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [preselectedPayoutAffiliateId, setPreselectedPayoutAffiliateId] = useState<string | undefined>(undefined);
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+  const [showAddServiceNotice, setShowAddServiceNotice] = useState(false);
 
   // Modals & Sub-forms
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
@@ -808,113 +809,37 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
           {/* TAB 4: SERVICES & PRICING */}
           {activeTab === 'services' && (
-            <div className="bg-white rounded-3xl border border-[#E8E2D8] p-6 sm:p-8 shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D8]">
-                <div>
-                  <h3 className="text-base font-semibold text-black">
-                    Services &amp; Pricing
-                  </h3>
-                  <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#64748B]">
-                    All six services remain visible and fully clickable on the public website. This control only opens or closes new booking requests; it never hides, dims or locks a service card. Existing bookings are not changed.
-                  </p>
-                  
+            <div className="space-y-5 text-[#1c1917]">
+              <style>{`
+                .pp-catalog{font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#f6f4ef;background-image:radial-gradient(circle at 12% 0%,rgba(197,160,89,.09),transparent 42%),radial-gradient(circle at 92% 18%,rgba(19,78,74,.06),transparent 36%);border:1px solid #e6e0d5;border-radius:18px;padding:clamp(14px,2.2vw,30px)}
+                .pp-catalog h3,.pp-catalog h4{font-family:'Cormorant Garamond',Georgia,serif}
+                .pp-catalog .pp-card{background:#fff;border:1px solid #e6e0d5;border-radius:13px;box-shadow:0 2px 10px rgba(28,25,23,.035)}
+                .pp-catalog .pp-field{width:100%;border:1px solid #e6e0d5;border-radius:8px;background:#fbfaf7;padding:9px 11px;color:#1c1917;font-size:13px}
+                .pp-catalog .pp-field:focus{outline:2px solid rgba(197,160,89,.22);border-color:#c5a059}
+                .pp-catalog .pp-btn{border:1px solid rgba(19,78,74,.2);border-radius:99px;padding:8px 14px;font-size:12px;font-weight:700;color:#134e4a;background:#fff}
+                .pp-catalog .pp-btn-primary{background:#134e4a;color:white;border-color:#134e4a}
+                .pp-catalog .pp-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+                .pp-catalog .pp-label{display:block;font-size:11px;font-weight:600;color:#78716c;margin-bottom:5px}
+                @media(min-width:1100px){.pp-catalog .pp-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.9fr);gap:16px;align-items:start}.pp-catalog .pp-editor-panel{position:sticky;top:18px}}
+                @media(max-width:639px){.pp-catalog .pp-editor{grid-template-columns:1fr}}
+              `}</style>
+              <div className="pp-catalog space-y-5">
+                <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e6e0d5] pb-4">
+                  <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-[#b18a45]">Practice Administration</div><h3 className="mt-1 text-4xl font-semibold leading-tight">Services &amp; Pricing</h3><p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#78716c]">Manage published service prices and booking availability. Closing a service affects new requests only; existing appointments remain unchanged.</p></div>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#c9dfd8] bg-[#eff6f5] px-3 py-1.5 text-xs font-semibold text-[#134e4a]"><span className="h-1.5 w-1.5 rounded-full bg-[#134e4a]"/>Catalog connected</span>
+                </header>
+                <div className="grid grid-cols-2 gap-3"><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#78716c]">Open services</div><div className="mt-1 font-serif text-3xl text-[#134e4a]">{services.filter(s => availabilityDrafts[s.id] ?? s.isActive).length}</div></div><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#78716c]">Total services</div><div className="mt-1 font-serif text-3xl">{services.length}</div></div></div>
+                <div className="flex items-center justify-between gap-3"><div><div className="text-[10px] font-bold uppercase tracking-widest text-[#b18a45]">Service Catalog</div><div className="text-sm font-semibold">Current offerings</div></div><button type="button" className="pp-btn pp-btn-primary inline-flex items-center gap-2" onClick={() => setShowAddServiceNotice(true)}><Plus className="h-4 w-4"/>Add Service</button></div>
+                <div className="pp-workspace">
+                  <section className="space-y-2">{services.map(s => {const active=availabilityDrafts[s.id] ?? s.isActive;const p=getPriceDraft(s);const has=!!priceDrafts[s.id]||availabilityDrafts[s.id]!==undefined;const amount=s.visionPricing?servicePriceDisplay(s.visionPricing).amount:s.price;return <article key={s.id} className="pp-card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-xl font-semibold">{s.name}</h4><span className="rounded-full bg-[#f1eee8] px-2 py-0.5 text-[9px] font-bold text-[#78716c]">{s.code}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><strong>₹{Number(amount).toLocaleString('en-IN')}</strong><span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${active?'border-[#c9dfd8] bg-[#eff6f5] text-[#134e4a]':'border-[#e6e0d5] bg-[#f1eee8] text-[#78716c]'}`}>{active?'Open':'Closed'}</span>{has&&<span className="text-[10px] font-semibold text-amber-700">Unsaved</span>}</div><p className="mt-1 line-clamp-2 text-xs text-[#78716c]">{s.shortDesc}</p></div><div className="flex flex-col items-end gap-2"><AccessibleSwitch checked={active} disabled={savingPriceId!==null} label={active?'Open bookings':'Closed bookings'} onChange={enabled=>{if(!enabled&&!window.confirm(`Disable ${s.name} for new bookings? Existing appointments remain unchanged.`))return;updateAvailabilityDraft(s,enabled);}}/><button type="button" className="pp-btn" onClick={()=>document.getElementById('pp-editor-'+s.id)?.scrollIntoView({behavior:'smooth',block:'center'})}>Edit pricing</button></div></article>;})}</section>
+                  <aside className="pp-editor-panel space-y-3"><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#b18a45]">Pricing workspace</div><h4 className="text-2xl font-semibold">Edit service prices</h4><p className="mt-1 text-xs text-[#78716c]">Select the selling tier and save changes for future bookings.</p></div>
+                    {services.map(s=>{const active=availabilityDrafts[s.id]??s.isActive;const current=getPriceDraft(s);const pricing=active&&current.buttonLabel.trim().toLowerCase()==='coming soon'?{...current,buttonLabel:'Book now'}:current;const has=!!priceDrafts[s.id]||availabilityDrafts[s.id]!==undefined;return <div id={'pp-editor-'+s.id} key={s.id} className="pp-card space-y-3 p-4"><div className="flex items-center justify-between"><h4 className="text-xl font-semibold">{s.name}</h4><span className="text-[10px] font-mono text-[#b18a45]">{s.code}</span></div><div className="pp-editor">{(['original','discounted','festive'] as const).map(t=><label key={t}><span className="pp-label capitalize">{t} price (₹)</span><input className="pp-field" type="number" min="0" step="1" value={pricing[t]??s.price} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{[t]:Number(e.target.value)})}/>{t!=='festive'&&<span className="mt-1 block"><AccessibleSwitch checked={t==='original'?pricing.showOriginal:pricing.showDiscounted} disabled={savingPriceId!==null} label="Strike through" onChange={checked=>updateVisionPrice(s,t==='original'?{showOriginal:checked}:{showDiscounted:checked})}/></span>}</label>)}<label><span className="pp-label">Active selling price</span><select className="pp-field" value={pricing.activeTier??'discounted'} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{activeTier:e.target.value as 'original'|'discounted'|'festive'})}><option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option></select></label><label><span className="pp-label">Booking button label</span><input className="pp-field" maxLength={60} value={pricing.buttonLabel} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{buttonLabel:e.target.value})}/></label></div><div className="flex flex-wrap justify-end gap-2 border-t border-[#e6e0d5] pt-3">{has&&<button type="button" className="pp-btn" disabled={savingPriceId!==null} onClick={()=>discardServiceDraft(s.id)}>Discard</button>}<button type="button" className="pp-btn pp-btn-primary" disabled={!has||savingPriceId!==null} onClick={()=>saveVisionPrice(s)}>{savingPriceId===s.id?'Saving…':'Save & Apply'}</button></div>{serviceErrors[s.id]&&<p role="alert" className="text-xs text-red-700">{serviceErrors[s.id]}</p>}</div>;})}
+                  </aside>
                 </div>
-                
-              </div>
-
-              <div className="space-y-6">
-                {services.map((s) => {
-                  const isActive = availabilityDrafts[s.id] ?? s.isActive;
-                  const currentPricing = getPriceDraft(s);
-                  const pricing = isActive && currentPricing.buttonLabel.trim().toLowerCase() === 'coming soon'
-                    ? { ...currentPricing, buttonLabel: 'Book now' }
-                    : currentPricing;
-                  const hasDraft = !!priceDrafts[s.id] || availabilityDrafts[s.id] !== undefined;
-                  const currentPrice = s.visionPricing ? servicePriceDisplay(s.visionPricing).amount : s.price;
-                  return (
-                  <div key={s.id} className="p-4 bg-white rounded-lg border border-[#E8E2D8] space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <h4 className="service-title text-sm font-semibold text-black">{s.name} <span className="service-code">({s.code})</span></h4>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs text-[#64748B]">Current price: {formatServiceINR(currentPrice)}</span>
-                          <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
-                            isActive
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-gray-100 text-gray-600 border-gray-200'
-                          }`}>
-                            {isActive ? 'Accepting new bookings' : 'Not accepting new bookings'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Accept new bookings" onChange={enabled => {
-                          if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
-                          soundSynth.playSoftTap();
-                          updateAvailabilityDraft(s, enabled);
-                        }} />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white border border-[#E8E2D8] rounded-xl p-4 service-editor-fields">
-                      {(['original', 'discounted', 'festive'] as const).map(tier => {
-                        const inputId = `studio-service-${s.id}-${tier}`;
-                        return <div key={tier} className="service-price-field text-xs font-semibold text-[#526071] capitalize">
-                          <label htmlFor={inputId}>{tier} price (INR)</label>
-                          <input id={inputId} aria-label={tier + ' price for ' + s.name} type="number" min={0} step={1} value={pricing[tier] ?? s.price}
-                            disabled={savingPriceId !== null}
-                            onChange={e => updateVisionPrice(s, { [tier]: Number(e.target.value) })}
-                            className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2 text-[#0F172A]" />
-                          {tier !== 'festive' && <AccessibleSwitch checked={tier === 'original' ? pricing.showOriginal : pricing.showDiscounted} disabled={savingPriceId !== null}
-                            label={`Show ${tier} price with strikethrough`}
-                            onChange={checked => updateVisionPrice(s, tier === 'original' ? { showOriginal: checked } : { showDiscounted: checked })} />}
-                        </div>;
-                      })}
-                      <label className="text-xs font-semibold text-[#526071]">Active selling price
-                        <select disabled={savingPriceId !== null} value={pricing.activeTier ?? 'discounted'} onChange={e => updateVisionPrice(s, { activeTier: e.target.value as 'original' | 'discounted' | 'festive' })} className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2">
-                          <option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option>
-                        </select>
-                      </label>
-                      <label className="text-xs font-semibold text-[#526071]">Booking button text
-                        <input disabled={savingPriceId !== null} value={pricing.buttonLabel}
-                          maxLength={60} onChange={e => updateVisionPrice(s, { buttonLabel: e.target.value })}
-                          className="block mt-1 w-full rounded-lg border border-[#E8E2D8] p-2" />
-                      </label>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-3">
-                      {hasDraft && <span className="service-unsaved text-xs text-amber-700">Unsaved changes</span>}
-                      {hasDraft && <button type="button" className="service-discard" disabled={savingPriceId !== null} onClick={() => discardServiceDraft(s.id)}>Discard changes</button>}
-                      <button type="button" disabled={!hasDraft || savingPriceId !== null} onClick={() => saveVisionPrice(s)} className="service-save rounded-xl bg-[#0F172A] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#1E293B]">
-                        {savingPriceId === s.id ? 'Saving...' : 'Save & Apply Now'}
-                      </button>
-                    </div>
-                    {serviceErrors[s.id] && <p role="alert" className="service-error">{serviceErrors[s.id]}</p>}
-                    <p className="text-xs text-[#526071]">{s.shortDesc}</p>
-
-                    <details className="service-preview">
-                      <summary>Preview new booking details</summary>
-                      <div className="service-preview-card" aria-label={`Public service preview for ${s.name}`}>
-                        <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
-                        <p>{s.shortDesc}</p>
-                        <p><ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
-                        <p>{isActive ? 'Accepting new bookings' : 'Not accepting new bookings'}</p>
-                        <button type="button" disabled={!isActive}>{pricing.buttonLabel}</button>
-                      </div>
-                    </details>
-
-                    <div className="pt-2 border-t border-[#E8E2D8]/60 flex items-center justify-between text-[11px] text-[#78716C]">
-                      <span>Includes: {s.includes.slice(0, 2).join(' · ')}...</span>
-                      <span className="font-mono text-[10px] text-[#A87F32]">
-                        Saving publishes the current catalog for future bookings; existing appointments are unchanged. Changes are recorded in Security &amp; Audit Logs.
-                      </span>
-                    </div>
-                  </div>
-                );})}
+                <p className="text-[10px] leading-relaxed text-[#78716c]">Changes use the existing authenticated administration service and audit logging. Public availability and booking rules remain authoritative.</p>
               </div>
             </div>
           )}
-
           {/* TAB 5: BOOKINGS & REFUNDS */}
           {activeTab === 'studio' && <StudioManagementPanel contextual={!!shellNavigation} />}
           {activeTab === 'bookings' && (
@@ -1641,6 +1566,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="fixed bottom-6 right-6 z-50 p-4 rounded-2xl bg-[#0F172A] text-white shadow-2xl border border-[#C59B4B]/40 text-xs flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2">
           <CheckCircle2 className="w-5 h-5 text-[#C59B4B] shrink-0" />
           <span className="font-medium">{actionNotification}</span>
+        </div>
+      )}
+
+      {showAddServiceNotice && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1c1917]/55 p-4 backdrop-blur-sm" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAddServiceNotice(false);}}>
+          <section role="dialog" aria-modal="true" aria-labelledby="add-service-not-configured-title" className="w-full max-w-md rounded-2xl border border-[#e6e0d5] bg-[#fcfbf8] p-6 shadow-2xl">
+            <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-[#d4b87c] bg-[#f7f0df] text-[#9b793b]"><Lock className="h-5 w-5"/></div>
+            <div className="text-center"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#b18a45]">Service configuration</p><h2 id="add-service-not-configured-title" className="mt-2 font-serif text-2xl font-semibold text-[#1c1917]">Not configured yet</h2><p className="mt-3 text-sm leading-relaxed text-[#78716c]">Adding new services is not configured yet. The existing service catalog and booking options are unchanged.</p><button type="button" autoFocus onClick={()=>setShowAddServiceNotice(false)} className="mt-6 w-full rounded-full bg-[#134e4a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f403d]">Understood</button></div>
+          </section>
         </div>
       )}
 
