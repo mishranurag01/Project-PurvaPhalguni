@@ -93,6 +93,7 @@ test('unavailable services remain bright, priced and clickable in both public pr
  for(const name of ['Ayurveda','Medicine \\+ Astrology','Medicine \\+ Cartomancy','Complete Experience'])
    assert.match(carousel,new RegExp(`Open ${name}`));
  assert.doesNotMatch(details,/Coming Soon · Under Development/);
+ assert.match(details,/Check availability/);
  assert.equal((details.match(/aria-label="Service coming soon"/g)||[]).length,0);
 });
 test('Studio publication hydration and active-tier changes update rendered price without changing saved tiers',()=>{
