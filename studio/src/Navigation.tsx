@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { Home, CalendarDays, MessageCircle, Briefcase, Settings, Bell } from 'lucide-react';
+import { Home, CalendarDays, MessageCircle, Briefcase, Settings, Bell, Star } from 'lucide-react';
 import type { Screen } from './routes';
 import type { AdminFeature } from '../../src/shared/adminFeatures';
 import { ADMINISTRATION_GROUPS } from './navigationConfig';
@@ -27,10 +27,11 @@ const navigation = [
   { id: 'messages', label: 'Messages', icon: MessageCircle },
   { id: 'workspace', label: 'Workspace', icon: Briefcase },
 ] as const;
-export function StudioNavigation({ active, desktop = false, drawerOpen = false, onAdminOpen, onNavigate }: {
+export function StudioNavigation({ active, desktop = false, drawerOpen = false, adminFeature, onAdminOpen, onNavigate }: {
   active: Screen;
   desktop?: boolean;
   drawerOpen?: boolean;
+  adminFeature?: AdminFeature;
   onAdminOpen?: React.MouseEventHandler<HTMLButtonElement>;
   onNavigate?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
@@ -38,9 +39,11 @@ export function StudioNavigation({ active, desktop = false, drawerOpen = false, 
     {navigation.map(({ id, label, icon: Icon }) => <a key={id} href={`#/${id}`} onClick={onNavigate} aria-current={active === id ? 'page' : undefined}>
       <Icon size={21} aria-hidden="true" /><span>{label}</span>
     </a>)}
-    {!desktop && <button type="button" onClick={onAdminOpen} aria-label="Open administration" aria-haspopup="dialog" aria-controls="studio-admin-drawer" aria-expanded={drawerOpen} aria-current={active === 'admin' ? 'page' : undefined}>
-      <Settings size={21} aria-hidden="true" /><span>Admin</span>
-    </button>}
+    {!desktop && (adminFeature === 'services'
+      ? <a href="#/admin/services" onClick={onNavigate} aria-current="page"><Star size={21} aria-hidden="true" /><span>Services</span></a>
+      : <button type="button" onClick={onAdminOpen} aria-label="Open administration" aria-haspopup="dialog" aria-controls="studio-admin-drawer" aria-expanded={drawerOpen} aria-current={active === 'admin' ? 'page' : undefined}>
+          <Settings size={21} aria-hidden="true" /><span>Admin</span>
+        </button>)}
     {desktop && <>
       <a href="#/notifications" onClick={onNavigate} aria-current={active === 'notifications' ? 'page' : undefined}><Bell size={21} aria-hidden="true" /><span>Notification inbox</span></a>
     </>}
