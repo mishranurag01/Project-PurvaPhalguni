@@ -35,6 +35,7 @@ export const PUBLIC_PRICE_FIELDS = [
   "showDiscounted",
   "buttonLabel",
   "activeTier",
+  "customOffers",
 ] as const;
 export const PUBLIC_REVIEW_FIELDS = [
   "id",
