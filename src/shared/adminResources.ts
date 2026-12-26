@@ -223,9 +223,17 @@ export function validAdminResource(
               typeof v.visionPricing.buttonLabel === "string" &&
               v.visionPricing.buttonLabel.length <= 60 &&
               (v.visionPricing.activeTier === undefined ||
-                ["original", "discounted", "festive"].includes(
-                  v.visionPricing.activeTier,
-                )))),
+                (["original", "discounted", "festive"].includes(v.visionPricing.activeTier) ||
+                  (typeof v.visionPricing.activeTier === "string" && v.visionPricing.activeTier.startsWith("custom:") &&
+                    Array.isArray(v.visionPricing.customOffers) &&
+                    v.visionPricing.customOffers.some((offer: any) => offer.id === v.visionPricing.activeTier.slice(7)))) ) &&
+              (v.visionPricing.customOffers === undefined ||
+                (Array.isArray(v.visionPricing.customOffers) && v.visionPricing.customOffers.length <= 20 &&
+                  new Set(v.visionPricing.customOffers.map((offer: any) => offer?.id)).size === v.visionPricing.customOffers.length &&
+                  v.visionPricing.customOffers.every((offer: any) => offer && typeof offer.id === "string" &&
+                    /^[a-zA-Z0-9_-]{1,80}$/.test(offer.id) && typeof offer.name === "string" &&
+                    offer.name.trim().length > 0 && offer.name.length <= 40 &&
+                    Number.isSafeInteger(offer.price) && offer.price >= 0 && offer.price <= 10000000))))),
       )
     );
   return true;
