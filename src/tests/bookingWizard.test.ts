@@ -158,6 +158,18 @@ test('wizard renders six service choices with locks and a consistent six-stage p
   assert.match(html, /Submitting a request does not confirm an appointment/);
   assert.doesNotMatch(html, /type="password"/);
 });
+test('a service selected from the public catalogue opens its unavailable booking context without enabling progression', () => {
+  const unavailable = DEMO_SERVICES.find(service => service.id === 'service-m')!;
+  const html = renderToStaticMarkup(React.createElement(BookingWizard, {
+    services: DEMO_SERVICES, preselectedService: unavailable, practitioners: [], settings: DEMO_SETTINGS,
+    onBookingCompleted: () => {}, onCancel: () => {}, reducedMotion: true,
+  }));
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /Coming Soon — Currently Unavailable/);
+  assert.match(html, /new booking requests and payments are not open yet/i);
+  assert.match(html, /This service is currently unavailable for new bookings/);
+  assert.doesNotMatch(html, /disabled=""[^>]*>\\s*<span class="booking-service-name">Ayurveda/);
+});
 test('empty service catalog renders a safe empty state instead of crashing', () => {
   const html = renderToStaticMarkup(
     React.createElement(BookingWizard, {
