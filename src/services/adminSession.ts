@@ -34,20 +34,20 @@ export class StudioSession {
   }
   invalidate() {
     this.authorizedUid = null;
-    void this.recheck();
+    void this.recheck(true);
   }
   allowSignIn() {
     if (this.signingOut) return false;
     this.signedOutLocally = false;
     return true;
   }
-  async recheck() {
+  async recheck(force = false) {
     if (this.stopped || this.signedOutLocally) return;
     const identity = this.identity;
     // Coalesce same-identity checks before advancing the generation. Advancing
     // first lets focus/visibility events invalidate the in-flight login check,
     // leaving the access screen stuck in "checking" until another retry.
-    if (identity && this.pendingVerification?.uid === identity.uid)
+    if (!force && identity && this.pendingVerification?.uid === identity.uid)
       return this.pendingVerification.promise;
     const version = ++this.version;
     if (!identity) {
