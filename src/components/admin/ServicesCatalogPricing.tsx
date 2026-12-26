@@ -104,7 +104,6 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
             const display = servicePriceDisplay(pricing);
             const amount = display.amount;
             const reference = display.references[0]?.amount ?? null;
-            const Icon = iconFor(service.code);
             return (
               <article key={service.id} className={`pp-ref-service ${selectedId === service.id ? 'selected' : ''} ${isDirty(service) ? 'pending' : ''}`}>
                 <button className="pp-ref-service-main" onClick={() => setSelectedId(service.id)} aria-label={`Edit ${service.name} pricing`}>
