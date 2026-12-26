@@ -136,7 +136,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     reducedMotion={reducedMotion}
                     className="w-full py-3 text-xs"
                   >
-                    <span>{service.visionPricing?.buttonLabel || `Book ${service.code} Now`}</span>
+                    <span>{service.isActive ? (service.visionPricing?.buttonLabel || `Book ${service.code} Now`) : "Check availability"}</span>
                     <ArrowRight className="w-3.5 h-3.5 text-[#C59B4B]" />
                   </MagneticButton>
                 </div>
