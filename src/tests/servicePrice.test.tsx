@@ -36,6 +36,16 @@ for(const [original,discounted,expected,percent] of [[true,false,[799],99],[fals
   assert.equal(strikes(html).length,expected.length); if(percent===null)assert.doesNotMatch(html,/% OFF/);else assert.match(html,new RegExp(`${percent}% OFF`));
  });
 }
+test('custom offer tier is persisted as the active payable price and validated for booking',()=>{
+ const s=service('discounted',{customOffers:[{id:'diwali2026',name:'Diwali',price:299}],activeTier:'custom:diwali2026'});
+ const display=servicePriceDisplay(s.visionPricing!);
+ assert.equal(display.amount,299);
+ assert.equal(requestPrice(s.id,[s]).amount,299);
+ assert.equal(requestPrice(s.id,[s]).activeTier,'custom:diwali2026');
+ assert.deepEqual(display.references.map(reference=>reference.amount),[799,499]);
+ assert.equal(servicePriceDisplay({...s.visionPricing!,activeTier:'custom:missing'}).issues.includes('The selected custom offer is missing.'),true);
+});
+
 test('duplicates, equal and lower references never create misleading strikethroughs',()=>{
  assert.equal(strikes(render(service('festive',{original:499,discounted:499}))).length,1);
  assert.equal(strikes(render(service('festive',{original:9,discounted:9}))).length,0);
