@@ -88,7 +88,7 @@ test('a ready publication replaces placeholders with its active prices and booki
 test('unavailable services remain bright, priced and clickable in both public presentations',()=>{
  const carousel=renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} onBookService={()=>{}} reducedMotion />);
  const details=renderToStaticMarkup(<ServicesPage services={DEMO_SERVICES} settings={DEMO_SETTINGS} onBookService={()=>{}} reducedMotion showJourney={false} />);
- assert.equal((carousel.match(/<article\\b/g)||[]).length,6);
+ assert.equal((carousel.match(/<article\b/g)||[]).length,6);
  assert.doesNotMatch(carousel,/Locked — coming soon|Coming Soon/);
  for(const name of ['Ayurveda','Medicine \\+ Astrology','Medicine \\+ Cartomancy','Complete Experience'])
    assert.match(carousel,new RegExp(`Open ${name}`));
