@@ -219,6 +219,7 @@ try {
     await unavailableService.click();
     await page.getByText("Coming Soon — Currently Unavailable").waitFor();
     await page.getByText(/new booking requests and payments are not open yet/i).waitFor();
+    await page.getByRole("radio", { name: /In-person consultation/ }).check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("heading", { name: "Choose Your Consultation", exact: true }).waitFor();
     assert.equal(await page.getByText("Coming Soon — Currently Unavailable").count(), 1);
