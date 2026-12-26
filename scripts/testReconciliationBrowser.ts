@@ -16,7 +16,7 @@ assert.ok(widths.every(width=>[320,360,375,430,768,1024,1440].includes(width)));
 let tier:PriceTier='festive';
 const catalog=()=>DEMO_SERVICES.map(s=>{
  const pricing={...s.visionPricing!,showOriginal:true,showDiscounted:true,activeTier:tier,...(s.code==='A'?{festive:9}:{})};
- return {...s,price:pricing[tier],visionPricing:pricing};
+ return {...s,price:servicePriceDisplay(pricing).amount,visionPricing:pricing};
 });
 function serve(root:string,port:number){
  const app=express();const html=readFileSync(path.join(root,'index.html'),'utf8');
