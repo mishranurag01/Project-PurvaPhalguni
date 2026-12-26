@@ -89,7 +89,7 @@ test('a ready publication replaces placeholders with its active prices and booki
  const published=DEMO_SERVICES.map(item=>item.id==='service-c'?{...item,price:17,visionPricing:{...item.visionPricing!,festive:17,activeTier:'festive' as const}}:item);
  const loading=renderToStaticMarkup(<ServicesSection services={published} catalogStatus="loading" onBookService={()=>{}} reducedMotion />);
  const ready=renderToStaticMarkup(<ServicesSection services={published} catalogStatus="ready" onBookService={()=>{}} reducedMotion />);
- assert.match(loading,/Price temporarily unavailable/);
+ assert.match(loading,/aria-label=\\"Loading live price\\"/);
  assert.doesNotMatch(loading,/Payable price:/);
  assert.match(ready,/Payable price: <\/span>₹17/);
  assert.match(ready,/data-service-action="Open Cartomancy"/);
