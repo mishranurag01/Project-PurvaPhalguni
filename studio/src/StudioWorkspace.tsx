@@ -42,6 +42,7 @@ export function StudioWorkspace({
   const [route, setRoute] = useState(() => studioRoute(window.location.hash));
   const navigationScreen: Screen = route.screen === 'admin' && WORKSPACE_FEATURES.some(feature => feature === (route.adminFeature || 'dashboard'))
     ? 'workspace' : route.screen;
+  const isServicesCatalog = route.screen === 'admin' && route.adminFeature === 'services';
   const acceptedHash = useRef(window.location.hash);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
@@ -87,7 +88,7 @@ export function StudioWorkspace({
       ?.focus({ preventScroll: true });
   }, [route.screen, route.bookingId, route.adminFeature]);
   return (
-    <div className="studio-app">
+    <div className={`studio-app ${isServicesCatalog ? "studio-catalog-screen" : ""}`}>
       <a href="#studio-content" className="studio-skip" onClick={event => { event.preventDefault(); document.getElementById("studio-content")?.focus(); }}>Skip to workspace</a>
       <aside className="studio-sidebar">
         <a className="brand" href="#/home" onClick={navigate}>
@@ -115,9 +116,9 @@ export function StudioWorkspace({
         <div className="studio-servicebar"><span className="servicebar-label">Practice connectivity</span><RenderWakeControl /></div>
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
-          <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
+          {!isServicesCatalog && <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
           <WorkspaceContext screen={route.screen} feature={route.adminFeature} onNavigate={navigate} />
-          {route.screen === "admin" && <header className="page-intro admin-page-intro"><p className="eyebrow">Administration</p><h1>{ADMINISTRATION_GROUPS.flatMap(group => group.entries).find(entry => entry.id === route.adminFeature)?.label || ADMIN_FEATURES.find(feature => feature.id === (route.adminFeature || 'dashboard'))?.label}</h1><p className="muted">A considered space to manage your practice.</p></header>}
+          {route.screen === "admin" && !isServicesCatalog && <header className="page-intro admin-page-intro"><p className="eyebrow">Administration</p><h1>{ADMINISTRATION_GROUPS.flatMap(group => group.entries).find(entry => entry.id === route.adminFeature)?.label || ADMIN_FEATURES.find(feature => feature.id === (route.adminFeature || 'dashboard'))?.label}</h1><p className="muted">A considered space to manage your practice.</p></header>}
           {route.screen === "admin" ? (
             <Suspense fallback={<WorkspaceState kind="loading" title="Loading administration…">Verifying access and loading your workspace.</WorkspaceState>}>
               <Administration
@@ -225,7 +226,7 @@ export function StudioWorkspace({
         </main>
       </div>
       <nav className="studio-bottom" aria-label="Mobile navigation">
-        <StudioNavigation active={navigationScreen} onNavigate={navigate} drawerOpen={drawerOpen} onAdminOpen={() => setDrawerOpen(true)} />
+        <StudioNavigation active={navigationScreen} adminFeature={route.adminFeature} onNavigate={navigate} drawerOpen={drawerOpen} onAdminOpen={() => setDrawerOpen(true)} />
       </nav>
       <AdministrationDrawer open={drawerOpen} active={route.adminFeature} onClose={closeDrawer} onNavigate={navigate} />
     </div>
