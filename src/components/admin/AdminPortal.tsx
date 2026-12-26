@@ -199,7 +199,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           ...(withoutDuration.visionPricing ? { visionPricing: cleanPriceConfig(withoutDuration.visionPricing) } : {}),
         };
         return item.id === service.id
-          ? { ...cleanService, visionPricing: next, price: next[next.activeTier ?? 'discounted'], currency: 'INR', isActive }
+          ? { ...cleanService, visionPricing: next, price: servicePriceDisplay(next).amount, currency: 'INR', isActive }
           : cleanService;
       });
       if (!validAdminResource('services', nextServices)) throw new Error('Check service prices, availability and button text.');
@@ -244,7 +244,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         return {
           ...cleanService,
           visionPricing: safePricing,
-          price: safePricing[safePricing.activeTier ?? 'discounted'],
+          price: servicePriceDisplay(safePricing).amount,
           currency: 'INR',
           isActive,
         };
