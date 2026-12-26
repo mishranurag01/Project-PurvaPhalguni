@@ -432,7 +432,8 @@ export const PracticeProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [navigateTo]);
 
   const selectServiceForBooking = useCallback((service: ServicePlan) => {
-    if (!service.isActive) return;
+    // A service can be visible and selectable even while new bookings are closed.
+    // The booking wizard explains availability; trusted server validation enforces it.
     setPreselectedService(service);
     navigateTo('/booking');
   }, [navigateTo]);
