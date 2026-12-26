@@ -65,6 +65,30 @@ function harness(
   });
   return { session, states, logouts: () => logouts };
 }
+test("overlapping focus and visibility checks cannot cancel an in-flight sign-in verification", async () => {
+  const states: AccessState[] = [];
+  let finish!: (value: { uid: string; authorized: boolean }) => void;
+  let calls = 0;
+  const session = new StudioSession({
+    verify: () => {
+      calls += 1;
+      return new Promise(resolve => { finish = resolve; });
+    },
+    online: () => true,
+    emit: state => states.push(state),
+    signOut: async () => {},
+  });
+  session.identityChanged(identity);
+  await tick();
+  assert.equal(calls, 1);
+  await session.recheck();
+  await session.recheck();
+  assert.equal(calls, 1, "concurrent rechecks should share one pending request");
+  finish({ uid: identity.uid, authorized: true });
+  await tick();
+  assert.equal(states.at(-1)?.phase, "authorized");
+});
+
 test("PWA access requires matching server identity and current membership", async () => {
   for (const result of [
     { uid: "other", authorized: true },
