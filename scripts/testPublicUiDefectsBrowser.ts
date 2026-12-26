@@ -30,23 +30,19 @@ try {
     const display = await context.newPage();
     await display.setContent(`<link rel="stylesheet" href="${stylesheet}"><div class="bg-white">${fixture}</div>`);
     await display.locator('[aria-label="Current sky observation"]').waitFor();
-    const locked = display.locator('article:has([aria-label="Locked — coming soon"])');
-    assert.ok(await locked.count(), 'Expected locked services.');
-    for (const card of await locked.all()) {
-      assert.doesNotMatch(await card.innerText(), /Payable price:|₹/);
-      assert.equal(await card.locator('[data-service-action^="Book"]').count(), 0);
-      const layers = await card.evaluate((node: Element) => {
-        const overlay = node.querySelector('[aria-label="Locked — coming soon"]')!;
-        const row = node.querySelector('.relative.z-10')!;
-        const outer = node.getBoundingClientRect();
-        const cover = overlay.getBoundingClientRect();
-        return { overlay: Number(getComputedStyle(overlay).zIndex), row: Number(getComputedStyle(row).zIndex),
-          outer: [outer.width, outer.height], cover: [cover.width, cover.height],
-          covers: Math.abs(outer.width - cover.width) <= 3 && Math.abs(outer.height - cover.height) <= 3 };
-      });
-      assert.ok(layers.overlay > layers.row && layers.covers, `Lock overlay must cover the full card above the price row: ${JSON.stringify(layers)}`);
+    const cards = display.locator('article');
+    assert.equal(await cards.count(), 6, 'All six services remain in the public gallery.');
+    assert.equal(await display.locator('[aria-label="Locked — coming soon"]').count(), 0, 'Booking availability must not create a visual lock overlay.');
+    for (const card of await cards.all()) {
+      assert.equal(await card.locator('button[data-service-action^="Open"]').count(), 1, 'Every published service card remains actionable.');
+      assert.equal(await card.locator('button').isDisabled(), false, 'Unavailable services are not disabled in the display gallery.');
     }
-    assert.ok(await display.locator('article:has([data-service-action^="Book"])').count(), 'Active published prices remain visible.');
+    const visibleStyles = await cards.evaluateAll((nodes: Element[]) => nodes
+      .filter(node => node.getAttribute('aria-hidden') !== 'true')
+      .map(node => ({ opacity: getComputedStyle(node).opacity, filter: getComputedStyle(node).filter })));
+    assert.ok(visibleStyles.length >= 4);
+    assert.ok(visibleStyles.every(style => style.opacity === '1' && style.filter === 'brightness(1)'), 'Booking-unavailable cards remain fully bright.');
+    assert.ok(await display.locator('article:has([data-service-action^="Open"])').count(), 'Published service cards remain clickable.');
     const values = await display.locator('[aria-label="Current sky observation"] .grid > div > p:nth-child(2)').evaluateAll((nodes: Element[]) => nodes.map(node => {
       const style = getComputedStyle(node);
       return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight, lineHeight: style.lineHeight, numeric: style.fontVariantNumeric };
@@ -136,7 +132,7 @@ try {
     assert.ok(placement.footerTop !== undefined && placement.messageBottom < placement.footerTop && placement.footerTop - placement.messageBottom < 80);
     await wishlist.close();
     await context.close();
-    console.log(`Public UI checks passed at ${width}px: overlay, observation typography, ${expectedSkeletons} visible skeletons, loaded gift.`);
+    console.log(`Public UI checks passed at ${width}px: six bright clickable services, observation typography, ${expectedSkeletons} visible skeletons, loaded gift.`);
   }
 
   const reducedContext = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
