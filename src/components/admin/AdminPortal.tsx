@@ -814,6 +814,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <h3 className="text-base font-semibold text-black">
                     Services &amp; Pricing
                   </h3>
+                  <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[#64748B]">
+                    All six services remain visible and fully clickable on the public website. This control only opens or closes new booking requests; it never hides, dims or locks a service card. Existing bookings are not changed.
+                  </p>
                   
                 </div>
                 
@@ -840,13 +843,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                               : 'bg-gray-100 text-gray-600 border-gray-200'
                           }`}>
-                            {isActive ? 'Available for new bookings' : 'Unavailable for new bookings'}
+                            {isActive ? 'Accepting new bookings' : 'Not accepting new bookings'}
                           </span>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
-                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Available for new bookings" onChange={enabled => {
+                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Accepting new bookings" onChange={enabled => {
                           if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
                           soundSynth.playSoftTap();
                           updateAvailabilityDraft(s, enabled);
@@ -895,7 +898,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <p className="service-preview-title">{s.name} <span>({s.code})</span></p>
                         <p>{s.shortDesc}</p>
                         <p><ServicePrice service={{...s, price: servicePriceDisplay(pricing).amount, visionPricing: pricing}} /></p>
-                        <p>{isActive ? 'Available for new bookings' : 'Not available for new bookings'}</p>
+                        <p>{isActive ? 'Accepting new bookings' : 'Not available for new bookings'}</p>
                         <button type="button" disabled={!isActive}>{pricing.buttonLabel}</button>
                       </div>
                     </details>
