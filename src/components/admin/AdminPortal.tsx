@@ -849,7 +849,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
-                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Accepting new bookings" onChange={enabled => {
+                        <AccessibleSwitch checked={isActive} disabled={savingPriceId !== null} label="Accept new bookings" onChange={enabled => {
                           if (!enabled && !window.confirm(`Disable ${s.name} for new bookings? Existing appointments and their recorded details will remain unchanged.`)) return;
                           soundSynth.playSoftTap();
                           updateAvailabilityDraft(s, enabled);
