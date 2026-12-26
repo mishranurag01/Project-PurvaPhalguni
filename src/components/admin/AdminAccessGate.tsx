@@ -1,6 +1,4 @@
 import { WorkspaceState } from "./WorkspaceState";
-import { RenderWakeControl } from '../../../studio/src/RenderWakeControl';
-import { wakeRender } from '../../services/renderWake';
 import { appHref } from '../../shared/appNavigation';
 import { requireAdminContract } from '../../shared/adminContract';
 import { isActiveAdminMembership, isActiveStatus } from '../../shared/accountStatus';
@@ -77,7 +75,6 @@ export function AccessScreen({
         <aside className="access-brand-panel" aria-label="PurvaPhalguni Studio">
           <div className="access-brand-top">
             <span className="access-brand-lockup"><span className="access-wordmark">Purvaphalguni</span><span className="access-studio-word">Studio</span></span>
-            <RenderWakeControl />
           </div>
           <div className="access-orbit-art" aria-hidden="true">
             <span /><span /><span /><span /><i />
@@ -220,9 +217,6 @@ export function AuthGate({
       verify: async (uid) => {
         if (auth.currentUser?.uid !== uid)
           throw Object.assign(new Error("Identity changed."), { status: 401 });
-        // Wait for the shared Render wake check before asking the backend to authorize this session.
-        // A failed health probe does not block authorization; the session request remains authoritative.
-        await wakeRender();
         const response = await studioRequest<{ uid: string; authorized: boolean; adminContract: number }>("session");
         requireAdminContract(response.adminContract);
         return response;
