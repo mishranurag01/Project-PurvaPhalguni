@@ -68,7 +68,7 @@ const STEP_RULES: Partial<Record<(typeof BOOKING_STEPS)[number], StepRule>> = {
       return "Choose your preferred communication channel for a text consultation.";
     if (f.consultationMode === "in_person" && f.communicationChannel)
       return "Communication channel is only used for text consultations.";
-    return requestableService(f.service) ? "" : "Choose an enabled service. Locked services cannot be requested.";
+    return requestableService(f.service) ? "" : "This service is currently unavailable for new bookings. Choose an available service to continue.";
   },
   "Preferred Date & Time": (f, now) =>
     dateValid(f.date) &&
