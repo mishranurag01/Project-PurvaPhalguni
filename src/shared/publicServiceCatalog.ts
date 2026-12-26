@@ -28,8 +28,10 @@ export function normalizeCatalogServices(value: unknown): ServicePlan[] {
     if (!codes?.includes(s.code) || !s.visionPricing)
       throw new Error('Complete service identities and pricing are required.');
     const p=s.visionPricing;
+    const display=servicePriceDisplay(p);
     if (![p.original,p.discounted,p.festive].every(n=>Number.isSafeInteger(n) && n>=0 && n<=10000000) ||
-        s.price!==servicePriceDisplay(p).amount || typeof s.isActive!=='boolean')
+        display.issues.length>0 || !Number.isSafeInteger(display.amount) || display.amount<0 || display.amount>10000000 ||
+        s.price!==display.amount || typeof s.isActive!=='boolean')
       throw new Error('Service amount, active tier and availability must agree.');
     s.visionPricing={...p,activeTier:p.activeTier ?? 'discounted'};
   }
