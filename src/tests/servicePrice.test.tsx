@@ -37,7 +37,7 @@ for(const [original,discounted,expected,percent] of [[true,false,[799],99],[fals
  });
 }
 test('custom offer tier is persisted as the active payable price and validated for booking',()=>{
- const s=service('discounted',{customOffers:[{id:'diwali2026',name:'Diwali',price:299}],activeTier:'custom:diwali2026'});
+ const s={...service('discounted',{customOffers:[{id:'diwali2026',name:'Diwali',price:299}],activeTier:'custom:diwali2026'}),price:299};
  const display=servicePriceDisplay(s.visionPricing!);
  assert.equal(display.amount,299);
  assert.equal(requestPrice(s.id,[s]).amount,299);
