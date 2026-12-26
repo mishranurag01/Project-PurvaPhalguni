@@ -41,7 +41,7 @@ try {
       .filter(node => node.getAttribute('aria-hidden') !== 'true')
       .map(node => ({ opacity: getComputedStyle(node).opacity, filter: getComputedStyle(node).filter })));
     assert.ok(visibleStyles.length >= 4);
-    assert.ok(visibleStyles.every(style => style.opacity === '1' && style.filter === 'brightness(1)'), 'Booking-unavailable cards remain fully bright.');
+    assert.ok(visibleStyles.every((style: { opacity: string; filter: string }) => style.opacity === '1' && style.filter === 'brightness(1)'), 'Booking-unavailable cards remain fully bright.');
     assert.ok(await display.locator('article:has([data-service-action^="Open"])').count(), 'Published service cards remain clickable.');
     const values = await display.locator('[aria-label="Current sky observation"] .grid > div > p:nth-child(2)').evaluateAll((nodes: Element[]) => nodes.map(node => {
       const style = getComputedStyle(node);
