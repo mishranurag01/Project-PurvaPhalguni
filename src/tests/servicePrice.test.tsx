@@ -73,7 +73,7 @@ test('six presentation cards remain visible without a catalog and cannot offer a
  const html=renderToStaticMarkup(<ServicesSection services={[]} catalogStatus="error" onBookService={()=>{}} reducedMotion />);
  assert.equal((html.match(/<article\b/g)||[]).length,6);
  assert.equal((html.match(/Price temporarily unavailable/g)||[]).length,6);
- assert.doesNotMatch(html,/data-service-action="Book|Payable price:|Original price:|Discounted reference price:/);
+ assert.doesNotMatch(html,/data-service-action="Open|Payable price:|Original price:|Discounted reference price:/);
 });
 test('a ready publication replaces placeholders with its active prices and booking eligibility',()=>{
  const published=DEMO_SERVICES.map(item=>item.id==='service-c'?{...item,price:17,visionPricing:{...item.visionPricing!,festive:17,activeTier:'festive' as const}}:item);
@@ -82,8 +82,18 @@ test('a ready publication replaces placeholders with its active prices and booki
  assert.match(loading,/Price temporarily unavailable/);
  assert.doesNotMatch(loading,/Payable price:/);
  assert.match(ready,/Payable price: <\/span>₹17/);
- assert.match(ready,/data-service-action="Book Cartomancy"/);
+ assert.match(ready,/data-service-action="Open Cartomancy"/);
  assert.equal((ready.match(/<article\b/g)||[]).length,6);
+});
+test('unavailable services remain bright, priced and clickable in both public presentations',()=>{
+ const carousel=renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} onBookService={()=>{}} reducedMotion />);
+ const details=renderToStaticMarkup(<ServicesPage services={DEMO_SERVICES} settings={DEMO_SETTINGS} onBookService={()=>{}} reducedMotion showJourney={false} />);
+ assert.equal((carousel.match(/<article\\b/g)||[]).length,6);
+ assert.doesNotMatch(carousel,/Locked — coming soon|Coming Soon/);
+ for(const name of ['Ayurveda','Medicine \\+ Astrology','Medicine \\+ Cartomancy','Complete Experience'])
+   assert.match(carousel,new RegExp(`Open ${name}`));
+ assert.doesNotMatch(details,/Coming Soon · Under Development/);
+ assert.equal((details.match(/aria-label="Service coming soon"/g)||[]).length,0);
 });
 test('Studio publication hydration and active-tier changes update rendered price without changing saved tiers',()=>{
  try{for(const tier of ['original','discounted','festive'] as const){const s=service(tier);const projected=publicAdminProjection('services',[s,...DEMO_SERVICES.filter(item=>item.id!==s.id)]);PracticeStore.hydrateAdministration('services',projected);const current=PracticeStore.getServices()[0];assert.match(render(current),new RegExp(`Payable price: </span>₹${config[tier]}`));assert.equal(requestPrice(s.id,projected).amount,config[tier]);assert.deepEqual([current.visionPricing!.original,current.visionPricing!.discounted,current.visionPricing!.festive],[799,499,9]);}}finally{PracticeStore.resetStore();}
