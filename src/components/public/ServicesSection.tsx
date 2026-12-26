@@ -1,7 +1,7 @@
 import { appHref } from '../../shared/appNavigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, LockKeyhole } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
 import type { CatalogState } from '../../services/sharedCatalogSubscription';
 import { SERVICE_PRESENTATION } from '../../services/serviceCatalog';
@@ -135,15 +135,15 @@ export const ServicesSection: React.FC<Props> = ({ services, onBookService, redu
               animate={{
                 x: `calc(-50% + ${delta * 77}%)`,
                 scale: focus ? 1 : distance === 1 ? 0.74 : 0.61,
-                opacity: visible ? (distance === 2 ? 0.55 : 1) : 0,
-                filter: focus ? 'brightness(1)' : 'brightness(.93)'
+                opacity: visible ? 1 : 0,
+                filter: 'brightness(1)'
               }}
               transition={still ? { duration: 0 } : { type: 'spring', stiffness: 85, damping: 21, mass: 1 }}
               style={{ zIndex: 10 - distance, pointerEvents: visible ? 'auto' : 'none' }}
               className={`absolute left-1/2 top-1/2 h-[440px] w-[265px] -translate-y-1/2 overflow-hidden rounded-[1.6rem] border ${premium ? 'border-[#b58b40] bg-gradient-to-b from-[#fff9e9] via-[#fffdfa] to-[#f4e8cc] shadow-[0_26px_75px_rgba(142,103,36,.30)]' : 'border-[#c7b695] bg-[#fffdfa] shadow-[0_24px_65px_rgba(87,70,40,.16)]'} text-[#263149] sm:h-[565px] sm:w-[365px]`}
               aria-hidden={!visible}
             >
-              <button type="button" tabIndex={focus ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); focus && published?.isActive ? onBookService(published) : setActive(index); }} data-service-action={focus && published?.isActive ? `Book ${service.name}` : `Focus ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
+              <button type="button" tabIndex={visible ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); if (published) onBookService(published); else setActive(index); }} data-service-action={published ? `Open ${service.name}` : `Explore ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
                 <span className="sr-only">{focus && published?.isActive ? "Book service: " : "Focus service: "}</span>
                 <div className="w-full">
                   {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#7A5B20]">{motif.caption}</p>}
@@ -183,20 +183,13 @@ export const ServicesSection: React.FC<Props> = ({ services, onBookService, redu
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
                   <div className={`relative z-10 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
                     <span className={`${published ? 'text-xl sm:text-2xl' : 'text-xs sm:text-sm'} ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
-                      {published?.isActive ? <ServicePrice service={published} /> : published ? null : catalogStatus === 'loading' ? <span role="status" aria-label="Loading live price" className="inline-block h-5 w-24 rounded bg-[#e8e0d2] motion-safe:animate-pulse" /> : 'Price temporarily unavailable'}
+                      {published ? <ServicePrice service={published} /> : catalogStatus === 'loading' ? <span role="status" aria-label="Loading live price" className="inline-block h-5 w-24 rounded bg-[#e8e0d2] motion-safe:animate-pulse" /> : 'Price temporarily unavailable'}
                     </span>
-                    {(!published || published.isActive) && <ArrowRight size={17} aria-hidden="true"/>}
+                    <ArrowRight size={17} aria-hidden="true"/>
                   </div>
                 </div>
               </button>
-              {published && !published.isActive && (
-                <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#080c16]/55 backdrop-blur-[5px]" aria-label="Locked — coming soon">
-                  <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/25 bg-[#111827]/70 px-7 py-6 text-white shadow-[0_15px_45px_rgba(0,0,0,.35)] backdrop-blur-xl">
-                    <LockKeyhole size={29} strokeWidth={1.5} aria-hidden="true" />
-                    <span className="text-xs font-semibold uppercase tracking-[.25em]">Coming Soon</span>
-                  </div>
-                </div>
-              )}
+
             </motion.article>
           );
         })}
