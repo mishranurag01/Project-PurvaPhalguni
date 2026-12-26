@@ -116,7 +116,7 @@ test("PWA offline and backend failures fail closed", async () => {
   if (backendFailure?.phase === 'error') assert.match(backendFailure.message || '', /HTTP 503/);
 });
 test('login diagnostics distinguish Firebase credential/config errors from API route failures', () => {
-  assert.match(firebaseSignInFailure({ code: 'auth/invalid-credential' }), /Email or password/);
+  assert.match(firebaseSignInFailure({ code: 'auth/invalid-credential' }), /Firebase rejected the supplied sign-in credentials/);
   assert.match(firebaseSignInFailure({ code: 'auth/network-request-failed' }), /Firebase Authentication could not be reached/);
   assert.match(firebaseSignInFailure({ code: 'auth/unauthorized-domain' }), /authorized domains/);
   assert.match(firebaseSignInFailure({ code: 'auth/invalid-api-key' }), /STUDIO_FIREBASE_CONFIG_JSON/);
