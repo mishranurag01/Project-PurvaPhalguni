@@ -14,7 +14,6 @@ import express, { Express, Request, Response, NextFunction } from 'express';
 import { apiRouter } from './api';
 import { clientProfileRouter } from './clientProfile';
 import { feedbackRouter } from './feedback';
-import { authEmailActionsRouter } from './authEmailActions';
 import { studioRouter } from './studio';
 import { bookingRequestsRouter } from './bookingRequests';
 import { createReceiptVerificationService } from './receiptServices';
@@ -102,7 +101,6 @@ export function createApp(options: { rateLimits?: Partial<ApiLimits> } = {}): Ex
   // Public feedback, validated and rate-limited server-side.
   app.use('/api/public/founder-wishlist', founderWishlistRouter);
   app.use('/api/feedback', feedbackRouter);
-  app.use('/api/auth-actions', authEmailActionsRouter);
   app.use('/api/client-profile', clientProfileRouter);
   app.use('/api/messages', messagesRouter);
 
