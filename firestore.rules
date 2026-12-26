@@ -421,7 +421,7 @@ service cloud.firestore {
     function validCatalogRow(data) {
       let pricing = data.visionPricing;
       return data.keys().hasOnly(['id','code','name','shortDesc','fullDesc','price','currency','includes','preparationInstructions','isActive','isPopular','visionPricing']) &&
-        pricing.keys().hasOnly(['original','discounted','festive','showOriginal','showDiscounted','buttonLabel','activeTier']) &&
+        pricing.keys().hasOnly(['original','discounted','festive','showOriginal','showDiscounted','buttonLabel','activeTier','customOffers']) &&
         data.id in ['service-c','service-a','service-m','service-ma','service-mca','service-mac'] &&
         data.price is number && data.currency == 'INR' && data.isActive is bool;
     }
