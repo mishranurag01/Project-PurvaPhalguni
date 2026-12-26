@@ -609,3 +609,37 @@ h1, .brand strong, .mobile-brand strong { font-family: var(--studio-font-heading
 .studio-catalog-screen .admin-page-intro { display: none !important; }
 .studio-catalog-screen .studio-main { padding-top: 0; }
 .studio-catalog-screen #studio-content { padding-top: 0; }
+
+/* Services Catalog is framed like the supplied mobile application reference. */
+.studio-catalog-screen,
+.studio-catalog-screen .studio-main { background: #000; }
+.studio-catalog-screen #studio-content {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 12px 24px calc(104px + env(safe-area-inset-bottom));
+}
+.studio-catalog-screen .studio-bottom {
+  background: #fff;
+  border-top: 1px solid #e6e0d5;
+  color: #78716c;
+}
+.studio-catalog-screen .studio-bottom .nav-items a { color: #78716c; }
+.studio-catalog-screen .studio-bottom .nav-items a[aria-current="page"] {
+  color: #134e4a;
+  background: transparent;
+}
+html[data-pp-catalog-theme="dark"] .studio-catalog-screen .studio-bottom {
+  background: #171a21;
+  border-color: #262a34;
+}
+html[data-pp-catalog-theme="dark"] .studio-catalog-screen .studio-bottom .nav-items a { color: #a19c93; }
+html[data-pp-catalog-theme="dark"] .studio-catalog-screen .studio-bottom .nav-items a[aria-current="page"] {
+  color: #2dd4bf;
+  background: transparent;
+}
+@media (min-width: 1024px) {
+  .studio-catalog-screen { display: block; height: auto; min-height: 100dvh; overflow: auto; }
+  .studio-catalog-screen .studio-sidebar { display: none; }
+  .studio-catalog-screen .studio-main { height: auto; overflow: visible; }
+  .studio-catalog-screen .studio-bottom { display: block; }
+}
