@@ -5,31 +5,32 @@ function firebaseCode(error: unknown): string | undefined {
 
 /** Present actionable, non-secret Firebase failures without hiding the auth stage. */
 export function firebaseSignInFailure(error: unknown): string {
-  switch (firebaseCode(error)) {
-    case 'auth/invalid-credential':
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-      return 'Email or password was not accepted.';
-    case 'auth/network-request-failed':
-      return 'Firebase Authentication could not be reached. Check your connection and Firebase authDomain.';
-    case 'auth/invalid-api-key':
-    case 'auth/api-key-not-valid':
-      return 'Firebase rejected the Studio API key. The release must use the approved public STUDIO_FIREBASE_CONFIG_JSON.';
-    case 'auth/unauthorized-domain':
-      return 'Firebase Authentication rejected this Studio host. Add the exact Studio hostname to the Firebase authorized domains.';
-    case 'auth/operation-not-allowed':
-      return 'Email/password sign-in is disabled for this Firebase project. Enable the approved sign-in provider in Firebase Authentication.';
-    case 'auth/user-disabled':
-      return 'Firebase has disabled this account. Contact the project administrator.';
-    case 'auth/too-many-requests':
-      return 'Too many sign-in attempts. Wait a while, then try again.';
-    default: {
-      const code = firebaseCode(error);
-      return code
-        ? `Firebase sign-in failed (${code}). Check the Firebase project and browser network errors.`
-        : 'Firebase sign-in could not be completed. Check the connection and Firebase project configuration.';
-    }
-  }
+  const code = firebaseCode(error);
+  const suffix = code ? ` (Firebase code: ${code})` : '';
+  const details: Record<string, string> = {
+    'auth/invalid-credential': 'Firebase rejected the supplied sign-in credentials. Firebase intentionally does not reveal whether the email or password was incorrect. Recheck both fields; if they are correct, use Forgot password to verify/reset the account password.',
+    'auth/user-not-found': 'No Firebase account was found for this email address. Check the email address or create the account first.',
+    'auth/wrong-password': 'Firebase rejected the password for this account. Check the password or use Forgot password.',
+    'auth/invalid-email': 'The email address format was rejected by Firebase. Check the address for spelling errors.',
+    'auth/network-request-failed': 'The browser could not reach Firebase Authentication. Check your internet connection, DNS, content blockers, and Firebase auth domain.',
+    'auth/timeout': 'Firebase Authentication timed out. Check your connection and try again.',
+    'auth/too-many-requests': 'Firebase temporarily blocked sign-in attempts because there were too many requests. Wait before trying again.',
+    'auth/user-disabled': 'Firebase has disabled this account. Contact the project administrator.',
+    'auth/operation-not-allowed': 'Email/password sign-in is disabled in this Firebase project. The administrator must enable the Email/Password provider.',
+    'auth/invalid-api-key': 'Firebase rejected the API key used by this Studio release. This is a deployment configuration problem; contact the project administrator.',
+    'auth/api-key-not-valid': 'Firebase rejected the API key used by this Studio release. This is a deployment configuration problem; contact the project administrator.',
+    'auth/unauthorized-domain': 'Firebase does not authorize this website domain for sign-in. The administrator must add this exact hostname to Firebase Authentication authorized domains.',
+    'auth/app-not-authorized': 'This app is not authorized to use the configured Firebase project. The administrator must check the Firebase app registration and API restrictions.',
+    'auth/invalid-app-credential': 'Firebase rejected the app verification credential. Refresh the page and retry; if it persists, the administrator must check app verification configuration.',
+    'auth/internal-error': 'Firebase returned an internal authentication error. Retry shortly; if it persists, check Firebase Authentication service status and project configuration.',
+    'auth/account-exists-with-different-credential': 'An account already exists with this email using a different sign-in method. Use the original sign-in method.',
+  };
+  if (code && details[code]) return details[code] + suffix;
+  if (code) return `Firebase sign-in failed with an unclassified authentication error. Share this code with the administrator: ${code}.`;
+  const message = error instanceof Error ? error.message.trim() : '';
+  return message
+    ? `Sign-in could not be completed: ${message}`
+    : 'Sign-in could not be completed because the browser returned no Firebase error code. Check the browser connection and try again.';
 }
 
 /** Differentiate a rejected identity from an unreachable/unconfigured session API. */
