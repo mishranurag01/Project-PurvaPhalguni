@@ -168,7 +168,7 @@ test('a service selected from the public catalogue opens its unavailable booking
   assert.match(html, /Coming Soon — Currently Unavailable/);
   assert.match(html, /new booking requests and payments are not open yet/i);
   assert.match(html, /This service is currently unavailable for new bookings/);
-  const selectedButton = html.match(/<button\\b(?=[^>]*aria-pressed="true")[^>]*>/)?.[0] || "";
+  const selectedButton = html.match(/<button\b(?=[^>]*aria-pressed="true")[^>]*>/)?.[0] || "";
   assert.ok(selectedButton, "The unavailable preselected service remains selected in the wizard.");
   assert.match(selectedButton, /aria-disabled="true"/);
   assert.doesNotMatch(selectedButton, /\\sdisabled(?:=|\\s|>)/);
