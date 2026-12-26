@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BriefcaseBusiness, Star, Sun, Leaf, PlusCircle, PanelsTopLeft, Moon, Monitor, X, Plus } from 'lucide-react';
+import { Sun, Moon, Monitor, X, Plus } from 'lucide-react';
 import type { ServicePlan } from '../../types/practice';
 import type { ServicePriceConfig } from '../../utils/servicePricing';
 import { servicePriceDisplay } from '../../utils/servicePricing';
@@ -20,14 +20,15 @@ interface Props {
   onAddService: () => void;
 }
 
-const iconFor = (code: string) => {
+const ServiceIcon: React.FC<{ code: string }> = ({ code }) => {
+  const common = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, 'aria-hidden': true as const };
   switch (code) {
-    case 'C': return PanelsTopLeft;
-    case 'A': return Sun;
-    case 'M': return Leaf;
-    case 'MA': return PlusCircle;
-    case 'MCa': return BriefcaseBusiness;
-    default: return Star;
+    case 'C': return <svg {...common}><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.6 3.4L17 12l-3.4 1.6L12 17l-1.6-3.4L7 12l3.4-1.6z"/></svg>;
+    case 'A': return <svg {...common}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>;
+    case 'M': return <svg {...common}><path d="M12 21c4.5-3 7-7 7-11a7 7 0 00-14 0c0 4 2.5 8 7 11z"/><path d="M12 21V9"/></svg>;
+    case 'MA': return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8 12h8"/></svg>;
+    case 'MCa': return <svg {...common}><path d="M4 6h10v14H4z"/><path d="M14 9h6v11h-6"/><circle cx="9" cy="13" r="1.5"/></svg>;
+    default: return <svg {...common}><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>;
   }
 };
 
@@ -107,7 +108,7 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
             return (
               <article key={service.id} className={`pp-ref-service ${selectedId === service.id ? 'selected' : ''} ${isDirty(service) ? 'pending' : ''}`}>
                 <button className="pp-ref-service-main" onClick={() => setSelectedId(service.id)} aria-label={`Edit ${service.name} pricing`}>
-                  <span className="pp-ref-service-icon"><Icon /></span>
+                  <span className="pp-ref-service-icon"><ServiceIcon code={service.code} /></span>
                   <span className="pp-ref-service-copy">
                     <span className="pp-ref-service-name">{service.name}</span>
                     <span className="pp-ref-price"><b>₹{inr(amount)}</b>{reference !== null && reference > amount && <s>₹{inr(reference)}</s>}<em className={active ? 'open' : ''}>{active ? 'OPEN' : 'CLOSED'}</em></span>
@@ -145,11 +146,12 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
                 </label>
               ))}
               {(preview.customOffers ?? []).map(offer => (
-                <label className={`pp-ref-tier ${preview.activeTier === `custom:${offer.id}` ? 'active' : ''}`} key={offer.id}>
-                  <input type="radio" name={`active-tier-${selected.id}`} checked={preview.activeTier === `custom:${offer.id}`} onChange={() => onPriceChange(selected, { activeTier: `custom:${offer.id}` })} />
+                <div className={`pp-ref-tier ${preview.activeTier === `custom:${offer.id}` ? 'active' : ''}`} key={offer.id}>
+                  <input type="radio" name={`active-tier-${selected.id}`} checked={preview.activeTier === `custom:${offer.id}`} onChange={() => onPriceChange(selected, { activeTier: `custom:${offer.id}` })} aria-label={`Use ${offer.name} price`} />
                   <span>{offer.name}</span>
                   <input aria-label={`${offer.name} price`} type="number" min="0" step="1" value={offer.price} disabled={saving} onChange={event => onPriceChange(selected, { customOffers: (preview.customOffers ?? []).map(item => item.id === offer.id ? { ...item, price: Number(event.target.value) } : item) })} />
-                </label>
+                  <button type="button" className="pp-ref-tier-delete" disabled={saving} aria-label={`Remove ${offer.name} offer`} onClick={() => onPriceChange(selected, { customOffers: (preview.customOffers ?? []).filter(item => item.id !== offer.id), ...(preview.activeTier === `custom:${offer.id}` ? { activeTier: 'original' as const } : {}) })}>×</button>
+                </div>
               ))}
             </div>
             <div className="pp-ref-custom-tier"><input placeholder="Custom offer (e.g. Diwali)" maxLength={40} value={customName} onChange={event => setCustomName(event.target.value)} /><input aria-label="Custom offer price" placeholder="₹ Price" type="number" min="0" max="10000000" step="1" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /><button disabled={!customName.trim() || customPrice === '' || saving} onClick={() => {
@@ -195,7 +197,7 @@ const STYLES = `
 .pp-ref-handle{width:36px;height:4px;border-radius:9px;background:var(--border);margin:0 auto 16px}.pp-ref-editor-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:14px}.pp-ref-editor-head h2{font:600 25px 'Cormorant Garamond',Georgia,serif}.pp-ref-editor-head button{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--soft);color:var(--muted);display:grid;place-items:center}.pp-ref-editor-head svg{width:17px}
 .pp-ref-preview{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:13px;background:linear-gradient(135deg,var(--soft),var(--bg));margin-bottom:16px}.pp-ref-preview span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:600}.pp-ref-preview div div{display:flex;align-items:baseline;gap:8px}.pp-ref-preview strong{font:600 23px 'Cormorant Garamond',Georgia,serif}.pp-ref-preview s{font-size:12px;color:var(--muted)}.pp-ref-preview>b{border-radius:99px;background:var(--accent);color:white;padding:9px 14px;font-size:12px}
 .pp-ref-tier-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}.pp-ref-tier-heading span{letter-spacing:0;text-transform:none;font-size:12px}
-.pp-ref-tiers{display:flex;flex-direction:column;gap:8px}.pp-ref-tier{display:grid;grid-template-columns:22px 1fr minmax(90px,168px);align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--soft);font-size:14px}.pp-ref-tier.active{background:var(--accent-soft);border-color:var(--accent)}.pp-ref-tier input[type=radio]{accent-color:var(--accent);width:17px;height:17px}.pp-ref-tier input[type=number],.pp-ref-field input,.pp-ref-custom-tier input{width:100%;min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);padding:9px 11px;font-size:14px}
+.pp-ref-tiers{display:flex;flex-direction:column;gap:8px}.pp-ref-tier{display:grid;grid-template-columns:22px 1fr minmax(90px,168px) 24px;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--soft);font-size:14px}.pp-ref-tier.active{background:var(--accent-soft);border-color:var(--accent)}.pp-ref-tier input[type=radio]{accent-color:var(--accent);width:17px;height:17px}.pp-ref-tier-delete{width:24px;height:30px;min-height:30px;padding:0;border:0;background:transparent;color:var(--muted);font-size:18px}.pp-ref-tier-delete:hover{background:#fee2e2;color:#991b1b}.pp-ref-tier input[type=number],.pp-ref-field input,.pp-ref-custom-tier input{width:100%;min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);padding:9px 11px;font-size:14px}
 .pp-ref-custom-tier{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:8px;padding:12px;border:1px dashed var(--gold);border-radius:13px;margin-top:12px;background:var(--gold-wash)}.pp-ref-custom-tier button{border:0;border-radius:9px;background:var(--accent);color:white;padding:0 14px;font-size:12px;font-weight:600}
 .pp-ref-field{display:flex;flex-direction:column;gap:7px;font-size:13px;margin:15px 0}.pp-ref-toggle-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border);font-size:13px}.pp-ref-toggle-row input{appearance:none;width:44px;height:25px;border-radius:99px;background:var(--switch);position:relative}.pp-ref-toggle-row input:before{content:'';position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}.pp-ref-toggle-row input:checked{background:var(--accent)}.pp-ref-toggle-row input:checked:before{transform:translateX(19px)}
 @media(min-width:880px){.pp-ref{padding-bottom:0}.pp-ref-main{padding:36px 36px 28px}.pp-ref-editor{top:24px;bottom:auto;left:auto;right:24px;transform:none;width:min(440px,42vw);max-height:calc(100vh - 48px);border-radius:18px;border:1px solid var(--border)}.pp-ref-backdrop{background:rgba(0,0,0,.15)}}
