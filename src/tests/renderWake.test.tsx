@@ -155,7 +155,8 @@ test('public activation wiring is fire-and-forget and every service opens its bo
   assert.match(read('src/components/public/ServicesSection.tsx'), /data-service-action=\{published \? `Open/);
   assert.doesNotMatch(read('src/components/public/ServicesSection.tsx'), /Locked — coming soon|LockKeyhole/);
   assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
-  assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
+  assert.doesNotMatch(read('src/components/admin/AdminAccessGate.tsx'), /RenderWakeControl|wakeRender/);
+  assert.match(read('src/services/studio/studioApi.ts'), /first trusted session request also wakes a sleeping Render instance/);
 });
 
 test('private budget service bounds per-client and total requests and fails closed', async () => {
