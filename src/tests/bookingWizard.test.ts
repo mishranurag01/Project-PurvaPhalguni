@@ -69,6 +69,11 @@ test('all six supported services become requestable only when the published admi
   assert.equal(requestableService(undefined), false);
   assert.equal(requestableService({ ...fields.service!, price: 0 }), false);
 });
+test('booking progression rejects a selected service while its booking availability is closed', () => {
+  const unavailable = { ...fields, service: { ...fields.service!, isActive: false } };
+  assert.match(wizardStepError(1, unavailable), /currently unavailable for new bookings/i);
+  assert.notEqual(firstWizardError(unavailable), null);
+});
 test('contact, schedule, birth, consent and optional fields validate before progression', () => {
   for (const [step, change] of [
     [2, { date: '2099-02-30' }],
