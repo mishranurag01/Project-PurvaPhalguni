@@ -5,7 +5,7 @@ import type { ServicePriceConfig } from '../../utils/servicePricing';
 import { servicePriceDisplay } from '../../utils/servicePricing';
 
 type ThemeMode = 'light' | 'dark' | 'system';
-type Tier = 'original' | 'discounted' | 'festive';
+const BASE_TIERS = ['original', 'discounted', 'festive'] as const;
 
 interface Props {
   services: ServicePlan[];
@@ -44,7 +44,7 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
   const [customMessage, setCustomMessage] = useState('');
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
+    const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
   const selected = services.find(service => service.id === selectedId) || null;
   const hasChanges = Object.keys(priceDrafts).length > 0 || Object.keys(availabilityDrafts).length > 0;
   const openCount = services.filter(service => availabilityDrafts[service.id] ?? service.isActive).length;
@@ -63,9 +63,10 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
   }, [themeMode]);
 
   const preview = selected ? getPriceDraft(selected) : null;
-  const previewPrice = preview ? preview[preview.activeTier ?? 'discounted'] : 0;
-  const previewReference = preview && (preview.showOriginal && preview.activeTier !== 'original'
-    ? preview.original : preview.activeTier === 'festive' && preview.showDiscounted ? preview.discounted : null);
+  const previewDisplay = preview ? servicePriceDisplay(preview) : null;
+  const previewPrice = previewDisplay?.amount ?? 0;
+  const previewTierLabel = preview ? (preview.activeTier?.startsWith('custom:') ? preview.customOffers?.find(offer => offer.id === preview.activeTier?.slice(7))?.name || 'Custom offer' : (preview.activeTier ?? 'discounted').toUpperCase()) : '';
+  const previewReference = previewDisplay?.references[0]?.amount ?? null;
   const isDirty = (service: ServicePlan) => service.id in priceDrafts || service.id in availabilityDrafts;
 
   return (
@@ -98,9 +99,9 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
           {services.map(service => {
             const active = availabilityDrafts[service.id] ?? service.isActive;
             const pricing = getPriceDraft(service);
-            const amount = pricing[pricing.activeTier ?? 'discounted'];
-            const reference = pricing.showOriginal && pricing.activeTier !== 'original'
-              ? pricing.original : pricing.activeTier === 'festive' && pricing.showDiscounted ? pricing.discounted : null;
+            const display = servicePriceDisplay(pricing);
+            const amount = display.amount;
+            const reference = display.references[0]?.amount ?? null;
             const Icon = iconFor(service.code);
             return (
               <article key={service.id} className={`pp-ref-service ${selectedId === service.id ? 'selected' : ''} ${isDirty(service) ? 'pending' : ''}`}>
@@ -132,18 +133,33 @@ export const ServicesCatalogPricing: React.FC<Props> = ({
           <section className="pp-ref-editor" role="dialog" aria-modal="true" aria-label={`${selected.name} pricing editor`}>
             <div className="pp-ref-handle" />
             <div className="pp-ref-editor-head"><h2>{selected.name} ({selected.code})</h2><button aria-label="Close" onClick={() => setSelectedId(null)}><X /></button></div>
-            <div className="pp-ref-preview"><div><span>Client Preview · {(preview.activeTier ?? 'discounted').toUpperCase()}</span><div><strong>₹{inr(previewPrice)}</strong>{previewReference !== null && previewReference > previewPrice && <s>₹{inr(previewReference)}</s>}</div></div><b>{preview.buttonLabel || 'Book now'}</b></div>
+            <div className="pp-ref-preview"><div><span>Client Preview · {previewTierLabel}</span><div><strong>₹{inr(previewPrice)}</strong>{previewReference !== null && previewReference > previewPrice && <s>₹{inr(previewReference)}</s>}</div></div><b>{preview.buttonLabel || 'Book now'}</b></div>
             <div className="pp-ref-tier-heading"><strong>Price tiers &amp; final payable</strong><span>Select radio</span></div>
             <div className="pp-ref-tiers">
-              {(['original', 'discounted', 'festive'] as Tier[]).map(tier => (
+              {BASE_TIERS.map(tier => (
                 <label className={`pp-ref-tier ${(preview.activeTier ?? 'discounted') === tier ? 'active' : ''}`} key={tier}>
                   <input type="radio" name={`active-tier-${selected.id}`} checked={(preview.activeTier ?? 'discounted') === tier} onChange={() => onPriceChange(selected, { activeTier: tier })} />
                   <span>{tier === 'original' ? 'Original' : tier === 'discounted' ? 'Discounted' : 'Festive'}</span>
                   <input aria-label={`${tier} price`} type="number" min="0" step="1" value={preview[tier]} disabled={saving} onChange={event => onPriceChange(selected, { [tier]: Number(event.target.value) })} />
                 </label>
               ))}
+              {(preview.customOffers ?? []).map(offer => (
+                <label className={`pp-ref-tier ${preview.activeTier === `custom:${offer.id}` ? 'active' : ''}`} key={offer.id}>
+                  <input type="radio" name={`active-tier-${selected.id}`} checked={preview.activeTier === `custom:${offer.id}`} onChange={() => onPriceChange(selected, { activeTier: `custom:${offer.id}` })} />
+                  <span>{offer.name}</span>
+                  <input aria-label={`${offer.name} price`} type="number" min="0" step="1" value={offer.price} disabled={saving} onChange={event => onPriceChange(selected, { customOffers: (preview.customOffers ?? []).map(item => item.id === offer.id ? { ...item, price: Number(event.target.value) } : item) })} />
+                </label>
+              ))}
             </div>
-            <div className="pp-ref-custom-tier"><input placeholder="Custom offer (e.g. Diwali)" value={customName} onChange={event => setCustomName(event.target.value)} /><input aria-label="Custom offer price" placeholder="₹ Price" type="number" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /><button disabled={!customName.trim() || customPrice === ''} onClick={() => setCustomMessage('Custom named price tiers are not supported by the current Firestore pricing schema. No data was changed.')}>+ Add</button></div>{customMessage && <p className="pp-ref-error" role="status">{customMessage}</p>}
+            <div className="pp-ref-custom-tier"><input placeholder="Custom offer (e.g. Diwali)" maxLength={40} value={customName} onChange={event => setCustomName(event.target.value)} /><input aria-label="Custom offer price" placeholder="₹ Price" type="number" min="0" max="10000000" step="1" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /><button disabled={!customName.trim() || customPrice === '' || saving} onClick={() => {
+              const amount = Number(customPrice);
+              if (!Number.isSafeInteger(amount) || amount < 0 || amount > 10000000) { setCustomMessage('Enter a whole-rupee offer price from ₹0 to ₹10,000,000.'); return; }
+              if ((preview.customOffers ?? []).length >= 20) { setCustomMessage('A service can have up to 20 custom offers.'); return; }
+              const id = crypto.randomUUID().replace(/-/g, '');
+              const offer = { id, name: customName.trim(), price: amount };
+              onPriceChange(selected, { customOffers: [...(preview.customOffers ?? []), offer], activeTier: `custom:${id}` });
+              setCustomName(''); setCustomPrice(''); setCustomMessage('');
+            }}>+ Add</button></div>{customMessage && <p className="pp-ref-error" role="status">{customMessage}</p>}
             <label className="pp-ref-field">Booking button label<input value={preview.buttonLabel} maxLength={60} onChange={event => onPriceChange(selected, { buttonLabel: event.target.value })} /></label>
             <label className="pp-ref-toggle-row">Strike original price<input type="checkbox" checked={preview.showOriginal} onChange={event => onPriceChange(selected, { showOriginal: event.target.checked })} /></label>
             <label className="pp-ref-toggle-row">Strike discounted price<input type="checkbox" checked={preview.showDiscounted} onChange={event => onPriceChange(selected, { showDiscounted: event.target.checked })} /></label>
