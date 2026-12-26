@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 
 test('all six service cards remain bright, priced and clickable regardless of booking availability', () => {
   const markup = renderToStaticMarkup(<ServicesSection services={DEMO_SERVICES} onBookService={() => {}} reducedMotion />);
-  const cards = [...markup.matchAll(/<article\\b[\\s\\S]*?<\\/article>/g)].map(match => match[0]);
+  const cards = markup.split("<article").slice(1).map(card => card.split("</article>")[0]);
   assert.equal(cards.length, 6);
   for (const card of cards) {
     assert.doesNotMatch(card, /Locked — coming soon|Coming Soon|backdrop-blur/);
