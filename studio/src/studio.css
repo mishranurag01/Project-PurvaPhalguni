@@ -601,3 +601,11 @@ h1, .brand strong, .mobile-brand strong { font-family: var(--studio-font-heading
   .drawer-trigger { display: none; }
 }
 .studio-topbar .mobile-brand { gap: .3rem; }
+
+/* The Services Catalog reference is a self-contained application surface. */
+.studio-catalog-screen .studio-topbar,
+.studio-catalog-screen .studio-servicebar,
+.studio-catalog-screen .studio-breadcrumb,
+.studio-catalog-screen .admin-page-intro { display: none !important; }
+.studio-catalog-screen .studio-main { padding-top: 0; }
+.studio-catalog-screen #studio-content { padding-top: 0; }
