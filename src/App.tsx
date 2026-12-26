@@ -11,6 +11,7 @@ import { PublicHeader } from './components/public/PublicHeader';
 import { HeroSection } from './components/public/HeroSection';
 const DoshaKnowledgePage = lazy(() => import('./components/public/DoshaKnowledgePage').then(module => ({ default: module.DoshaKnowledgePage })));
 import { PublicFooter } from './components/public/PublicFooter';
+import { HomeBelowFoldSkeleton } from './components/public/HomeBelowFoldSkeleton';
 const RamShalakaPage = lazy(() => import('./components/public/RamShalakaPage').then(module => ({ default: module.RamShalakaPage })));
 const AstrologersCornerPage = lazy(() => import('./components/public/AstrologersCornerPage'));
 const ServicesPage = lazy(() => import('./components/public/ServicesPage').then(module => ({ default: module.ServicesPage })));
@@ -28,7 +29,6 @@ const MedicalDisclaimerPage = lazy(() => import('./components/public/MedicalDisc
 import CosmicErrorPage from './components/public/CosmicErrorPage';
 const loadHomeBelowFoldSections = () => import('./components/public/HomeBelowFoldSections').then(module => ({ default: module.HomeBelowFoldSections }));
 const HomeBelowFoldSections = lazy(loadHomeBelowFoldSections);
-import { HomeBelowFoldSkeleton } from './components/public/HomeBelowFoldSkeleton';
 const loadIntroSequence = () => import('./components/intro/IntroSequence').then(module => ({ default: module.IntroSequence }));
 const IntroSequence = lazy(loadIntroSequence);
 
@@ -335,7 +335,7 @@ function MainSanctuaryLayout() {
   return (
     <div className={`${currentRoute === '/login' ? 'min-h-0 lg:min-h-screen' : 'min-h-screen'} relative selection:bg-[#D9A87B]/30 selection:text-[#F3E4D0] ${'bg-[#FAF8F5] text-[#0F172A]'}`}>
       {/* Subtle Celestial Geometry Backdrop */}
-      {!['/login', '/refund-policy'].includes(currentRoute) && (currentRoute !== '/' || publicTab !== 'home') && <CelestialBackdrop reducedMotion={reducedMotion} />}
+      {!['/login', '/refund-policy'].includes(currentRoute) && <CelestialBackdrop reducedMotion={reducedMotion} />}
       {!['/login', '/admin', '/client', '/affiliate'].includes(currentRoute) && <FloatingSocialConstellation />}
 
       {currentRoute === '/404' && <CosmicNotFound onReturnHome={() => { navigateTo('/'); setPublicTab('home'); }} />}
