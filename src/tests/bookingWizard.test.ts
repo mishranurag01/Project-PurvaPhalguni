@@ -171,7 +171,7 @@ test('a service selected from the public catalogue opens its unavailable booking
   const selectedButton = html.match(/<button\b(?=[^>]*aria-pressed="true")[^>]*>/)?.[0] || "";
   assert.ok(selectedButton, "The unavailable preselected service remains selected in the wizard.");
   assert.match(selectedButton, /aria-disabled="true"/);
-  assert.doesNotMatch(selectedButton, /\\sdisabled(?:=|\\s|>)/);
+  assert.doesNotMatch(selectedButton, /\sdisabled(?:=|\s|>)/);
 });
 test('empty service catalog renders a safe empty state instead of crashing', () => {
   const html = renderToStaticMarkup(
