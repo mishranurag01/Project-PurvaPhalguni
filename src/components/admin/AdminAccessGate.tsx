@@ -128,7 +128,7 @@ export function AccessScreen({
                         };
                         // Never log credentials, email addresses, tokens or user data.
                         console.error("[PurvaPhalguni Studio sign-in diagnostic]", runtime);
-                        setError(`${firebaseSignInFailure(signInError)}\\nDiagnostic: ${authErrorCode} · project ${runtime.projectId} · build ${runtime.buildId}`);
+                        setError(`${firebaseSignInFailure(signInError)}\nDiagnostic: ${authErrorCode} · project ${runtime.projectId} · build ${runtime.buildId}`);
                       } finally {
                         setBusy(false);
                       }
