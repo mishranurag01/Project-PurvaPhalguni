@@ -43,8 +43,13 @@ export class StudioSession {
   }
   async recheck() {
     if (this.stopped || this.signedOutLocally) return;
-    const version = ++this.version;
     const identity = this.identity;
+    // Coalesce same-identity checks before advancing the generation. Advancing
+    // first lets focus/visibility events invalidate the in-flight login check,
+    // leaving the access screen stuck in "checking" until another retry.
+    if (identity && this.pendingVerification?.uid === identity.uid)
+      return this.pendingVerification.promise;
+    const version = ++this.version;
     if (!identity) {
       this.authorizedUid = null;
       this.deps.emit({ phase: "signed_out" });
@@ -59,7 +64,6 @@ export class StudioSession {
       });
       return;
     }
-    if (this.pendingVerification?.uid === identity.uid) return this.pendingVerification.promise;
     if (this.authorizedUid !== identity.uid)
       this.deps.emit({ phase: "checking" });
     const verification = (async () => {
