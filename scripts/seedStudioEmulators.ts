@@ -1,4 +1,5 @@
 import { configureStudioEmulators } from "./studioEmulatorGuard";
+import { servicePriceDisplay } from "../src/utils/servicePricing";
 configureStudioEmulators();
 const { getFirebaseAdminServices } = await import(
   "../src/server/firebaseAdmin"
