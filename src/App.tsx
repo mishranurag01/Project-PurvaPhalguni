@@ -118,8 +118,8 @@ function MainSanctuaryLayout() {
     try { return sessionStorage.getItem('purvaphalguni:intro-seen') !== '1'; }
     catch { return true; }
   });
-  const [loadServices, setLoadServices] = useState(true);
-  const [loadHomeSections, setLoadHomeSections] = useState(true);
+  const loadServices = true;
+  const loadHomeSections = true;
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   useEffect(() => {
     const syncConnectivity = () => setIsOffline(!navigator.onLine);
@@ -509,13 +509,11 @@ function MainSanctuaryLayout() {
           </main>
 
           {/* Footer */}
-          {(
-            <PublicFooter
-              settings={settings}
-              onOpenSignIn={openSignIn}
-              onNavigate={navigatePublic}
-            />
-          )}
+          <PublicFooter
+            settings={settings}
+            onOpenSignIn={openSignIn}
+            onNavigate={navigatePublic}
+          />
         </div>
       )}
 
