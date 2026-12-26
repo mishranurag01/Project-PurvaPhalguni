@@ -1,7 +1,10 @@
 /** Pricing rules for the public service catalog. All amounts are INR, in whole rupees. */
-export type PriceTier = 'original' | 'discounted' | 'festive';
+export type BasePriceTier = 'original' | 'discounted' | 'festive';
+export type PriceTier = BasePriceTier | `custom:${string}`;
+export interface CustomPriceOffer { id: string; name: string; price: number; }
 export interface ServicePriceConfig {
   activeTier?: PriceTier;
+  customOffers?: CustomPriceOffer[];
   original: number;
   discounted: number;
   festive: number;
@@ -50,17 +53,29 @@ export function serviceDiscountPercent(reference: number, sale: number): number 
  */
 export function servicePriceDisplay(config: ServicePriceConfig) {
   const current: PriceTier = config.activeTier ?? 'discounted';
-  const amount = config[current];
+  const custom = current.startsWith('custom:')
+    ? (config.customOffers ?? []).find(offer => offer.id === current.slice(7))
+    : undefined;
+  const amount = current.startsWith('custom:') ? (custom?.price ?? Number.NaN) : config[current as BasePriceTier];
   const valid = (value: number) => Number.isSafeInteger(value) && value >= 0;
   const references: { tier: 'original' | 'discounted'; amount: number }[] = [];
   const issues: string[] = [];
+  const offers = config.customOffers ?? [];
+  const offerIds = offers.map(offer => offer?.id);
+  if (offers.length > 20 || new Set(offerIds).size !== offers.length ||
+      offers.some(offer => !offer || !/^[a-zA-Z0-9_-]{1,80}$/.test(offer.id) ||
+        typeof offer.name !== 'string' || !offer.name.trim() || offer.name.length > 40 ||
+        !valid(offer.price) || offer.price > 10000000))
+    issues.push('Invalid custom offer configuration.');
+  if (current.startsWith('custom:') && !custom) issues.push('The selected custom offer is missing.');
   if (!valid(amount)) issues.push('Invalid active price.');
   if (![config.original, config.discounted, config.festive].every(valid)) issues.push('Invalid configured price.');
   if (config.original < config.discounted || config.discounted < config.festive) issues.push('Configured tiers are not descending.');
   if (valid(amount) && current !== 'original') {
     if (config.showOriginal && valid(config.original) && config.original > amount)
       references.push({ tier: 'original', amount: config.original });
-    if (current === 'festive' && config.showDiscounted && valid(config.discounted) && config.discounted > amount &&
+    if ((current === 'festive' || current.startsWith('custom:')) && config.showDiscounted &&
+        valid(config.discounted) && config.discounted > amount &&
         !references.some(reference => reference.amount === config.discounted))
       references.push({ tier: 'discounted', amount: config.discounted });
   }
@@ -70,7 +85,6 @@ export function servicePriceDisplay(config: ServicePriceConfig) {
     referencePrice: highest?.amount ?? null,
     percentOff: highest ? serviceDiscountPercent(highest.amount, amount) : null };
 }
-
 export function formatServiceINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
 }
