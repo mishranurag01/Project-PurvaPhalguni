@@ -81,8 +81,8 @@ test("overlapping focus and visibility checks cannot cancel an in-flight sign-in
   session.identityChanged(identity);
   await tick();
   assert.equal(calls, 1);
-  await session.recheck();
-  await session.recheck();
+  void session.recheck();
+  void session.recheck();
   assert.equal(calls, 1, "concurrent rechecks should share one pending request");
   finish({ uid: identity.uid, authorized: true });
   await tick();
