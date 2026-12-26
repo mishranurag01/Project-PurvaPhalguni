@@ -54,7 +54,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
               service.isPopular ? 'border-[#C59B4B] ring-1 ring-[#C59B4B]' : 'border-[#E8E2D8]'
             }`}
           >
-            {!service.isActive && <div className="absolute inset-0 bg-black/65 z-10 flex items-center justify-center" aria-label="Service coming soon"><span className="bg-black/80 text-[#F3E4C4] border border-[#C59B4B] rounded-full px-6 py-3 text-sm font-semibold tracking-widest uppercase">Coming Soon · Under Development</span></div>}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Left Column: Info & Description */}
               <div className="lg:col-span-7 space-y-5">
@@ -133,7 +132,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <div className="mt-8 pt-4 border-t border-[#E8E2D8]">
                   <MagneticButton
                     variant="primary"
-                    onClick={() => { if (service.isActive) onBookService(service); }}
+                    onClick={() => onBookService(service)}
                     reducedMotion={reducedMotion}
                     className="w-full py-3 text-xs"
                   >
