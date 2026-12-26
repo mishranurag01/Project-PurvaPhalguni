@@ -140,7 +140,7 @@ test('edge validates actual health payload and never follows redirect or HTML fa
   for (const r of [Response.json({ status: 'other' }), new Response('html'), new Response(null, { status: 302 }), Response.json({}, { status: 503 })])
     assert.notEqual((await wakeRequest(request(), env, async () => r)).status, 200);
 });
-test('public activation wiring is fire-and-forget and preserves disabled-service gate', () => {
+test('public activation wiring is fire-and-forget and every service opens its booking context', () => {
   const read = (p: string) => readFileSync(p, 'utf8');
   assert.match(read('src/components/public/HeroSection.tsx'), /<DailyAffirmation/);
   const affirmation = read('src/components/public/DailyAffirmation.tsx');
@@ -148,9 +148,10 @@ test('public activation wiring is fire-and-forget and preserves disabled-service
   assert.match(read('src/App.tsx'), /const openSignIn = \(\) => \{\s*void wakeRender/);
   assert.match(read('src/components/auth/UnifiedLoginPage.tsx'), /void wakeRender\(\);\s*setAuthMode\('register'\)/);
   const context = read('src/context/PracticeContext.tsx');
-  assert.match(context, /if \(!service.isActive\) return;\s*setPreselectedService\(service\);\s*navigateTo\('\/booking'\)/);
+  assert.match(context, /setPreselectedService\(service\);\s*navigateTo\('\/booking'\)/);
+  assert.doesNotMatch(context, /if \(!service\.isActive\) return/);
   assert.match(context, /if \(target === '\/login' \|\| target === '\/booking'\) void wakeRender\(\)/);
-  assert.match(read('src/components/public/ServicesPage.tsx'), /service.isActive/);
+  assert.doesNotMatch(read('src/components/public/ServicesPage.tsx'), /if \(service\.isActive\) onBookService/);
   assert.match(read('src/components/public/ServicesSection.tsx'), /published\?\.isActive/);
   assert.match(read('studio/src/StudioWorkspace.tsx'), /<RenderWakeControl/);
   assert.match(read('src/components/admin/AdminAccessGate.tsx'), /<RenderWakeControl/);
