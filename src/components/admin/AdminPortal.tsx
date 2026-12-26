@@ -226,6 +226,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setSavingPriceId('__all__');
     try {
       const expectedVersion = priceVersions.current[changedIds[0]];
+      if (changedIds.some(id => priceVersions.current[id] !== expectedVersion))
+        throw new Error('The service catalog changed while these edits were being made. Reload the catalog and review your changes before saving.');
       const nextServices = services.map(item => {
         const { duration: _legacyDuration, durationMinutes: _legacyDurationMinutes, ...withoutDuration } =
           item as ServicePlan & { duration?: unknown; durationMinutes?: unknown };
@@ -234,7 +236,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           ...(withoutDuration.visionPricing ? { visionPricing: cleanPriceConfig(withoutDuration.visionPricing) } : {}),
         };
         if (!changedIds.includes(item.id)) return cleanService;
-        const pricing = priceDrafts[item.id] ? cleanPriceConfig(getPriceDraft(item)) : cleanPriceConfig(getPriceDraft(item));
+        const pricing = cleanPriceConfig(getPriceDraft(item));
         const isActive = availabilityDrafts[item.id] ?? item.isActive;
         const safePricing = isActive && pricing.buttonLabel.trim().toLowerCase() === 'coming soon'
           ? { ...pricing, buttonLabel: 'Book now' }
