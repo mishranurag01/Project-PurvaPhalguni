@@ -116,7 +116,7 @@ export function StudioWorkspace({
         {!isServicesCatalog && <div className="studio-servicebar"><span className="servicebar-label">Practice connectivity</span><RenderWakeControl /></div>}
         {install.updateAvailable && <p role="status" className="panel">{install.message}</p>}
         <main id="studio-content" tabIndex={-1}>
-          {!isServicesCatalog && <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>
+          {!isServicesCatalog && <nav aria-label="Breadcrumb" className="studio-breadcrumb"><a href="#/home" onClick={navigate}>Home</a>{route.screen !== 'home' && <> / <span aria-current="page">{route.adminFeature ? ADMIN_FEATURES.find(feature => feature.id === route.adminFeature)?.label : route.screen}</span></>}</nav>}
           <WorkspaceContext screen={route.screen} feature={route.adminFeature} onNavigate={navigate} />
           {route.screen === "admin" && !isServicesCatalog && <header className="page-intro admin-page-intro"><p className="eyebrow">Administration</p><h1>{ADMINISTRATION_GROUPS.flatMap(group => group.entries).find(entry => entry.id === route.adminFeature)?.label || ADMIN_FEATURES.find(feature => feature.id === (route.adminFeature || 'dashboard'))?.label}</h1><p className="muted">A considered space to manage your practice.</p></header>}
           {route.screen === "admin" ? (
