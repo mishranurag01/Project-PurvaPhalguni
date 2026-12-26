@@ -144,7 +144,7 @@ export const ServicesSection: React.FC<Props> = ({ services, onBookService, redu
               aria-hidden={!visible}
             >
               <button type="button" tabIndex={visible ? 0 : -1} onClick={() => { if (suppressClick.current) return; markInteraction(); if (published) onBookService(published); else setActive(index); }} data-service-action={published ? `Open ${service.name}` : `Explore ${service.name}`} className="relative flex h-full w-full flex-col items-center justify-between p-3 text-center focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-[#a17d42] sm:p-4">
-                <span className="sr-only">{focus && published?.isActive ? "Book service: " : "Focus service: "}</span>
+                <span className="sr-only">{`Open service: ${service.name}`}</span>
                 <div className="w-full">
                   {!combined && service.code !== "C" && <p className="text-[9px] uppercase tracking-[.26em] text-[#7A5B20]">{motif.caption}</p>}
                   {service.code !== "C" && <div className="mx-auto mt-3 h-px w-16 bg-[#c9a86d]/70" />}
@@ -181,7 +181,7 @@ export const ServicesSection: React.FC<Props> = ({ services, onBookService, redu
                 <div className="w-full">
                   {!combined && <h3 className="font-serif text-xl leading-tight sm:text-2xl">{service.name}</h3>}
                   {!combined && service.code !== "C" && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#6b6a65]">{service.shortDesc}</p>}
-                  <div className={`relative z-10 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs ${published && !published.isActive ? "rounded-b-lg bg-[#fffdfa]" : ""}`}>
+                  <div className="relative z-10 mt-4 flex items-center justify-between border-t border-[#d8b980]/35 pt-3 text-xs">
                     <span className={`${published ? 'text-xl sm:text-2xl' : 'text-xs sm:text-sm'} ${premium ? 'text-[#926b29]' : 'text-[#263149]'}`}>
                       {published ? <ServicePrice service={published} /> : catalogStatus === 'loading' ? <span role="status" aria-label="Loading live price" className="inline-block h-5 w-24 rounded bg-[#e8e0d2] motion-safe:animate-pulse" /> : 'Price temporarily unavailable'}
                     </span>
