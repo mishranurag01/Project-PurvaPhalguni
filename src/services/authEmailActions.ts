@@ -1,19 +1,30 @@
-type TokenUser = { getIdToken(forceRefresh?: boolean): Promise<string> };
+import { sendEmailVerification, sendPasswordResetEmail, type User } from 'firebase/auth';
+import { auth, authPersistenceReady } from './firebase';
 
-async function postAuthAction(path: string, body: Record<string, unknown>, token?: string): Promise<void> {
-  const response = await fetch('/api/auth-actions/' + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: JSON.stringify(body), credentials: 'same-origin', cache: 'no-store',
-  });
-  const payload = await response.json().catch(() => null) as { success?: boolean; message?: string; error?: { message?: string } } | null;
-  if (!response.ok || payload?.success !== true) {
-    throw new Error(payload?.error?.message || 'Account email could not be sent. Please try again later.');
-  }
+// Firebase Authentication sends these messages using the project's native
+// templates. Firebase Console's template action URL points to this site's
+// /auth/action handler; the continue URL is a safe first-party return location.
+const actionCodeSettings = {
+  url: 'https://purvaphalguni.com/',
+  handleCodeInApp: false,
+};
+
+export async function requestEmailVerification(user: Pick<User, 'sendEmailVerification'> | User): Promise<void> {
+  await authPersistenceReady;
+  if (user.emailVerified) return;
+  await sendEmailVerification(user as User, actionCodeSettings);
 }
-export async function requestEmailVerification(user: TokenUser): Promise<void> {
-  await postAuthAction('verification', {}, await user.getIdToken());
-}
+
 export async function requestPasswordReset(email: string): Promise<void> {
-  await postAuthAction('password-reset', { email: email.trim().toLowerCase() });
+  await authPersistenceReady;
+  const normalizedEmail = email.trim().toLowerCase();
+  try {
+    await sendPasswordResetEmail(auth, normalizedEmail, actionCodeSettings);
+  } catch (error) {
+    // Keep account existence private even when Firebase email-enumeration
+    // protection is not enabled on the project.
+    if ((error as { code?: string })?.code === 'auth/user-not-found'
+      || (error as { code?: string })?.code === 'auth/invalid-email') return;
+    throw error;
+  }
 }
