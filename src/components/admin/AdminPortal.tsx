@@ -1,4 +1,5 @@
 import { ServicePrice } from '../public/ServicePrice';
+import { ServicesCatalogPricing } from './ServicesCatalogPricing';
 import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { validAdminResource } from '../../shared/adminResources';
 import { AdminOverview } from './AdminOverview';
@@ -215,6 +216,52 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       const message = error instanceof Error ? `Changes could not be applied: ${error.message}` : 'Changes could not be applied.';
       setServiceErrors(previous => ({ ...previous, [service.id]: message }));
       setActionNotification(message);
+    } finally {
+      setSavingPriceId(null);
+    }
+  };
+  const saveAllServiceChanges = async () => {
+    const changedIds = [...new Set([...Object.keys(priceDrafts), ...Object.keys(availabilityDrafts)])];
+    if (!changedIds.length || savingPriceId !== null) return;
+    setSavingPriceId('__all__');
+    try {
+      const expectedVersion = priceVersions.current[changedIds[0]];
+      const nextServices = services.map(item => {
+        const { duration: _legacyDuration, durationMinutes: _legacyDurationMinutes, ...withoutDuration } =
+          item as ServicePlan & { duration?: unknown; durationMinutes?: unknown };
+        const cleanService = {
+          ...withoutDuration,
+          ...(withoutDuration.visionPricing ? { visionPricing: cleanPriceConfig(withoutDuration.visionPricing) } : {}),
+        };
+        if (!changedIds.includes(item.id)) return cleanService;
+        const pricing = priceDrafts[item.id] ? cleanPriceConfig(getPriceDraft(item)) : cleanPriceConfig(getPriceDraft(item));
+        const isActive = availabilityDrafts[item.id] ?? item.isActive;
+        const safePricing = isActive && pricing.buttonLabel.trim().toLowerCase() === 'coming soon'
+          ? { ...pricing, buttonLabel: 'Book now' }
+          : pricing;
+        return {
+          ...cleanService,
+          visionPricing: safePricing,
+          price: safePricing[safePricing.activeTier ?? 'discounted'],
+          currency: 'INR',
+          isActive,
+        };
+      });
+      if (!validAdminResource('services', nextServices)) {
+        throw new Error('Check service prices, availability and booking button text.');
+      }
+      PracticeStore.saveServices(nextServices, expectedVersion, { id: admin.id, name: admin.name });
+      await PracticeStore.waitForAdministration();
+      changedIds.forEach(id => { delete priceVersions.current[id]; });
+      setServices(PracticeStore.getServices());
+      setPriceDrafts({});
+      setAvailabilityDrafts({});
+      setServiceErrors({});
+      setActionNotification('All service changes saved and applied to new booking options.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The service changes could not be saved.';
+      setServiceErrors(previous => Object.fromEntries(changedIds.map(id => [id, message])));
+      setActionNotification(`Changes could not be applied: ${message}`);
     } finally {
       setSavingPriceId(null);
     }
@@ -809,36 +856,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
           {/* TAB 4: SERVICES & PRICING */}
           {activeTab === 'services' && (
-            <div className="space-y-5 text-[#1c1917]">
-              <style>{`
-                .pp-catalog{font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#f6f4ef;background-image:radial-gradient(circle at 12% 0%,rgba(197,160,89,.09),transparent 42%),radial-gradient(circle at 92% 18%,rgba(19,78,74,.06),transparent 36%);border:1px solid #e6e0d5;border-radius:18px;padding:clamp(14px,2.2vw,30px)}
-                .pp-catalog h3,.pp-catalog h4{font-family:'Cormorant Garamond',Georgia,serif}
-                .pp-catalog .pp-card{background:#fff;border:1px solid #e6e0d5;border-radius:13px;box-shadow:0 2px 10px rgba(28,25,23,.035)}
-                .pp-catalog .pp-field{width:100%;border:1px solid #e6e0d5;border-radius:8px;background:#fbfaf7;padding:9px 11px;color:#1c1917;font-size:13px}
-                .pp-catalog .pp-field:focus{outline:2px solid rgba(197,160,89,.22);border-color:#c5a059}
-                .pp-catalog .pp-btn{border:1px solid rgba(19,78,74,.2);border-radius:99px;padding:8px 14px;font-size:12px;font-weight:700;color:#134e4a;background:#fff}
-                .pp-catalog .pp-btn-primary{background:#134e4a;color:white;border-color:#134e4a}
-                .pp-catalog .pp-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-                .pp-catalog .pp-label{display:block;font-size:11px;font-weight:600;color:#78716c;margin-bottom:5px}
-                @media(min-width:1100px){.pp-catalog .pp-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.9fr);gap:16px;align-items:start}.pp-catalog .pp-editor-panel{position:sticky;top:18px}}
-                @media(max-width:639px){.pp-catalog .pp-editor{grid-template-columns:1fr}}
-              `}</style>
-              <div className="pp-catalog space-y-5">
-                <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e6e0d5] pb-4">
-                  <div><div className="text-[10px] font-bold uppercase tracking-[.15em] text-[#b18a45]">Practice Administration</div><h3 className="mt-1 text-4xl font-semibold leading-tight">Services &amp; Pricing</h3><p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#78716c]">Manage published service prices and booking availability. Closing a service affects new requests only; existing appointments remain unchanged.</p></div>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#c9dfd8] bg-[#eff6f5] px-3 py-1.5 text-xs font-semibold text-[#134e4a]"><span className="h-1.5 w-1.5 rounded-full bg-[#134e4a]"/>Catalog connected</span>
-                </header>
-                <div className="grid grid-cols-2 gap-3"><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#78716c]">Open services</div><div className="mt-1 font-serif text-3xl text-[#134e4a]">{services.filter(s => availabilityDrafts[s.id] ?? s.isActive).length}</div></div><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#78716c]">Total services</div><div className="mt-1 font-serif text-3xl">{services.length}</div></div></div>
-                <div className="flex items-center justify-between gap-3"><div><div className="text-[10px] font-bold uppercase tracking-widest text-[#b18a45]">Service Catalog</div><div className="text-sm font-semibold">Current offerings</div></div><button type="button" className="pp-btn pp-btn-primary inline-flex items-center gap-2" onClick={() => setShowAddServiceNotice(true)}><Plus className="h-4 w-4"/>Add Service</button></div>
-                <div className="pp-workspace">
-                  <section className="space-y-2">{services.map(s => {const active=availabilityDrafts[s.id] ?? s.isActive;const p=getPriceDraft(s);const has=!!priceDrafts[s.id]||availabilityDrafts[s.id]!==undefined;const amount=s.visionPricing?servicePriceDisplay(s.visionPricing).amount:s.price;return <article key={s.id} className="pp-card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-xl font-semibold">{s.name}</h4><span className="rounded-full bg-[#f1eee8] px-2 py-0.5 text-[9px] font-bold text-[#78716c]">{s.code}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><strong>₹{Number(amount).toLocaleString('en-IN')}</strong><span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${active?'border-[#c9dfd8] bg-[#eff6f5] text-[#134e4a]':'border-[#e6e0d5] bg-[#f1eee8] text-[#78716c]'}`}>{active?'Open':'Closed'}</span>{has&&<span className="text-[10px] font-semibold text-amber-700">Unsaved</span>}</div><p className="mt-1 line-clamp-2 text-xs text-[#78716c]">{s.shortDesc}</p></div><div className="flex flex-col items-end gap-2"><AccessibleSwitch checked={active} disabled={savingPriceId!==null} label={active?'Open bookings':'Closed bookings'} onChange={enabled=>{if(!enabled&&!window.confirm(`Disable ${s.name} for new bookings? Existing appointments remain unchanged.`))return;updateAvailabilityDraft(s,enabled);}}/><button type="button" className="pp-btn" onClick={()=>document.getElementById('pp-editor-'+s.id)?.scrollIntoView({behavior:'smooth',block:'center'})}>Edit pricing</button></div></article>;})}</section>
-                  <aside className="pp-editor-panel space-y-3"><div className="pp-card p-4"><div className="text-[10px] font-bold uppercase tracking-widest text-[#b18a45]">Pricing workspace</div><h4 className="text-2xl font-semibold">Edit service prices</h4><p className="mt-1 text-xs text-[#78716c]">Select the selling tier and save changes for future bookings.</p></div>
-                    {services.map(s=>{const active=availabilityDrafts[s.id]??s.isActive;const current=getPriceDraft(s);const pricing=active&&current.buttonLabel.trim().toLowerCase()==='coming soon'?{...current,buttonLabel:'Book now'}:current;const has=!!priceDrafts[s.id]||availabilityDrafts[s.id]!==undefined;return <div id={'pp-editor-'+s.id} key={s.id} className="pp-card space-y-3 p-4"><div className="flex items-center justify-between"><h4 className="text-xl font-semibold">{s.name}</h4><span className="text-[10px] font-mono text-[#b18a45]">{s.code}</span></div><div className="pp-editor">{(['original','discounted','festive'] as const).map(t=><label key={t}><span className="pp-label capitalize">{t} price (₹)</span><input className="pp-field" type="number" min="0" step="1" value={pricing[t]??s.price} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{[t]:Number(e.target.value)})}/>{t!=='festive'&&<span className="mt-1 block"><AccessibleSwitch checked={t==='original'?pricing.showOriginal:pricing.showDiscounted} disabled={savingPriceId!==null} label="Strike through" onChange={checked=>updateVisionPrice(s,t==='original'?{showOriginal:checked}:{showDiscounted:checked})}/></span>}</label>)}<label><span className="pp-label">Active selling price</span><select className="pp-field" value={pricing.activeTier??'discounted'} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{activeTier:e.target.value as 'original'|'discounted'|'festive'})}><option value="original">Original</option><option value="discounted">Discounted</option><option value="festive">Festive</option></select></label><label><span className="pp-label">Booking button label</span><input className="pp-field" maxLength={60} value={pricing.buttonLabel} disabled={savingPriceId!==null} onChange={e=>updateVisionPrice(s,{buttonLabel:e.target.value})}/></label></div><div className="flex flex-wrap justify-end gap-2 border-t border-[#e6e0d5] pt-3">{has&&<button type="button" className="pp-btn" disabled={savingPriceId!==null} onClick={()=>discardServiceDraft(s.id)}>Discard</button>}<button type="button" className="pp-btn pp-btn-primary" disabled={!has||savingPriceId!==null} onClick={()=>saveVisionPrice(s)}>{savingPriceId===s.id?'Saving…':'Save & Apply'}</button></div>{serviceErrors[s.id]&&<p role="alert" className="text-xs text-red-700">{serviceErrors[s.id]}</p>}</div>;})}
-                  </aside>
-                </div>
-                <p className="text-[10px] leading-relaxed text-[#78716c]">Changes use the existing authenticated administration service and audit logging. Public availability and booking rules remain authoritative.</p>
-              </div>
-            </div>
+            <ServicesCatalogPricing
+              services={services}
+              priceDrafts={priceDrafts}
+              availabilityDrafts={availabilityDrafts}
+              getPriceDraft={getPriceDraft}
+              onPriceChange={updateVisionPrice}
+              onAvailabilityChange={updateAvailabilityDraft}
+              onSaveAll={saveAllServiceChanges}
+              saving={savingPriceId !== null}
+              errors={serviceErrors}
+              onAddService={() => setShowAddServiceNotice(true)}
+            />
           )}
           {/* TAB 5: BOOKINGS & REFUNDS */}
           {activeTab === 'studio' && <StudioManagementPanel contextual={!!shellNavigation} />}
