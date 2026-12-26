@@ -36,7 +36,7 @@ export function StudioNavigation({ active, desktop = false, drawerOpen = false, 
   onNavigate?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
   return <div className="nav-items">
-    {navigation.map(({ id, label, icon: Icon }) => <a key={id} href={`#/${id}`} onClick={onNavigate} aria-current={active === id ? 'page' : undefined}>
+    {navigation.map(({ id, label, icon: Icon }) => <a key={id} href={`#/${id}`} onClick={onNavigate} aria-current={adminFeature === 'services' ? undefined : active === id ? 'page' : undefined}>
       <Icon size={21} aria-hidden="true" /><span>{label}</span>
     </a>)}
     {!desktop && (adminFeature === 'services'
