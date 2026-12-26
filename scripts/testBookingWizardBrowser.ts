@@ -178,7 +178,7 @@ try {
         .count(),
       1,
     );
-    assert.equal(await page.locator(".booking-service:disabled").count(), 4);
+    assert.equal(await page.locator('.booking-service[aria-disabled="true"]').count(), 4);
     if (width === 1024) {
       const menu = page.getByRole("button",{name:"Toggle navigation menu",exact:true});
       assert.equal(await menu.isVisible(),true);
