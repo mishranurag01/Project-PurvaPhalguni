@@ -16,7 +16,7 @@ const base = {
 
 const productionConfig = {
   apiKey: "public-production-key",
-  authDomain: "purvaphalguni-production.firebaseapp.com",
+  authDomain: "purvaphalguni.com",
   projectId: "purvaphalguni-production",
   storageBucket: "purvaphalguni-production.firebasestorage.app",
   messagingSenderId: "111111111111",
@@ -40,11 +40,20 @@ test("individual variables override fields of the base config", () => {
   const config = resolvePublicFirebaseConfig(base, {
     VITE_FIREBASE_API_KEY: "public-key",
     VITE_FIREBASE_PROJECT_ID: "purvaphalguni-production",
-    VITE_FIREBASE_AUTH_DOMAIN: "purvaphalguni-production.firebaseapp.com",
+    VITE_FIREBASE_AUTH_DOMAIN: "purvaphalguni.com",
   });
   assert.equal(config.projectId, "purvaphalguni-production");
   assert.equal(config.apiKey, "public-key");
   assert.equal(config.appId, base.appId);
+});
+
+test("a production build rejects the old Firebase auth hostname", () => {
+  assert.throws(
+    () => resolvePublicFirebaseConfig(base, {
+      VITE_FIREBASE_CONFIG: JSON.stringify({ ...productionConfig, authDomain: "purvaphalguni-production.firebaseapp.com" }),
+    }, { releaseEnvironment: "production" }),
+    /branded Firebase auth domain/,
+  );
 });
 
 test("a production build rejects the development project", () => {

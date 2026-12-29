@@ -8,6 +8,7 @@
  */
 
 export const DEVELOPMENT_FIREBASE_PROJECT_ID = 'purvaphalguni092';
+export const PRODUCTION_FIREBASE_AUTH_DOMAIN = 'purvaphalguni.com';
 
 export interface PublicFirebaseConfig {
   apiKey?: string;
@@ -128,6 +129,14 @@ export function resolvePublicFirebaseConfig(
   }
 
   const config = validated(resolved);
+  if (
+    options.releaseEnvironment === 'production' &&
+    config.authDomain !== PRODUCTION_FIREBASE_AUTH_DOMAIN
+  ) {
+    throw new Error(
+      `Production builds must use the branded Firebase auth domain (${PRODUCTION_FIREBASE_AUTH_DOMAIN}).`,
+    );
+  }
   if (
     options.releaseEnvironment === 'production' &&
     config.projectId === DEVELOPMENT_FIREBASE_PROJECT_ID &&

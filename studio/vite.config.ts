@@ -88,6 +88,9 @@ export default defineConfig(({ mode }) => {
     ? (previewConfig?.projectId || websitePublicConfig!.projectId)
     : websiteFirebaseConfig.projectId;
   if (release) requireSharedProject(config, previewConfig?.projectId || websiteProject);
+  const expectedAuthDomain = previewConfig?.authDomain || websitePublicConfig?.authDomain;
+  if (release && expectedAuthDomain && config.authDomain !== expectedAuthDomain)
+    throw new Error('Studio and website releases must use the same Firebase authDomain.');
   let revision = "unversioned";
   try {
     revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {

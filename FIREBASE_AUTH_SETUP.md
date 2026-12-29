@@ -7,11 +7,11 @@ Firebase Authentication owns passwords and identity credentials. Firestore store
 ## 1. Production project
 
 - Firebase project ID: `purvaphalguni-production`
-- Firebase Auth domain: `purvaphalguni-production.firebaseapp.com`
+- Firebase Auth domain: `purvaphalguni.com` (Cloudflare Pages reverse-proxies Firebase's `/__/auth/*` helper endpoints to the production Firebase Hosting domain)
 - Default Firestore database: `(default)`
 - Intended Firestore region: `asia-southeast1`
 
-The tracked `firebase-applet-config.json` contains the public project identifiers. The Web API key is supplied at build time through `VITE_FIREBASE_API_KEY` or a complete public `VITE_FIREBASE_CONFIG`. These are public browser configuration values, not server credentials.
+The tracked `firebase-applet-config.json` contains the public project identifiers and branded `authDomain`. Production builds fail closed if a release override attempts to restore the old `firebaseapp.com` auth domain. The Cloudflare Pages Function at `functions/__/auth/[[path]].ts` transparently proxies Firebase's reserved Auth helper path to `purvaphalguni-production.firebaseapp.com`; this is required because the apex website remains hosted on Cloudflare Pages. The Web API key is supplied at build time through `VITE_FIREBASE_API_KEY` or a complete public `VITE_FIREBASE_CONFIG`. These are public browser configuration values, not server credentials.
 
 ## 2. Initialize the clean Firestore configuration
 
@@ -95,6 +95,8 @@ Never put a service-account JSON, private key, Cashfree secret, or other server 
 ## 6. Verification
 
 - Production frontend resolves to `purvaphalguni-production`, not `purvaphalguni092`.
+- Production frontend uses `purvaphalguni.com` as `authDomain`.
+- `https://purvaphalguni.com/__/auth/handler` and the other `/__/auth/*` helper paths are transparently proxied to the Firebase project's helper host.
 - Public catalogue loads all six configured services and their current price tiers.
 - Public settings load without requiring an old database document.
 - Email/password registration creates a new client identity in the new project.

@@ -16,8 +16,9 @@ test('browser CSP is explicit and preserves known auth/media/font/API requiremen
  assert.ok(csp.includes("https://cloudflareinsights.com"));
  assert.ok(csp.includes("base-uri 'self' https://purvaphalguni.com"));
  for(const host of ['https://purvaphalguni.com','https://www.purvaphalguni.com','https://test.purvaphalguni.com']) assert.ok(csp.includes(host));
- for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni-production.firebaseapp.com'])assert.ok(csp.includes(host));
+ for(const host of ['identitytoolkit.googleapis.com','firestore.googleapis.com','framerusercontent.com','purvaphalguni.com'])assert.ok(csp.includes(host));
  assert.ok(csp.includes('https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev'));
+ assert.ok(!csp.includes('purvaphalguni-production.firebaseapp.com'));
  assert.ok(!browserSecurityHeaders({studio:true})['Content-Security-Policy'].includes('purvaphalguni-payment-gateway'));
  assert.ok(csp.includes("media-src 'self'"));assert.ok(csp.includes("worker-src 'self'"));
  assert.ok(!csp.includes('127.0.0.1'));assert.ok(browserSecurityHeaders({studio:true,localEmulators:true})['Content-Security-Policy'].includes('http://127.0.0.1:9099'));

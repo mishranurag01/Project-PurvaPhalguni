@@ -7,7 +7,7 @@ const ACTION_HANDLER = 'https://purvaphalguni.com/auth/action';
 // The project's default Firebase Hosting domain is provisioned with the project, so
 // verification/reset generation does not depend on a manually maintained custom-domain allowlist.
 // customAuthActionUrl still sends the user to the branded purvaphalguni.com/auth/action page.
-const CONTINUE_URL = 'https://purvaphalguni-production.firebaseapp.com/';
+const CONTINUE_URL = 'https://purvaphalguni.com/';
 const RATE_WINDOW_MS = 15 * 60_000;
 const RATE_LIMIT = 4;
 const recentRequests = new Map<string, number[]>();

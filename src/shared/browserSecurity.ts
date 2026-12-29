@@ -1,4 +1,4 @@
-export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni-production.firebaseapp.com';
+export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni.com';
 // Exact production payment Worker origin; browser CSP must permit authenticated checkout requests.
 export const PAYMENT_GATEWAY_ORIGIN = 'https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev';
 export const API_SECURITY_HEADERS: Record<string,string> = {
