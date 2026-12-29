@@ -47,11 +47,11 @@ test("individual variables override fields of the base config", () => {
   assert.equal(config.appId, base.appId);
 });
 
-test("a production build accepts the Firebase-hosted OAuth domain", () => {
+test("a production build requires the branded OAuth domain", () => {
   const config = resolvePublicFirebaseConfig(base, {
     VITE_FIREBASE_CONFIG: JSON.stringify(productionConfig),
   }, { releaseEnvironment: "production" });
-  assert.equal(config.authDomain, "purvaphalguni-production.firebaseapp.com");
+  assert.equal(config.authDomain, "purvaphalguni.com");
 });
 
 test("a production build rejects the development project", () => {
