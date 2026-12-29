@@ -42,7 +42,7 @@ test('password reset uses a generic response for unknown accounts and sends no e
   const dependencies: AuthEmailActionDependencies = {
     verifyIdToken: async () => ({ uid: 'unused' }), getUser: async () => ({ email: 'unused@example.test' }),
     generateEmailVerificationLink: async () => verificationLink,
-    generatePasswordResetLink: async (_email, settings) => { assert.equal(settings.url, 'https://purvaphalguni-production.firebaseapp.com/'); throw Object.assign(new Error('not found'), { code: 'auth/user-not-found' }); },
+    generatePasswordResetLink: async (_email, settings) => { assert.equal(settings.url, 'https://purvaphalguni.com/'); throw Object.assign(new Error('not found'), { code: 'auth/user-not-found' }); },
     sendEmail: async () => { sends++; },
   };
   const app = express(); app.use(express.json()); app.use('/auth-actions', createAuthEmailActionsRouter(dependencies));

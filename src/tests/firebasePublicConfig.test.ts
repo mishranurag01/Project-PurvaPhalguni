@@ -61,6 +61,7 @@ test("a production build rejects the development project", () => {
     () =>
       resolvePublicFirebaseConfig(base, {
         VITE_FIREBASE_API_KEY: "public-key",
+        VITE_FIREBASE_AUTH_DOMAIN: "purvaphalguni.com",
       }, { releaseEnvironment: "production" }),
     /must not use the development Firebase project/,
   );
