@@ -1,4 +1,4 @@
-export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni.com';
+export const DEFAULT_AUTH_DOMAIN = 'purvaphalguni-production.firebaseapp.com';
 // Exact production payment Worker origin; browser CSP must permit authenticated checkout requests.
 export const PAYMENT_GATEWAY_ORIGIN = 'https://purvaphalguni-payment-gateway.purvaphalguni01.workers.dev';
 export const API_SECURITY_HEADERS: Record<string,string> = {
@@ -17,7 +17,6 @@ export function browserSecurityHeaders(options: {studio?:boolean;authDomain?:str
     connect.push(api.origin);
   }
   if(!options.studio)connect.push(PAYMENT_GATEWAY_ORIGIN,'https://ipinfo.io','https://api.bigdatacloud.net','https://freehoroscopeapi.com','https://jagannatha-hora-359167915530.europe-west1.run.app');
-  if(options.localEmulators)connect.push('http://127.0.0.1:8080','http://127.0.0.1:9099','http://localhost:8080','http://localhost:9099');
   const engineOrigins=options.studio?[]:['https://purvaphalguni.com','https://www.purvaphalguni.com','https://test.purvaphalguni.com'];
   const engineSourceSuffix=engineOrigins.length?' '+engineOrigins.join(' '):'';
   const csp=["default-src 'none'",`base-uri 'self'${engineSourceSuffix}`,"object-src 'none'","frame-ancestors 'none'","form-action 'self'",
