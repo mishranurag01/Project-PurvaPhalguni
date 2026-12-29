@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIREBASE_AUTH_PROXY_UPSTREAM, proxyFirebaseAuthRequest } from '../shared/firebaseAuthProxy';
+import { FIREBASE_AUTH_PROXY_UPSTREAM, proxyFirebaseAuthRequest } from '../../deploy/production/firebaseAuthProxy';
 
 test('Firebase auth helper proxy preserves path, query, method and request body', async () => {
   let observed: Request | undefined;
