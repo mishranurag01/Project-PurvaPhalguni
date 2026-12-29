@@ -106,15 +106,16 @@ Never put a service-account JSON, private key, Cashfree secret, or other server 
 A successful GitHub build does not publish Firebase rules or initialize Firestore documents. The bootstrap, Firestore deployment and application deployment are separate operations.
 
 
-## 7. Custom verification and password-reset email delivery
+## 7. Firebase-native verification and password-reset actions
 
-The public website uses the custom handler at `https://purvaphalguni.com/auth/action`. The trusted Node backend generates one-time links with the Firebase Admin SDK using the project's default `https://purvaphalguni-production.firebaseapp.com/` domain as the Firebase `continueUrl` (this default project domain is provisioned with Firebase Authentication). It then retargets only the generated `mode`, `oobCode`, `apiKey`, `continueUrl`, and `lang` parameters to the branded custom handler and sends the email through Resend. This avoids `auth/invalid-continue-uri` when the custom apex domain has not been added to Firebase Authentication's Authorized domains, and avoids dependence on the Firebase Console's Customize action URL setting. The custom action page validates the continuation target and safely returns to the public homepage.
+The website sends verification and password-reset emails through the Firebase Authentication client SDK using `sendEmailVerification` and `sendPasswordResetEmail` in `src/services/authEmailActions.ts`. Firebase remains responsible for generating and delivering the one-time action links using its configured native email templates.
 
-Configure these variables on the existing Render backend service:
+Firebase Support has been asked to set the email-template action URL to:
 
-- `RESEND_API_KEY`: the private Resend API key.
-- `RESEND_FROM_EMAIL=notifications@notify.purvaphalguni.com`: the verified sender address (or another verified sender on the configured Resend domain).
+`https://purvaphalguni.com/auth/action`
 
-The backend already requires `FIREBASE_PROJECT_ID=purvaphalguni-production` and its existing Firebase Admin credential. Never expose either secret to the browser or commit them to Git. The verification endpoint requires a valid Firebase ID token; password-reset responses do not reveal whether an account exists. Both endpoints are rate-limited.
+The existing website route is implemented in `src/components/auth/AuthActionPage.tsx` and is registered in `src/App.tsx`. It handles Firebase's `verifyEmail`, `resetPassword`, `verifyAndChangeEmail`, and `recoverEmail` modes. Password-reset links are validated with `verifyPasswordResetCode` and completed with `confirmPasswordReset`; email actions are applied with `applyActionCode`.
 
-The Firebase Console action URL may remain unchanged. Existing client-side Firebase email dispatch has been replaced with the backend endpoints, while the deployed `/auth/action` page continues to apply the Firebase action code.
+The `url` in the client SDK's `ActionCodeSettings` is the post-action continuation URL, not the email-template action URL. It currently points to `https://purvaphalguni.com/`. Do not change it to configure the action handler; the Firebase Authentication email-template setting controls that handler destination.
+
+Resend remains reserved for unrelated transactional notifications. The legacy server module `src/server/authEmailActions.ts` is not mounted in the active Express application and is not part of the current verification/password-reset email flow.
