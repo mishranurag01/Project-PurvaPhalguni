@@ -16,7 +16,7 @@ const base = {
 
 const productionConfig = {
   apiKey: "public-production-key",
-  authDomain: "purvaphalguni-production.firebaseapp.com",
+  authDomain: "purvaphalguni.com",
   projectId: "purvaphalguni-production",
   storageBucket: "purvaphalguni-production.firebasestorage.app",
   messagingSenderId: "111111111111",
