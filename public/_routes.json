@@ -4,7 +4,9 @@
     "/",
     "/index.html",
     "/api",
-    "/api/*"
+    "/api/*",
+    "/__/auth",
+    "/__/auth/*"
   ],
   "exclude": []
 }
