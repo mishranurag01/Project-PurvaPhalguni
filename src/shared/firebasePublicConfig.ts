@@ -8,7 +8,7 @@
  */
 
 export const DEVELOPMENT_FIREBASE_PROJECT_ID = 'purvaphalguni092';
-export const PRODUCTION_FIREBASE_AUTH_DOMAIN = 'purvaphalguni-production.firebaseapp.com';
+export const PRODUCTION_FIREBASE_AUTH_DOMAIN = 'purvaphalguni.com';
 
 export interface PublicFirebaseConfig {
   apiKey?: string;
